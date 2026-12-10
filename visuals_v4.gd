@@ -221,7 +221,7 @@ func build_rear_storage() -> void:
 	h.box(Vector3(1.1,1.96,-3.86),Vector3(0.65,0.33,0.27),"red")
 	h.box(Vector3(1.1,1.96,-3.70),Vector3(0.08,0.23,0.01),"cream")
 	h.box(Vector3(1.1,1.96,-3.69),Vector3(0.28,0.08,0.01),"cream")
-	for side in [-1,1]: h.hotspot("Bageste forsyningshylder",Vector3(side*1.12,1.8,-3.72),Vector3(0.98,1.1,0.38))
+	for side in [-1,1]: h.hotspot("Rear supply shelves",Vector3(side*1.12,1.8,-3.72),Vector3(0.98,1.1,0.38))
 
 func tree(parent: Node3D, at: Vector3, size_value: float) -> void:
 	var trunk = h.cylinder(at+Vector3(0,size_value*0.45,0),0.12*size_value,size_value*1.1,"bark",parent)
@@ -270,8 +270,8 @@ func build_fade() -> void:
 	fade.add_child(sleep_caption)
 
 func visitor_reply(which: int) -> void:
-	if which == 0: h.stage.show_visitor_dialogue("Mira","Jeg kom fra rastepladsen. Jeg leder efter et sted at vente, til det bliver lyst.")
-	else: h.stage.show_visitor_dialogue("Mira","Nej. De her rifter er fra hegnet. Du behøver ikke åbne døren.")
+	if which == 0: h.stage.show_visitor_dialogue("Mira","I came from the rest stop. I'm looking for somewhere to wait until it's light.")
+	else: h.stage.show_visitor_dialogue("Mira","No. These scratches are from the fence. You don't have to open the door.")
 
 func animate(delta: float) -> void:
 	if driving:
@@ -307,7 +307,7 @@ func drive() -> void:
 	h.animation_busy = true
 	driving = true
 	drive_clock = 0.0
-	h.message.text = "Motoren starter. Du følger landevejen mod et nyt stop ..."
+	h.message.text = "The engine starts. You follow the road towards the next stop ..."
 	engine_sound()
 	await h.get_tree().create_timer(3.1).timeout
 	h.audio.stop()
@@ -329,21 +329,21 @@ func sleep_in_seat() -> void:
 	h.animation_busy = true
 	h.flashlight.hide()
 	h.clear_choices()
-	h.message.text = "Du læner sædet tilbage og lukker øjnene ..."
+	h.message.text = "You lean the seat back and close your eyes ..."
 	h.stage.cinematic = true
 	var tween = h.create_tween()
 	tween.tween_property(h.camera,"position",Vector3(0.1,1.47,2.84),0.8)
 	tween.parallel().tween_property(h.camera,"rotation_degrees",Vector3(-20,180,-7),0.8)
 	tween.tween_property(fade,"color:a",1.0,0.7)
 	await tween.finished
-	sleep_caption.text = "NATTEN GÅR"
+	sleep_caption.text = "THE NIGHT PASSES"
 	await h.get_tree().create_timer(0.7).timeout
 	h.day += 1
 	h.stage.set_lantern(false)
 	var morning: String = h.survival.overnight()
 	if h.night: h.toggle_night()
 	h.update_status()
-	sleep_caption.text = "DAG %d" % h.day
+	sleep_caption.text = "DAY %d" % h.day
 	h.camera.position = Vector3(0.1,1.72,2.72)
 	h.camera.rotation_degrees = Vector3(-6,180,0)
 	h.looking_forward = false
@@ -356,7 +356,7 @@ func sleep_in_seat() -> void:
 	h.animation_busy = false
 	h.stage.cinematic = false
 	if h.health <= 0:
-		h.survival.end_run("Natten tog det sidste af dine kræfter. " + morning)
+		h.survival.end_run("The night took the last of your strength. " + morning)
 	else:
 		h.message.text = morning
 

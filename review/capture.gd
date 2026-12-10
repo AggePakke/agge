@@ -38,11 +38,13 @@ func hit_test(area: Node3D) -> void:
 
 func choose(prefix: String) -> void:
 	var s = game.survival
-	for c in s.live_choices:
-		if str(c.label).begins_with(prefix):
-			await s.pick(c)
-			return
-	push_error("No choice " + prefix)
+	for attempt in 30:
+		for c in s.live_choices:
+			if str(c.label).begins_with(prefix):
+				await s.pick(c)
+				return
+		await create_timer(0.1).timeout
+	push_error("No choice %s day=%d event=%s tonight=%s cur=%s card=%s choices=%s" % [prefix, game.day, str(game.event_active), str(s.tonight), str(s.current_event), str(s.card.visible), str(s.live_choices.map(func(c): return c.label))])
 	assert(false)
 
 func run_checks() -> void:
@@ -70,7 +72,7 @@ func run_checks() -> void:
 	await physics_frame
 	await physics_frame
 	for area in game.interactables:
-		if area.get_meta("label") == "Passager": hit_test(area)
+		if area.get_meta("label") == "Passenger": hit_test(area)
 	await shot("04_kabine_passager")
 	s.passenger_menu()
 	await shot("05_passager_menu")
@@ -111,7 +113,7 @@ func run_checks() -> void:
 	assert(game.event_active and s.current_event == "vandrere")
 	await create_timer(0.6).timeout
 	await shot("10_nat_vandrere")
-	await choose("Sluk lyset")
+	await choose("Lights out")
 	await shot("11_nat_resultat")
 	s.continue_night()
 	await create_timer(4.5).timeout
@@ -125,7 +127,7 @@ func run_checks() -> void:
 	await create_timer(0.4).timeout
 	await shot("13_nat_regn")
 	var water_before: int = game.water
-	await choose("Gryden")
+	await choose("Put the pot")
 	assert(game.water >= water_before)
 	s.continue_night()
 	await create_timer(4.5).timeout
@@ -136,10 +138,13 @@ func run_checks() -> void:
 	s.visitor = {}
 	s.tonight = "banken"
 	s.noise = 0
+	for attempt in 50:
+		if not (game.animation_busy or game.turning or game.event_active): break
+		await create_timer(0.1).timeout
 	game.next_day()
 	await create_timer(0.3).timeout
 	await shot("14_nat_banken")
-	await choose("Kig ud")
+	await choose("Look outside")
 	assert(game.detail_mode == "peephole")
 	await shot("15_kighul_nat")
 	s.refuse()

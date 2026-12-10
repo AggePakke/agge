@@ -1,17 +1,18 @@
 extends RefCounted
 
-const PROP_KEYS := ["Passager","Hund","Kat","Besøgende","Vanddunk","Konserves","Radio","Spand"]
-const TOOL_KEYS := ["Lommelygte","Tape","Gryde","Førstehjælp"]
-const GEAR := ["Tape","Førstehjælp","Lommelygte","Batterier","Nødtæppe","Medicin"]
+const PROP_KEYS := ["Passenger","Dog","Cat","Visitor sprite","Water jug","Canned food","Radio","Bucket"]
+const TOOL_KEYS := ["Flashlight","Tape","Pot","First aid"]
+const GEAR := ["Tape","First aid","Flashlight","Batteries","Emergency blanket","Medicine"]
 const CABIN_PROPS := {
-	"Emaljekrus":"emaljekrus","Skærebræt og dåseåbner":"skaerebraet",
-	"Værktøjsrulle":"vaerktoejsrulle","Redningsmærke":"redningsmaerke","Campinglanterne":"campinglanterne"
+	"Enamel mug":"emaljekrus","Cutting board":"skaerebraet",
+	"Tool roll":"vaerktoejsrulle","Rescue badge":"redningsmaerke","Lantern":"campinglanterne"
 }
 const NEW_PROPS := {
-	"Batterier":"batterier","Hundefoder":"hundefoder","Nødtæppe":"noedtaeppe",
-	"Feltration":"feltration","Syltetøj":"syltetoej","Sardiner":"sardiner",
-	"Medicin":"medicine_bottle","Tændstikker":"matches"
+	"Batteries":"batteries","Dog food":"dog food","Emergency blanket":"noedtaeppe",
+	"Field ration":"feltration","Jam":"syltetoej","Sardines":"sardiner",
+	"Medicine":"medicine_bottle","Matches":"matches"
 }
+const GEAR_SIZE := {"Tape":0.13,"First aid":0.22,"Flashlight":0.15,"Batteries":0.12,"Emergency blanket":0.17,"Medicine":0.15,"Dog food":0.27}
 const PASSENGERS := [
 	"passenger_mira","passenger_older_man","passenger_asha","passenger_burgundy",
 	"passenger_jun","passenger_braids","passenger_beanie","passenger_older_woman"
@@ -56,9 +57,9 @@ func setup(host) -> void:
 		var portrait := load_picture(name)
 		if portrait != null: available_passengers.append(portrait)
 	if not available_passengers.is_empty():
-		art["Besøgende"] = available_passengers[h.rng.randi_range(0,available_passengers.size()-1)]
+		art["Visitor sprite"] = available_passengers[h.rng.randi_range(0,available_passengers.size()-1)]
 	var dog_texture := load_picture("hund")
-	if dog_texture != null: art["Hund"] = dog_texture
+	if dog_texture != null: art["Dog"] = dog_texture
 	build_landscape()
 	build_exterior_panels()
 	build_stock()
@@ -153,7 +154,7 @@ func build_exterior_panels() -> void:
 	reflection.rotation_degrees.y = 180.0
 	mirror.add_child(reflection)
 	h.peephole_picture.get_node("Background").texture = load_picture("kighul")
-	h.peephole_picture.get_node("Visitor").texture = art.get("Besøgende")
+	h.peephole_picture.get_node("Visitor").texture = art.get("Visitor sprite")
 
 
 func load_props(file: String, grid: Vector2i, names: Array) -> void:
@@ -198,16 +199,16 @@ func prop(parent: Node3D, label: String, foot: Vector3, height: float) -> Sprite
 func build_pickups() -> void:
 	for object in h.interactables:
 		var label: String = object.get_meta("label","")
-		if label == "Gryde":
+		if label == "Pot":
 			object.set_meta("alternate_view","kitchen")
-		if label == "Spand":
+		if label == "Bucket":
 			var bucket := prop(object,label,Vector3.DOWN*0.27,0.54)
 			if bucket.texture != null:
 				bucket.pixel_size = minf(bucket.pixel_size,0.64/bucket.texture.get_width())
 				bucket.position.y = -0.27 + bucket.pixel_size*bucket.texture.get_height()*0.5
-	var radio := make_pickup(h.world,"Radio",Vector3(1.39,1.15,0.17),0.33,0.43,"cabin")
-	var mug := make_pickup(h.world,"Emaljekrus",Vector3(1.57,1.15,-1.00),0.23,0.26,"cabin")
-	var board := make_pickup(h.world,"Skærebræt og dåseåbner",Vector3(1.843,1.38,-0.94),0.42,0.32,"cabin")
+	var radio := make_pickup(h.world,"Radio",Vector3(1.39,1.15,0.17),0.22,0.30,"cabin")
+	var mug := make_pickup(h.world,"Enamel mug",Vector3(1.57,1.15,-1.00),0.13,0.16,"cabin")
+	var board := make_pickup(h.world,"Cutting board",Vector3(1.843,1.38,-0.94),0.42,0.32,"cabin")
 	for object in [radio,mug,board]:
 		object.set_meta("alternate_view","kitchen")
 	var board_sprite: Sprite3D = board.get_child(1)
@@ -216,15 +217,15 @@ func build_pickups() -> void:
 	board.get_child(0).rotation_degrees.y = -43
 	h.box(Vector3(1.913,1.777,-0.94),Vector3(0.13,0.045,0.035),"metal")
 	var door_hinge: Node3D = h.get_meta("side_door")
-	toolkit = make_pickup(door_hinge,"Værktøjsrulle",Vector3(-0.24,1.04,0.36),0.24,0.45,"cabin")
+	toolkit = make_pickup(door_hinge,"Tool roll",Vector3(-0.24,1.04,0.36),0.24,0.45,"cabin")
 	toolkit.get_child(1).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	h.box(Vector3(-0.143,1.16,0.35),Vector3(0.20,0.043,0.30),"trim",door_hinge)
 	for z in [0.27,0.45]:
 		h.box(Vector3(-0.209,1.212,z),Vector3(0.068,0.094,0.023),"metal",door_hinge)
 	var cells := [
-		[1,2,"Konserves"],[2,1,"Syltetøj"],[0,2,"Feltration"],[1,0,"Sardiner"],
-		[0,1,"Konserves"],[2,3,"Feltration"],[1,3,"Sardiner"],[2,0,"Syltetøj"],
-		[0,3,"Konserves"],[2,2,"Sardiner"],[1,1,"Feltration"],[0,0,"Konserves"]
+		[1,2,"Canned food"],[2,1,"Jam"],[0,2,"Field ration"],[1,0,"Sardines"],
+		[0,1,"Canned food"],[2,3,"Field ration"],[1,3,"Sardines"],[2,0,"Jam"],
+		[0,3,"Canned food"],[2,2,"Sardines"],[1,1,"Field ration"],[0,0,"Canned food"]
 	]
 	for cell in cells:
 		var foot := Vector3(-0.93+float(cell[1])*0.62,0.59+float(cell[0])*0.72,0.12)
@@ -272,10 +273,10 @@ func build_stock() -> void:
 		var previous: String = labels[index]
 		labels[index] = labels[other]
 		labels[other] = previous
-	labels.append("Hundefoder")
+	labels.append("Dog food")
 	for index in labels.size():
 		var label: String = labels[index]
-		var item := make_pickup(h.world,label,positions[index],0.265 if label == "Hundefoder" else 0.30,0.43,"storage")
+		var item := make_pickup(h.world,label,positions[index],GEAR_SIZE.get(label,0.2),0.36,"storage")
 		var counter := Label3D.new()
 		counter.name = "Count"
 		counter.position = Vector3(0.18,-0.075,0.12)
@@ -284,18 +285,18 @@ func build_stock() -> void:
 		counter.modulate = Color("ead9ae")
 		item.add_child(counter)
 		stock.append(item)
-	var access: Node3D = h.hotspot("Opbevaringshylde",Vector3(-1.26,1.45,-3.76),Vector3(1.32,1.57,0.12))
+	var access: Node3D = h.hotspot("Storage shelf",Vector3(-1.26,1.45,-3.76),Vector3(1.32,1.57,0.12))
 	access.set_meta("outline_root",stock_body)
-	var lower_access: Node3D = h.hotspot("Opbevaringshylde",Vector3(0.34,1.38,-3.965),Vector3(1.02,0.35,0.14))
+	var lower_access: Node3D = h.hotspot("Storage shelf",Vector3(0.34,1.38,-3.965),Vector3(1.02,0.35,0.14))
 	lower_access.set_meta("outline_root",stock_body)
 	for area in h.interactables:
-		if area.get_meta("label") == "Bagvindue":
+		if area.get_meta("label") == "Rear window":
 			area.set_meta("alternate_view","storage")
 			break
 
 func build_lantern() -> void:
 	# Leave the shelf below the rear window free for dog food.
-	lantern = make_pickup(h.world,"Campinglanterne",Vector3(0.99,1.107,-3.88),0.385,0.34,"storage")
+	lantern = make_pickup(h.world,"Lantern",Vector3(0.99,1.107,-3.88),0.28,0.25,"storage")
 	lantern.set_meta("alternate_view","cabin")
 	lantern_sprite = lantern.get_child(1)
 	lantern_light = OmniLight3D.new()
@@ -484,13 +485,13 @@ func build_stop() -> void:
 	for i in 15:
 		fir(h.world,Vector3(3.0+0.92*i,-0.16,14.4+sin(i*1.73)*2.1),2.6+float(i%5)*0.63,0.65+float(i%4)*0.16,i)
 
-	var kiosk: Node3D = h.hotspot("Servicebod",Vector3(8.93,1.31,9.08),Vector3(1.85,1.34,0.38))
+	var kiosk: Node3D = h.hotspot("Service kiosk",Vector3(8.93,1.31,9.08),Vector3(1.85,1.34,0.38))
 	h.box(Vector3(0,-0.03,0.14),Vector3(1.57,0.84,0.085),"black",kiosk)
 	h.box(Vector3(0,-0.48,-0.11),Vector3(1.85,0.105,0.51),"oak_edge",kiosk)
 	for x in [-0.81,0.81]:
 		h.box(Vector3(x,0.0,0.00),Vector3(0.095,0.99,0.15),"oak_edge",kiosk)
 	h.box(Vector3(0,0.58,0.02),Vector3(1.90,0.28,0.13),"kitchen_tile",kiosk)
-	stop_label(kiosk,"SERVICEBOD",Vector3(0,0.58,-0.052),Color("fff0cb"),39)
+	stop_label(kiosk,"SERVICE",Vector3(0,0.58,-0.052),Color("fff0cb"),39)
 	for i in 7:
 		var x := -0.75+i*0.25
 		var shade: Node3D = h.box(Vector3(x,0.35,-0.22),Vector3(0.25,0.042,0.54),"green" if i%2 == 0 else "oak_edge",kiosk)
@@ -498,20 +499,20 @@ func build_stop() -> void:
 	for x in [-0.42,0.0,0.42]:
 		h.box(Vector3(x,-0.32,0.04),Vector3(0.16,0.18,0.10),"red" if x==0.0 else "cream",kiosk)
 
-	var tank: Node3D = h.hotspot("Regnvandstank",Vector3(6.48,0.58,8.12),Vector3(0.89,1.36,0.82))
+	var tank: Node3D = h.hotspot("Rain tank",Vector3(6.48,0.58,8.12),Vector3(0.89,1.36,0.82))
 	h.cylinder(Vector3(0,-0.07,0),0.38,1.15,"blue",tank)
 	for y in [-0.46,0.37,0.52]:
 		h.cylinder(Vector3(0,y,0),0.396,0.058,"metal",tank)
 	h.box(Vector3(0,-0.36,-0.40),Vector3(0.12,0.055,0.16),"metal",tank)
 	h.box(Vector3(0,-0.407,-0.46),Vector3(0.07,0.081,0.06),"metal",tank)
 	h.box(Vector3(0,0.33,-0.37),Vector3(0.53,0.19,0.035),"trim",tank)
-	stop_label(tank,"VAND",Vector3(0,0.33,-0.395),Color("d4e4dd"),31)
+	stop_label(tank,"WATER",Vector3(0,0.33,-0.395),Color("d4e4dd"),31)
 
-	var cabinet: Node3D = h.hotspot("Redningsskab",Vector3(10.64,0.79,8.43),Vector3(0.83,1.64,0.55))
+	var cabinet: Node3D = h.hotspot("Rescue cabinet",Vector3(10.64,0.79,8.43),Vector3(0.83,1.64,0.55))
 	h.box(Vector3(0,0.15,0.03),Vector3(0.72,1.25,0.41),"red",cabinet)
 	h.box(Vector3(0,-0.54,0.13),Vector3(0.12,0.49,0.12),"metal",cabinet)
 	h.box(Vector3(0,0.12,-0.19),Vector3(0.55,1.02,0.055),"trim",cabinet)
-	var rescue_card := prop(cabinet,"Redningsmærke",Vector3(0,0.12,-0.226),0.42)
+	var rescue_card := prop(cabinet,"Rescue badge",Vector3(0,0.12,-0.226),0.42)
 	if rescue_card.texture != null:
 		rescue_card.pixel_size = minf(rescue_card.pixel_size,0.51/rescue_card.texture.get_width())
 	rescue_card.billboard = BaseMaterial3D.BILLBOARD_DISABLED
@@ -538,28 +539,28 @@ func build_actors() -> void:
 	h.companion = Node3D.new()
 	h.companion.position = Vector3(-1.41,0.83,-1.12)
 	h.world.add_child(h.companion)
-	prop(h.companion,"Passager",Vector3.ZERO,0.99)
+	prop(h.companion,"Passenger",Vector3.ZERO,0.99)
 	var dog := Node3D.new()
 	dog.position = Vector3(0.66,0.042,-1.98)
 	h.world.add_child(dog)
-	var dog_sprite := prop(dog,"Hund",Vector3.ZERO,0.72)
+	var dog_sprite := prop(dog,"Dog",Vector3.ZERO,0.72)
 	if dog_sprite.texture != null:
 		dog_sprite.pixel_size = minf(dog_sprite.pixel_size,1.24/dog_sprite.texture.get_width())
 		dog_sprite.position.y = dog_sprite.pixel_size*dog_sprite.texture.get_height()*0.5
 	var cat := Node3D.new()
 	cat.position = Vector3(-1.47,1.396,0.99)
 	h.world.add_child(cat)
-	prop(cat,"Kat",Vector3.ZERO,0.23)
+	prop(cat,"Cat",Vector3.ZERO,0.23)
 	h.v4.dog = dog
 	h.v4.cat = cat
-	var actor_points := {"Passager":h.companion.position+Vector3.UP*0.49,"Hund":dog.position+Vector3.UP*0.28,"Kat":cat.position+Vector3.UP*0.10}
+	var actor_points := {"Passenger":h.companion.position+Vector3.UP*0.49,"Dog":dog.position+Vector3.UP*0.28,"Cat":cat.position+Vector3.UP*0.10}
 	for area in h.interactables:
 		var label: String = area.get_meta("label","")
 		if actor_points.has(label):
 			area.position = actor_points[label]
-			if label == "Hund": area.get_child(0).shape.size = Vector3(1.23,0.52,0.48)
-			if label == "Kat": area.get_child(0).shape.size = Vector3(0.43,0.22,0.22)
-			if label == "Passager": area.get_child(0).shape.size = Vector3(0.74,0.92,0.35)
+			if label == "Dog": area.get_child(0).shape.size = Vector3(1.23,0.52,0.48)
+			if label == "Cat": area.get_child(0).shape.size = Vector3(0.43,0.22,0.22)
+			if label == "Passenger": area.get_child(0).shape.size = Vector3(0.74,0.92,0.35)
 
 func build_visitor_dialogue() -> void:
 	# Black speech box with teal text, set inside the door-viewer image.
@@ -589,7 +590,7 @@ func build_visitor_dialogue() -> void:
 	hide_visitor_dialogue()
 
 func show_visitor_dialogue(speaker: String, line: String) -> void:
-	dialogue_text.text = line if speaker == "Fremmed" else "%s: %s" % [speaker,line]
+	dialogue_text.text = line if speaker == "Stranger" else "%s: %s" % [speaker,line]
 	dialogue.show()
 
 func hide_visitor_dialogue() -> void:

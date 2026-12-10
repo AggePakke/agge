@@ -102,7 +102,7 @@ func _ready() -> void:
 	survival = preload("res://survival.gd").new()
 	survival.setup(self)
 	survival.set_seat()
-	message.text = "Dag 1. Hunden kigger mod døren. Nogen står udenfor."
+	message.text = "Day 1. The dog is watching the door. Someone is standing outside."
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
 		visual.layers = FRIDGE_LAYER
 	for light in world.find_children("*","Light3D",true,false):
@@ -303,7 +303,7 @@ func build_room() -> void:
 	for x in [-1.34,1.34]: box(Vector3(x,1.39,-4.55),Vector3(1.48,2.78,0.16),"wall")
 	box(Vector3(0,0.83,-4.55),Vector3(1.26,1.65,0.16),"wall")
 	box(Vector3(0,2.53,-4.55),Vector3(1.26,0.60,0.16),"wall")
-	var rear := hotspot("Bagvindue",Vector3(0,1.93,-4.43),Vector3(1.28,0.70,0.10))
+	var rear := hotspot("Rear window",Vector3(0,1.93,-4.43),Vector3(1.28,0.70,0.10))
 	for x in [-0.61,0.61]:
 		box(Vector3(x,0,0),Vector3(0.10,0.69,0.14),"wood",rear)
 		box(Vector3(x*0.94,0,0.071),Vector3(0.033,0.59,0.045),"metal",rear)
@@ -332,7 +332,7 @@ func build_room() -> void:
 	box(Vector3(1.5,1.17,-1.45),Vector3(0.8,0.08,0.73),"black")
 	for z in [-1.65,-1.25]: cylinder(Vector3(1.5,1.22,z),0.16,0.035,"metal")
 	# Open cubbies create a reachable second home for small kitchen supplies.
-	var kitchen_access := hotspot("Køkken",Vector3(1.47,2.38,-1.88),Vector3(0.14,0.46,2.72))
+	var kitchen_access := hotspot("Kitchen",Vector3(1.47,2.38,-1.88),Vector3(0.14,0.46,2.72))
 	# The shelves face the aisle. Build them from boards instead of solid cabinet
 	# blocks so each opening and the items inside stay visible from the seat.
 	for y in [2.15,2.59]:
@@ -588,7 +588,7 @@ func close_detail() -> void:
 	if ui != null: ui.set_peephole(false)
 	if stage != null: stage.hide_visitor_dialogue()
 	clear_choices()
-	message.text = "Du er tilbage i førersædet."
+	message.text = "You're back in the driver's seat."
 
 func open_peephole() -> void:
 	if (event_active and survival.current_event != "banken") or turning or animation_busy: return
@@ -603,15 +603,15 @@ func open_rear_window() -> void:
 	if event_active or turning or animation_busy or health <= 0: return
 	enter_detail("rear",Vector3(0,1.94,-3.67),Vector3(-1,0,0))
 	camera.fov = 49
-	message.text = "Du kigger ud gennem bagvinduet."
-	button("Tilbage [Esc]",close_detail,choices)
+	message.text = "You look out of the rear window."
+	button("Back [Esc]",close_detail,choices)
 
 func build_side_door() -> void:
 	var hinge := Node3D.new()
 	hinge.position = Vector3(2.02,0,0.54)
 	world.add_child(hinge)
 	set_meta("side_door",hinge)
-	var door := hotspot("Udgang",Vector3.ZERO,Vector3(0.13,2.4,1.12))
+	var door := hotspot("Door",Vector3.ZERO,Vector3(0.13,2.4,1.12))
 	door.reparent(hinge,false)
 	door.position = Vector3(-0.038,1.22,0.54)
 	box(Vector3.ZERO,Vector3(0.11,2.42,1.16),"trim",door)
@@ -624,7 +624,7 @@ func build_side_door() -> void:
 	peephole.rotation_degrees.z = 90
 	var lens := cylinder(Vector3(-0.245,0.48,0),0.035,0.04,"black",door)
 	lens.rotation_degrees.z = 90
-	var look := hotspot("Kighul",Vector3.ZERO,Vector3(0.13,0.20,0.20))
+	var look := hotspot("Peephole",Vector3.ZERO,Vector3(0.13,0.20,0.20))
 	look.reparent(door,false)
 	look.position = Vector3(-0.20,0.48,0)
 
@@ -652,7 +652,7 @@ func build_cab() -> void:
 	box(Vector3(0.12,1.1,4.20),Vector3(0.07,0.34,0.07),"trim")
 	box(Vector3(0.1,1.32,4.67),Vector3(0.65,0.12,0.1),"black")
 	for x in [-0.08,0.15,0.35]: box(Vector3(x,1.33,4.60),Vector3(0.12,0.07,0.012),"cream")
-	var mirror := hotspot("Bakspejl",Vector3(-0.48,2.37,4.97),Vector3(0.70,0.23,0.10))
+	var mirror := hotspot("Rear-view mirror",Vector3(-0.48,2.37,4.97),Vector3(0.70,0.23,0.10))
 	box(Vector3(0,0.13,0.03),Vector3(0.053,0.16,0.060),"black",mirror)
 	box(Vector3.ZERO,Vector3(0.70,0.22,0.08),"trim",mirror)
 	box(Vector3(0,0,-0.044),Vector3(0.64,0.165,0.017),"glass",mirror)
@@ -688,7 +688,7 @@ func build_cab() -> void:
 	box(Vector3(-0.8,0.60,3.05),Vector3(0.85,1.15,0.8),"blue")
 
 func build_fridge() -> void:
-	var root := hotspot("Køleskab",Vector3(-1.53,0.51,0.02),Vector3(0.98,1.02,0.93))
+	var root := hotspot("Fridge",Vector3(-1.53,0.51,0.02),Vector3(0.98,1.02,0.93))
 	box(Vector3.ZERO,Vector3(0.89,0.99,0.89),"cream",root)
 	box(Vector3(0,0.51,0),Vector3(0.94,0.065,0.94),"wood",root)
 	fridge_door = box(Vector3(0.46,0,0),Vector3(0.062,0.91,0.82),"cream",root)
@@ -708,9 +708,9 @@ func open_fridge() -> void:
 	fridge_scene.visible = true
 	fridge_food.visible = food > 0
 	update_status()
-	message.text = "Køleskabet indefra: %d portioner mad. Esc går tilbage." % food
-	button("Spis en portion",eat_from_fridge,choices)
-	button("Tilbage [Esc]",close_detail,choices)
+	message.text = "Inside the fridge: %d portions of food. Esc to go back." % food
+	button("Eat a portion",eat_from_fridge,choices)
+	button("Back [Esc]",close_detail,choices)
 
 func eat_from_fridge(item: Node3D = null) -> void:
 	if detail_mode != "fridge": return
@@ -723,8 +723,8 @@ func eat_from_fridge(item: Node3D = null) -> void:
 		food -= 1
 		update_status()
 		fridge_food.visible = food > 0
-		message.text = "Du spiser en portion. Der er %d tilbage i køleskabet." % food
-	else: message.text = "Køleskabet er tomt."
+		message.text = "You eat a portion. %d left in the fridge." % food
+	else: message.text = "The fridge is empty."
 
 func turn_seat() -> void:
 	if turning or event_active or animation_busy: return
@@ -739,16 +739,16 @@ func turn_seat() -> void:
 	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(camera,"rotation_degrees",Vector3(-6,180 if looking_forward else 0,0),0.65)
 	tween.tween_callback(func(): turning = false)
-	message.text = "Du vender dig mod forruden fra førersædet. Mellemrum vender dig tilbage." if looking_forward else "Du vender dig mod camperen. Du bliver siddende i førersædet."
+	message.text = "You turn to face the windshield. Space turns you back." if looking_forward else "You turn back towards the camper, still in the driver's seat."
 
 func drink_water() -> void:
 	if water > 0:
 		water -= 1
 		update_status()
-		message.text = "Du drikker en portion. Vandstanden falder til %d/%d liter." % [water,WATER_CAPACITY]
-	else: message.text = "Vanddunken er tom."
+		message.text = "You drink. The jug is down to %d/%d litres." % [water,WATER_CAPACITY]
+	else: message.text = "The water jug is empty."
 	clear_choices()
-	if detail_mode == "kitchen": button("Tilbage [Esc]",close_detail,choices)
+	if detail_mode == "kitchen": button("Back [Esc]",close_detail,choices)
 
 func person_base_svg(worried: bool = false) -> String:
 	var mouth := 'M56 77 L65 74 L72 78' if worried else 'M56 76 L70 76'
@@ -776,7 +776,7 @@ func hotspot(label: String, at: Vector3, size: Vector3) -> Node3D:
 
 func build_props() -> void:
 	build_fridge()
-	var n := hotspot("Vanddunk",Vector3(-1.54,1.46,0.06),Vector3(0.74,0.86,0.52))
+	var n := hotspot("Water jug",Vector3(-1.54,1.46,0.06),Vector3(0.74,0.86,0.52))
 	var jug := Sprite3D.new()
 	jug.texture = load("res://art/vanddunk_24l.png")
 	jug.pixel_size = 0.0040
@@ -793,8 +793,8 @@ func build_props() -> void:
 	water_readout.outline_modulate = Color("e3d39e")
 	water_readout.no_depth_test = false
 	n.add_child(water_readout)
-	n = hotspot("Spand",Vector3(1.47,0.27,0.68),Vector3(0.69,0.55,0.59))
-	n = hotspot("Gryde",Vector3(1.47,1.37,-1.42),Vector3(0.55,0.4,0.55))
+	n = hotspot("Bucket",Vector3(1.47,0.27,0.68),Vector3(0.69,0.55,0.59))
+	n = hotspot("Pot",Vector3(1.47,1.37,-1.42),Vector3(0.55,0.4,0.55))
 	var pot_body := cylinder(Vector3.ZERO,0.25,0.28,"blue",n)
 	pot_body.mesh.bottom_radius = 0.217
 	cylinder(Vector3(0,0.137,0),0.255,0.035,"metal",n)
@@ -802,10 +802,10 @@ func build_props() -> void:
 	for z in [-0.29,0.29]:
 		box(Vector3(0,0.072,z),Vector3(0.20,0.044,0.091),"trim",n)
 		box(Vector3(0,0.086,z*0.83),Vector3(0.115,0.017,0.055),"metal",n)
-	n = hotspot("Passager",Vector3(-1.14,1.4,-1.1),Vector3(0.95,1.4,0.2))
-	hotspot("Hund",Vector3(0.45,0.38,-2.4),Vector3(0.8,0.65,0.8))
-	hotspot("Kat",Vector3(-1.6,1.1,1.3),Vector3(0.7,0.4,0.5))
-	hotspot("Forrude",Vector3(0,1.9,5.3),Vector3(3.5,1.1,0.2)).set_meta("forward",true)
+	n = hotspot("Passenger",Vector3(-1.14,1.4,-1.1),Vector3(0.95,1.4,0.2))
+	hotspot("Dog",Vector3(0.45,0.38,-2.4),Vector3(0.8,0.65,0.8))
+	hotspot("Cat",Vector3(-1.6,1.1,1.3),Vector3(0.7,0.4,0.5))
+	hotspot("Windshield",Vector3(0,1.9,5.3),Vector3(3.5,1.1,0.2)).set_meta("forward",true)
 
 func label_at(text_value: String, pos: Vector2, font_size: int, color: Color) -> Label:
 	var l := Label.new()
@@ -832,9 +832,9 @@ func button(text_value: String, action: Callable, parent: Node) -> Button:
 func build_ui() -> void:
 	hud_title = label_at("STILL HERE",Vector2(26,16),17,Color("ded4b6"))
 	status = label_at("",Vector2(26,43),20,Color("fff0ce"))
-	hud_hint = label_at("Mellemrum · vend sædet     Højre mus · kig     K · køkken     L · lommelygte",Vector2(26,682),16,Color("ded4b6"))
+	hud_hint = label_at("Space · turn seat     Right mouse · look     K · kitchen     L · flashlight",Vector2(26,682),16,Color("ded4b6"))
 	hover_label = label_at("",Vector2(26,607),22,Color("ffe2a1"))
-	message = label_at("Camperen er stille. Se lageret, kør videre eller slut dagen.",Vector2(26,638),17,Color("f1eadb"))
+	message = label_at("The camper is quiet.",Vector2(26,638),17,Color("f1eadb"))
 	choices = HBoxContainer.new()
 	choices.position = Vector2(26,550)
 	choices.add_theme_constant_override("separation",10)
@@ -844,14 +844,14 @@ func build_ui() -> void:
 	top.position = Vector2(790,20)
 	top.add_theme_constant_override("separation",8)
 	add_child(top)
-	button("Se lager",open_storage,top)
-	button("Kør videre",func(): v4.drive(),top)
-	button("Slut dagen",next_day,top)
+	button("Storage",open_storage,top)
+	button("Drive on",func(): v4.drive(),top)
+	button("End day",next_day,top)
 
 func update_status() -> void:
 	water = clampi(water,0,WATER_CAPACITY)
 	food = clampi(food,0,12)
-	status.text = "DAG %02d    MAD %d    VAND %d/24 L    HELBRED %d    ENERGI %d/3" % [day, food, water, health, energy]
+	status.text = "DAY %02d    FOOD %d    WATER %d/24 L    HEALTH %d    ENERGY %d/3" % [day, food, water, health, energy]
 	if ui != null: ui.update()
 	if water_level != null:
 		var fill := float(water) / WATER_CAPACITY
@@ -871,7 +871,7 @@ func toggle_night() -> void:
 	env.environment.background_color = Color("172431") if night else Color("73878d")
 	env.environment.fog_light_color = env.environment.background_color
 	if stage != null: stage.set_sky(night)
-	message.text = "Natten falder på. Lydene udenfor virker tættere." if night else "Dagslyset vender tilbage."
+	message.text = "Night falls. The sounds outside seem closer." if night else "Daylight returns."
 
 func clear_choices() -> void:
 	for c in choices.get_children():
@@ -881,39 +881,39 @@ func clear_choices() -> void:
 func gear_count(label: String) -> int:
 	match label:
 		"Tape": return tape
-		"Førstehjælp": return bandages
-		"Batterier": return batteries
-		"Hundefoder": return dog_food
-		"Nødtæppe": return blankets
-		"Værktøjsrulle": return tool_charges
-		"Medicin": return survival.medicine if survival != null else 1
+		"First aid": return bandages
+		"Batteries": return batteries
+		"Dog food": return dog_food
+		"Emergency blanket": return blankets
+		"Tool roll": return tool_charges
+		"Medicine": return survival.medicine if survival != null else 1
 	return 1
 
 func show_supply_action(instruction: String, action_label: String, action: Callable) -> void:
 	clear_choices()
 	message.text = instruction
 	button(action_label,action,choices)
-	button("Tilbage [Esc]",close_detail,choices)
+	button("Back [Esc]",close_detail,choices)
 
 func use_flashlight() -> void:
 	if animation_busy or event_active or detail_mode not in ["","storage"]: return
 	if flashlight.visible:
 		flashlight.hide()
-		message.text = "Lommelygten er slukket."
+		message.text = "The flashlight is off."
 	elif flashlight_uses > 0:
 		flashlight_uses -= 1
 		flashlight.show()
-		message.text = "Lommelygten lyser. Der er %d tændinger tilbage." % flashlight_uses
+		message.text = "The flashlight is on. %d uses left." % flashlight_uses
 	else:
-		message.text = "Lommelygten er flad. Find batterier på hylden."
+		message.text = "The flashlight is dead. Find batteries on the shelf."
 
 func replace_batteries() -> void:
 	if batteries <= 0 or flashlight_uses == 3: return
 	batteries -= 1
 	flashlight_uses = 3
 	clear_choices()
-	button("Tilbage [Esc]",close_detail,choices)
-	message.text = "Du skifter batterier. Lommelygten har tre tændinger tilbage."
+	button("Back [Esc]",close_detail,choices)
+	message.text = "You change the batteries. The flashlight has three uses again."
 	update_status()
 
 func feed_dog() -> void:
@@ -922,16 +922,16 @@ func feed_dog() -> void:
 	dog_search_bonus = true
 	survival.dog_fed_day = day
 	clear_choices()
-	button("Tilbage [Esc]",close_detail,choices)
-	message.text = "Hunden får mad og hjælper med at finde ekstra proviant ved næste søgning i en servicebod."
+	button("Back [Esc]",close_detail,choices)
+	message.text = "The dog eats, and it will warn you tonight and sniff out extra food at the next kiosk."
 	update_status()
 
 func spend_energy() -> bool:
 	if health <= 0:
-		message.text = "Turen er slut. Genstart for at prøve igen."
+		message.text = "The journey is over. Restart to try again."
 		return false
 	if energy <= 0:
-		message.text = "Du har brugt dagens energi."
+		message.text = "You've used up today's energy."
 		return false
 	energy -= 1
 	update_status()
@@ -941,54 +941,54 @@ func open_kitchen() -> void:
 	if event_active or animation_busy or turning or health <= 0 or detail_mode == "kitchen": return
 	enter_detail("kitchen",Vector3(-0.68,1.82,-0.72),Vector3(-11,-84,0))
 	camera.fov = 58
-	message.text = "Klik på tingene på køkkenbordet."
-	button("Tilbage [Esc]",close_detail,choices)
+	message.text = "Click things on the counter."
+	button("Back [Esc]",close_detail,choices)
 
 func toggle_lantern() -> void:
 	if animation_busy or event_active or detail_mode not in ["","storage"]: return
 	if stage.lantern_light.visible:
 		stage.set_lantern(false)
-		message.text = "Du slukker lanternen."
+		message.text = "You turn off the lantern."
 		return
 	if lantern_charge_day != day:
 		if batteries <= 0:
-			message.text = "Lanternen kræver et sæt batterier."
+			message.text = "The lantern needs a set of batteries."
 			return
 		batteries -= 1
 		lantern_charge_day = day
 		update_status()
 	stage.set_lantern(true)
-	message.text = "Lanternen lyser. Batterierne holder til næste morgen."
+	message.text = "The lantern is lit. The batteries last until morning."
 
 func show_water_choice() -> void:
 	clear_choices()
-	message.text = "Fyld kruset fra vanddunken. Der er %d af %d liter tilbage." % [water,WATER_CAPACITY]
-	button("Drik vand",drink_water,choices).disabled = water == 0
+	message.text = "Fill the mug from the jug. %d of %d litres left." % [water,WATER_CAPACITY]
+	button("Drink water",drink_water,choices).disabled = water == 0
 	if detail_mode == "kitchen":
-		button("Tilbage [Esc]",close_detail,choices)
+		button("Back [Esc]",close_detail,choices)
 	else:
-		button("Luk",clear_choices,choices)
+		button("Close",clear_choices,choices)
 
 func open_storage() -> void:
 	if event_active or animation_busy or turning or health <= 0:
 		return
 	enter_detail("storage",Vector3(-0.52,1.48,-1.27),Vector3(-2,0,0))
 	camera.fov = 53
-	message.text = "Klik på udstyret på baghylderne eller på lanternen."
-	button("Tilbage [Esc]",close_detail,choices)
+	message.text = "Click the gear on the rear shelves, or the lantern."
+	button("Back [Esc]",close_detail,choices)
 
 func open_stop() -> void:
 	enter_detail("stop",Vector3(8.55,1.52,4.75),Vector3(-4,180,0))
 	camera.fov = 58
 	if searched_stop:
-		message.text = "Du har allerede undersøgt stoppet."
+		message.text = "You've already searched this stop."
 	else:
-		var tip := "Værktøjsrullen er pakket." if tools_packed else "Redningsskabets låge sidder fast, og glasset er knust."
-		message.text = "Vælg ét sted for 1 energi. " + tip
-		button("Servicebod · mad",func(): search_stop(0),choices)
-		button("Regnvandstank · vand",func(): search_stop(1),choices)
-		button("Redningsskab · udstyr",func(): search_stop(2),choices)
-	button("Til camperen",close_detail,choices)
+		var tip := "The tool roll is packed." if tools_packed else "The rescue cabinet door is stuck and the glass is broken."
+		message.text = "Pick one place for 1 energy. " + tip
+		button("Service kiosk · food",func(): search_stop(0),choices)
+		button("Rain tank · water",func(): search_stop(1),choices)
+		button("Rescue cabinet · gear",func(): search_stop(2),choices)
+	button("Back to the camper",close_detail,choices)
 
 func search_stop(which: int) -> void:
 	if searched_stop or detail_mode != "stop" or not spend_energy():
@@ -1005,7 +1005,7 @@ func toggle_tools() -> void:
 	if tool_charges <= 0 or event_active or animation_busy or not detail_mode.is_empty(): return
 	clear_choices()
 	tools_packed = not tools_packed
-	message.text = "Værktøjet er pakket til næste redningsskab. Der er %d brug tilbage." % tool_charges if tools_packed else "Du hænger værktøjsrullen tilbage ved døren."
+	message.text = "The tools are packed for the next rescue cabinet. %d uses left." % tool_charges if tools_packed else "You hang the tool roll back by the door."
 
 func use_bandage() -> void:
 	if bandages <= 0 or health == 100:
@@ -1015,8 +1015,8 @@ func use_bandage() -> void:
 	health = mini(100,health + heal)
 	update_status()
 	clear_choices()
-	button("Tilbage [Esc]",close_detail,choices)
-	message.text = "Du skifter forbindingen og får %d helbred tilbage." % heal
+	button("Back [Esc]",close_detail,choices)
+	message.text = "You change the bandage and recover %d health." % heal
 
 func complete_night() -> void:
 	night_resolved = day
@@ -1035,13 +1035,13 @@ func resolve_leak(use_tape: bool, use_blanket: bool = false) -> void:
 	animation_busy = false
 	if use_tape:
 		tape -= 1
-		message.text = "Tapen holder. Du lukker taglugen og lytter efter den næste dråbe."
+		message.text = "The tape holds. You close the roof hatch and listen for the next drop."
 	elif use_blanket:
 		blankets -= 1
-		message.text = "Nødtæppet holder dig varm resten af natten."
+		message.text = "The blanket keeps you warm for the rest of the night."
 	else:
 		health = maxi(1,health - 7)
-		message.text = "Kulden holdt dig vågen. Du mister 7 helbred."
+		message.text = "The cold kept you awake. You lose 7 health."
 	update_status()
 	complete_night()
 
@@ -1065,10 +1065,10 @@ func play_door_rattle() -> void:
 func resolve_event(item: String, amount: int) -> void:
 	clear_choices()
 	if item == "":
-		message.text = "Du bliver i varmen. Regnen går over uden problemer."
+		message.text = "You stay warm. The rain passes without trouble."
 		complete_night()
 		return
-	message.text = "Du åbner døren og stiller %s udenfor ..." % item.to_lower()
+	message.text = "You open the door and set the %s outside ..." % item.to_lower()
 	var selected: Node3D
 	for node in interactables:
 		if node.get_meta("label") == item: selected = node
@@ -1080,7 +1080,7 @@ func resolve_event(item: String, amount: int) -> void:
 		var collected := mini(amount,WATER_CAPACITY-water)
 		water += collected
 		update_status()
-		message.text = "Du fylder %d liter regnvand på vanddunken." % collected
+		message.text = "You pour %d litres of rainwater into the water jug." % collected
 		complete_night()
 		return
 	var tween := create_tween()
@@ -1090,7 +1090,7 @@ func resolve_event(item: String, amount: int) -> void:
 	tween.tween_callback(func():
 		water += amount
 		update_status()
-		message.text = "Du fik %d portioner vand til rensning. Beholderen er tilbage. [Stilprøven viser samlet vand.]" % amount)
+		message.text = "You collected %d portions of water." % amount)
 	tween.tween_property(selected,"scale",Vector3.ONE,0.3)
 	tween.tween_property(selected,"position",original,0.4)
 	tween.tween_callback(func():
@@ -1108,8 +1108,8 @@ func next_day() -> void:
 func verify_v2() -> void:
 	var labels: Array[String] = []
 	for node in interactables: labels.append(str(node.get_meta("label")))
-	assert("Udgang" in labels and "Køleskab" in labels and "Vanddunk" in labels)
-	assert(not "Konserves" in labels)
+	assert("Door" in labels and "Fridge" in labels and "Water jug" in labels)
+	assert(not "Canned food" in labels)
 	var fixed_position := camera.position
 	turn_seat()
 	await get_tree().create_timer(0.8).timeout
@@ -1206,7 +1206,7 @@ func target_at_viewport_point(mouse: Vector2) -> Dictionary:
 		var correct_view: bool = area.get_meta("view","cabin") == scene_name or area.get_meta("alternate_view","") == scene_name
 		if scene_name == "cabin" and area.get_meta("forward",false) != looking_forward:
 			correct_view = false
-		var usable: bool = not event_active or (survival.current_event == "regn" and area.get_meta("label","") in ["Spand","Gryde"])
+		var usable: bool = not event_active or (survival.current_event == "regn" and area.get_meta("label","") in ["Bucket","Pot"])
 		if not correct_view or not usable or not area.is_visible_in_tree():
 			exclusions.append(area.get_rid())
 	query.exclude = exclusions
@@ -1244,46 +1244,46 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not hit: return
 		var name_value := str(hit.collider.get_meta("label"))
 		match name_value:
-			"Spand", "Gryde":
+			"Bucket", "Pot":
 				if event_active: survival.rain_click(name_value)
-				elif name_value == "Gryde": survival.pot_menu()
-				else: message.text = "Spanden står klar ved døren. Den kan samle regnvand, når det regner om natten."
-			"Servicebod": search_stop(0)
-			"Regnvandstank": search_stop(1)
-			"Redningsskab": search_stop(2)
-			"Passager": survival.passenger_menu()
-			"Hund": message.text = "Hunden logrer. Mæt advarer den altid om farer om natten. Sulten kun nogle gange." if survival.dog_ready() else "Hunden kigger på dig og derefter på hylden med hundefoder. Sulten advarer den sjældnere om natten."
-			"Kat": survival.pet_cat()
+				elif name_value == "Pot": survival.pot_menu()
+				else: message.text = "The bucket waits by the door. It can catch rainwater on rainy nights."
+			"Service kiosk": search_stop(0)
+			"Rain tank": search_stop(1)
+			"Rescue cabinet": search_stop(2)
+			"Passenger": survival.passenger_menu()
+			"Dog": message.text = "The dog wags its tail. Fed, it always warns you about danger at night. Hungry, only sometimes." if survival.dog_ready() else "The dog looks at you, then at the dog food on the shelf. Hungry dogs warn you less often."
+			"Cat": survival.pet_cat()
 			"Radio": survival.listen_radio()
-			"Medicin": survival.medicine_menu()
-			"Tændstikker": message.text = "%d æsker tændstikker. Bruges til varm mad i gryden." % survival.matches
-			"Emaljekrus", "Vanddunk": show_water_choice()
-			"Køkken": open_kitchen()
-			"Campinglanterne": toggle_lantern()
-			"Skærebræt og dåseåbner":
-				message.text = "Skærebrættet og dåseåbneren hænger over bordet. Maden er i køleskabet."
-			"Værktøjsrulle": toggle_tools()
-			"Konserves", "Feltration", "Syltetøj", "Sardiner": eat_from_fridge(hit.collider)
-			"Bagvindue", "Bakspejl": open_rear_window()
-			"Køleskab": open_fridge()
-			"Udgang", "Kighul": open_peephole()
-			"Opbevaringshylde": open_storage()
-			"Førstehjælp":
-				message.text = "Der er %d forbindinger tilbage." % bandages
+			"Medicine": survival.medicine_menu()
+			"Matches": message.text = "%d boxes of matches. Used for cooking in the pot." % survival.matches
+			"Enamel mug", "Water jug": show_water_choice()
+			"Kitchen": open_kitchen()
+			"Lantern": toggle_lantern()
+			"Cutting board":
+				message.text = "The cutting board and tin opener hang above the counter. Food lives in the fridge."
+			"Tool roll": toggle_tools()
+			"Canned food", "Field ration", "Jam", "Sardines": eat_from_fridge(hit.collider)
+			"Rear window", "Rear-view mirror": open_rear_window()
+			"Fridge": open_fridge()
+			"Door", "Peephole": open_peephole()
+			"Storage shelf": open_storage()
+			"First aid":
+				message.text = "%d bandages left." % bandages
 				clear_choices()
-				if bandages > 0 and health < 100: button("Brug forbinding",use_bandage,choices)
-				if detail_mode.is_empty(): button("Luk",clear_choices,choices)
-				else: button("Tilbage [Esc]",close_detail,choices)
-			"Tape": message.text = "%d ruller tape. Brug en rulle, hvis taglugen lækker om natten." % tape
-			"Lommelygte": use_flashlight()
-			"Batterier":
-				show_supply_action("%d sæt batterier. Lommelygten har %d tændinger tilbage." % [batteries,flashlight_uses],"Skift batterier",replace_batteries)
+				if bandages > 0 and health < 100: button("Use bandage",use_bandage,choices)
+				if detail_mode.is_empty(): button("Close",clear_choices,choices)
+				else: button("Back [Esc]",close_detail,choices)
+			"Tape": message.text = "%d rolls of tape. For leaks and barricades at night." % tape
+			"Flashlight": use_flashlight()
+			"Batteries":
+				show_supply_action("%d sets of batteries. The flashlight has %d uses left." % [batteries,flashlight_uses],"Change batteries",replace_batteries)
 				choices.get_child(0).disabled = flashlight_uses == 3
-			"Hundefoder":
-				show_supply_action("%d poser hundefoder." % dog_food,"Giv hunden mad",feed_dog)
+			"Dog food":
+				show_supply_action("%d bags of dog food." % dog_food,"Feed the dog",feed_dog)
 				choices.get_child(0).disabled = dog_search_bonus
-			"Nødtæppe": message.text = "%d nødtæppe på lager. Du kan bruge det, hvis taglugen lækker." % blankets
-			"Forrude":
+			"Emergency blanket": message.text = "%d emergency blankets. Use one when the cold gets in." % blankets
+			"Windshield":
 				if not searched_stop: open_stop()
 				else: v4.drive()
-			_: message.text = name_value + " er klar til brug."
+			_: message.text = name_value + " is ready to use."

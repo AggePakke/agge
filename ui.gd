@@ -1,30 +1,125 @@
 extends RefCounted
-# Still Here v17 interface. Simple drawn shapes instead of panels:
-# heart (health), face (mood), bolts (energy), a round day badge,
-# warning icons only when food or water runs low, and an arrow-shaped
-# wooden sign to end the day or drive on.
+# Still Here v18 interface. Hand-placed pixel icons (16x16, drawn at 3x)
+# for health, hunger, thirst, mood and energy; a pixel wooden sign to end
+# the day; pixel fonts and stepped-corner pixel boxes for speech and choices.
 
-const INK := Color("f1e7cf")
-const DIM := Color("b9ad93")
-const WOOD := Color("6b4a2c")
-const WOOD_DARK := Color("3a2716")
-const WOOD_LIGHT := Color("8a6239")
-const RED := Color("c8443a")
-const GOLD := Color("f0c24f")
-const TEAL := Color("7fe3cf")
+const PX := 3.0
+const INK := Color("efe3c6")
+const DIM := Color("b3a68a")
+const GOLD := Color("e9c46a")
+const TEAL := Color("86e0c8")
+
+const PAL := {
+	"o":Color("1b1410"),
+	"h":Color("a8433a"),"H":Color("d9806a"),"d":Color("6b2824"),
+	"b":Color("5d8ea6"),"W":Color("b8dde2"),"B":Color("3b6278"),
+	"s":Color("8f8a7e"),"S":Color("cfc8b6"),"r":Color("8a3f2c"),"R":Color("5c2a1f"),"Y":Color("cfa75a"),"y":Color("ead28f"),
+	"e":Color("d8a93f"),"E":Color("f4dc86"),"k":Color("98712a"),
+	"f":Color("caa264"),"F":Color("e3c38a"),"g":Color("8f6e3e"),
+	"w":Color("7a5233"),"v":Color("9b6b40"),"V":Color("b98a55"),"n":Color("3a2716"),"t":Color("f3dfb0"),
+}
+
+const HEART := [
+	"................",
+	"................",
+	"...ooo....ooo...",
+	"..oHHho..ohhdo..",
+	".oHHhhhoohhhhdo.",
+	".oHhhhhhhhhhhdo.",
+	".ohhhhhhhhhhhdo.",
+	".ohhhhhhhhhhhdo.",
+	"..ohhhhhhhhhdo..",
+	"...ohhhhhhhdo...",
+	"....ohhhhhdo....",
+	".....ohhhdo.....",
+	"......ohdo......",
+	".......oo.......",
+	"................",
+	"................",
+]
+const CAN := [
+	"................",
+	"................",
+	"...oooooooooo...",
+	"..oSSSSSSSSSSo..",
+	"..osssssssssso..",
+	"...oooooooooo...",
+	"..oyYYYYYYYYro..",
+	"..oyrrrrrrrrRo..",
+	"..oyrYYyyYYrRo..",
+	"..oyrYyyyyYrRo..",
+	"..oyrrrrrrrrRo..",
+	"..oyYYYYYYYYro..",
+	"...oooooooooo...",
+	"..osssssssssso..",
+	"...oooooooooo...",
+	"................",
+]
+const DROP := [
+	"................",
+	".......oo.......",
+	"......obbo......",
+	"......obbo......",
+	".....obbbbo.....",
+	".....obbbbo.....",
+	"....obbbbbbo....",
+	"...obWbbbbbbo...",
+	"...obWbbbbbBo...",
+	"..obWWbbbbbbBo..",
+	"..obWbbbbbbbBo..",
+	"..obbbbbbbbbBo..",
+	"...obbbbbbbBo...",
+	"....oBbbbBBo....",
+	".....oooooo.....",
+	"................",
+]
+const BOLT := [
+	"................",
+	".........oooo...",
+	"........oEEeo...",
+	".......oEEeo....",
+	"......oEEeo.....",
+	".....oEEeo......",
+	"....oEEeeooooo..",
+	"...oEeeeeeeeko..",
+	"...ooooooeeko...",
+	"........oeko....",
+	".......oeko.....",
+	"......oeko......",
+	".....oeko.......",
+	"....oko.........",
+	"....oo..........",
+	"................",
+]
 
 var h
 var hud: Control
 var font: Font
+var font_bold: FontVariation
+var mono: Font
 var sign: Control
 var sign_hover := false
 var tip_rects := {}
 var peephole_theme: Theme
 var base_theme: Theme
+var icons := {}
+var empty_icons := {}
+var sign_tex: Texture2D
+var sign_tex_hover: Texture2D
 
 func setup(host) -> void:
 	h = host
-	font = ThemeDB.fallback_font
+	font = load("res://fonts/PixelifySans.ttf")
+	font_bold = FontVariation.new()
+	font_bold.base_font = font
+	font_bold.variation_opentype = {"wght":650}
+	mono = load("res://fonts/VT323.ttf")
+	for pair in [["heart",HEART],["can",CAN],["drop",DROP],["bolt",BOLT]]:
+		var img := icon_image(pair[1])
+		icons[pair[0]] = ImageTexture.create_from_image(img)
+		empty_icons[pair[0]] = ImageTexture.create_from_image(faded(img))
+	sign_tex = ImageTexture.create_from_image(sign_image(false))
+	sign_tex_hover = ImageTexture.create_from_image(sign_image(true))
 	base_theme = make_theme()
 	peephole_theme = make_peephole_theme()
 	h.theme = base_theme
@@ -35,199 +130,237 @@ func setup(host) -> void:
 	hud = Control.new()
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	hud.draw.connect(func(): draw_hud())
 	h.add_child(hud)
 	build_sign()
-	# Message: one centred line of plain text near the bottom, no box.
 	var m: Label = h.message
-	m.position = Vector2(190,652)
+	m.position = Vector2(190,650)
 	m.size = Vector2(860,50)
 	m.custom_minimum_size = Vector2(860,0)
 	m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	m.add_theme_font_size_override("font_size",18)
+	m.add_theme_font_size_override("font_size",20)
 	outline(m,6)
-	h.choices.position = Vector2(0,598)
+	h.choices.position = Vector2(0,596)
 	h.choices.size = Vector2(1280,40)
 	h.choices.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.choices.add_theme_constant_override("separation",10)
 	var tag: Label = h.hover_label
-	tag.add_theme_font_size_override("font_size",17)
+	tag.add_theme_font_size_override("font_size",20)
 	tag.add_theme_color_override("font_color",Color("ffe6a8"))
-	outline(tag,5)
+	outline(tag,6)
+	var bubble: PanelContainer = h.stage.dialogue
+	bubble.add_theme_stylebox_override("panel",speech_box())
+	h.stage.dialogue_text.add_theme_font_override("font",mono)
+	h.stage.dialogue_text.add_theme_font_size_override("font_size",28)
 
-func outline(l: Label, size: int) -> void:
-	l.add_theme_constant_override("outline_size",size)
-	l.add_theme_color_override("font_outline_color",Color(0.02,0.02,0.02,0.85))
-	l.add_theme_constant_override("shadow_offset_x",0)
-	l.add_theme_constant_override("shadow_offset_y",2)
-	l.add_theme_color_override("font_shadow_color",Color(0,0,0,0.5))
+# ---------- Pixel images ----------
 
-func pill(bg: Color, radius: int = 18) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.set_corner_radius_all(radius)
+var face_cache := {}
+var plaque_box: StyleBoxTexture
+
+func icon_image(rows: Array) -> Image:
+	var img := Image.create(16,16,false,Image.FORMAT_RGBA8)
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in row.length():
+			var ch := row[x]
+			if PAL.has(ch): img.set_pixel(x,y,PAL[ch])
+	return img
+
+func faded(src: Image) -> Image:
+	var img: Image = src.duplicate()
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x,y)
+			if c.a == 0: continue
+			if c.is_equal_approx(PAL["o"]): continue
+			var l := c.get_luminance()
+			img.set_pixel(x,y,Color(l*0.30+0.06,l*0.28+0.06,l*0.26+0.06,0.9))
+	return img
+
+func face_image(mood: int) -> Image:
+	var img := Image.create(16,16,false,Image.FORMAT_RGBA8)
+	var c := Vector2(7.5,7.5)
+	for y in 16:
+		for x in 16:
+			var d := Vector2(x,y).distance_to(c)
+			if d < 6.4:
+				var shade: Color = PAL["F"] if (x-y) < -2 and d < 4.5 else PAL["f"]
+				if x+y > 19 and d > 3.5: shade = PAL["g"]
+				img.set_pixel(x,y,shade)
+			elif d < 7.4: img.set_pixel(x,y,PAL["o"])
+	for p in [Vector2i(5,6),Vector2i(10,6),Vector2i(5,7),Vector2i(10,7)]: img.set_pixelv(p,PAL["o"])
+	var mouth := []
+	if mood >= 66: mouth = [Vector2i(4,9),Vector2i(5,10),Vector2i(6,11),Vector2i(7,11),Vector2i(8,11),Vector2i(9,11),Vector2i(10,10),Vector2i(11,9)]
+	elif mood >= 40: mouth = [Vector2i(5,10),Vector2i(6,10),Vector2i(7,10),Vector2i(8,10),Vector2i(9,10),Vector2i(10,10)]
+	elif mood >= 20: mouth = [Vector2i(4,11),Vector2i(5,10),Vector2i(6,10),Vector2i(7,10),Vector2i(8,10),Vector2i(9,10),Vector2i(10,10),Vector2i(11,11)]
+	else: mouth = [Vector2i(4,12),Vector2i(5,11),Vector2i(6,10),Vector2i(7,10),Vector2i(8,10),Vector2i(9,10),Vector2i(10,11),Vector2i(11,12),Vector2i(4,5),Vector2i(11,5)]
+	for p in mouth: img.set_pixelv(p,PAL["o"])
+	return img
+
+func sign_image(hover: bool) -> Image:
+	var w := 64
+	var hh := 20
+	var img := Image.create(w,hh,false,Image.FORMAT_RGBA8)
+	for y in hh:
+		var limit := w - 1 - int(abs(float(y) - 9.5) * 0.9)
+		for x in w:
+			if x > limit: continue
+			var edge: bool = y == 0 or y == hh-1 or x == 0 or x >= limit-1
+			var plank: Color = PAL["V"] if hover else PAL["v"]
+			if y == 6 or y == 13: plank = PAL["w"]
+			if (x * 7 + y * 3) % 23 == 0: plank = PAL["w"]
+			img.set_pixel(x,y,PAL["n"] if edge else plank)
+	for p in [Vector2i(3,3),Vector2i(3,16)]: img.set_pixelv(p,PAL["n"])
+	return img
+
+func stepped_box(fill: Color, border: Color) -> StyleBoxTexture:
+	# 12x12 box with stepped pixel corners.
+	var img := Image.create(12,12,false,Image.FORMAT_RGBA8)
+	for y in 12:
+		for x in 12:
+			var cx := mini(x,11-x)
+			var cy := mini(y,11-y)
+			if cx + cy < 2: continue
+			var edge: bool = cx == 0 or cy == 0 or (cx + cy == 2)
+			img.set_pixel(x,y,border if edge else fill)
+	var s := StyleBoxTexture.new()
+	s.texture = ImageTexture.create_from_image(img)
+	s.texture_margin_left = 4
+	s.texture_margin_right = 4
+	s.texture_margin_top = 4
+	s.texture_margin_bottom = 4
 	s.content_margin_left = 18
 	s.content_margin_right = 18
-	s.content_margin_top = 7
-	s.content_margin_bottom = 7
+	s.content_margin_top = 8
+	s.content_margin_bottom = 9
 	return s
+
+# ---------- Themes ----------
+
+func outline(l: Label, size: int) -> void:
+	l.add_theme_font_override("font",font)
+	l.add_theme_constant_override("outline_size",size)
+	l.add_theme_color_override("font_outline_color",Color(0.03,0.02,0.02,0.92))
+	l.add_theme_constant_override("shadow_offset_x",0)
+	l.add_theme_constant_override("shadow_offset_y",3)
+	l.add_theme_color_override("font_shadow_color",Color(0,0,0,0.45))
 
 func make_theme() -> Theme:
 	var t := Theme.new()
-	t.set_stylebox("normal","Button",pill(Color(0.05,0.05,0.05,0.62)))
-	t.set_stylebox("hover","Button",pill(Color(0.10,0.08,0.05,0.85)))
-	t.set_stylebox("pressed","Button",pill(Color(0.18,0.13,0.07,0.9)))
-	t.set_stylebox("disabled","Button",pill(Color(0.05,0.05,0.05,0.35)))
+	t.default_font = font
+	t.default_font_size = 18
+	t.set_stylebox("normal","Button",stepped_box(Color(0.09,0.07,0.05,0.88),Color("4b3624")))
+	t.set_stylebox("hover","Button",stepped_box(Color(0.16,0.11,0.07,0.95),Color("c99a55")))
+	t.set_stylebox("pressed","Button",stepped_box(Color(0.22,0.15,0.08,0.95),Color("e9c46a")))
+	t.set_stylebox("disabled","Button",stepped_box(Color(0.07,0.06,0.05,0.55),Color("2e241a")))
 	t.set_stylebox("focus","Button",StyleBoxEmpty.new())
 	t.set_color("font_color","Button",INK)
 	t.set_color("font_hover_color","Button",GOLD)
 	t.set_color("font_pressed_color","Button",GOLD)
-	t.set_color("font_disabled_color","Button",Color(0.55,0.52,0.46,0.7))
-	t.set_constant("outline_size","Button",4)
-	t.set_color("font_outline_color","Button",Color(0,0,0,0.7))
-	t.set_font_size("font_size","Button",17)
-	var tip := pill(Color(0.04,0.04,0.04,0.9),6)
-	t.set_stylebox("panel","TooltipPanel",tip)
+	t.set_color("font_disabled_color","Button",Color(0.5,0.46,0.4,0.75))
+	t.set_font_size("font_size","Button",18)
+	t.set_stylebox("panel","TooltipPanel",stepped_box(Color(0.06,0.05,0.04,0.95),Color("4b3624")))
 	t.set_color("font_color","TooltipLabel",INK)
 	t.set_color("font_color","Label",INK)
 	return t
 
 func make_peephole_theme() -> Theme:
 	var t := make_theme()
-	for state in ["normal","hover","pressed","disabled"]:
-		var s := StyleBoxFlat.new()
-		s.bg_color = Color(0.0,0.02,0.02,0.88) if state != "disabled" else Color(0,0.02,0.02,0.45)
-		s.border_color = TEAL if state == "hover" else Color(TEAL,0.25)
-		s.set_border_width_all(1)
-		s.content_margin_left = 18
-		s.content_margin_right = 18
-		s.content_margin_top = 9
-		s.content_margin_bottom = 9
-		t.set_stylebox(state,"Button",s)
+	t.default_font = mono
+	t.set_stylebox("normal","Button",stepped_box(Color(0,0.02,0.02,0.9),Color(TEAL,0.35)))
+	t.set_stylebox("hover","Button",stepped_box(Color(0,0.05,0.045,0.95),TEAL))
+	t.set_stylebox("pressed","Button",stepped_box(Color(0,0.08,0.07,0.95),TEAL))
+	t.set_stylebox("disabled","Button",stepped_box(Color(0,0.02,0.02,0.45),Color(TEAL,0.15)))
 	t.set_color("font_color","Button",TEAL)
 	t.set_color("font_hover_color","Button",Color("c9fff3"))
 	t.set_color("font_disabled_color","Button",Color(TEAL,0.35))
-	t.set_constant("outline_size","Button",0)
+	t.set_font_size("font_size","Button",24)
 	return t
+
+func speech_box() -> StyleBoxTexture:
+	var s := stepped_box(Color(0,0.015,0.015,0.93),Color(TEAL,0.45))
+	s.content_margin_left = 26
+	s.content_margin_right = 26
+	s.content_margin_top = 18
+	s.content_margin_bottom = 20
+	return s
 
 func set_peephole(on: bool) -> void:
 	h.choices.theme = peephole_theme if on else null
-	h.choices.position = Vector2(0,590) if on else Vector2(0,598)
+	h.choices.position = Vector2(0,588) if on else Vector2(0,596)
 	h.message.add_theme_color_override("font_color",TEAL if on else INK)
+	h.message.add_theme_font_override("font",mono if on else font)
+	h.message.add_theme_font_size_override("font_size",26 if on else 20)
 
-# ---------- Shapes ----------
+# ---------- HUD ----------
 
-func heart_points(c: Vector2, s: float) -> PackedVector2Array:
-	var p := PackedVector2Array()
-	for i in 40:
-		var t := TAU*float(i)/40.0
-		var x := 16.0*pow(sin(t),3)
-		var y := -(13.0*cos(t) - 5.0*cos(2*t) - 2.0*cos(3*t) - cos(4*t))
-		p.append(c + Vector2(x,y)*s/17.0)
-	return p
-
-func bolt_points(c: Vector2, s: float) -> PackedVector2Array:
-	var raw := [Vector2(2,-10),Vector2(-6,1),Vector2(-0.5,1),Vector2(-3,10),Vector2(6,-2),Vector2(0.5,-2),Vector2(4,-10)]
-	var p := PackedVector2Array()
-	for v in raw: p.append(c + v*s/10.0)
-	return p
-
-func drop_points(c: Vector2, s: float) -> PackedVector2Array:
-	var p := PackedVector2Array()
-	p.append(c + Vector2(0,-1.15)*s)
-	for i in 17:
-		var a := PI*0.15 - PI*1.3*float(i)/16.0
-		p.append(c + Vector2(cos(a),-sin(a))*s*0.72 + Vector2(0,0.18*s))
-	return p
-
-func fill_clip(poly: PackedVector2Array, level: float, color: Color) -> void:
-	var r := Rect2(Vector2(-10000,0),Vector2(20000,10000))
-	var top := 1e9
-	var bottom := -1e9
-	for v in poly:
-		top = minf(top,v.y)
-		bottom = maxf(bottom,v.y)
-	var y := lerpf(bottom,top,clampf(level,0,1))
-	var clip := PackedVector2Array([Vector2(-10000,y),Vector2(10000,y),Vector2(10000,10000),Vector2(-10000,10000)])
-	for piece in Geometry2D.intersect_polygons(poly,clip):
-		hud.draw_colored_polygon(piece,color)
-
-func shape(poly: PackedVector2Array, fill: Color, level: float, empty: Color) -> void:
-	hud.draw_colored_polygon(poly,empty)
-	if level > 0: fill_clip(poly,level,fill)
-	var closed := poly.duplicate()
-	closed.append(poly[0])
-	hud.draw_polyline(closed,Color(0.04,0.03,0.02,0.95),2.0,true)
-
-func text(at: Vector2, value: String, size: int, color: Color, align := HORIZONTAL_ALIGNMENT_CENTER, width := 80.0) -> void:
-	hud.draw_string_outline(font,at - Vector2(width*0.5 if align == HORIZONTAL_ALIGNMENT_CENTER else 0.0,0),value,align,width,size,5,Color(0,0,0,0.85))
-	hud.draw_string(font,at - Vector2(width*0.5 if align == HORIZONTAL_ALIGNMENT_CENTER else 0.0,0),value,align,width,size,color)
+func icon(name: String, at: Vector2, level: float, tex_full: Texture2D = null, tex_empty: Texture2D = null) -> void:
+	var full: Texture2D = tex_full if tex_full != null else icons[name]
+	var empty: Texture2D = tex_empty if tex_empty != null else empty_icons[name]
+	var size := Vector2(16,16)*PX
+	hud.draw_texture_rect(empty,Rect2(at+Vector2(PX,PX),size),false,Color(0,0,0,0.55))
+	hud.draw_texture_rect(empty,Rect2(at,size),false)
+	level = clampf(level,0,1)
+	if level <= 0: return
+	var rows := ceili(16.0*level)
+	var src := Rect2(0,16-rows,16,rows)
+	hud.draw_texture_rect_region(full,Rect2(at+Vector2(0,(16-rows)*PX),Vector2(16,rows)*PX),src)
 
 func draw_hud() -> void:
 	if h.survival == null: return
 	tip_rects.clear()
 	var s = h.survival
-	# Health heart
-	var heart_c := Vector2(40,40)
-	shape(heart_points(heart_c,17),RED,h.health/100.0,Color(0.12,0.05,0.05,0.75))
-	tip_rects["Helbred %d/100" % h.health] = Rect2(heart_c-Vector2(20,20),Vector2(40,40))
-	# Mood face
-	var face_c := Vector2(88,40)
+	var x := 14.0
+	var y := 12.0
+	var step := 16*PX + 6
+	icon("heart",Vector2(x,y),h.health/100.0)
+	tip_rects["Health %d/100" % h.health] = Rect2(Vector2(x,y),Vector2(48,48))
+	x += step
+	icon("can",Vector2(x,y),h.food/8.0)
+	tip_rects["Food: %d portions in the fridge" % h.food] = Rect2(Vector2(x,y),Vector2(48,48))
+	if h.food <= 1: warn(Vector2(x+40,y+6))
+	x += step
+	icon("drop",Vector2(x,y),h.water/12.0)
+	tip_rects["Water: %d/%d L in the jug" % [h.water,h.WATER_CAPACITY]] = Rect2(Vector2(x,y),Vector2(48,48))
+	if h.water <= 2: warn(Vector2(x+40,y+6))
+	x += step
 	var mood: int = s.mood
-	var face_col := Color("e2b65a").lerp(Color("7d8a96"),1.0-mood/100.0)
-	hud.draw_circle(face_c,16,face_col)
-	hud.draw_arc(face_c,16,0,TAU,40,Color(0.04,0.03,0.02,0.95),2.0,true)
-	hud.draw_circle(face_c+Vector2(-5.5,-4),2.2,Color(0.1,0.07,0.05))
-	hud.draw_circle(face_c+Vector2(5.5,-4),2.2,Color(0.1,0.07,0.05))
-	var curve := (mood-50)/50.0*5.0
-	var mouth := PackedVector2Array()
-	for i in 9:
-		var x := -7.0+14.0*i/8.0
-		mouth.append(face_c+Vector2(x,6.0 + curve*(1.0-pow(x/7.0,2)) - curve*0.5))
-	hud.draw_polyline(mouth,Color(0.1,0.07,0.05),2.2,true)
-	tip_rects["Humør %d · %s" % [mood,s.mood_word()]] = Rect2(face_c-Vector2(18,18),Vector2(36,36))
-	# Energy bolts
-	var max_energy := maxi(3,h.energy)
-	for i in max_energy:
-		var c := Vector2(126+i*22,40)
-		var full: bool = i < h.energy
-		shape(bolt_points(c,17),GOLD,1.0 if full else 0.0,Color(0.1,0.09,0.06,0.7))
-	tip_rects["Energi %d · hver handling koster 1" % h.energy] = Rect2(Vector2(112,20),Vector2(22*max_energy+6,40))
-	# Low supply warnings, only when needed
-	var wx := 126+max_energy*22+18
-	if h.food <= 1:
-		var c := Vector2(wx,40)
-		hud.draw_rect(Rect2(c-Vector2(9,11),Vector2(18,22)),Color("a9a29a"))
-		hud.draw_rect(Rect2(c-Vector2(9,4),Vector2(18,8)),Color("b9533f"))
-		hud.draw_rect(Rect2(c-Vector2(9,11),Vector2(18,22)),Color(0.04,0.03,0.02),false,2.0)
-		badge(c+Vector2(10,-11))
-		tip_rects["Næsten ingen mad i køleskabet (%d)" % h.food] = Rect2(c-Vector2(14,14),Vector2(28,28))
-		wx += 34
-	if h.water <= 2:
-		var c := Vector2(wx,42)
-		shape(drop_points(c,13),Color("6fa9c9"),1.0,Color.TRANSPARENT)
-		badge(c+Vector2(10,-13))
-		tip_rects["Næsten tom vanddunk (%d L)" % h.water] = Rect2(c-Vector2(14,16),Vector2(28,30))
-	# Day badge, top right
-	var day_c := Vector2(1234,44)
-	hud.draw_circle(day_c,27,Color("e7dcc2"))
-	hud.draw_arc(day_c,27,0,TAU,48,Color(0.04,0.03,0.02),3.0,true)
-	hud.draw_arc(day_c,22,0,TAU,48,Color(0.45,0.38,0.28),1.5,true)
-	hud.draw_string(font,day_c+Vector2(-40,-5),"DAG",HORIZONTAL_ALIGNMENT_CENTER,80,10,Color(0.3,0.25,0.18))
-	hud.draw_string(font,day_c+Vector2(-40,14),str(h.day),HORIZONTAL_ALIGNMENT_CENTER,80,22,Color(0.12,0.09,0.06))
-	tip_rects["Dag %d" % h.day] = Rect2(day_c-Vector2(28,28),Vector2(56,56))
+	var band := 0 if mood >= 66 else (1 if mood >= 40 else (2 if mood >= 20 else 3))
+	if not face_cache.has(band):
+		face_cache[band] = ImageTexture.create_from_image(face_image([80,50,30,10][band]))
+	var face: Texture2D = face_cache[band]
+	icon("face",Vector2(x,y),1.0,face,face)
+	tip_rects["Mood %d · %s" % [mood,s.mood_word()]] = Rect2(Vector2(x,y),Vector2(48,48))
+	x += step + 8
+	var bolts := maxi(3,h.energy)
+	for i in bolts:
+		icon("bolt",Vector2(x+i*34,y),1.0 if i < h.energy else 0.0)
+	tip_rects["Energy %d · each action costs 1" % h.energy] = Rect2(Vector2(x,y),Vector2(34*bolts+14,48))
+	# Day plaque, top right
+	var plaque := Rect2(Vector2(1160,14),Vector2(106,44))
+	if plaque_box == null: plaque_box = stepped_box(Color(0.09,0.07,0.05,0.82),Color("4b3624"))
+	hud.draw_style_box(plaque_box,plaque)
+	var label := "DAY %d" % h.day
+	hud.draw_string_outline(font_bold,plaque.position+Vector2(0,30),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,22,4,Color(0,0,0,0.8))
+	hud.draw_string(font_bold,plaque.position+Vector2(0,30),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,22,INK)
 
-func badge(c: Vector2) -> void:
-	hud.draw_circle(c,7,RED)
-	hud.draw_arc(c,7,0,TAU,20,Color(0.04,0.03,0.02),1.5,true)
-	hud.draw_string(font,c+Vector2(-10,4.5),"!",HORIZONTAL_ALIGNMENT_CENTER,20,13,Color.WHITE)
+func warn(c: Vector2) -> void:
+	var r := Rect2(c-Vector2(6,6),Vector2(12,14))
+	hud.draw_rect(r.grow(2),PAL["o"])
+	hud.draw_rect(r,Color("c8443a"))
+	hud.draw_rect(Rect2(c+Vector2(-1.5,-4),Vector2(3,6)),Color.WHITE)
+	hud.draw_rect(Rect2(c+Vector2(-1.5,4),Vector2(3,3)),Color.WHITE)
 
-# ---------- Wooden arrow sign ----------
+# ---------- Wooden sign ----------
 
 func build_sign() -> void:
 	sign = Control.new()
-	sign.position = Vector2(1066,640)
-	sign.size = Vector2(196,58)
+	sign.position = Vector2(1066,636)
+	sign.size = Vector2(64*PX,20*PX)
+	sign.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sign.mouse_filter = Control.MOUSE_FILTER_STOP
 	sign.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	sign.draw.connect(func(): draw_sign())
@@ -244,28 +377,15 @@ func build_sign() -> void:
 	h.add_child(sign)
 
 func sign_text() -> String:
-	return "KØR VIDERE" if h.looking_forward else "SLUT DAGEN"
+	return "DRIVE ON" if h.looking_forward else "END DAY"
 
 func draw_sign() -> void:
-	var w := 182.0
-	var hgt := 44.0
-	var o := Vector2(4,8)
-	var body := PackedVector2Array([o,o+Vector2(w-26,0),o+Vector2(w,hgt*0.5),o+Vector2(w-26,hgt),o+Vector2(0,hgt)])
-	var shadow := PackedVector2Array()
-	for v in body: shadow.append(v+Vector2(3,4))
-	sign.draw_colored_polygon(shadow,Color(0,0,0,0.45))
-	sign.draw_colored_polygon(body,WOOD_LIGHT if sign_hover else WOOD)
-	for i in 3:
-		var y := o.y + 9 + i*13
-		sign.draw_line(Vector2(o.x+6,y),Vector2(o.x+w-34+ (8 if i == 1 else 0),y),Color(WOOD_DARK,0.35),1.0)
-	var closed := body.duplicate()
-	closed.append(body[0])
-	sign.draw_polyline(closed,WOOD_DARK,3.0,true)
-	for nail in [o+Vector2(9,9),o+Vector2(9,hgt-9)]:
-		sign.draw_circle(nail,2.2,Color("2a1d12"))
+	var size := Vector2(64,20)*PX
+	sign.draw_texture_rect(sign_tex,Rect2(Vector2(PX,PX*1.5),size),false,Color(0,0,0,0.5))
+	sign.draw_texture_rect(sign_tex_hover if sign_hover else sign_tex,Rect2(Vector2.ZERO,size),false)
 	var label := sign_text()
-	sign.draw_string_outline(font,o+Vector2(14,29),label,HORIZONTAL_ALIGNMENT_LEFT,-1,19,5,WOOD_DARK)
-	sign.draw_string(font,o+Vector2(14,29),label,HORIZONTAL_ALIGNMENT_LEFT,-1,19,Color("ffe9b8") if sign_hover else Color("f3dcaa"))
+	sign.draw_string_outline(font_bold,Vector2(14,39),label,HORIZONTAL_ALIGNMENT_CENTER,size.x-40,24,5,PAL["n"])
+	sign.draw_string(font_bold,Vector2(14,39),label,HORIZONTAL_ALIGNMENT_CENTER,size.x-40,24,PAL["t"])
 
 # ---------- Per frame ----------
 
