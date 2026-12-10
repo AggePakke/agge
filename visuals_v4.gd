@@ -12,6 +12,78 @@ var fade: ColorRect
 var sleep_caption: Label
 var visitor_gesture: Tween
 var car_materials := {}
+const PEEPHOLE_SHADER := """shader_type canvas_item;
+uniform sampler2D screen_texture : hint_screen_texture, filter_linear;
+uniform float night = 0.0;
+const vec2 CENTER = vec2(0.5, 0.47);
+const float ASPECT = 1.7777778;
+const float LENS = 0.385;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec3 lens_sample(vec2 dir, float s) {
+	vec2 uv = CENTER + dir * s / vec2(ASPECT, 1.0);
+	return texture(screen_texture, uv).rgb;
+}
+void fragment() {
+	vec2 pix = (floor(SCREEN_UV * vec2(640.0, 360.0)) + 0.5) / vec2(640.0, 360.0);
+	vec2 d = (pix - CENTER) * vec2(ASPECT, 1.0);
+	float r = length(d);
+	float n = r / LENS;
+	vec2 dir = r > 0.0001 ? d / r : vec2(0.0);
+	vec3 col;
+	if (n < 1.0) {
+		// Barrel mapping: centre near natural size, edges squeezed hard.
+		float s = 0.24 * n + 0.23 * n * n * n;
+		float fringe = 0.022 * n * n * n;
+		vec3 c;
+		c.r = lens_sample(dir, s * (1.0 + fringe)).r;
+		c.g = lens_sample(dir, s).g;
+		c.b = lens_sample(dir, s * (1.0 - fringe)).b;
+		// Soft blur towards the rim.
+		float blur = smoothstep(0.62, 1.0, n) * 0.012;
+		vec2 t = vec2(-dir.y, dir.x);
+		vec3 b = lens_sample(dir, s + blur) + lens_sample(dir, s - blur);
+		b += texture(screen_texture, CENTER + (dir * s + t * blur) / vec2(ASPECT, 1.0)).rgb;
+		b += texture(screen_texture, CENTER + (dir * s - t * blur) / vec2(ASPECT, 1.0)).rgb;
+		c = mix(c, b * 0.25, smoothstep(0.55, 0.95, n));
+		// Cool, slightly flat glass tint and inner vignette.
+		c = mix(c, c * vec3(0.86, 0.95, 0.98), 0.6);
+		c *= mix(vec3(1.0), vec3(0.55, 0.62, 0.85), night * 0.6);
+		c *= 1.0 - 0.72 * pow(smoothstep(0.45, 1.0, n), 1.6);
+		// Glass reflection: a faint crescent at upper left and a small hot spot.
+		vec2 g = d / LENS;
+		float crescent = smoothstep(0.10, 0.0, abs(length(g) - 0.86)) * smoothstep(0.0, -0.9, g.x + g.y);
+		float spot = smoothstep(0.10, 0.0, length(g - vec2(-0.42, -0.46)));
+		c += vec3(0.85, 0.92, 1.0) * (crescent * 0.10 + spot * 0.18);
+		// Dust and smudges on the glass.
+		vec2 cell = floor(pix * vec2(640.0, 360.0));
+		float dust = step(0.9985, hash(cell)) * 0.07;
+		float smudge = smoothstep(0.55, 0.0, length(g - vec2(0.35, 0.40))) * 0.05;
+		c += vec3(dust + smudge);
+		col = c;
+	} else {
+		// Dark painted door around the lens, lit from the cabin lamp above.
+		float grain = hash(vec2(floor(pix.x * 640.0 / 3.0), floor(pix.y * 360.0 / 23.0)));
+		vec3 door = vec3(0.105, 0.078, 0.058) * (0.86 + 0.22 * grain);
+		door *= 0.75 + 0.45 * (1.0 - pix.y) * (1.0 - abs(pix.x - 0.5));
+		door *= mix(vec3(1.0), vec3(0.6, 0.65, 0.85), night * 0.5);
+		col = door;
+		// Metal collar: bevelled ring with a highlight towards the lamp.
+		float ring = smoothstep(1.0, 1.02, n) * (1.0 - smoothstep(1.17, 1.20, n));
+		float facing = dot(dir, normalize(vec2(-0.45, -0.9)));
+		float bevel = 1.0 - abs((n - 1.095) / 0.09);
+		vec3 metal = vec3(0.34, 0.31, 0.26) * (0.55 + 0.45 * bevel) + vec3(0.42, 0.36, 0.25) * max(facing, 0.0) * bevel;
+		metal *= mix(vec3(1.0), vec3(0.6, 0.65, 0.85), night * 0.5);
+		col = mix(col, metal, ring);
+		// Inner shadow where the glass meets the collar.
+		col *= 1.0 - 0.6 * smoothstep(1.03, 1.0, n);
+		// Soft contact shadow cast by the collar onto the door.
+		col *= 1.0 - 0.35 * smoothstep(1.32, 1.2, n) * step(1.2, n);
+	}
+	float noise = hash(pix * 357.0 + TIME * 0.0) - 0.5;
+	col += noise * 0.02;
+	COLOR = vec4(col, 1.0);
+}
+"""
 
 func setup(host) -> void:
 	h = host
@@ -22,21 +94,10 @@ func setup(host) -> void:
 		h.materials[pair[0]] = m
 	build_fade()
 	# A slightly wider lens opening, with no solid curtain window above it.
+	# Door peephole: wide-angle fisheye glass set in the dark door, with a metal
+	# collar, edge blur, colour fringing, dust and a soft glass reflection.
 	var vignette = Shader.new()
-	vignette.code = '''shader_type canvas_item;
-uniform sampler2D screen_texture : hint_screen_texture, filter_nearest;
-void fragment() {
- vec2 p = (SCREEN_UV - vec2(0.5, 0.48)) * vec2(1.65, 1.0);
- float r = length(p);
- vec2 curved = (SCREEN_UV - vec2(0.5, 0.48)) * (0.98 + r*r*0.15) + vec2(0.5, 0.48);
- vec3 scene = texture(screen_texture, curved).rgb;
- float lens = 1.0 - smoothstep(0.32, 0.405, r);
- float grain = fract(sin(dot(floor(SCREEN_UV*vec2(640.0,360.0)), vec2(12.9898,78.233)))*43758.5453);
- scene *= vec3(0.89, 0.99, 0.88);
- scene += (grain-0.5)*0.025;
- COLOR = vec4(mix(vec3(0.014,0.021,0.019), scene, lens), 1.0);
-}
-'''
+	vignette.code = PEEPHOLE_SHADER
 	var lens_material = ShaderMaterial.new()
 	lens_material.shader = vignette
 	h.detail_overlay.material = lens_material
@@ -317,11 +378,7 @@ func sleep_in_seat() -> void:
 	await h.get_tree().create_timer(0.7).timeout
 	h.day += 1
 	h.stage.set_lantern(false)
-	var shortage := (14 if h.food == 0 else 0) + (21 if h.water == 0 else 0)
-	h.health = maxi(0,h.health-shortage)
-	h.food = maxi(0,h.food-1)
-	h.water = maxi(0,h.water-1)
-	h.energy = 3
+	var morning: String = h.survival.overnight()
 	if h.night: h.toggle_night()
 	h.update_status()
 	sleep_caption.text = "DAG %d" % h.day
@@ -336,13 +393,10 @@ func sleep_in_seat() -> void:
 	sleep_caption.text = ""
 	h.animation_busy = false
 	h.stage.cinematic = false
-	if h.health == 0:
-		h.message.text = "Turen er slut. Du havde ikke nok forsyninger til natten."
-		h.button("Prøv igen",func(): h.get_tree().reload_current_scene(),h.choices)
-	elif shortage > 0:
-		h.message.text = "Du vågner uden nok forsyninger og mister %d helbred." % shortage
+	if h.health <= 0:
+		h.survival.end_run("Natten tog det sidste af dine kræfter. " + morning)
 	else:
-		h.message.text = "Du vågner. Natten kostede én portion mad og én portion vand."
+		h.message.text = morning
 
 func capture() -> void:
 	await h.get_tree().create_timer(2).timeout

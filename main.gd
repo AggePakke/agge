@@ -15,7 +15,7 @@ var hud_controls: HBoxContainer
 var hud_hint: Label
 var night := false
 var event_active := false
-var water := 3
+var water := 8
 var food := 4
 var energy := 3
 var health := 100
@@ -66,6 +66,8 @@ var detail_overlay: TextureRect
 var fridge_scene: Node3D
 var peephole_picture: Control
 var stage
+var survival
+var ui
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -95,6 +97,12 @@ func _ready() -> void:
 	interaction_visuals.setup(self)
 	stage = preload("res://spatial_stage.gd").new()
 	stage.setup(self)
+	ui = preload("res://ui.gd").new()
+	ui.setup(self)
+	survival = preload("res://survival.gd").new()
+	survival.setup(self)
+	survival.set_seat()
+	message.text = "Dag 1. Hunden kigger mod døren. Nogen står udenfor. Klik på døren for at kigge ud."
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
 		visual.layers = FRIDGE_LAYER
 	for light in world.find_children("*","Light3D",true,false):
@@ -342,6 +350,7 @@ func build_room() -> void:
 		pantry.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		pantry.position = Vector3(1.69,2.37,z-0.18)
 		world.add_child(pantry)
+		if index == 2: set_meta("shelf_matches",pantry)
 		var pantry_second := Sprite3D.new()
 		pantry_second.texture = ImageTexture.create_from_image(Image.load_from_file("res://art/%s.png" % ["compass","enamel_bowl","canteen"][index]))
 		pantry_second.pixel_size = 0.0011
@@ -535,19 +544,21 @@ func build_detail_scenes() -> void:
 	var figure := TextureRect.new()
 	figure.name = "Visitor"
 	figure.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	figure.offset_left = -103
-	figure.offset_right = 103
-	figure.offset_top = -221
-	figure.offset_bottom = 165
+	figure.offset_left = -64
+	figure.offset_right = 64
+	figure.offset_top = -150
+	figure.offset_bottom = 90
 	figure.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	peephole_picture.add_child(figure)
 	peephole_picture.hide()
 	detail_overlay = TextureRect.new()
-	var mask := Image.new()
-	mask.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><path fill="#101718" fill-rule="evenodd" d="M0 0H1280V720H0Z M900 350A260 260 0 1 0 380 350A260 260 0 1 0 900 350Z"/><circle cx="640" cy="350" r="264" fill="none" stroke="#8a8b76" stroke-width="9"/><circle cx="640" cy="350" r="251" fill="none" stroke="#303b34" stroke-width="8"/></svg>')
+	var mask := Image.create(4,4,false,Image.FORMAT_RGBA8)
+	mask.fill(Color.WHITE)
 	detail_overlay.texture = ImageTexture.create_from_image(mask)
+	detail_overlay.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	detail_overlay.stretch_mode = TextureRect.STRETCH_SCALE
 	detail_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	detail_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	detail_overlay.visible = false
@@ -579,15 +590,12 @@ func close_detail() -> void:
 	message.text = "Du er tilbage i førersædet."
 
 func open_peephole() -> void:
-	if event_active or turning or animation_busy: return
+	if (event_active and survival.current_event != "banken") or turning or animation_busy: return
 	enter_detail("peephole",camera.position,camera.rotation_degrees)
 	peephole_picture.show()
 	detail_overlay.show()
-	stage.show_visitor_dialogue("Fremmed", "Hallo? Jeg så lyset. Er der nogen derinde?")
-	message.text = "Døren er låst. Stemmen kommer lige udefra."
-	button("Hvem er du?",func(): v4.visitor_reply(0),choices)
-	button("Er du blevet bidt?",func(): v4.visitor_reply(1),choices)
-	button("Tilbage [Esc]",close_detail,choices)
+	detail_overlay.material.set_shader_parameter("night",1.0 if night else 0.0)
+	survival.open_door_view()
 
 func open_rear_window() -> void:
 	if event_active or turning or animation_busy or health <= 0: return
@@ -844,6 +852,7 @@ func update_status() -> void:
 	water = clampi(water,0,WATER_CAPACITY)
 	food = clampi(food,0,12)
 	status.text = "DAG %02d    MAD %d    VAND %d/24 L    HELBRED %d    ENERGI %d/3" % [day, food, water, health, energy]
+	if ui != null: ui.update()
 	if water_level != null:
 		var fill := float(water) / WATER_CAPACITY
 		water_level.scale.y = maxf(fill,0.001)
@@ -876,6 +885,7 @@ func gear_count(label: String) -> int:
 		"Hundefoder": return dog_food
 		"Nødtæppe": return blankets
 		"Værktøjsrulle": return tool_charges
+		"Medicin": return survival.medicine if survival != null else 1
 	return 1
 
 func show_supply_action(instruction: String, action_label: String, action: Callable) -> void:
@@ -909,6 +919,7 @@ func feed_dog() -> void:
 	if dog_food <= 0 or dog_search_bonus: return
 	dog_food -= 1
 	dog_search_bonus = true
+	survival.dog_fed_day = day
 	clear_choices()
 	button("Tilbage [Esc]",close_detail,choices)
 	message.text = "Hunden får mad og hjælper med at finde ekstra proviant ved næste søgning i en servicebod."
@@ -982,50 +993,7 @@ func search_stop(which: int) -> void:
 	if searched_stop or detail_mode != "stop" or not spend_energy():
 		return
 	searched_stop = true
-	var result := ""
-	match which:
-		0:
-			var base_amount := mini(2 + stop_number % 2,12 - food)
-			var dog_found_food := dog_search_bonus and food + base_amount < 12
-			var amount := base_amount + int(dog_found_food)
-			food += amount
-			result = "Du lægger %d portioner mad i køleskabet." % amount
-			if dog_found_food:
-				dog_search_bonus = false
-				result += " Hunden fandt den ekstra portion."
-		1:
-			var amount := mini(3 + stop_number % 2,WATER_CAPACITY - water)
-			water += amount
-			result = "Du fylder %d liter på vanddunken." % amount
-		2:
-			var found_tape := tape < 3
-			var found_bandage := bandages < 3
-			tape += int(found_tape)
-			bandages += int(found_bandage)
-			var extra := ""
-			match stop_number % 3:
-				0:
-					if dog_food < 2:
-						dog_food += 1
-						extra = " Du finder også hundefoder."
-				1:
-					if batteries < 2:
-						batteries += 1
-						extra = " Du finder også et sæt batterier."
-				2:
-					if blankets < 2:
-						blankets += 1
-						extra = " Du finder også et nødtæppe."
-			result = "Udbytte til lageret · %d rulle tape og %d forbinding." % [int(found_tape),int(found_bandage)] + extra
-			var glass_risk := rng.randf() < 0.35
-			if tools_packed and tool_charges > 0:
-				tool_charges -= 1
-				tools_packed = false
-				result += " Du får lågen op med det pakkede værktøj."
-			elif glass_risk:
-				var injury := mini(8,health-1)
-				health -= injury
-				result += " Du skærer dig på glasset og mister %d helbred." % injury
+	var result: String = survival.search(which)
 	update_status()
 	close_detail()
 	looking_forward = false
@@ -1042,19 +1010,21 @@ func use_bandage() -> void:
 	if bandages <= 0 or health == 100:
 		return
 	bandages -= 1
-	health = mini(100,health + 17)
+	var heal: int = survival.bandage_heal()
+	health = mini(100,health + heal)
 	update_status()
 	clear_choices()
 	button("Tilbage [Esc]",close_detail,choices)
-	message.text = "Du skifter forbindingen og får 17 helbred tilbage, op til 100."
+	message.text = "Du skifter forbindingen og får %d helbred tilbage." % heal
 
 func complete_night() -> void:
 	night_resolved = day
 	event_active = false
 	companion.set_meta("worried",false)
+	clear_choices()
 	if sleep_after_event:
 		sleep_after_event = false
-		button("Sov videre",next_day,choices)
+		next_day()
 
 func resolve_leak(use_tape: bool, use_blanket: bool = false) -> void:
 	if not event_active or animation_busy or (use_tape and tape <= 0) or (use_blanket and blankets <= 0): return
@@ -1080,22 +1050,16 @@ func start_event() -> void:
 	looking_forward = false
 	camera.rotation_degrees = Vector3(-6,0,0)
 	clear_choices()
-	event_active = true
-	if not night: toggle_night()
-	companion.set_meta("worried",true)
-	if day % 2 == 0:
-		stage.show_leak()
-		message.text = "Vand drypper fra taglugen og ned i tæppet. Du mærker kulden trække ind."
-		if tape > 0: button("Tæt lugen med tape",func(): resolve_leak(true),choices)
-		if blankets > 0: button("Brug nødtæppe",func(): resolve_leak(false,true),choices)
-		button("Hold varmen i sædet",func(): resolve_leak(false),choices)
-		play_rain()
-		return
-	message.text = "Regn trommer mod taget. Vi kunne samle vand. Hvad vil du bruge?"
-	button("Stil spanden ud",func(): resolve_event("Spand",4),choices)
-	button("Brug gryden",func(): resolve_event("Gryde",2),choices)
-	button("Bliv indenfor",func(): resolve_event("",0),choices)
-	play_rain()
+	survival.start_night()
+
+func play_door_rattle() -> void:
+	var hinge: Node3D = get_meta("side_door")
+	var rest := hinge.rotation_degrees
+	var t := create_tween()
+	for i in 4:
+		t.tween_property(hinge,"rotation_degrees",rest+Vector3(0,1.6,0),0.06)
+		t.tween_property(hinge,"rotation_degrees",rest,0.09)
+		t.tween_interval(0.12)
 
 func resolve_event(item: String, amount: int) -> void:
 	clear_choices()
@@ -1132,6 +1096,7 @@ func resolve_event(item: String, amount: int) -> void:
 		complete_night())
 
 func next_day() -> void:
+	if survival.game_over: return
 	if event_active or turning or animation_busy or health <= 0: return
 	if night_resolved != day:
 		sleep_after_event = true
@@ -1240,7 +1205,7 @@ func target_at_viewport_point(mouse: Vector2) -> Dictionary:
 		var correct_view: bool = area.get_meta("view","cabin") == scene_name or area.get_meta("alternate_view","") == scene_name
 		if scene_name == "cabin" and area.get_meta("forward",false) != looking_forward:
 			correct_view = false
-		var usable: bool = not event_active or (day % 2 == 1 and area.get_meta("label","") in ["Spand","Gryde"])
+		var usable: bool = not event_active or (survival.current_event == "regn" and area.get_meta("label","") in ["Spand","Gryde"])
 		if not correct_view or not usable or not area.is_visible_in_tree():
 			exclusions.append(area.get_rid())
 	query.exclude = exclusions
@@ -1251,12 +1216,12 @@ func _process(delta: float) -> void:
 	ticks += delta
 	if v4 != null: v4.animate(delta)
 	var show_hud: bool = stage == null or not stage.cinematic
-	hud_title.visible = show_hud
-	status.visible = show_hud
-	hud_controls.visible = show_hud and detail_mode.is_empty()
+	if ui != null: ui.hud.visible = show_hud
+	hud_controls.visible = show_hud and detail_mode.is_empty() and not event_active
 	hud_hint.visible = show_hud and detail_mode.is_empty()
 	var hit := target_under_mouse()
-	hover_label.text = str(hit.collider.get_meta("label")) + "  [klik]" if hit else ""
+	hover_label.text = str(hit.collider.get_meta("label")) if hit else ""
+	if ui != null: ui.process_hover()
 	if interaction_visuals != null: interaction_visuals.hover(hit.collider if hit else null)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1281,15 +1246,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		var name_value := str(hit.collider.get_meta("label"))
 		match name_value:
 			"Spand", "Gryde":
-				if event_active: resolve_event(name_value,4 if name_value == "Spand" else 2)
-				else: message.text = name_value + " kan bruges til at samle regnvand."
+				if event_active: survival.rain_click(name_value)
+				elif name_value == "Gryde": survival.pot_menu()
+				else: message.text = "Spanden står klar ved døren. Den kan samle regnvand, når det regner om natten."
 			"Servicebod": search_stop(0)
 			"Regnvandstank": search_stop(1)
 			"Redningsskab": search_stop(2)
-			"Passager": message.text = 'Elias: "Her er faktisk plads til os begge. Jeg tager næste vagt."'
-			"Hund": message.text = "Hunden løfter hovedet og logrer. Den kan senere hjælpe på jagt og om natten."
-			"Kat": message.text = "Katten åbner ét øje. Stemningen er allerede lidt bedre."
-			"Radio": message.text = "Radio: ... hold afstand til hovedvejene ... signalet forsvinder."
+			"Passager": survival.passenger_menu()
+			"Hund": message.text = "Hunden logrer. Mæt advarer den altid om farer om natten. Sulten kun nogle gange." if survival.dog_ready() else "Hunden kigger på dig og derefter på hylden med hundefoder. Sulten advarer den sjældnere om natten."
+			"Kat": survival.pet_cat()
+			"Radio": survival.listen_radio()
+			"Medicin": survival.medicine_menu()
+			"Tændstikker": message.text = "%d æsker tændstikker. Bruges til varm mad i gryden." % survival.matches
 			"Emaljekrus", "Vanddunk": show_water_choice()
 			"Køkken": open_kitchen()
 			"Campinglanterne": toggle_lantern()

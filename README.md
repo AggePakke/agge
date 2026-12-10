@@ -1,5 +1,22 @@
 # Still Here - spilbar stilprøve
 
+## Version 16
+
+**Besøgende ved døren.** Klik på døren for at kigge gennem kighullet. Du kan spørge, hvem personen er, spørge om bid, se nærmere eller beslutte at lukke ind eller afvise. Der er otte personer med hver sin historie, styrke og svaghed. 30 % af dem er bidt i hemmelighed. At se nærmere har en chance for at afsløre et bid: 65 % om dagen, 30 % om natten og 80 %, hvis lommelygten er tændt. Der er plads til én passager, som sidder ved bordet.
+
+**Passageren.** Klik på passageren for at snakke (tillid), undersøge for bid (1 energi) eller bede personen gå. Passageren spiser og drikker med om natten. Lav tillid giver skænderier, og til sidst går passageren, måske med noget af dit udstyr. Et overset bid giver feber og forvandler passageren efter to nætter. Medicin kan stoppe det, hvis du opdager det i tide.
+
+**Natten.** "Slut dagen" starter en hændelse: regn, utæt luge, noget ved døren, dyr, en stille nat, banken på døren, skænderi eller forvandling. Hvert valg viser pris og chance i procent, og hvad der ændrer chancen: hund, lanterne, humør, passagerens evner og dit udstyr. Radioen kan om dagen afsløre nattens vejr og trusler. Larm ved søgninger øger risikoen for besøg om natten.
+
+**Humør** er et nyt behov. Katten, radioen, varm mad, lanternen og selskab hjælper. Ensomhed, kulde, sult og overfald trækker ned. Under 25 har du kun 2 energi.
+
+**Udstyr har effekt.** Tape bruges til lugen og til at barrikadere døren. Nødtæppet bruges mod kulde. Lommelygten øger chancen for at se et bid og skræmmer dyr væk. Medicin (ny på baghylden) kurerer bid og giver helbred. Med tændstikker fra køkkenhylden kan gryden lave varm mad. Fodrer du hunden, advarer den altid om natlige trusler. Søgninger ved stop giver tilfældigt udbytte efter faste chancer.
+
+**Nyt udseende.** Ny statuslinje med bjælker for helbred og humør og energi vist som sten. Nyt hændelseskort og en beskedlinje nederst. Kighullet har nu fiskeøje-glas, en metalkrave og en mørk dør omkring.
+
+Den automatiske gennemgang ligger i `review/capture.gd` og gemmer 16 skærmbilleder.
+
+
 ## Version 14
 
 Klik på køkkenskabene eller tryk K for et nærbillede af det samme køkken. Her kan du bruge radioen, gryden, kruset og redskaberne. Esc går tilbage. Lanternen står på det lave skab bagerst til højre. Den kan tændes fra sædet eller lagervisningen. Det koster ét sæt batterier at tænde den første gang på en spildag, og strømmen holder til næste morgen.

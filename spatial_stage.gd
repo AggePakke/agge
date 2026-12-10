@@ -2,14 +2,15 @@ extends RefCounted
 
 const PROP_KEYS := ["Passager","Hund","Kat","Besøgende","Vanddunk","Konserves","Radio","Spand"]
 const TOOL_KEYS := ["Lommelygte","Tape","Gryde","Førstehjælp"]
-const GEAR := ["Tape","Førstehjælp","Lommelygte","Batterier","Nødtæppe"]
+const GEAR := ["Tape","Førstehjælp","Lommelygte","Batterier","Nødtæppe","Medicin"]
 const CABIN_PROPS := {
 	"Emaljekrus":"emaljekrus","Skærebræt og dåseåbner":"skaerebraet",
 	"Værktøjsrulle":"vaerktoejsrulle","Redningsmærke":"redningsmaerke","Campinglanterne":"campinglanterne"
 }
 const NEW_PROPS := {
 	"Batterier":"batterier","Hundefoder":"hundefoder","Nødtæppe":"noedtaeppe",
-	"Feltration":"feltration","Syltetøj":"syltetoej","Sardiner":"sardiner"
+	"Feltration":"feltration","Syltetøj":"syltetoej","Sardiner":"sardiner",
+	"Medicin":"medicine_bottle","Tændstikker":"matches"
 }
 const PASSENGERS := [
 	"passenger_mira","passenger_older_man","passenger_asha","passenger_burgundy",
@@ -40,6 +41,7 @@ var exterior_panels: Array[MeshInstance3D] = []
 var windshield_landscape: MeshInstance3D
 var hatch: Node3D
 var leak_drops: GPUParticles3D
+var matches_pickup: Node3D
 
 func setup(host) -> void:
 	h = host
@@ -259,7 +261,7 @@ func build_stock() -> void:
 		h.box(Vector3(x,1.11,-4.28),Vector3(0.08,0.22,0.16),"trim",stock_body)
 	var positions := [
 		Vector3(-1.61,1.72,-3.89),Vector3(-0.93,1.72,-3.88),
-		Vector3(-1.58,1.22,-3.89),Vector3(-0.94,1.22,-3.88),Vector3(-1.30,0.77,-3.88),
+		Vector3(-1.58,1.22,-3.89),Vector3(-0.94,1.22,-3.88),Vector3(-1.58,0.77,-3.88),Vector3(-0.96,0.77,-3.88),
 		Vector3(0.45,1.27,-4.06)
 	]
 	var random := RandomNumberGenerator.new()
@@ -310,6 +312,7 @@ func set_lantern(lit: bool) -> void:
 
 func sync_stock() -> void:
 	toolkit.visible = h.tool_charges > 0
+	if h.has_meta("shelf_matches") and h.survival != null: h.get_meta("shelf_matches").visible = h.survival.matches > 0
 	for slot in stock:
 		var amount: int = h.gear_count(slot.get_meta("label"))
 		slot.visible = amount > 0
@@ -560,8 +563,8 @@ func build_actors() -> void:
 
 func build_visitor_dialogue() -> void:
 	dialogue = PanelContainer.new()
-	dialogue.position = Vector2(842,146)
-	dialogue.custom_minimum_size = Vector2(320,86)
+	dialogue.position = Vector2(950,150)
+	dialogue.custom_minimum_size = Vector2(300,86)
 	dialogue.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var paper := StyleBoxFlat.new()
 	paper.bg_color = Color("202830")
@@ -573,12 +576,12 @@ func build_visitor_dialogue() -> void:
 	paper.content_margin_bottom = 10
 	dialogue.add_theme_stylebox_override("panel",paper)
 	dialogue_tail = Polygon2D.new()
-	dialogue_tail.polygon = PackedVector2Array([Vector2(846,195),Vector2(762,245),Vector2(846,223)])
+	dialogue_tail.polygon = PackedVector2Array([Vector2(952,196),Vector2(918,250),Vector2(952,222)])
 	dialogue_tail.color = Color("d2b998")
 	h.add_child(dialogue_tail)
 	h.add_child(dialogue)
 	dialogue_text = Label.new()
-	dialogue_text.custom_minimum_size.x = 317
+	dialogue_text.custom_minimum_size.x = 270
 	dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialogue_text.add_theme_font_size_override("font_size",19)
 	dialogue_text.add_theme_color_override("font_color",Color("fff0d3"))

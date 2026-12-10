@@ -11,7 +11,15 @@ Do not search other folders or start from an empty project. Open this folder in 
 
 Continue the existing Still Here Godot project in this folder. First read `CLAUDE.md`, `GAME_DESIGN_VISION.md`, this file, and `ASSET_CATALOG.md`. The vision is the final design target; this handoff lists what is already implemented. The project is `project.godot`; the main scene and source files are in the root. Do not recreate the project or move it. Inspect the existing game before editing. Capture a baseline with `review/capture.gd`, then make the next useful improvement in the current project. Keep the low-resolution pixel-art look, fixed camera views, world-anchored sprites, and resource placement rules. Capture screenshots from Godot after changes and report the exact files changed.
 
-## Current work in v15
+## Current work in v16
+
+- `survival.gd`: mood, item pipeline (`give`/`pay`/`chance`), door visitors (8 roster characters, hidden bites), one passenger (trust, traits, infection), night events shown as choice cards with visible percentages, stop loot tables, overnight upkeep.
+- `ui.gd`: theme, needs panel, bottom message strip, hover tag.
+- Peephole: fisheye lens shader in `visuals_v4.gd` (`PEEPHOLE_SHADER`).
+- The seat at the table starts empty; the first visitor waits outside on day 1.
+- `review/capture.gd` is now the v16 review (16 screenshots, prints V16_OK).
+
+## Previous work in v15
 
 - Three open display shelves above the kitchen worktop, with six visible item sprites.
 - 16 new survival item sprites, 16 nature and environment sprites, and eight full-body passenger sprites. See `ASSET_CATALOG.md`.
@@ -28,6 +36,8 @@ Continue the existing Still Here Godot project in this folder. First read `CLAUD
 | `spatial_stage.gd` | Cabin props, storage, visitors, animals and outdoor scene |
 | `visuals_v4.gd` | Driving, sleep and event sequences |
 | `interaction_visuals.gd` | Hover highlighting |
+| `survival.gd` | v16 survival rules, visitors, passenger, night events |
+| `ui.gd` | v16 interface |
 | `art/` | Runtime art and the new reusable PNG sprites |
 | `ASSET_CATALOG.md` | New asset index and suggested uses |
 | `review/capture.gd` | Automated gameplay capture and interaction review |
