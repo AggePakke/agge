@@ -776,18 +776,16 @@ func hotspot(label: String, at: Vector3, size: Vector3) -> Node3D:
 
 func build_props() -> void:
 	build_fridge()
-	var n := hotspot("Vanddunk",Vector3(-1.54,1.46,0.06),Vector3(0.67,0.82,0.52))
+	var n := hotspot("Vanddunk",Vector3(-1.54,1.46,0.06),Vector3(0.74,0.86,0.52))
 	var jug := Sprite3D.new()
-	var artwork := Image.new()
-	artwork.load_svg_from_string(FileAccess.get_file_as_string("res://art/vanddunk.svg"))
-	jug.texture = ImageTexture.create_from_image(artwork)
-	jug.pixel_size = 0.0065
+	jug.texture = load("res://art/vanddunk_24l.png")
+	jug.pixel_size = 0.0040
 	jug.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	jug.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	n.add_child(jug)
-	water_level = box(Vector3(0.134,-0.148,0.008),Vector3(0.070,0.195,0.01),"water",n)
+	water_level = box(Vector3(0.238,-0.256,0.014),Vector3(0.035,0.090,0.008),"water",n)
 	water_readout = Label3D.new()
-	water_readout.position = Vector3(-0.062,-0.125,0.014)
+	water_readout.position = Vector3(-0.020,-0.125,0.014)
 	water_readout.pixel_size = 0.0026
 	water_readout.font_size = 23
 	water_readout.outline_size = 5
@@ -857,8 +855,8 @@ func update_status() -> void:
 	if ui != null: ui.update()
 	if water_level != null:
 		var fill := float(water) / WATER_CAPACITY
-		water_level.scale.y = maxf(fill,0.001)
-		water_level.position.y = -0.245 + 0.0975*fill
+		water_level.scale.y = maxf(fill*3.75,0.001)
+		water_level.position.y = -0.256 + 0.180*fill
 		water_level.visible = water > 0
 		water_readout.text = "%d/24 L" % water
 	if stage != null: stage.sync_stock()
