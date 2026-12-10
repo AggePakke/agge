@@ -1,5 +1,13 @@
 # Still Here - spilbar stilprøve
 
+## Version 17
+
+Ny, enklere brugerflade inspireret af Don't Sleep With The Fishes. Se `DESIGN_NOTES_INSPIRATION.md`.
+- Øverst til venstre: hjerte (helbred), ansigt (humør) og lyn (energi). Advarsler for mad og vand dukker kun op, når det er lavt. Dagen står i et rundt mærke øverst til højre. Hold musen over et ikon for at se tallet.
+- Træskiltet nederst til højre afslutter dagen. Når du kigger mod forruden (mellemrum), står der "Kør videre" på det. Lageret åbnes ved at klikke på hylderne.
+- Om natten står hændelsen som kort tekst øverst med få valg. Den passive mulighed ligger som en pille med en måne nederst til venstre.
+- Kighullet er et bredt fiskeøje i turkis natkameratone med en sort tekstboks, og den besøgende står tæt på døren.
+
 ## Version 16
 
 **Besøgende ved døren.** Klik på døren for at kigge gennem kighullet. Du kan spørge, hvem personen er, spørge om bid, se nærmere eller beslutte at lukke ind eller afvise. Der er otte personer med hver sin historie, styrke og svaghed. 30 % af dem er bidt i hemmelighed. At se nærmere har en chance for at afsløre et bid: 65 % om dagen, 30 % om natten og 80 %, hvis lommelygten er tændt. Der er plads til én passager, som sidder ved bordet.

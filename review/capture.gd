@@ -10,13 +10,13 @@ var output_dir := ""
 func _initialize() -> void:
 	graphical = DisplayServer.get_name() != "headless"
 	var custom_dir := OS.get_environment("STILL_HERE_REVIEW_DIR")
-	output_dir = custom_dir if not custom_dir.is_empty() else ProjectSettings.globalize_path("user://review-v16")
+	output_dir = custom_dir if not custom_dir.is_empty() else ProjectSettings.globalize_path("user://review-v17")
 	if graphical and DirAccess.make_dir_recursive_absolute(output_dir) != OK:
 		push_error("Cannot create screenshot directory " + output_dir)
 		quit(1)
 		return
 	create_timer(90.0).timeout.connect(func():
-		push_error("V16 review did not finish")
+		push_error("V17 review did not finish")
 		quit(1))
 	call_deferred("run_checks")
 
@@ -111,9 +111,9 @@ func run_checks() -> void:
 	assert(game.event_active and s.current_event == "vandrere")
 	await create_timer(0.6).timeout
 	await shot("10_nat_vandrere")
-	await choose("Sluk alt lys")
+	await choose("Sluk lyset")
 	await shot("11_nat_resultat")
-	game.survival.card.get_child(0).get_child(2).get_child(0).emit_signal("pressed")
+	s.continue_night()
 	await create_timer(4.5).timeout
 	assert(game.day == 2)
 	await shot("12_morgen")
@@ -125,9 +125,9 @@ func run_checks() -> void:
 	await create_timer(0.4).timeout
 	await shot("13_nat_regn")
 	var water_before: int = game.water
-	await choose("Stil gryden")
+	await choose("Gryden")
 	assert(game.water >= water_before)
-	game.survival.card.get_child(0).get_child(2).get_child(0).emit_signal("pressed")
+	s.continue_night()
 	await create_timer(4.5).timeout
 	assert(game.day == 3)
 
@@ -139,7 +139,7 @@ func run_checks() -> void:
 	game.next_day()
 	await create_timer(0.3).timeout
 	await shot("14_nat_banken")
-	await choose("Kig gennem")
+	await choose("Kig ud")
 	assert(game.detail_mode == "peephole")
 	await shot("15_kighul_nat")
 	s.refuse()
@@ -150,5 +150,5 @@ func run_checks() -> void:
 	game.queue_free()
 	await process_frame
 	await process_frame
-	print("V16_OK")
+	print("V17_OK")
 	quit()

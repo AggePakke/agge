@@ -78,12 +78,13 @@ var visitor := {}
 var passenger := {}
 var seen := []
 var current_event := ""
-var card: PanelContainer
+var card: Control
 var card_title: Label
 var card_body: Label
-var card_choices: VBoxContainer
+var card_choices: HBoxContainer
 var game_over := false
 var live_choices := []
+var sleep_pill: Button
 
 func setup(host) -> void:
 	h = host
@@ -181,75 +182,111 @@ func chance(base: int, mods: Array) -> Dictionary:
 func roll(pct: int) -> bool:
 	return h.rng.randf()*100.0 < pct
 
-# ---------- Event card ----------
+# ---------- Event text (top of screen, no box) ----------
 
 func build_card() -> void:
-	card = PanelContainer.new()
-	card.position = Vector2(370,96)
-	card.custom_minimum_size = Vector2(540,0)
-	card.size = Vector2(540,0)
-	card.add_theme_stylebox_override("panel",h.ui.card_style())
+	card = Control.new()
+	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shade := TextureRect.new()
+	var grad := Gradient.new()
+	grad.set_color(0,Color(0,0,0,0.6))
+	grad.set_color(1,Color(0,0,0,0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill_from = Vector2(0,0)
+	tex.fill_to = Vector2(0,1)
+	tex.width = 8
+	tex.height = 64
+	shade.texture = tex
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.position = Vector2(0,0)
+	shade.size = Vector2(1280,330)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(shade)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation",10)
+	box.position = Vector2(190,74)
+	box.size = Vector2(900,0)
+	box.add_theme_constant_override("separation",12)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(box)
 	card_title = Label.new()
-	card_title.add_theme_font_size_override("font_size",24)
-	card_title.add_theme_color_override("font_color",Color("f2c77b"))
+	card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card_title.add_theme_font_size_override("font_size",15)
+	card_title.add_theme_color_override("font_color",Color("e0b55a"))
+	h.ui.outline(card_title,4)
 	box.add_child(card_title)
 	card_body = Label.new()
-	card_body.custom_minimum_size.x = 500
+	card_body.custom_minimum_size.x = 900
+	card_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	card_body.add_theme_font_size_override("font_size",17)
-	card_body.add_theme_color_override("font_color",Color("efe6d2"))
+	card_body.add_theme_font_size_override("font_size",22)
+	h.ui.outline(card_body,6)
 	box.add_child(card_body)
-	card_choices = VBoxContainer.new()
-	card_choices.add_theme_constant_override("separation",6)
+	card_choices = HBoxContainer.new()
+	card_choices.alignment = BoxContainer.ALIGNMENT_CENTER
+	card_choices.add_theme_constant_override("separation",12)
 	box.add_child(card_choices)
+	sleep_pill = Button.new()
+	sleep_pill.position = Vector2(22,644)
+	sleep_pill.icon = moon_icon()
+	sleep_pill.add_theme_constant_override("h_separation",10)
+	sleep_pill.add_theme_font_size_override("font_size",17)
+	card.add_child(sleep_pill)
 	h.add_child(card)
 	card.hide()
 
+func moon_icon() -> Texture2D:
+	var img := Image.create(22,22,false,Image.FORMAT_RGBA8)
+	for y in 22:
+		for x in 22:
+			var p := Vector2(x+0.5,y+0.5)
+			var inside := p.distance_to(Vector2(11,11)) < 9.0 and p.distance_to(Vector2(15,8)) > 7.5
+			if inside: img.set_pixel(x,y,Color("f3e3a8"))
+	return ImageTexture.create_from_image(img)
+
 func show_card(title: String, body: String) -> void:
+	live_choices.clear()
 	for c in card_choices.get_children():
 		card_choices.remove_child(c)
 		c.queue_free()
-	live_choices.clear()
-	card_title.text = title
+	for con in sleep_pill.pressed.get_connections(): sleep_pill.pressed.disconnect(con.callable)
+	sleep_pill.hide()
+	sleep_pill.disabled = false
+	card_title.text = title.to_upper()
 	card_body.text = body
-	card.size = Vector2(540,0)
 	card.show()
 
 func hide_card() -> void:
 	card.hide()
 
-# A choice: {label, cost, pct (-1 = certain), reasons, win: Callable, lose: Callable}
+# A choice: {label, cost, pct (-1 = certain), reasons, win: Callable, lose: Callable, sleep: bool}
 func add_choice(choice: Dictionary) -> Button:
 	var cost: Dictionary = choice.get("cost",{})
 	var text: String = choice.label
-	if not cost.is_empty(): text += "   · " + cost_text(cost)
-	if choice.get("pct",-1) >= 0: text += "   · %d%%" % choice.pct
+	if not cost.is_empty(): text += "  (" + cost_text(cost) + ")"
+	if choice.get("pct",-1) >= 0: text += "   %d%%" % choice.pct
 	var b := Button.new()
+	if choice.get("sleep",false):
+		b = sleep_pill
+		sleep_pill.show()
+	else:
+		card_choices.add_child(b)
 	b.text = text
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(500,38)
-	b.add_theme_font_size_override("font_size",17)
 	b.disabled = not can_pay(cost)
-	if b.disabled: b.text += "   (mangler)"
-	if not choice.get("reasons",[]).is_empty():
-		b.tooltip_text = "\n".join(choice.reasons)
+	if b.disabled: b.text += "  · mangler"
+	var tips := []
+	if choice.has("hint"): tips.append(choice.hint)
+	tips.append_array(choice.get("reasons",[]))
+	b.tooltip_text = "\n".join(tips)
 	b.pressed.connect(func(): pick(choice))
-	card_choices.add_child(b)
 	live_choices.append(choice)
-	if not choice.get("reasons",[]).is_empty():
-		var why := Label.new()
-		why.text = "      " + "   ·   ".join(choice.reasons)
-		why.add_theme_font_size_override("font_size",13)
-		why.add_theme_color_override("font_color",Color("a99f88"))
-		card_choices.add_child(why)
 	return b
 
 func rain_click(label: String) -> void:
 	if current_event != "regn" or not card.visible: return
-	var prefix := "Stil spanden" if label == "Spand" else "Stil gryden"
+	var prefix := "Spanden" if label == "Spand" else "Gryden"
 	for c in live_choices:
 		if str(c.label).begins_with(prefix):
 			pick(c)
@@ -265,7 +302,8 @@ func pick(choice: Dictionary) -> void:
 	var callback: Callable = choice.win if success else choice.get("lose",choice.win)
 	for c in card_choices.get_children():
 		if c is Button: c.disabled = true
-	var roll_text := "" if pct < 0 else ("Chance %d%%: lykkedes. " % pct if success else "Chance %d%%: gik galt. " % pct)
+	sleep_pill.disabled = true
+	var roll_text := "" if pct < 0 else ("" if success else "Uheld. ")
 	var result = await callback.call()
 	if result == null: return
 	h.update_status()
@@ -276,17 +314,15 @@ func pick(choice: Dictionary) -> void:
 
 func show_result(text: String) -> void:
 	show_card(EVENT_TITLES.get(current_event,"Natten"),text)
-	var next_label := "Sov videre" if current_event != "" else "Fortsæt"
-	var b := Button.new()
-	b.text = next_label
-	b.custom_minimum_size = Vector2(500,38)
-	b.add_theme_font_size_override("font_size",17)
-	b.pressed.connect(func():
-		hide_card()
-		var was_event := current_event != ""
-		current_event = ""
-		if was_event: h.complete_night())
-	card_choices.add_child(b)
+	sleep_pill.text = "Sov videre" if current_event != "" else "Fortsæt"
+	sleep_pill.show()
+	sleep_pill.pressed.connect(func(): continue_night())
+
+func continue_night() -> void:
+	hide_card()
+	var was_event := current_event != ""
+	current_event = ""
+	if was_event: h.complete_night()
 
 # ---------- Night ----------
 
@@ -312,6 +348,7 @@ func start_night() -> void:
 	current_event = event
 	h.event_active = true
 	if not h.night: h.toggle_night()
+	h.message.text = "Larmen fra i dag har trukket noget til." if event == "vandrere" and tonight != "vandrere" else ""
 	h.companion.set_meta("worried",true)
 	var warn := dog_warning()
 	match event:
@@ -332,12 +369,12 @@ func night_rain() -> void:
 	var farmer := 1 if has_trait("farmer") else 0
 	show_card("Regn på taget","Regnen trommer mod taget. Hvis du stiller noget ud, kan du samle vand til dunken. Du kan også klikke på spanden eller gryden.")
 	var bucket := chance(80,[[has_trait("farmer"),10,"Henning ved, hvor den skal stå"]])
-	add_choice({"label":"Stil spanden ud (op til %d L)" % (4+farmer),"pct":bucket.pct,"reasons":bucket.reasons,
+	add_choice({"label":"Spanden ud","pct":bucket.pct,"reasons":bucket.reasons,
 		"win":func(): return await rain_collect("Spand",4+farmer,false),
 		"lose":func(): return await rain_collect("Spand",4+farmer,true)})
-	add_choice({"label":"Stil gryden ud (%d L)" % (2+farmer),
+	add_choice({"label":"Gryden ud","hint":"%d liter" % (2+farmer),
 		"win":func(): return await rain_collect("Gryde",2+farmer,false)})
-	add_choice({"label":"Bliv indenfor i varmen","win":func():
+	add_choice({"label":"Bliv indenfor og sov videre","sleep":true,"win":func():
 		change_mood(2)
 		return "Du bliver i varmen og lytter til regnen. Humør +2."})
 
@@ -360,15 +397,15 @@ func night_leak() -> void:
 	h.play_rain()
 	show_card("Taglugen lækker","Vand drypper fra taglugen ned i tæppet. Kulden trækker ind. Uden hjælp mister du helbred og humør.")
 	var tape := chance(75,[[has_trait("mechanic"),25,"Sofie tætner den"]])
-	add_choice({"label":"Tæt lugen med tape","cost":{"tape":1},"pct":tape.pct,"reasons":tape.reasons,
+	add_choice({"label":"Tape lugen","cost":{"tape":1},"pct":tape.pct,"reasons":tape.reasons,
 		"win":func(): return await leak_fix(true,true),"lose":func(): return await leak_fix(true,false)})
-	add_choice({"label":"Pak dig ind i nødtæppet","cost":{"blankets":1},"win":func():
+	add_choice({"label":"Nødtæppet","cost":{"blankets":1},"win":func():
 		h.animation_busy = true
 		hide_card()
 		await h.stage.cue_leak(false)
 		h.animation_busy = false
 		return "Nødtæppet holder varmen. Du sover tørt nok."})
-	add_choice({"label":"Bid tænderne sammen","win":func(): return await leak_fix(false,false)})
+	add_choice({"label":"Bid tænderne sammen og sov","sleep":true,"win":func(): return await leak_fix(false,false)})
 
 func leak_fix(taped: bool, held: bool) -> String:
 	h.animation_busy = true
@@ -392,7 +429,7 @@ func night_walkers(warned: bool) -> void:
 	show_card("Noget ved døren",intro)
 	var helper := not passenger.is_empty()
 	var quiet := chance(55,[[warned,15,"hunden advarede"],[lit,-20,"lanternen er tændt"],[has_trait("scout"),10,"Jun er god til at være stille"],[has_trait("guard"),10,"Karsten holder vagt"],[has_weakness("loud"),-10,"Mira hvisker for højt"]])
-	add_choice({"label":"Sluk alt lys og hold vejret","pct":quiet.pct,"reasons":quiet.reasons,
+	add_choice({"label":"Sluk lyset og vær stille","sleep":true,"pct":quiet.pct,"reasons":quiet.reasons,
 		"win":func():
 			h.stage.set_lantern(false)
 			change_mood(-3)
@@ -401,12 +438,12 @@ func night_walkers(warned: bool) -> void:
 			h.stage.set_lantern(false)
 			return walkers_break_in()})
 	var bar := chance(80,[[warned,10,"hunden gav dig tid"],[has_trait("mechanic"),10,"Sofie forstærker"],[has_trait("guard"),10,"Karsten holder igen"],[has_weakness("knees"),-10,"Inger kan ikke hjælpe"],[helper and not has_weakness("knees"),5,"I er to om det"]])
-	add_choice({"label":"Barrikadér døren","cost":{"tape":1},"pct":bar.pct,"reasons":bar.reasons,
+	add_choice({"label":"Barrikadér","cost":{"tape":1},"pct":bar.pct,"reasons":bar.reasons,
 		"win":func():
 			change_mood(-2)
 			return "Du taper låsen fast og presser kassen mod døren. Den rykker, men holder. Humør -2.",
 		"lose":func(): return walkers_break_in()})
-	add_choice({"label":"Start motoren og kør væk   · 1 energi mindre i morgen","pct":-1,"win":func():
+	add_choice({"label":"Kør væk","hint":"Koster 1 energi i morgen","pct":-1,"win":func():
 		energy_debt += 1
 		change_mood(-4)
 		noise = 0
@@ -426,7 +463,7 @@ func walkers_break_in() -> String:
 func night_animal(warned: bool) -> void:
 	show_card("Rumsteren udenfor",("Hunden står allerede ved døren og knurrer. " if warned else "") + "Noget roder ved spanden og kasserne udenfor. Det lyder som et stort dyr.")
 	var light := chance(70,[[warned,10,"hunden gør ad det"]])
-	add_choice({"label":"Lys på det med lommelygten","cost":{"flashlight":1},"pct":light.pct,"reasons":light.reasons,
+	add_choice({"label":"Lommelygten","cost":{"flashlight":1},"pct":light.pct,"reasons":light.reasons,
 		"win":func():
 			if roll(35):
 				give("food",1)
@@ -435,10 +472,10 @@ func night_animal(warned: bool) -> void:
 		"lose":func():
 			give("food",-1)
 			return "Dyret er ligeglad med lyset og river en pose mad med sig. Mad -1."})
-	add_choice({"label":"Smid lidt mad ud som lokkemad","cost":{"food":1},"win":func():
+	add_choice({"label":"Smid mad ud","cost":{"food":1},"win":func():
 		return "Dyret tager maden og går. Resten af natten er stille."})
 	var ignore := chance(60,[[warned,15,"hunden holder det på afstand"]])
-	add_choice({"label":"Lad det være","pct":ignore.pct,"reasons":ignore.reasons,
+	add_choice({"label":"Prøv at sove videre","sleep":true,"pct":ignore.pct,"reasons":ignore.reasons,
 		"win":func(): return "Efter et stykke tid bliver der stille. Intet ser ud til at mangle.",
 		"lose":func():
 			var lost := give("water",-2)
@@ -451,19 +488,19 @@ func night_quiet() -> void:
 	if lit: body += " Lanternen giver et varmt skær."
 	if not passenger.is_empty(): body += " %s fortæller om dengang før." % passenger.name
 	show_card("En stille nat",body)
-	add_choice({"label":"Nyd roen (humør +%d)" % gain,"win":func():
+	add_choice({"label":"Sov videre","sleep":true,"win":func():
 		change_mood(gain)
 		return "Du sover bedre end i lang tid. Humør +%d." % gain})
 
 func night_knock(warned: bool) -> void:
 	if visitor.is_empty(): visitor = new_visitor()
 	show_card("Det banker på",("Hunden logrer usikkert ved døren. " if warned else "") + "Tre forsigtige slag på døren. En stemme spørger, om der er nogen hjemme.")
-	add_choice({"label":"Kig gennem kighullet","win":func():
+	add_choice({"label":"Kig ud","win":func():
 		hide_card()
 		h.event_active = false
 		h.open_peephole()
 		return null})
-	add_choice({"label":"Lad som om ingen er hjemme","win":func():
+	add_choice({"label":"Lad som om ingen er hjemme","sleep":true,"win":func():
 		visitor = {}
 		change_mood(-2)
 		return "Efter lidt tid går skridtene væk. Du ved ikke, hvem det var. Humør -2."})
@@ -471,7 +508,7 @@ func night_knock(warned: bool) -> void:
 func night_argument() -> void:
 	var p := passenger
 	show_card("Et skænderi","%s er vred: \"Du bestemmer alt herinde. Jeg får ikke nok at spise.\" Tilliden er lav (%d)." % [p.name,p.trust])
-	add_choice({"label":"Giv dem en ekstra portion","cost":{"food":1},"win":func():
+	add_choice({"label":"Del ekstra mad","cost":{"food":1},"win":func():
 		p.trust = clampi(p.trust+15,0,100)
 		return "%s tager imod maden og falder til ro. Tillid +15." % p.name})
 	var talk := chance(55,[[mood >= 50,10,"du er selv rolig"]])
@@ -503,7 +540,7 @@ func night_turned(warned: bool) -> void:
 			h.health = maxi(0,h.health-30)
 			change_mood(-20)
 			return "Det bliver et slagsmål i den smalle gang, før du får dem ud. Helbred -30, humør -20."})
-	add_choice({"label":"Flygt ud og vent til lyset","pct":-1,"win":func():
+	add_choice({"label":"Flygt ud til morgenen","pct":-1,"win":func():
 		remove_passenger()
 		h.health = maxi(0,h.health-10)
 		change_mood(-12)
@@ -620,7 +657,7 @@ func visitor_texture(v: Dictionary) -> Texture2D:
 
 func open_door_view() -> void:
 	var figure: TextureRect = h.peephole_picture.get_node("Visitor")
-	var tint := Color(0.42,0.48,0.62) if h.night else Color.WHITE
+	var tint := Color(0.62,0.66,0.72) if h.night else Color.WHITE
 	h.peephole_picture.get_node("Background").modulate = tint
 	figure.modulate = tint
 	if visitor.is_empty():
@@ -793,7 +830,7 @@ func inspect_passenger() -> void:
 			remove_passenger()
 			change_mood(-8)
 			return "%s går uden et ord. Humør -8." % name})
-		add_choice({"label":"Lad det være indtil videre","win":func(): return "Du siger ingenting. Men du holder øje."})
+		add_choice({"label":"Lad det være indtil videre","sleep":true,"win":func(): return "Du siger ingenting. Men du holder øje."})
 		return
 	trust_change(-6)
 	h.message.text = "Du finder intet bid%s. %s tager det ilde op. Tillid -6. (Chance for at finde et bid: %d%%)" % [" du er sikker på" if p.bitten else "",p.name,pct]
@@ -930,9 +967,9 @@ func search(which: int) -> String:
 func end_run(reason: String) -> void:
 	game_over = true
 	h.event_active = true
+	current_event = ""
 	show_card("Turen er slut","%s\n\nDu holdt ud i %d dage." % [reason,h.day])
 	var b := Button.new()
 	b.text = "Prøv igen"
-	b.custom_minimum_size = Vector2(500,38)
 	b.pressed.connect(func(): h.get_tree().reload_current_scene())
 	card_choices.add_child(b)

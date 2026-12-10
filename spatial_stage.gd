@@ -562,37 +562,35 @@ func build_actors() -> void:
 			if label == "Passager": area.get_child(0).shape.size = Vector3(0.74,0.92,0.35)
 
 func build_visitor_dialogue() -> void:
+	# Black speech box with teal text, set inside the door-viewer image.
 	dialogue = PanelContainer.new()
-	dialogue.position = Vector2(950,150)
-	dialogue.custom_minimum_size = Vector2(300,86)
+	dialogue.position = Vector2(700,150)
+	dialogue.custom_minimum_size = Vector2(430,0)
 	dialogue.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var paper := StyleBoxFlat.new()
-	paper.bg_color = Color("202830")
-	paper.border_color = Color("d2b998")
-	paper.set_border_width_all(2)
-	paper.content_margin_left = 15
-	paper.content_margin_right = 15
-	paper.content_margin_top = 10
-	paper.content_margin_bottom = 10
-	dialogue.add_theme_stylebox_override("panel",paper)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.0,0.012,0.012,0.92)
+	box.content_margin_left = 26
+	box.content_margin_right = 26
+	box.content_margin_top = 22
+	box.content_margin_bottom = 24
+	dialogue.add_theme_stylebox_override("panel",box)
 	dialogue_tail = Polygon2D.new()
-	dialogue_tail.polygon = PackedVector2Array([Vector2(952,196),Vector2(918,250),Vector2(952,222)])
-	dialogue_tail.color = Color("d2b998")
+	dialogue_tail.visible = false
 	h.add_child(dialogue_tail)
 	h.add_child(dialogue)
 	dialogue_text = Label.new()
-	dialogue_text.custom_minimum_size.x = 270
+	dialogue_text.custom_minimum_size.x = 378
 	dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_text.add_theme_font_size_override("font_size",19)
-	dialogue_text.add_theme_color_override("font_color",Color("fff0d3"))
+	dialogue_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dialogue_text.add_theme_font_size_override("font_size",20)
+	dialogue_text.add_theme_color_override("font_color",Color("7fe3cf"))
 	dialogue_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue.add_child(dialogue_text)
 	hide_visitor_dialogue()
 
 func show_visitor_dialogue(speaker: String, line: String) -> void:
-	dialogue_text.text = "%s\n%s" % [speaker,line]
+	dialogue_text.text = line if speaker == "Fremmed" else "%s: %s" % [speaker,line]
 	dialogue.show()
-	dialogue_tail.show()
 
 func hide_visitor_dialogue() -> void:
 	dialogue.hide()

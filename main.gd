@@ -102,7 +102,7 @@ func _ready() -> void:
 	survival = preload("res://survival.gd").new()
 	survival.setup(self)
 	survival.set_seat()
-	message.text = "Dag 1. Hunden kigger mod døren. Nogen står udenfor. Klik på døren for at kigge ud."
+	message.text = "Dag 1. Hunden kigger mod døren. Nogen står udenfor."
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
 		visual.layers = FRIDGE_LAYER
 	for light in world.find_children("*","Light3D",true,false):
@@ -544,10 +544,10 @@ func build_detail_scenes() -> void:
 	var figure := TextureRect.new()
 	figure.name = "Visitor"
 	figure.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	figure.offset_left = -64
-	figure.offset_right = 64
+	figure.offset_left = -300
+	figure.offset_right = -90
 	figure.offset_top = -150
-	figure.offset_bottom = 90
+	figure.offset_bottom = 400
 	figure.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -585,6 +585,7 @@ func close_detail() -> void:
 	camera.environment = null
 	peephole_picture.hide()
 	detail_overlay.hide()
+	if ui != null: ui.set_peephole(false)
 	if stage != null: stage.hide_visitor_dialogue()
 	clear_choices()
 	message.text = "Du er tilbage i førersædet."
@@ -595,6 +596,7 @@ func open_peephole() -> void:
 	peephole_picture.show()
 	detail_overlay.show()
 	detail_overlay.material.set_shader_parameter("night",1.0 if night else 0.0)
+	ui.set_peephole(true)
 	survival.open_door_view()
 
 func open_rear_window() -> void:
@@ -864,8 +866,9 @@ func update_status() -> void:
 func toggle_night() -> void:
 	night = not night
 	sun.light_energy = 0.13 if night else 0.85
-	lamp.light_energy = 0.95 if night else 0.85
-	env.environment.ambient_light_energy = 0.30 if night else 0.56
+	lamp.light_energy = 0.32 if night else 0.85
+	if stage != null and stage.cap_lamp != null: stage.cap_lamp.light_energy = 0.22 if night else 0.66
+	env.environment.ambient_light_energy = 0.16 if night else 0.56
 	env.environment.ambient_light_color = Color("7384a3") if night else Color("b8bcc1")
 	env.environment.background_color = Color("172431") if night else Color("73878d")
 	env.environment.fog_light_color = env.environment.background_color
@@ -1216,9 +1219,7 @@ func _process(delta: float) -> void:
 	ticks += delta
 	if v4 != null: v4.animate(delta)
 	var show_hud: bool = stage == null or not stage.cinematic
-	if ui != null: ui.hud.visible = show_hud
-	hud_controls.visible = show_hud and detail_mode.is_empty() and not event_active
-	hud_hint.visible = show_hud and detail_mode.is_empty()
+	if ui != null: ui.show_hud(show_hud and detail_mode != "peephole")
 	var hit := target_under_mouse()
 	hover_label.text = str(hit.collider.get_meta("label")) if hit else ""
 	if ui != null: ui.process_hover()
