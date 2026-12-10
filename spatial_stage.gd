@@ -17,6 +17,52 @@ const PASSENGERS := [
 	"passenger_mira","passenger_older_man","passenger_asha","passenger_burgundy",
 	"passenger_jun","passenger_braids","passenger_beanie","passenger_older_woman"
 ]
+# v19: every loose sprite gets a natural home at real-world scale.
+# The cabin is built ~1.3x real size, so heights here are real cm x 1.3.
+# [label, file, foot position, height, view, alternate view]
+const DECOR := [
+	# Kitchen display shelves (open), two items per compartment, standing on the board.
+	["Matches","matches",Vector3(1.72,2.1725,-2.98),0.08,"cabin","kitchen"],
+	["Enamel bowl","enamel_bowl",Vector3(1.72,2.1725,-2.60),0.11,"cabin","kitchen"],
+	["Canteen","canteen",Vector3(1.72,2.1725,-2.10),0.29,"cabin","kitchen"],
+	["Water tablets","purification_tablets",Vector3(1.72,2.1725,-1.70),0.15,"cabin","kitchen"],
+	["Water filter","squeeze_water_filter",Vector3(1.72,2.1725,-1.20),0.27,"cabin","kitchen"],
+	["Storm lighter","storm_lighter",Vector3(1.72,2.1725,-0.80),0.10,"cabin","kitchen"],
+	# Worktop beside the sink.
+	["Soap","soap",Vector3(1.80,1.145,-2.20),0.08,"cabin","kitchen"],
+	# Top board of the rear shelves: radio gear and light.
+	["Walkie-talkie","walkie_talkie",Vector3(-1.66,2.2625,-3.90),0.26,"storage","cabin"],
+	["Headlamp","elastic_headlamp",Vector3(-1.27,2.2625,-3.90),0.12,"storage","cabin"],
+	["Antiseptic","antiseptic_bottle",Vector3(-0.90,2.2625,-3.90),0.17,"storage","cabin"],
+	# Left wall shelves by the cat: personal things.
+	["Notebook","field_notebook",Vector3(-1.66,1.395,1.42),0.20,"cabin",""],
+	["Pocket watch","pocket_watch",Vector3(-1.66,1.395,1.72),0.10,"cabin",""],
+	["Bird charm","wooden_bird_charm",Vector3(-1.66,1.395,1.98),0.12,"cabin",""],
+	["Cassette player","cassette_recorder",Vector3(-1.66,1.395,2.30),0.15,"cabin",""],
+	["Wool socks","wool_socks",Vector3(-1.66,0.895,1.12),0.20,"cabin",""],
+	["Binoculars","binoculars",Vector3(-1.66,0.895,1.48),0.16,"cabin",""],
+	["Road map","folded_map",Vector3(-1.66,0.895,1.84),0.12,"cabin",""],
+	["Camera","disposable_camera",Vector3(-1.66,0.895,2.18),0.11,"cabin",""],
+]
+const DECOR_TEXT := {
+	"Enamel bowl":"A chipped enamel bowl. Soup tastes better from it.",
+	"Water tablets":"Purification tablets. Rainwater from the bucket is safer with these.",
+	"Water filter":"A squeeze filter for stream water. Kept with the kitchen things.",
+	"Storm lighter":"A windproof lighter. The matches are for the stove; this is for emergencies.",
+	"Soap":"A bar of soap by the sink. Small comforts matter.",
+	"Walkie-talkie":"A walkie-talkie. Only static on every channel.",
+	"Headlamp":"An elastic headlamp. The strap is worn thin.",
+	"Antiseptic":"Antiseptic for cleaning wounds before a bandage.",
+	"Notebook":"Your field notebook. You write down each day you're still here.",
+	"Pocket watch":"A pocket watch that still ticks. It belonged to someone else.",
+	"Bird charm":"A carved wooden bird. Someone made this by hand.",
+	"Cassette player":"A cassette player with one tape. You know every song by now.",
+	"Wool socks":"Thick wool socks. Dry feet keep you going.",
+	"Binoculars":"Binoculars. Useful for checking the road before you stop.",
+	"Road map":"A folded road map with routes crossed out in pencil.",
+	"Camera":"A disposable camera with four pictures left.",
+}
+
 var h
 var art := {}
 var stock: Array[Node3D] = []
@@ -65,6 +111,7 @@ func setup(host) -> void:
 	build_stock()
 	build_pickups()
 	build_lantern()
+	build_decor()
 	build_actors()
 	build_visitor_dialogue()
 	build_door_scenery()
@@ -202,11 +249,11 @@ func build_pickups() -> void:
 		if label == "Pot":
 			object.set_meta("alternate_view","kitchen")
 		if label == "Bucket":
-			var bucket := prop(object,label,Vector3.DOWN*0.27,0.54)
+			var bucket := prop(object,label,Vector3.DOWN*0.21,0.42)
 			if bucket.texture != null:
-				bucket.pixel_size = minf(bucket.pixel_size,0.64/bucket.texture.get_width())
-				bucket.position.y = -0.27 + bucket.pixel_size*bucket.texture.get_height()*0.5
-	var radio := make_pickup(h.world,"Radio",Vector3(1.39,1.15,0.17),0.22,0.30,"cabin")
+				bucket.pixel_size = minf(bucket.pixel_size,0.50/bucket.texture.get_width())
+				bucket.position.y = -0.21 + bucket.pixel_size*bucket.texture.get_height()*0.5
+	var radio := make_pickup(h.world,"Radio",Vector3(1.39,1.15,0.17),0.17,0.26,"cabin")
 	var mug := make_pickup(h.world,"Enamel mug",Vector3(1.57,1.15,-1.00),0.13,0.16,"cabin")
 	var board := make_pickup(h.world,"Cutting board",Vector3(1.843,1.38,-0.94),0.42,0.32,"cabin")
 	for object in [radio,mug,board]:
@@ -293,6 +340,48 @@ func build_stock() -> void:
 		if area.get_meta("label") == "Rear window":
 			area.set_meta("alternate_view","storage")
 			break
+
+func build_decor() -> void:
+	for entry in DECOR:
+		var label: String = entry[0]
+		var texture := load_picture(entry[1])
+		if texture == null: continue
+		art[label] = texture
+		var item := make_pickup(h.world,label,entry[2],entry[3],entry[3]*3.0,entry[4])
+		if entry[5] != "": item.set_meta("alternate_view",entry[5])
+		if label == "Matches": h.set_meta("shelf_matches",item)
+
+# Scenery at the stop: plants, rocks and goods, sized like the real thing.
+func build_stop_scenery(kiosk: Node3D) -> void:
+	var plants := [
+		["fern",Vector3(5.95,0,8.75),0.75],["reeds",Vector3(5.75,0,8.35),0.95],
+		["dry_grass",Vector3(7.75,0.1,8.75),0.40],["dry_grass",Vector3(10.05,0,8.10),0.45],
+		["gray_rock",Vector3(5.55,0,7.35),0.38],["mossy_rock",Vector3(11.70,0,9.25),0.45],
+		["brown_mushrooms",Vector3(6.95,0,7.85),0.13],["amanita_mushrooms",Vector3(5.30,0,9.45),0.18],
+		["branch_pile",Vector3(12.05,0,8.05),0.35],["fallen_moss_log",Vector3(12.40,0,10.20),0.42],
+		["white_flowers",Vector3(9.95,0.1,8.80),0.20],["oak_sapling",Vector3(4.55,0,8.70),1.30],
+		["birch",Vector3(3.30,0,12.80),5.20],["pine_boughs",Vector3(11.10,0,7.70),0.25],
+	]
+	for p in plants:
+		var tex := load_picture(p[0])
+		if tex == null: continue
+		var key: String = "scenery_" + p[0]
+		art[key] = tex
+		var sprite := prop(h.world,key,p[1],p[2])
+		sprite.pixel_size = minf(sprite.pixel_size,p[2]*4.0/tex.get_width())
+	# Goods left on the kiosk counter replace the plain boxes.
+	var goods := [["peaches_jar",-0.45,0.26],["sardine_tin",0.0,0.14],["ration_pouch",0.45,0.26]]
+	for g in goods:
+		var tex := load_picture(g[0])
+		if tex == null: continue
+		art["goods_" + g[0]] = tex
+		prop(kiosk,"goods_" + g[0],Vector3(g[1],-0.41,0.0),g[2])
+	# Car parts leaning by the boarded door.
+	for part in [["washer_fluid",Vector3(7.80,0.1,9.10),0.32],["jumper_cables",Vector3(6.80,0.1,9.15),0.30]]:
+		var tex := load_picture(part[0])
+		if tex == null: continue
+		art["part_" + part[0]] = tex
+		prop(h.world,"part_" + part[0],part[1],part[2])
 
 func build_lantern() -> void:
 	# Leave the shelf below the rear window free for dog food.
@@ -496,8 +585,7 @@ func build_stop() -> void:
 		var x := -0.75+i*0.25
 		var shade: Node3D = h.box(Vector3(x,0.35,-0.22),Vector3(0.25,0.042,0.54),"green" if i%2 == 0 else "oak_edge",kiosk)
 		shade.rotation_degrees.x = 12.0
-	for x in [-0.42,0.0,0.42]:
-		h.box(Vector3(x,-0.32,0.04),Vector3(0.16,0.18,0.10),"red" if x==0.0 else "cream",kiosk)
+	build_stop_scenery(kiosk)
 
 	var tank: Node3D = h.hotspot("Rain tank",Vector3(6.48,0.58,8.12),Vector3(0.89,1.36,0.82))
 	h.cylinder(Vector3(0,-0.07,0),0.38,1.15,"blue",tank)
@@ -550,10 +638,10 @@ func build_actors() -> void:
 	var cat := Node3D.new()
 	cat.position = Vector3(-1.47,1.396,0.99)
 	h.world.add_child(cat)
-	prop(cat,"Cat",Vector3.ZERO,0.23)
+	prop(cat,"Cat",Vector3.ZERO,0.29)
 	h.v4.dog = dog
 	h.v4.cat = cat
-	var actor_points := {"Passenger":h.companion.position+Vector3.UP*0.49,"Dog":dog.position+Vector3.UP*0.28,"Cat":cat.position+Vector3.UP*0.10}
+	var actor_points := {"Passenger":h.companion.position+Vector3.UP*0.62,"Dog":dog.position+Vector3.UP*0.28,"Cat":cat.position+Vector3.UP*0.10}
 	for area in h.interactables:
 		var label: String = area.get_meta("label","")
 		if actor_points.has(label):
@@ -592,6 +680,17 @@ func build_visitor_dialogue() -> void:
 func show_visitor_dialogue(speaker: String, line: String) -> void:
 	dialogue_text.text = line if speaker == "Stranger" else "%s: %s" % [speaker,line]
 	dialogue.show()
+	# Typewriter reveal, and the visitor leans toward the door while talking.
+	dialogue_text.visible_ratio = 0.0
+	var chars := float(dialogue_text.text.length())
+	var t := dialogue.create_tween()
+	t.tween_property(dialogue_text,"visible_ratio",1.0,clampf(chars*0.022,0.3,2.2))
+	var figure: Control = h.peephole_picture.get_node("Visitor")
+	if figure.texture != null:
+		figure.pivot_offset = figure.size*Vector2(0.5,0.18)
+		var lean := figure.create_tween()
+		lean.tween_property(figure,"scale",Vector2.ONE*1.035,0.18).set_trans(Tween.TRANS_SINE)
+		lean.tween_property(figure,"scale",Vector2.ONE,0.5).set_trans(Tween.TRANS_SINE)
 
 func hide_visitor_dialogue() -> void:
 	dialogue.hide()

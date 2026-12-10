@@ -21,12 +21,12 @@ void fragment() { ALBEDO = glow_color.rgb; }
 func root_for(area: Node3D) -> Node3D:
 	if area.has_meta("outline_root"): return area.get_meta("outline_root")
 	match str(area.get_meta("label","")):
-		"Passager": return h.companion
-		"Hund": return h.v4.dog
-		"Kat": return h.v4.cat
-		"Kighul":
+		"Passenger": return h.companion
+		"Dog": return h.v4.dog
+		"Cat": return h.v4.cat
+		"Peephole":
 			for other in h.interactables:
-				if other.get_meta("label","") == "Udgang": return other
+				if other.get_meta("label","") == "Door": return other
 	return area
 
 func make_contours(node: Node3D, result: Array) -> void:

@@ -74,6 +74,13 @@ var radio_day := -1
 var meal_day := -1
 var talk_day := -1
 var energy_debt := 0
+# Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
+var satiety := 70
+var hydration := 75
+const NIGHT_HUNGER := 24
+const NIGHT_THIRST := 30
+const ACTION_HUNGER := 4
+const ACTION_THIRST := 6
 var visitor := {}
 var passenger := {}
 var seen := []
@@ -550,19 +557,92 @@ func night_turned(warned: bool) -> void:
 # ---------- Overnight bookkeeping ----------
 
 # Called by the sleep sequence once the night has passed. Returns the morning text.
+func need_word(v: int, kind: String) -> String:
+	if kind == "food":
+		if v >= 75: return "Full"
+		if v >= 45: return "Fed"
+		if v >= 25: return "Hungry"
+		if v > 0: return "Very hungry"
+		return "Starving"
+	if v >= 75: return "Quenched"
+	if v >= 45: return "Fine"
+	if v >= 25: return "Thirsty"
+	if v > 0: return "Parched"
+	return "Dehydrated"
+
+func health_word() -> String:
+	if h.health >= 75: return "Healthy"
+	if h.health >= 45: return "Bruised"
+	if h.health >= 25: return "Hurt"
+	return "Badly hurt"
+
+func feed(points: int) -> int:
+	var before := satiety
+	satiety = clampi(satiety+points,0,100)
+	h.update_status()
+	return satiety-before
+
+func hydrate(points: int) -> int:
+	var before := hydration
+	hydration = clampi(hydration+points,0,100)
+	h.update_status()
+	return hydration-before
+
+# Called every time the player spends energy on something.
+func on_action(extra_thirst: int = 0) -> void:
+	satiety = maxi(0,satiety-ACTION_HUNGER)
+	hydration = maxi(0,hydration-ACTION_THIRST-extra_thirst)
+
+func damage(points: int) -> void:
+	h.health = clampi(h.health-points,0,100)
+	h.update_status()
+
+# Energy for a new day, built from the body's state.
+func morning_energy(lines: Array) -> int:
+	var e := 3
+	var good: bool = satiety >= 60 and hydration >= 60 and h.health >= 60 and mood >= 55 and energy_debt == 0
+	if good:
+		e += 1
+		lines.append("You slept well, fed and rested: 4 energy today.")
+	if satiety < 25:
+		e -= 1
+		lines.append("Hunger drags at you (-1 energy).")
+	if hydration < 25:
+		e -= 1
+		lines.append("Your head pounds from thirst (-1 energy).")
+	if h.health < 30:
+		e -= 1
+		lines.append("Your injuries slow you down (-1 energy).")
+	if mood < 25:
+		e -= 1
+		lines.append("Your mood is so low it's hard to start (-1 energy).")
+	if energy_debt > 0:
+		e -= energy_debt
+		lines.append("The night kept you awake (-%d energy)." % energy_debt)
+	return clampi(e,1,4)
+
 func overnight() -> String:
 	var lines := []
 	var harm := 0
-	if h.food > 0: give("food",-1)
-	else:
+	var heal := 0
+	satiety = maxi(0,satiety-NIGHT_HUNGER)
+	hydration = maxi(0,hydration-NIGHT_THIRST)
+	if satiety == 0:
 		harm += 12
 		change_mood(-8)
+		lines.append("You're starving. Health -12.")
+	elif satiety < 25:
+		change_mood(-3)
 		lines.append("You went to bed hungry.")
-	if h.water > 0: give("water",-1)
-	else:
-		harm += 20
+	if hydration == 0:
+		harm += 18
 		change_mood(-8)
-		lines.append("You've had nothing to drink.")
+		lines.append("You're dehydrated. Health -18.")
+	elif hydration < 25:
+		change_mood(-3)
+		lines.append("Your mouth is dry when you wake.")
+	if satiety >= 45 and hydration >= 45 and energy_debt == 0:
+		heal = 8 if h.stage.lantern_light.visible or mood >= 60 else 5
 	if h.stage.lantern_light.visible: change_mood(3)
 	if not passenger.is_empty(): overnight_passenger(lines)
 	else:
@@ -573,12 +653,12 @@ func overnight() -> String:
 	if mood == 0:
 		harm += 6
 		lines.append("You struggle to find a reason to get up.")
+	if harm == 0 and heal > 0 and h.health < 100:
+		var healed: int = mini(heal,100-h.health)
+		h.health += healed
+		lines.append("Rest heals you. Health +%d." % healed)
 	h.health = maxi(0,h.health-harm)
-	if harm > 0: lines.append("Helbred -%d." % harm)
-	h.energy = (2 if mood < 25 else 3) - energy_debt
-	h.energy = maxi(h.energy,1)
-	if energy_debt > 0: lines.append("You're tired after the night: %d energy today." % h.energy)
-	elif mood < 25: lines.append("Your mood is so low you only have 2 energy today.")
+	h.energy = morning_energy(lines)
 	energy_debt = 0
 	noise = 0
 	if has_trait("trapper") and roll(30):
@@ -589,7 +669,9 @@ func overnight() -> String:
 		visitor = new_visitor()
 		lines.append("Someone is waiting outside the door.")
 	h.update_status()
-	lines.push_front("The night cost %s." % ("1 food and 1 litre of water for you" + ("" if passenger.is_empty() else ", and %s ate too" % passenger.name)))
+	var status_line := "Morning. %s, %s." % [need_word(satiety,"food"),need_word(hydration,"water").to_lower()]
+	if not passenger.is_empty(): status_line += " %s ate from the fridge." % passenger.name
+	lines.push_front(status_line)
 	return " ".join(lines)
 
 func overnight_passenger(lines: Array) -> void:
@@ -779,8 +861,10 @@ func set_seat() -> void:
 		var img := full.get_image()
 		var crop := img.get_region(Rect2i(0,0,img.get_width(),int(img.get_height()*0.56)))
 		seat.texture = ImageTexture.create_from_image(crop)
-		seat.pixel_size = 0.95 / crop.get_height()
-		seat.position.y = 0.95*0.5 + 0.06
+		# Head to hips of an adult is ~0.9 m; the cabin is ~1.3x real scale.
+		var tall := 1.22
+		seat.pixel_size = tall / crop.get_height()
+		seat.position.y = -0.06 + tall*0.5
 	h.companion.visible = true
 	if area != null: area.visible = true
 
@@ -877,12 +961,14 @@ func cook_meal() -> void:
 	meal_day = h.day
 	change_mood(12)
 	h.health = mini(100,h.health+5)
+	feed(50)
+	hydrate(10)
 	var extra := ""
 	if not passenger.is_empty():
 		trust_change(6)
 		extra = " %s eats with you. Trust +6." % passenger.name
 	h.update_status()
-	h.message.text = "The pot simmers and the camper smells of soup. Mood +12, health +5.%s" % extra
+	h.message.text = "The pot simmers and the camper smells of soup. Hunger filled, mood +12, health +5.%s" % extra
 	if h.detail_mode == "kitchen": h.button("Back [Esc]",h.close_detail,h.choices)
 
 func pot_menu() -> void:
@@ -914,6 +1000,7 @@ func bandage_heal() -> int:
 
 func search(which: int) -> String:
 	var lines := []
+	hydration = maxi(0,hydration-4)
 	var noise_pct := 0
 	match which:
 		0:

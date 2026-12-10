@@ -104,3 +104,10 @@ Denne prøve indeholder et ægte lille 3D-rum, flade originale figurer, håndkod
 Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier. Hordelogik, infektion, hele økonomien, ekspeditioner, slutninger og husets indsamling er ikke implementeret. Regnhændelsen er bevidst deterministisk og viser samlet vand uden rensningssystem.
 
 Ældre skærmbilleder fra version 3 viser ikke den nye version 4. Historiske verifikationsfunktioner for version 2 og 3 svarer ikke længere til alle de nye kamerasekvenser.
+
+## v19 (Claude)
+
+- Needs: hunger and thirst are now personal 0-100 meters. They drop overnight and with every action. Eat from the fridge, drink from the jug or canteen, or cook a hot meal. Starving or dehydrated costs health; being hungry, thirsty, hurt or low costs morning energy; being well fed and rested gives a 4th energy. Rest heals when fed and watered.
+- Scale: the cabin is ~1.3x real size, and props now follow that (24 L jug, radio, bucket, pot, cat, the seated passenger).
+- Peephole: visitors stand right at the door, head and chest in the lens; their lines type out and they lean in while talking.
+- New sprites placed in natural spots: kitchen shelves (water and fire things), the rear top shelf, the left wall shelves (personal finds), and plants, rocks, goods and car parts at the stop. Each cabin item has a hover target and a short description.

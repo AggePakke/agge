@@ -317,15 +317,16 @@ func draw_hud() -> void:
 	var y := 12.0
 	var step := 16*PX + 6
 	icon("heart",Vector2(x,y),h.health/100.0)
-	tip_rects["Health %d/100" % h.health] = Rect2(Vector2(x,y),Vector2(48,48))
+	tip_rects["Health %d/100 · %s. Rest heals you when fed and watered." % [h.health,s.health_word()]] = Rect2(Vector2(x,y),Vector2(48,48))
+	if h.health < 30: warn(Vector2(x+40,y+6))
 	x += step
-	icon("can",Vector2(x,y),h.food/8.0)
-	tip_rects["Food: %d portions in the fridge" % h.food] = Rect2(Vector2(x,y),Vector2(48,48))
-	if h.food <= 1: warn(Vector2(x+40,y+6))
+	icon("can",Vector2(x,y),s.satiety/100.0)
+	tip_rects["Hunger %d/100 · %s. %d portions in the fridge." % [s.satiety,s.need_word(s.satiety,"food"),h.food]] = Rect2(Vector2(x,y),Vector2(48,48))
+	if s.satiety < 25: warn(Vector2(x+40,y+6))
 	x += step
-	icon("drop",Vector2(x,y),h.water/12.0)
-	tip_rects["Water: %d/%d L in the jug" % [h.water,h.WATER_CAPACITY]] = Rect2(Vector2(x,y),Vector2(48,48))
-	if h.water <= 2: warn(Vector2(x+40,y+6))
+	icon("drop",Vector2(x,y),s.hydration/100.0)
+	tip_rects["Thirst %d/100 · %s. %d/%d L in the jug." % [s.hydration,s.need_word(s.hydration,"water"),h.water,h.WATER_CAPACITY]] = Rect2(Vector2(x,y),Vector2(48,48))
+	if s.hydration < 25: warn(Vector2(x+40,y+6))
 	x += step
 	var mood: int = s.mood
 	var band := 0 if mood >= 66 else (1 if mood >= 40 else (2 if mood >= 20 else 3))
@@ -338,7 +339,7 @@ func draw_hud() -> void:
 	var bolts := maxi(3,h.energy)
 	for i in bolts:
 		icon("bolt",Vector2(x+i*34,y),1.0 if i < h.energy else 0.0)
-	tip_rects["Energy %d · each action costs 1" % h.energy] = Rect2(Vector2(x,y),Vector2(34*bolts+14,48))
+	tip_rects["Energy %d · each action costs 1 and makes you hungrier and thirstier. Sleep refills it." % h.energy] = Rect2(Vector2(x,y),Vector2(34*bolts+14,48))
 	# Day plaque, top right
 	var plaque := Rect2(Vector2(1160,14),Vector2(106,44))
 	if plaque_box == null: plaque_box = stepped_box(Color(0.09,0.07,0.05,0.82),Color("4b3624"))

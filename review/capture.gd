@@ -62,9 +62,11 @@ func run_checks() -> void:
 	game.open_peephole()
 	assert(game.detail_mode == "peephole")
 	s.ask_who()
+	await create_timer(2.4).timeout
 	await shot("02_kighul_dag")
 	s.ask_bite()
 	s.look_closer()
+	await create_timer(2.4).timeout
 	await shot("03_kighul_vurdering")
 	var name: String = s.visitor.name
 	s.invite()
@@ -146,6 +148,7 @@ func run_checks() -> void:
 	await shot("14_nat_banken")
 	await choose("Look outside")
 	assert(game.detail_mode == "peephole")
+	await create_timer(2.4).timeout
 	await shot("15_kighul_nat")
 	s.refuse()
 	assert(s.card.visible)

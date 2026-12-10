@@ -340,26 +340,7 @@ func build_room() -> void:
 	var shelf_back := box(Vector3(2.025,2.37,-1.90),Vector3(0.025,0.40,2.68),"blue")
 	for z_divider in [-3.25,-2.35,-1.45,-0.55]:
 		box(Vector3(1.75,2.37,z_divider),Vector3(0.48,0.40,0.035),"oak_edge")
-	for index in 3:
-		var z := -2.80+float(index)*0.90
-		var pantry := Sprite3D.new()
-		pantry.texture = ImageTexture.create_from_image(Image.load_from_file("res://art/%s.png" % ["peaches_jar","medicine_bottle","matches"][index]))
-		pantry.pixel_size = 0.00155
-		pantry.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		pantry.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		pantry.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		pantry.position = Vector3(1.69,2.37,z-0.18)
-		world.add_child(pantry)
-		if index == 2: set_meta("shelf_matches",pantry)
-		var pantry_second := Sprite3D.new()
-		pantry_second.texture = ImageTexture.create_from_image(Image.load_from_file("res://art/%s.png" % ["compass","enamel_bowl","canteen"][index]))
-		pantry_second.pixel_size = 0.0011
-		pantry_second.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		pantry_second.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		pantry_second.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		pantry_second.position = Vector3(1.81,2.37,z+0.15)
-		world.add_child(pantry_second)
-		box(Vector3(1.51,2.37,z),Vector3(0.035,0.40,0.81),"trim")
+	# Items on these open shelves are placed by stage.build_decor().
 	for z in [-3.03,-2.32,-1.61,-0.90,-0.19]:
 		box(Vector3(1.032,0.63,z),Vector3(0.055,0.66,0.64),"wood")
 		box(Vector3(0.995,0.82,z),Vector3(0.07,0.041,0.18),"metal")
@@ -540,14 +521,16 @@ func build_detail_scenes() -> void:
 			points.append(Vector2(cos(angle)*(62.0-index*5.0),sin(angle)*(14.0-index*1.6)))
 		shadow.polygon = points
 		shadow.color = Color(0.06,0.06,0.045,0.11)
+		shadow.visible = false
 		peephole_picture.add_child(shadow)
 	var figure := TextureRect.new()
 	figure.name = "Visitor"
 	figure.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	figure.offset_left = -300
-	figure.offset_right = -90
-	figure.offset_top = -150
-	figure.offset_bottom = 400
+	# Close to the door: head and chest fill the lens, the rest is cut off.
+	figure.offset_left = -430
+	figure.offset_right = 0
+	figure.offset_top = -230
+	figure.offset_bottom = 600
 	figure.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -720,10 +703,15 @@ func eat_from_fridge(item: Node3D = null) -> void:
 			if index < 0 or index >= food: return
 			stage.fridge_stock[index] = stage.fridge_stock[food-1]
 			stage.fridge_stock[food-1] = item
+		if survival.satiety >= 92:
+			message.text = "You're not hungry. Better to save the food."
+			return
 		food -= 1
+		var got: int = survival.feed(35)
+		survival.change_mood(2)
 		update_status()
 		fridge_food.visible = food > 0
-		message.text = "You eat a portion. %d left in the fridge." % food
+		message.text = "You eat a portion. Hunger +%d (%s). %d left in the fridge." % [got,survival.need_word(survival.satiety,"food"),food]
 	else: message.text = "The fridge is empty."
 
 func turn_seat() -> void:
@@ -742,10 +730,13 @@ func turn_seat() -> void:
 	message.text = "You turn to face the windshield. Space turns you back." if looking_forward else "You turn back towards the camper, still in the driver's seat."
 
 func drink_water() -> void:
-	if water > 0:
+	if survival.hydration >= 92:
+		message.text = "You're not thirsty right now."
+	elif water > 0:
 		water -= 1
+		var got: int = survival.hydrate(40)
 		update_status()
-		message.text = "You drink. The jug is down to %d/%d litres." % [water,WATER_CAPACITY]
+		message.text = "You drink a litre. Thirst +%d (%s). The jug has %d/%d litres." % [got,survival.need_word(survival.hydration,"water"),water,WATER_CAPACITY]
 	else: message.text = "The water jug is empty."
 	clear_choices()
 	if detail_mode == "kitchen": button("Back [Esc]",close_detail,choices)
@@ -776,7 +767,13 @@ func hotspot(label: String, at: Vector3, size: Vector3) -> Node3D:
 
 func build_props() -> void:
 	build_fridge()
-	var n := hotspot("Water jug",Vector3(-1.54,1.46,0.06),Vector3(0.74,0.86,0.52))
+	# A 24 L jerrycan is about 45 cm tall; the cabin is built ~1.25x real scale.
+	var n := hotspot("Water jug",Vector3(-1.50,0.985+0.28,0.06),Vector3(0.50,0.58,0.40))
+	var jug_root := Node3D.new()
+	jug_root.scale = Vector3.ONE*0.725
+	n.add_child(jug_root)
+	n.set_meta("outline_root",n)
+	n = jug_root
 	var jug := Sprite3D.new()
 	jug.texture = load("res://art/vanddunk_24l.png")
 	jug.pixel_size = 0.0040
@@ -793,8 +790,9 @@ func build_props() -> void:
 	water_readout.outline_modulate = Color("e3d39e")
 	water_readout.no_depth_test = false
 	n.add_child(water_readout)
-	n = hotspot("Bucket",Vector3(1.47,0.27,0.68),Vector3(0.69,0.55,0.59))
-	n = hotspot("Pot",Vector3(1.47,1.37,-1.42),Vector3(0.55,0.4,0.55))
+	n = hotspot("Bucket",Vector3(1.47,0.21,0.68),Vector3(0.52,0.43,0.48))
+	n = hotspot("Pot",Vector3(1.47,1.345,-1.42),Vector3(0.55,0.4,0.55))
+	n.scale = Vector3.ONE*0.78
 	var pot_body := cylinder(Vector3.ZERO,0.25,0.28,"blue",n)
 	pot_body.mesh.bottom_radius = 0.217
 	cylinder(Vector3(0,0.137,0),0.255,0.035,"metal",n)
@@ -934,12 +932,13 @@ func spend_energy() -> bool:
 		message.text = "You've used up today's energy."
 		return false
 	energy -= 1
+	survival.on_action()
 	update_status()
 	return true
 
 func open_kitchen() -> void:
 	if event_active or animation_busy or turning or health <= 0 or detail_mode == "kitchen": return
-	enter_detail("kitchen",Vector3(-0.68,1.82,-0.72),Vector3(-11,-84,0))
+	enter_detail("kitchen",Vector3(-0.68,1.86,-0.72),Vector3(-6,-84,0))
 	camera.fov = 58
 	message.text = "Click things on the counter."
 	button("Back [Esc]",close_detail,choices)
@@ -1286,4 +1285,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Windshield":
 				if not searched_stop: open_stop()
 				else: v4.drive()
-			_: message.text = name_value + " is ready to use."
+			"Canteen": show_water_choice()
+			"Notebook":
+				message.text = "Day %d. Still here. %s" % [day,"Not alone." if not survival.passenger.is_empty() else "Just me and the animals."]
+			_: message.text = stage.DECOR_TEXT.get(name_value,name_value + " is ready to use.")
