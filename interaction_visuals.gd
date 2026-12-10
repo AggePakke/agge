@@ -33,7 +33,7 @@ func make_contours(node: Node3D, result: Array) -> void:
 	for child in node.get_children():
 		if not child is Node3D: continue
 		if not child.visible: continue
-		if child.name == "HoverContour": continue
+		if child.name == "HoverContour" or child.name == "ContactShadow": continue
 		make_contours(child,result)
 	if node is MeshInstance3D and node.mesh != null:
 		var shell = MeshInstance3D.new()

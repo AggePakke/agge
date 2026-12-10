@@ -527,10 +527,10 @@ func build_detail_scenes() -> void:
 	figure.name = "Visitor"
 	figure.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	# Close to the door: head and chest fill the lens, the rest is cut off.
-	figure.offset_left = -430
-	figure.offset_right = 0
-	figure.offset_top = -230
-	figure.offset_bottom = 600
+	figure.offset_left = -400
+	figure.offset_right = 30
+	figure.offset_top = -95
+	figure.offset_bottom = 735
 	figure.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -768,7 +768,7 @@ func hotspot(label: String, at: Vector3, size: Vector3) -> Node3D:
 func build_props() -> void:
 	build_fridge()
 	# A 24 L jerrycan is about 45 cm tall; the cabin is built ~1.25x real scale.
-	var n := hotspot("Water jug",Vector3(-1.50,0.985+0.28,0.06),Vector3(0.50,0.58,0.40))
+	var n := hotspot("Water jug",Vector3(-0.45,0.985+0.28,-0.12),Vector3(0.50,0.58,0.40))
 	var jug_root := Node3D.new()
 	jug_root.scale = Vector3.ONE*0.725
 	n.add_child(jug_root)

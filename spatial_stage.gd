@@ -21,28 +21,28 @@ const PASSENGERS := [
 # The cabin is built ~1.3x real size, so heights here are real cm x 1.3.
 # [label, file, foot position, height, view, alternate view]
 const DECOR := [
-	# Kitchen display shelves (open), two items per compartment, standing on the board.
-	["Matches","matches",Vector3(1.72,2.1725,-2.98),0.08,"cabin","kitchen"],
-	["Enamel bowl","enamel_bowl",Vector3(1.72,2.1725,-2.60),0.11,"cabin","kitchen"],
-	["Canteen","canteen",Vector3(1.72,2.1725,-2.10),0.29,"cabin","kitchen"],
-	["Water tablets","purification_tablets",Vector3(1.72,2.1725,-1.70),0.15,"cabin","kitchen"],
-	["Water filter","squeeze_water_filter",Vector3(1.72,2.1725,-1.20),0.27,"cabin","kitchen"],
-	["Storm lighter","storm_lighter",Vector3(1.72,2.1725,-0.80),0.10,"cabin","kitchen"],
-	# Worktop beside the sink.
-	["Soap","soap",Vector3(1.80,1.145,-2.20),0.08,"cabin","kitchen"],
-	# Top board of the rear shelves: radio gear and light.
-	["Walkie-talkie","walkie_talkie",Vector3(-1.66,2.2625,-3.90),0.26,"storage","cabin"],
-	["Headlamp","elastic_headlamp",Vector3(-1.27,2.2625,-3.90),0.12,"storage","cabin"],
-	["Antiseptic","antiseptic_bottle",Vector3(-0.90,2.2625,-3.90),0.17,"storage","cabin"],
-	# Left wall shelves by the cat: personal things.
-	["Notebook","field_notebook",Vector3(-1.66,1.395,1.42),0.20,"cabin",""],
-	["Pocket watch","pocket_watch",Vector3(-1.66,1.395,1.72),0.10,"cabin",""],
-	["Bird charm","wooden_bird_charm",Vector3(-1.66,1.395,1.98),0.12,"cabin",""],
-	["Cassette player","cassette_recorder",Vector3(-1.66,1.395,2.30),0.15,"cabin",""],
-	["Wool socks","wool_socks",Vector3(-1.66,0.895,1.12),0.20,"cabin",""],
-	["Binoculars","binoculars",Vector3(-1.66,0.895,1.48),0.16,"cabin",""],
-	["Road map","folded_map",Vector3(-1.66,0.895,1.84),0.12,"cabin",""],
-	["Camera","disposable_camera",Vector3(-1.66,0.895,2.18),0.11,"cabin",""],
+	# Kitchen display shelves (open): small groups pushed toward the back, not lined up on the edge.
+	["Matches","matches",Vector3(1.84,2.1725,-3.02),0.09,"cabin","kitchen"],
+	["Enamel bowl","enamel_bowl",Vector3(1.74,2.1725,-2.68),0.13,"cabin","kitchen"],
+	["Canteen","canteen",Vector3(1.86,2.1725,-2.06),0.30,"cabin","kitchen"],
+	["Water tablets","purification_tablets",Vector3(1.70,2.1725,-1.80),0.15,"cabin","kitchen"],
+	["Water filter","squeeze_water_filter",Vector3(1.86,2.1725,-1.20),0.28,"cabin","kitchen"],
+	["Storm lighter","storm_lighter",Vector3(1.72,2.1725,-0.92),0.10,"cabin","kitchen"],
+	# Worktop: soap tucked against the tiles beside the sink.
+	["Soap","soap",Vector3(1.90,1.145,-2.20),0.08,"cabin","kitchen"],
+	# Top board of the rear shelves: radio gear and light, against the back.
+	["Walkie-talkie","walkie_talkie",Vector3(-1.70,2.2625,-4.05),0.26,"storage","cabin"],
+	["Headlamp","elastic_headlamp",Vector3(-1.38,2.2625,-3.95),0.12,"storage","cabin"],
+	["Antiseptic","antiseptic_bottle",Vector3(-0.86,2.2625,-4.02),0.17,"storage","cabin"],
+	# Left wall shelves by the cat: personal things against the wall, in loose groups.
+	["Notebook","field_notebook",Vector3(-1.80,1.395,1.55),0.20,"cabin",""],
+	["Pocket watch","pocket_watch",Vector3(-1.62,1.395,1.70),0.10,"cabin",""],
+	["Bird charm","wooden_bird_charm",Vector3(-1.80,1.395,2.05),0.12,"cabin",""],
+	["Cassette player","cassette_recorder",Vector3(-1.78,1.395,2.35),0.15,"cabin",""],
+	["Wool socks","wool_socks",Vector3(-1.80,0.895,1.70),0.18,"cabin",""],
+	["Binoculars","binoculars",Vector3(-1.78,0.895,2.00),0.16,"cabin",""],
+	["Road map","folded_map",Vector3(-1.60,0.895,2.10),0.11,"cabin",""],
+	["Camera","disposable_camera",Vector3(-1.80,0.895,2.35),0.11,"cabin",""],
 ]
 const DECOR_TEXT := {
 	"Enamel bowl":"A chipped enamel bowl. Soup tastes better from it.",
@@ -291,7 +291,38 @@ func make_pickup(parent: Node3D, label: String, foot: Vector3, height: float, wi
 		card.position.y = (actual_height-height)*0.5
 		area.get_child(0).position.y = card.position.y
 		area.get_child(0).shape.size = Vector3(actual_width,actual_height,0.16)
+		if view != "fridge": contact_shadow(area,Vector3.DOWN*height*0.5,actual_width)
 	return area
+
+var shadow_material: StandardMaterial3D
+
+# A soft dark oval under a sprite so it rests on the surface instead of floating.
+func contact_shadow(parent: Node3D, foot: Vector3, width: float) -> MeshInstance3D:
+	if shadow_material == null:
+		var img := Image.create(32,16,false,Image.FORMAT_RGBA8)
+		for y in 16:
+			for x in 32:
+				var d := Vector2((x-15.5)/16.0,(y-7.5)/8.0).length()
+				var a := clampf(1.0-d,0.0,1.0)
+				a = floorf(minf(a*1.6,1.0)*4.0)/4.0*0.7
+				img.set_pixel(x,y,Color(0.05,0.03,0.02,a))
+		shadow_material = StandardMaterial3D.new()
+		shadow_material.albedo_texture = ImageTexture.create_from_image(img)
+		shadow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		shadow_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		shadow_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var quad := QuadMesh.new()
+	quad.size = Vector2(width*1.05,width*0.45)
+	var m := MeshInstance3D.new()
+	m.name = "ContactShadow"
+	m.mesh = quad
+	m.material_override = shadow_material
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.rotation_degrees.x = -90
+	m.position = foot + Vector3.UP*0.004
+	parent.add_child(m)
+	return m
 
 func build_stock() -> void:
 	stock_body = Node3D.new()
@@ -308,9 +339,9 @@ func build_stock() -> void:
 	for x in [-0.08,0.75]:
 		h.box(Vector3(x,1.11,-4.28),Vector3(0.08,0.22,0.16),"trim",stock_body)
 	var positions := [
-		Vector3(-1.61,1.72,-3.89),Vector3(-0.93,1.72,-3.88),
-		Vector3(-1.58,1.22,-3.89),Vector3(-0.94,1.22,-3.88),Vector3(-1.58,0.77,-3.88),Vector3(-0.96,0.77,-3.88),
-		Vector3(0.45,1.27,-4.06)
+		Vector3(-1.55,1.72,-4.02),Vector3(-0.98,1.72,-3.92),
+		Vector3(-1.50,1.22,-3.94),Vector3(-0.90,1.22,-4.05),Vector3(-1.56,0.77,-4.04),Vector3(-1.00,0.77,-3.93),
+		Vector3(0.45,1.27,-4.10)
 	]
 	var random := RandomNumberGenerator.new()
 	random.randomize()
@@ -648,7 +679,7 @@ func build_actors() -> void:
 			area.position = actor_points[label]
 			if label == "Dog": area.get_child(0).shape.size = Vector3(1.23,0.52,0.48)
 			if label == "Cat": area.get_child(0).shape.size = Vector3(0.43,0.22,0.22)
-			if label == "Passenger": area.get_child(0).shape.size = Vector3(0.74,0.92,0.35)
+			if label == "Passenger": area.get_child(0).shape.size = Vector3(0.70,1.15,0.35)
 
 func build_visitor_dialogue() -> void:
 	# Black speech box with teal text, set inside the door-viewer image.

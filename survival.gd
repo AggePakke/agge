@@ -861,6 +861,7 @@ func set_seat() -> void:
 		var img := full.get_image()
 		var crop := img.get_region(Rect2i(0,0,img.get_width(),int(img.get_height()*0.56)))
 		seat.texture = ImageTexture.create_from_image(crop)
+		seat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Head to hips of an adult is ~0.9 m; the cabin is ~1.3x real scale.
 		var tall := 1.22
 		seat.pixel_size = tall / crop.get_height()
