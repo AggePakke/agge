@@ -1,0 +1,50 @@
+# Still Here Camper v15 | Claude Handoff
+
+## Open the project
+
+The complete Godot project is this folder. Its absolute path is:
+`C:\Users\aggeb\OneDrive\Dokumenter\ChatGPT\Game Development\Still Here`
+
+Do not search other folders or start from an empty project. Open this folder in Claude Code, or double-click `OPEN_CLAUDE.bat` here. The launcher changes into this exact folder and explicitly adds it to Claude Code's working directories. The game source is in the project root and its art is in `art/`.
+
+## Start message for Claude
+
+Continue the existing Still Here Godot project in this folder. First read `CLAUDE.md`, `GAME_DESIGN_VISION.md`, this file, and `ASSET_CATALOG.md`. The vision is the final design target; this handoff lists what is already implemented. The project is `project.godot`; the main scene and source files are in the root. Do not recreate the project or move it. Inspect the existing game before editing. Capture a baseline with `review/capture.gd`, then make the next useful improvement in the current project. Keep the low-resolution pixel-art look, fixed camera views, world-anchored sprites, and resource placement rules. Capture screenshots from Godot after changes and report the exact files changed.
+
+## Current work in v15
+
+- Three open display shelves above the kitchen worktop, with six visible item sprites.
+- 16 new survival item sprites, 16 nature and environment sprites, and eight full-body passenger sprites. See `ASSET_CATALOG.md`.
+- A new pixel-art forest scene for the door peephole. The passenger is a separate overlay and is selected from the passenger sprite set.
+- Project screenshots are under `review/screenshots/`.
+
+## Where the code lives
+
+| File | Purpose |
+|---|---|
+| `GAME_DESIGN_VISION.md` | Focused design target for the intended finished game |
+| `project.godot` | Godot project entry point |
+| `main.tscn` and `main.gd` | Main scene, game state, camera, cabin geometry and interaction |
+| `spatial_stage.gd` | Cabin props, storage, visitors, animals and outdoor scene |
+| `visuals_v4.gd` | Driving, sleep and event sequences |
+| `interaction_visuals.gd` | Hover highlighting |
+| `art/` | Runtime art and the new reusable PNG sprites |
+| `ASSET_CATALOG.md` | New asset index and suggested uses |
+| `review/capture.gd` | Automated gameplay capture and interaction review |
+| `review/screenshots/` | v15 reference screenshots |
+
+## Run the game
+
+Open `project.godot` in Godot 4.7.2 and press F5, or double-click `START.bat`. The launcher imports assets before starting the game on a fresh copy.
+
+## Review
+
+From this directory run:
+
+```powershell
+godot --headless --editor --path . --quit
+godot --path . --script res://review/capture.gd
+godot --headless --path . --script res://review/capture.gd
+```
+
+The graphical review saves screenshots into `review/screenshots/` when launched from the project. Set `STILL_HERE_REVIEW_DIR` to an absolute path to choose another folder.

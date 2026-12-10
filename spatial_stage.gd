@@ -1,0 +1,713 @@
+extends RefCounted
+
+const PROP_KEYS := ["Passager","Hund","Kat","Besøgende","Vanddunk","Konserves","Radio","Spand"]
+const TOOL_KEYS := ["Lommelygte","Tape","Gryde","Førstehjælp"]
+const GEAR := ["Tape","Førstehjælp","Lommelygte","Batterier","Nødtæppe"]
+const CABIN_PROPS := {
+	"Emaljekrus":"emaljekrus","Skærebræt og dåseåbner":"skaerebraet",
+	"Værktøjsrulle":"vaerktoejsrulle","Redningsmærke":"redningsmaerke","Campinglanterne":"campinglanterne"
+}
+const NEW_PROPS := {
+	"Batterier":"batterier","Hundefoder":"hundefoder","Nødtæppe":"noedtaeppe",
+	"Feltration":"feltration","Syltetøj":"syltetoej","Sardiner":"sardiner"
+}
+const PASSENGERS := [
+	"passenger_mira","passenger_older_man","passenger_asha","passenger_burgundy",
+	"passenger_jun","passenger_braids","passenger_beanie","passenger_older_woman"
+]
+var h
+var art := {}
+var stock: Array[Node3D] = []
+var fridge_stock: Array[Node3D] = []
+var toolkit: Node3D
+var lantern: Node3D
+var lantern_light: OmniLight3D
+var lantern_sprite: Sprite3D
+var stock_body: Node3D
+var road: Node3D
+var road_details: Array[Node3D] = []
+var road_markers: Array[Node3D] = []
+var rain_mesh: GPUParticles3D
+var door: Node3D
+var dialogue: PanelContainer
+var dialogue_text: Label
+var dialogue_tail: Polygon2D
+var cap_lamp: OmniLight3D
+var stop_targets: Array[Node3D] = []
+var cinematic := false
+var sky: ProceduralSkyMaterial
+var exterior_panels: Array[MeshInstance3D] = []
+var windshield_landscape: MeshInstance3D
+var hatch: Node3D
+var leak_drops: GPUParticles3D
+
+func setup(host) -> void:
+	h = host
+	load_props("sprites",Vector2i(4,2),PROP_KEYS)
+	load_props("props",Vector2i(2,2),TOOL_KEYS)
+	for label in CABIN_PROPS:
+		art[label] = load_picture(CABIN_PROPS[label])
+	for label in NEW_PROPS:
+		art[label] = load_picture(NEW_PROPS[label])
+	var available_passengers: Array[Texture2D] = []
+	for name in PASSENGERS:
+		var portrait := load_picture(name)
+		if portrait != null: available_passengers.append(portrait)
+	if not available_passengers.is_empty():
+		art["Besøgende"] = available_passengers[h.rng.randi_range(0,available_passengers.size()-1)]
+	var dog_texture := load_picture("hund")
+	if dog_texture != null: art["Hund"] = dog_texture
+	build_landscape()
+	build_exterior_panels()
+	build_stock()
+	build_pickups()
+	build_lantern()
+	build_actors()
+	build_visitor_dialogue()
+	build_door_scenery()
+	build_rain()
+	build_hatch()
+	door = h.get_meta("side_door")
+	var weather: Environment = h.env.environment
+	weather.background_color = Color("73878d")
+	weather.fog_enabled = true
+	weather.fog_light_color = Color("73878d")
+	weather.fog_density = 0.023
+	weather.fog_sky_affect = 0.0
+	var sky_resource := Sky.new()
+	sky = ProceduralSkyMaterial.new()
+	sky.sun_angle_max = 0.0
+	sky_resource.sky_material = sky
+	weather.sky = sky_resource
+	weather.background_mode = Environment.BG_SKY
+	set_sky(false)
+	h.sun.light_color = Color("bccbd2")
+	h.sun.light_energy = 0.85
+	h.sun.shadow_enabled = true
+	h.lamp.light_color = Color("ffd099")
+	h.lamp.omni_range = 6.5
+	h.lamp.light_energy = 0.85
+	h.lamp.shadow_enabled = true
+	cap_lamp = OmniLight3D.new()
+	cap_lamp.position = Vector3(0,2.48,-2.35)
+	cap_lamp.light_color = Color("ffbf79")
+	cap_lamp.light_energy = 0.66
+	cap_lamp.omni_range = 4.65
+	h.world.add_child(cap_lamp)
+
+func set_sky(night: bool) -> void:
+	sky.sky_top_color = Color("101a2d") if night else Color("50636e")
+	sky.sky_horizon_color = Color("293642") if night else Color("a6b0a9")
+	sky.ground_horizon_color = sky.sky_horizon_color
+	sky.ground_bottom_color = Color("28302e")
+	sky.sky_curve = 0.31
+	for panel in exterior_panels:
+		panel.material_override.albedo_color = Color(0.35,0.43,0.55) if night else Color.WHITE
+	h.peephole_picture.modulate = Color(0.72,0.80,0.91) if night else Color.WHITE
+
+func load_picture(name_value: String) -> Texture2D:
+	var path := "res://art/%s.png" % name_value
+	if ResourceLoader.exists(path): return load(path) as Texture2D
+	if FileAccess.file_exists(path): return ImageTexture.create_from_image(Image.load_from_file(path))
+	return null
+
+func exterior_panel(name_value: String, at: Vector3, width: float, angle: float) -> MeshInstance3D:
+	var texture := load_picture(name_value)
+	if texture == null: return null
+	var panel := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(width,width*float(texture.get_height())/texture.get_width())
+	panel.mesh = quad
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = texture
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	material.disable_fog = true
+	panel.material_override = material
+	panel.position = at
+	panel.rotation_degrees.y = angle
+	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	h.world.add_child(panel)
+	exterior_panels.append(panel)
+	return panel
+
+func build_exterior_panels() -> void:
+	# Leave the cab model in front of this illustration. The stop uses its own 3D set.
+	windshield_landscape = exterior_panel("forrude",Vector3(0,1.75,5.67),5.24,180.0)
+	exterior_panel("bagudsigt",Vector3(0,1.93,-4.71),2.52,0.0)
+	var mirror: Node3D = h.get_meta("rear_view_mirror")
+	var reflection := Sprite3D.new()
+	reflection.texture = load_picture("bagudsigt")
+	if reflection.texture != null:
+		var region_size := reflection.texture.get_size()
+		reflection.region_enabled = true
+		reflection.region_rect = Rect2(0,region_size.y*0.25,region_size.x,region_size.x*0.25)
+		reflection.pixel_size = 0.59/region_size.x
+	reflection.flip_h = true
+	reflection.modulate = Color("849f9c")
+	reflection.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	reflection.position.z = -0.056
+	reflection.rotation_degrees.y = 180.0
+	mirror.add_child(reflection)
+	h.peephole_picture.get_node("Background").texture = load_picture("kighul")
+	h.peephole_picture.get_node("Visitor").texture = art.get("Besøgende")
+
+
+func load_props(file: String, grid: Vector2i, names: Array) -> void:
+	var path := "res://art/%s.png" % file
+	var source: Image
+	if ResourceLoader.exists(path):
+		var texture := load(path) as Texture2D
+		if texture != null: source = texture.get_image()
+	elif FileAccess.file_exists(path):
+		source = Image.load_from_file(path)
+	if source == null or source.is_empty(): return
+	var cell := Vector2i(source.get_width()/grid.x, source.get_height()/grid.y)
+	for index in names.size():
+		var at := Vector2i(index % grid.x, index / grid.x) * cell + Vector2i(2,2)
+		var tile := source.get_region(Rect2i(at,cell-Vector2i(4,4)))
+		tile.convert(Image.FORMAT_RGBA8)
+		for y in tile.get_height():
+			for x in tile.get_width():
+				var c := tile.get_pixel(x,y)
+				var low := minf(c.r,minf(c.g,c.b))
+				var high := maxf(c.r,maxf(c.g,c.b))
+				var backdrop := smoothstep(0.52,0.79,low)*(1.0-smoothstep(0.035,0.15,high-low))
+				c.a = smoothstep(0.52,0.92,c.a)*(1.0-backdrop)
+				tile.set_pixel(x,y,c)
+		var used := tile.get_used_rect()
+		if used.has_area(): art[names[index]] = ImageTexture.create_from_image(tile.get_region(used))
+
+func prop(parent: Node3D, label: String, foot: Vector3, height: float) -> Sprite3D:
+	var sprite := Sprite3D.new()
+	sprite.position = foot + Vector3.UP*height*0.5
+	sprite.texture = art.get(label)
+	if sprite.texture != null: sprite.pixel_size = height / sprite.texture.get_height()
+	sprite.shaded = true
+	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite.alpha_scissor_threshold = 0.46
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sprite.double_sided = true
+	parent.add_child(sprite)
+	return sprite
+
+func build_pickups() -> void:
+	for object in h.interactables:
+		var label: String = object.get_meta("label","")
+		if label == "Gryde":
+			object.set_meta("alternate_view","kitchen")
+		if label == "Spand":
+			var bucket := prop(object,label,Vector3.DOWN*0.27,0.54)
+			if bucket.texture != null:
+				bucket.pixel_size = minf(bucket.pixel_size,0.64/bucket.texture.get_width())
+				bucket.position.y = -0.27 + bucket.pixel_size*bucket.texture.get_height()*0.5
+	var radio := make_pickup(h.world,"Radio",Vector3(1.39,1.15,0.17),0.33,0.43,"cabin")
+	var mug := make_pickup(h.world,"Emaljekrus",Vector3(1.57,1.15,-1.00),0.23,0.26,"cabin")
+	var board := make_pickup(h.world,"Skærebræt og dåseåbner",Vector3(1.843,1.38,-0.94),0.42,0.32,"cabin")
+	for object in [radio,mug,board]:
+		object.set_meta("alternate_view","kitchen")
+	var board_sprite: Sprite3D = board.get_child(1)
+	board_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	board_sprite.rotation_degrees.y = -43
+	board.get_child(0).rotation_degrees.y = -43
+	h.box(Vector3(1.913,1.777,-0.94),Vector3(0.13,0.045,0.035),"metal")
+	var door_hinge: Node3D = h.get_meta("side_door")
+	toolkit = make_pickup(door_hinge,"Værktøjsrulle",Vector3(-0.24,1.04,0.36),0.24,0.45,"cabin")
+	toolkit.get_child(1).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	h.box(Vector3(-0.143,1.16,0.35),Vector3(0.20,0.043,0.30),"trim",door_hinge)
+	for z in [0.27,0.45]:
+		h.box(Vector3(-0.209,1.212,z),Vector3(0.068,0.094,0.023),"metal",door_hinge)
+	var cells := [
+		[1,2,"Konserves"],[2,1,"Syltetøj"],[0,2,"Feltration"],[1,0,"Sardiner"],
+		[0,1,"Konserves"],[2,3,"Feltration"],[1,3,"Sardiner"],[2,0,"Syltetøj"],
+		[0,3,"Konserves"],[2,2,"Sardiner"],[1,1,"Feltration"],[0,0,"Konserves"]
+	]
+	for cell in cells:
+		var foot := Vector3(-0.93+float(cell[1])*0.62,0.59+float(cell[0])*0.72,0.12)
+		fridge_stock.append(make_pickup(h.fridge_food,cell[2],foot,0.34,0.45,"fridge"))
+
+func make_pickup(parent: Node3D, label: String, foot: Vector3, height: float, width: float, view: String) -> Node3D:
+	var area: Node3D = h.hotspot(label,Vector3.ZERO,Vector3(width,height,0.27))
+	if parent != h.world: area.reparent(parent,false)
+	area.position = foot + Vector3.UP*height*0.5
+	area.set_meta("view",view)
+	var card := prop(area,label,Vector3.DOWN*height*0.5,height)
+	if card.texture != null:
+		card.pixel_size = minf(card.pixel_size,width/card.texture.get_width())
+		var actual_width := card.pixel_size*card.texture.get_width()
+		var actual_height := card.pixel_size*card.texture.get_height()
+		card.position.y = (actual_height-height)*0.5
+		area.get_child(0).position.y = card.position.y
+		area.get_child(0).shape.size = Vector3(actual_width,actual_height,0.16)
+	return area
+
+func build_stock() -> void:
+	stock_body = Node3D.new()
+	h.world.add_child(stock_body)
+	h.box(Vector3(-1.26,1.46,-4.26),Vector3(1.22,1.58,0.08),"trim",stock_body)
+	for x in [-1.88,-0.64]:
+		h.box(Vector3(x,1.46,-4.00),Vector3(0.09,1.58,0.53),"wood",stock_body)
+	for y in [0.73,1.18,1.68,2.23]:
+		h.box(Vector3(-1.26,y,-4.00),Vector3(1.32,0.065,0.54),"wood",stock_body)
+		h.box(Vector3(-1.26,y+0.015,-3.73),Vector3(1.32,0.041,0.04),"oak_edge",stock_body)
+	# The shelf beneath the window holds gear and stays below the sill.
+	h.box(Vector3(0.33,1.23,-4.24),Vector3(1.03,0.07,0.51),"wood",stock_body)
+	h.box(Vector3(0.33,1.25,-3.98),Vector3(1.03,0.04,0.035),"oak_edge",stock_body)
+	for x in [-0.08,0.75]:
+		h.box(Vector3(x,1.11,-4.28),Vector3(0.08,0.22,0.16),"trim",stock_body)
+	var positions := [
+		Vector3(-1.61,1.72,-3.89),Vector3(-0.93,1.72,-3.88),
+		Vector3(-1.58,1.22,-3.89),Vector3(-0.94,1.22,-3.88),Vector3(-1.30,0.77,-3.88),
+		Vector3(0.45,1.27,-4.06)
+	]
+	var random := RandomNumberGenerator.new()
+	random.randomize()
+	var labels := GEAR.duplicate()
+	for index in range(labels.size()-1,0,-1):
+		var other := random.randi_range(0,index)
+		var previous: String = labels[index]
+		labels[index] = labels[other]
+		labels[other] = previous
+	labels.append("Hundefoder")
+	for index in labels.size():
+		var label: String = labels[index]
+		var item := make_pickup(h.world,label,positions[index],0.265 if label == "Hundefoder" else 0.30,0.43,"storage")
+		var counter := Label3D.new()
+		counter.name = "Count"
+		counter.position = Vector3(0.18,-0.075,0.12)
+		counter.font_size = 32
+		counter.pixel_size = 0.002
+		counter.modulate = Color("ead9ae")
+		item.add_child(counter)
+		stock.append(item)
+	var access: Node3D = h.hotspot("Opbevaringshylde",Vector3(-1.26,1.45,-3.76),Vector3(1.32,1.57,0.12))
+	access.set_meta("outline_root",stock_body)
+	var lower_access: Node3D = h.hotspot("Opbevaringshylde",Vector3(0.34,1.38,-3.965),Vector3(1.02,0.35,0.14))
+	lower_access.set_meta("outline_root",stock_body)
+	for area in h.interactables:
+		if area.get_meta("label") == "Bagvindue":
+			area.set_meta("alternate_view","storage")
+			break
+
+func build_lantern() -> void:
+	# Leave the shelf below the rear window free for dog food.
+	lantern = make_pickup(h.world,"Campinglanterne",Vector3(0.99,1.107,-3.88),0.385,0.34,"storage")
+	lantern.set_meta("alternate_view","cabin")
+	lantern_sprite = lantern.get_child(1)
+	lantern_light = OmniLight3D.new()
+	lantern_light.position = Vector3(-0.11,0.18,0.21)
+	lantern_light.light_color = Color("ebb36d")
+	lantern_light.light_energy = 1.65
+	lantern_light.omni_range = 4.25
+	lantern.add_child(lantern_light)
+	set_lantern(false)
+
+func set_lantern(lit: bool) -> void:
+	lantern_light.visible = lit
+	lantern_sprite.shaded = not lit
+
+func sync_stock() -> void:
+	toolkit.visible = h.tool_charges > 0
+	for slot in stock:
+		var amount: int = h.gear_count(slot.get_meta("label"))
+		slot.visible = amount > 0
+		slot.get_node("Count").text = str(amount) if amount > 1 else ""
+	for i in fridge_stock.size(): fridge_stock[i].visible = i < h.food
+
+func fir(root: Node3D, base: Vector3, height: float, width: float, variant: int) -> void:
+	h.cylinder(base+Vector3.UP*height*0.28,width*0.10,height*0.56,"bark",root)
+	for i in 4:
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = width*0.08
+		mesh.bottom_radius = width*(1.0-i*0.17)
+		mesh.height = height*0.41
+		mesh.radial_segments = 5
+		var branch := MeshInstance3D.new()
+		branch.mesh = mesh
+		branch.material_override = h.materials["leaves_light" if (variant+i)%4 == 0 else "leaves"]
+		branch.position = base + Vector3.UP*height*(0.39+i*0.14)
+		branch.rotation.y = float(i+variant)*0.47
+		root.add_child(branch)
+
+func build_landscape() -> void:
+	var ground := Vector3(0,-0.27,19)
+	h.box(ground,Vector3(146,0.23,150),"grass")
+	h.box(Vector3(7.5,-0.13,7.6),Vector3(9.4,0.10,12.5),"road")
+	road = Node3D.new()
+	h.world.add_child(road)
+	build_road_mesh()
+	var random := RandomNumberGenerator.new()
+	random.seed = 713
+	for i in 28:
+		var z := 8.0+i*3.1
+		if i%2 == 0:
+			var dash: Node3D = h.box(Vector3(road_x(z),-0.058,z),Vector3(0.085,0.012,2.25),"cream",road)
+			road_markers.append(dash)
+			for vergeside in [-1,1]:
+				var post := Node3D.new()
+				post.position = Vector3(road_x(z) + vergeside*3.13,-0.16,z)
+				road.add_child(post)
+				h.box(Vector3(0,0.40,0),Vector3(0.12,0.80,0.12),"cream",post)
+				h.box(Vector3(0,0.62,0),Vector3(0.13,0.18,0.13),"trim",post)
+				h.box(Vector3(0,0.65,-0.071),Vector3(0.076,0.065,0.014),"cream",post)
+				post.set_meta("offset_x",vergeside*3.13)
+				road_markers.append(post)
+		for side in [-1,1]:
+			var x: float = side*(4.4+random.randf_range(0.2,8.0))
+			if side > 0 and z < 17.0: continue
+			var cluster := Node3D.new()
+			cluster.position = Vector3(road_x(z)+x,-0.16,z)
+			cluster.set_meta("offset_x",x)
+			road.add_child(cluster)
+			fir(cluster,Vector3.ZERO,random.randf_range(3.2,7.7),random.randf_range(0.57,1.26),i)
+			road_details.append(cluster)
+	for i in 23:
+		var x := random.randf_range(-18,20)
+		var z := random.randf_range(-21,2)
+		if absf(x)<3.1: continue
+		if x > 2.0 and x < 8.0 and z > -3.0: continue
+		fir(h.world,Vector3(x,-0.16,z),random.randf_range(3.4,6.2),random.randf_range(0.55,1.04),i)
+	build_stop()
+	for i in 24:
+		var x := random.randf_range(4.0,24.0)
+		var z := random.randf_range(-6.5,21.0)
+		if z > 4.0 and z < 12.5 and x < 12.4: continue
+		if i%4 == 0:
+			h.v4.ellipsoid(h.world,Vector3(x,-0.06,z),Vector3(0.90,0.38,0.70),"metal")
+		else:
+			h.v4.ellipsoid(h.world,Vector3(x,0.04,z),Vector3(0.75,0.43,0.68),"leaves")
+	for i in 9:
+		var x := random.randf_range(2.85,5.1)
+		var z := random.randf_range(-3.3,2.8)
+		h.box(Vector3(x,-0.145,z),Vector3(random.randf_range(0.12,0.45),0.03,0.29),"road")
+	for i in 12:
+		var z := 18.0 + i*4.3
+		var x := road_x(z) - 4.12
+		h.box(Vector3(x,0.28,z),Vector3(0.13,0.83,0.13),"bark")
+		var rail: Node3D = h.box(Vector3(x,0.56,z+2.12),Vector3(0.13,0.17,4.35),"metal")
+		rail.rotation.y = atan2(road_x(z+4.3)-road_x(z),4.3)
+	for i in 8:
+		var z := 17.0+i*10.0
+		var x := road_x(z)+7.1
+		h.cylinder(Vector3(x,1.8,z),0.082,3.96,"bark")
+		h.box(Vector3(x,3.55,z),Vector3(0.98,0.10,0.10),"trim")
+		if i < 7:
+			for side in [-0.38,0.38]:
+				h.v4.link(h.world,Vector3(x+side,3.62,z),Vector3(road_x(z+10.0)+7.1+side,3.62,z+10.0),0.014,"trim")
+	for i in 20:
+		var a := i*0.125
+		var x := -25.0 + i*2.7
+		var mound: Node3D = h.v4.ellipsoid(h.world,Vector3(x,-1.7,66.0+sin(a*8.0)*9.0),Vector3(10,8.0+sin(a*9.0)*4.0,12),"leaves")
+		mound.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func road_x(z: float) -> float:
+	var t := maxf(z-12.0,0.0)
+	return 6.3*(1.0-cos(t*0.054))*smoothstep(0.0,24.0,t)
+
+func build_road_mesh() -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(-9,55):
+		var a := i*2.0
+		var b := a+2.0
+		var left_a := Vector3(road_x(a)-2.82,-0.074,a)
+		var right_a := Vector3(road_x(a)+2.82,-0.074,a)
+		var left_b := Vector3(road_x(b)-2.82,-0.074,b)
+		var right_b := Vector3(road_x(b)+2.82,-0.074,b)
+		for point in [left_a,right_a,left_b,right_a,right_b,left_b]:
+			surface.set_normal(Vector3.UP)
+			surface.set_uv(Vector2(point.x,point.z)*0.25)
+			surface.add_vertex(point)
+	var asphalt := MeshInstance3D.new()
+	asphalt.mesh = surface.commit()
+	asphalt.material_override = h.materials.road
+	road.add_child(asphalt)
+
+func build_door_scenery() -> void:
+	# In-world turnout seen through the peephole. The near ground remains clear for the rain action.
+	h.box(Vector3(6.6,-0.135,1.45),Vector3(6.70,0.09,3.22),"road")
+	for i in 8:
+		var z := -5.2+i*1.52
+		var x := 10.55+sin(i*0.72)*0.48
+		h.box(Vector3(x,0.55,z),Vector3(0.14,1.38,0.16),"bark")
+		if i < 7:
+			var next_x := 10.55+sin((i+1)*0.72)*0.48
+			for y in [0.39,0.84]:
+				var slat: Node3D = h.box(Vector3((x+next_x)*0.50,y,z+0.76),Vector3(0.075,0.105,1.58),"wood")
+				slat.rotation.y = atan2(next_x-x,1.52)
+	for i in 12:
+		var x := 12.0 + float(i%3)*2.0
+		var z := -9.5+float(i)*1.6
+		fir(h.world,Vector3(x,-0.16,z),4.6+float(i%4)*1.03,0.83+float(i%3)*0.23,i)
+	for i in 9:
+		var x := 7.9+cos(float(i)*2.4)*1.42
+		var z := -2.0+float(i)*0.69
+		h.v4.ellipsoid(h.world,Vector3(x,-0.12,z),Vector3(0.36,0.19,0.25),"trim")
+	h.box(Vector3(7.6,0.26,-0.86),Vector3(0.92,0.16,0.62),"wood")
+	for z in [-1.12,-0.58]:
+		h.box(Vector3(7.6,0.05,z),Vector3(0.79,0.44,0.09),"trim")
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(3.2,1.9,1.17)
+	fill.light_color = Color("ebc199")
+	fill.light_energy = 0.63
+	fill.omni_range = 4.6
+	h.world.add_child(fill)
+
+func stop_label(parent: Node3D, words: String, at: Vector3, color: Color, font_size: int) -> void:
+	var sign := Label3D.new()
+	sign.text = words
+	sign.position = at
+	sign.rotation_degrees.y = 180
+	sign.font_size = font_size
+	sign.outline_size = 3
+	sign.pixel_size = 0.0039
+	sign.modulate = color
+	sign.outline_modulate = Color("353028")
+	parent.add_child(sign)
+
+func build_stop() -> void:
+	h.box(Vector3(8.7,0.98,10.6),Vector3(4.05,2.28,2.65),"wood")
+	h.box(Vector3(8.7,2.15,10.56),Vector3(4.66,0.14,3.00),"trim")
+	for strip in 12:
+		h.box(Vector3(6.57+strip*0.386,2.236,10.54),Vector3(0.045,0.039,2.90),"metal")
+	h.box(Vector3(8.7,0.025,9.30),Vector3(4.29,0.15,0.96),"road")
+	h.box(Vector3(7.25,0.78,9.22),Vector3(0.78,1.80,0.11),"green")
+	h.box(Vector3(7.46,0.82,9.04),Vector3(0.14,0.039,0.16),"metal")
+	for y in [0.57,0.99]:
+		var slat: Node3D = h.box(Vector3(7.25,y,9.10),Vector3(0.91,0.10,0.09),"oak_edge")
+		slat.rotation_degrees.z = -9 if y < 0.8 else 7
+	for i in 15:
+		fir(h.world,Vector3(3.0+0.92*i,-0.16,14.4+sin(i*1.73)*2.1),2.6+float(i%5)*0.63,0.65+float(i%4)*0.16,i)
+
+	var kiosk: Node3D = h.hotspot("Servicebod",Vector3(8.93,1.31,9.08),Vector3(1.85,1.34,0.38))
+	h.box(Vector3(0,-0.03,0.14),Vector3(1.57,0.84,0.085),"black",kiosk)
+	h.box(Vector3(0,-0.48,-0.11),Vector3(1.85,0.105,0.51),"oak_edge",kiosk)
+	for x in [-0.81,0.81]:
+		h.box(Vector3(x,0.0,0.00),Vector3(0.095,0.99,0.15),"oak_edge",kiosk)
+	h.box(Vector3(0,0.58,0.02),Vector3(1.90,0.28,0.13),"kitchen_tile",kiosk)
+	stop_label(kiosk,"SERVICEBOD",Vector3(0,0.58,-0.052),Color("fff0cb"),39)
+	for i in 7:
+		var x := -0.75+i*0.25
+		var shade: Node3D = h.box(Vector3(x,0.35,-0.22),Vector3(0.25,0.042,0.54),"green" if i%2 == 0 else "oak_edge",kiosk)
+		shade.rotation_degrees.x = 12.0
+	for x in [-0.42,0.0,0.42]:
+		h.box(Vector3(x,-0.32,0.04),Vector3(0.16,0.18,0.10),"red" if x==0.0 else "cream",kiosk)
+
+	var tank: Node3D = h.hotspot("Regnvandstank",Vector3(6.48,0.58,8.12),Vector3(0.89,1.36,0.82))
+	h.cylinder(Vector3(0,-0.07,0),0.38,1.15,"blue",tank)
+	for y in [-0.46,0.37,0.52]:
+		h.cylinder(Vector3(0,y,0),0.396,0.058,"metal",tank)
+	h.box(Vector3(0,-0.36,-0.40),Vector3(0.12,0.055,0.16),"metal",tank)
+	h.box(Vector3(0,-0.407,-0.46),Vector3(0.07,0.081,0.06),"metal",tank)
+	h.box(Vector3(0,0.33,-0.37),Vector3(0.53,0.19,0.035),"trim",tank)
+	stop_label(tank,"VAND",Vector3(0,0.33,-0.395),Color("d4e4dd"),31)
+
+	var cabinet: Node3D = h.hotspot("Redningsskab",Vector3(10.64,0.79,8.43),Vector3(0.83,1.64,0.55))
+	h.box(Vector3(0,0.15,0.03),Vector3(0.72,1.25,0.41),"red",cabinet)
+	h.box(Vector3(0,-0.54,0.13),Vector3(0.12,0.49,0.12),"metal",cabinet)
+	h.box(Vector3(0,0.12,-0.19),Vector3(0.55,1.02,0.055),"trim",cabinet)
+	var rescue_card := prop(cabinet,"Redningsmærke",Vector3(0,0.12,-0.226),0.42)
+	if rescue_card.texture != null:
+		rescue_card.pixel_size = minf(rescue_card.pixel_size,0.51/rescue_card.texture.get_width())
+	rescue_card.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	rescue_card.rotation_degrees.y = 180
+	h.box(Vector3(0.29,0.00,-0.24),Vector3(0.058,0.16,0.066),"metal",cabinet)
+	for sliver in [[-0.09,-0.20,32.0],[0.064,-0.36,-28.0],[0.15,-0.19,51.0]]:
+		var crack: Node3D = h.box(Vector3(sliver[0],sliver[1],-0.228),Vector3(0.012,0.24,0.012),"cream",cabinet)
+		crack.rotation_degrees.z = sliver[2]
+	for target in [kiosk,tank,cabinet]:
+		target.set_meta("view","stop")
+		stop_targets.append(target)
+
+	h.cylinder(Vector3(11.25,1.65,8.6),0.075,3.54,"metal")
+	h.box(Vector3(10.97,3.39,8.58),Vector3(0.66,0.18,0.32),"trim")
+	h.box(Vector3(10.91,3.28,8.58),Vector3(0.43,0.06,0.23),"cream")
+	var light := OmniLight3D.new()
+	light.position = Vector3(10.91,3.11,8.58)
+	light.light_color = Color("ffcb86")
+	light.light_energy = 1.65
+	light.omni_range = 7.0
+	h.world.add_child(light)
+
+func build_actors() -> void:
+	h.companion = Node3D.new()
+	h.companion.position = Vector3(-1.41,0.83,-1.12)
+	h.world.add_child(h.companion)
+	prop(h.companion,"Passager",Vector3.ZERO,0.99)
+	var dog := Node3D.new()
+	dog.position = Vector3(0.66,0.042,-1.98)
+	h.world.add_child(dog)
+	var dog_sprite := prop(dog,"Hund",Vector3.ZERO,0.72)
+	if dog_sprite.texture != null:
+		dog_sprite.pixel_size = minf(dog_sprite.pixel_size,1.24/dog_sprite.texture.get_width())
+		dog_sprite.position.y = dog_sprite.pixel_size*dog_sprite.texture.get_height()*0.5
+	var cat := Node3D.new()
+	cat.position = Vector3(-1.47,1.396,0.99)
+	h.world.add_child(cat)
+	prop(cat,"Kat",Vector3.ZERO,0.23)
+	h.v4.dog = dog
+	h.v4.cat = cat
+	var actor_points := {"Passager":h.companion.position+Vector3.UP*0.49,"Hund":dog.position+Vector3.UP*0.28,"Kat":cat.position+Vector3.UP*0.10}
+	for area in h.interactables:
+		var label: String = area.get_meta("label","")
+		if actor_points.has(label):
+			area.position = actor_points[label]
+			if label == "Hund": area.get_child(0).shape.size = Vector3(1.23,0.52,0.48)
+			if label == "Kat": area.get_child(0).shape.size = Vector3(0.43,0.22,0.22)
+			if label == "Passager": area.get_child(0).shape.size = Vector3(0.74,0.92,0.35)
+
+func build_visitor_dialogue() -> void:
+	dialogue = PanelContainer.new()
+	dialogue.position = Vector2(842,146)
+	dialogue.custom_minimum_size = Vector2(320,86)
+	dialogue.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = Color("202830")
+	paper.border_color = Color("d2b998")
+	paper.set_border_width_all(2)
+	paper.content_margin_left = 15
+	paper.content_margin_right = 15
+	paper.content_margin_top = 10
+	paper.content_margin_bottom = 10
+	dialogue.add_theme_stylebox_override("panel",paper)
+	dialogue_tail = Polygon2D.new()
+	dialogue_tail.polygon = PackedVector2Array([Vector2(846,195),Vector2(762,245),Vector2(846,223)])
+	dialogue_tail.color = Color("d2b998")
+	h.add_child(dialogue_tail)
+	h.add_child(dialogue)
+	dialogue_text = Label.new()
+	dialogue_text.custom_minimum_size.x = 317
+	dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialogue_text.add_theme_font_size_override("font_size",19)
+	dialogue_text.add_theme_color_override("font_color",Color("fff0d3"))
+	dialogue_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dialogue.add_child(dialogue_text)
+	hide_visitor_dialogue()
+
+func show_visitor_dialogue(speaker: String, line: String) -> void:
+	dialogue_text.text = "%s\n%s" % [speaker,line]
+	dialogue.show()
+	dialogue_tail.show()
+
+func hide_visitor_dialogue() -> void:
+	dialogue.hide()
+	dialogue_tail.hide()
+
+func build_rain() -> void:
+	rain_mesh = GPUParticles3D.new()
+	rain_mesh.amount = 460
+	rain_mesh.lifetime = 0.72
+	rain_mesh.position = Vector3(6.2,5.2,1.15)
+	rain_mesh.visibility_aabb = AABB(Vector3(-7,-8,-10),Vector3(14,12,20))
+	var flow := ParticleProcessMaterial.new()
+	flow.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	flow.emission_box_extents = Vector3(3.2,0.5,5)
+	flow.direction = Vector3(-0.06,-1,0.12)
+	flow.spread = 4
+	flow.initial_velocity_min = 6.0
+	flow.initial_velocity_max = 8.0
+	flow.gravity = Vector3(0,-7.0,0)
+	rain_mesh.process_material = flow
+	var drop := BoxMesh.new()
+	drop.size = Vector3(0.014,0.27,0.014)
+	var mist := StandardMaterial3D.new()
+	mist.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mist.albedo_color = Color("879eb1")
+	drop.material = mist
+	rain_mesh.draw_pass_1 = drop
+	rain_mesh.emitting = false
+	h.world.add_child(rain_mesh)
+
+func build_hatch() -> void:
+	var center := Vector3(0.11,2.68,-0.5)
+	for x in [-0.38,0.38]:
+		h.box(center+Vector3(x,0,0),Vector3(0.077,0.095,0.74),"trim")
+	for z in [-0.36,0.36]:
+		h.box(center+Vector3(0,0,z),Vector3(0.83,0.095,0.08),"trim")
+	hatch = Node3D.new()
+	hatch.position = center+Vector3(0,0,0.29)
+	h.world.add_child(hatch)
+	h.box(Vector3(0,0,-0.29),Vector3(0.68,0.08,0.61),"metal",hatch)
+	h.box(Vector3(0,-0.069,-0.41),Vector3(0.20,0.05,0.07),"trim",hatch)
+	leak_drops = GPUParticles3D.new()
+	leak_drops.amount = 7
+	leak_drops.lifetime = 0.6
+	leak_drops.position = center+Vector3(0.14,-0.11,-0.30)
+	var flow := ParticleProcessMaterial.new()
+	flow.gravity = Vector3(0,-6,0)
+	leak_drops.process_material = flow
+	leak_drops.draw_pass_1 = rain_mesh.draw_pass_1
+	leak_drops.emitting = false
+	h.world.add_child(leak_drops)
+
+func show_leak() -> void:
+	hatch.rotation_degrees.x = -14
+	leak_drops.emitting = true
+
+func cue_leak(use_tape: bool) -> void:
+	var camera: Camera3D = h.camera
+	var origin := camera.transform
+	cinematic = true
+	var look: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	look.tween_property(camera,"position",Vector3(0.18,1.58,0.72),0.60)
+	look.parallel().tween_property(camera,"rotation_degrees",Vector3(43,3,0),0.60)
+	await look.finished
+	if use_tape:
+		var strip: MeshInstance3D = h.box(Vector3(0.31,2.42,-0.63),Vector3(0.35,0.018,0.08),"trim")
+		var seal: Tween = h.create_tween().set_trans(Tween.TRANS_SINE)
+		seal.tween_property(hatch,"rotation_degrees:x",0.0,0.31)
+		seal.parallel().tween_property(strip,"position:y",2.63,0.34)
+		await seal.finished
+		leak_drops.emitting = false
+		strip.queue_free()
+	await h.get_tree().create_timer(0.46).timeout
+	var back: Tween = h.create_tween().set_trans(Tween.TRANS_SINE)
+	back.tween_property(camera,"transform",origin,0.51)
+	await back.finished
+	leak_drops.emitting = false
+	cinematic = false
+
+func cue_rain(item: Node3D) -> void:
+	var camera: Camera3D = h.camera
+	var original := camera.transform
+	var origin := item.position
+	cinematic = true
+	rain_mesh.emitting = true
+	await h.get_tree().create_timer(0.20).timeout
+	var approach: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	approach.tween_property(camera,"position",Vector3(0.64,1.29,1.10),0.60)
+	approach.parallel().tween_property(camera,"rotation_degrees",Vector3(-17,-87,0),0.60)
+	await approach.finished
+	var open: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	open.tween_property(door,"rotation_degrees:y",93.0,0.53)
+	open.parallel().tween_property(item,"position",Vector3(1.46,0.76,1.12),0.43)
+	open.tween_property(item,"position",Vector3(2.42,0.37,1.13),0.50)
+	open.parallel().tween_property(camera,"position",Vector3(1.70,0.94,1.12),0.50)
+	open.parallel().tween_property(camera,"rotation_degrees",Vector3(-29,-88,0),0.50)
+	open.tween_property(item,"position",Vector3(2.55,0.27,1.13),0.26)
+	await open.finished
+	await h.get_tree().create_timer(0.52).timeout
+	var shut: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	shut.tween_property(item,"position",Vector3(1.43,0.64,1.14),0.40)
+	shut.parallel().tween_property(camera,"position",Vector3(0.75,1.29,1.12),0.40)
+	shut.parallel().tween_property(camera,"rotation_degrees",Vector3(-18,-87,0),0.40)
+	shut.tween_property(door,"rotation_degrees:y",0.0,0.43)
+	shut.parallel().tween_property(item,"position",origin,0.43)
+	shut.tween_property(camera,"transform",original,0.57)
+	await shut.finished
+	rain_mesh.emitting = false
+	cinematic = false
+
+func tick_road(delta: float) -> void:
+	for object in road_details:
+		object.position.z -= delta*8.5
+		if object.position.z < 6.4: object.position.z += 86.8
+		object.position.x = road_x(object.position.z) + float(object.get_meta("offset_x",0.0))
+	for marker in road_markers:
+		marker.position.z -= delta*8.5
+		if marker.position.z < 6.4: marker.position.z += 86.8
+		var z := marker.position.z
+		marker.position.x = road_x(z) + float(marker.get_meta("offset_x",0.0))
+		marker.rotation.y = atan2(road_x(z+1.0)-road_x(z),1.0)

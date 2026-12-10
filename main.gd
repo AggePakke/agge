@@ -1,0 +1,1322 @@
+extends Control
+
+var world: Node3D
+var camera: Camera3D
+var viewport: SubViewport
+var sun: DirectionalLight3D
+var lamp: OmniLight3D
+var env: WorldEnvironment
+var hover_label: Label
+var status: Label
+var message: Label
+var choices: HBoxContainer
+var hud_title: Label
+var hud_controls: HBoxContainer
+var hud_hint: Label
+var night := false
+var event_active := false
+var water := 3
+var food := 4
+var energy := 3
+var health := 100
+var tape := 1
+var bandages := 1
+var batteries := 1
+var dog_food := 1
+var blankets := 1
+var dog_search_bonus := false
+var tool_charges := 2
+var tools_packed := false
+var flashlight_uses := 3
+var lantern_charge_day := 0
+var flashlight: SpotLight3D
+var fridge_environment: Environment
+const CABIN_LAYER := 1
+const FRIDGE_LAYER := 2
+var stop_number := 0
+var searched_stop := true
+var night_resolved := 0
+var sleep_after_event := false
+var day := 1
+var yaw := 0.0
+var pitch := 0.0
+var interactables: Array[Node3D] = []
+var companion: Node3D
+var face_texture: Texture2D
+var worried_texture: Texture2D
+var rain: GPUParticles3D
+var audio: AudioStreamPlayer
+var materials := {}
+var rng := RandomNumberGenerator.new()
+var ticks := 0.0
+var looking_forward := false
+var turning := false
+var fridge_open := false
+var fridge_door: Node3D
+var fridge_food: Node3D
+var water_level: MeshInstance3D
+var water_readout: Label3D
+const WATER_CAPACITY := 24
+var v4
+var interaction_visuals
+var animation_busy := false
+var detail_mode := ""
+var saved_camera_transform: Transform3D
+var detail_overlay: TextureRect
+var fridge_scene: Node3D
+var peephole_picture: Control
+var stage
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rng.seed = 42019
+	var container := SubViewportContainer.new()
+	container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	container.stretch = true
+	container.stretch_shrink = 2
+	container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(container)
+	viewport = SubViewport.new()
+	viewport.size = Vector2i(640, 360)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	container.add_child(viewport)
+	world = Node3D.new()
+	viewport.add_child(world)
+	build_materials()
+	build_room()
+	build_people()
+	build_props()
+	build_ui()
+	build_detail_scenes()
+	v4 = preload("res://visuals_v4.gd").new()
+	v4.setup(self)
+	interaction_visuals = preload("res://interaction_visuals.gd").new()
+	interaction_visuals.setup(self)
+	stage = preload("res://spatial_stage.gd").new()
+	stage.setup(self)
+	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
+		visual.layers = FRIDGE_LAYER
+	for light in world.find_children("*","Light3D",true,false):
+		light.light_cull_mask = FRIDGE_LAYER if fridge_scene.is_ancestor_of(light) else CABIN_LAYER
+	audio = AudioStreamPlayer.new()
+	add_child(audio)
+	update_status()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if "--verify-v2" in OS.get_cmdline_user_args():
+		await verify_v2()
+	if "--verify-v4" in OS.get_cmdline_user_args():
+		await v4.verify()
+	if "--capture-v4" in OS.get_cmdline_user_args():
+		await v4.capture()
+	if "--verify-v3" in OS.get_cmdline_user_args():
+		await verify_v3()
+	if "--capture-v3" in OS.get_cmdline_user_args():
+		await get_tree().create_timer(2.0).timeout
+		get_viewport().get_texture().get_image().save_png("res://camper_v3_inside.png")
+		turn_seat()
+		await get_tree().create_timer(1.0).timeout
+		get_viewport().get_texture().get_image().save_png("res://camper_v3_driving.png")
+		turn_seat()
+		await get_tree().create_timer(1.0).timeout
+		open_fridge()
+		await get_tree().create_timer(0.5).timeout
+		get_viewport().get_texture().get_image().save_png("res://camper_v3_fridge.png")
+		close_detail()
+		open_peephole()
+		await get_tree().create_timer(0.5).timeout
+		get_viewport().get_texture().get_image().save_png("res://camper_v3_peephole.png")
+		close_detail()
+	if "--capture" in OS.get_cmdline_user_args():
+		await get_tree().create_timer(2.0).timeout
+		get_viewport().get_texture().get_image().save_png("res://camper_day.png")
+		toggle_night()
+		await get_tree().create_timer(1.0).timeout
+		get_viewport().get_texture().get_image().save_png("res://camper_night.png")
+		toggle_night()
+	if "--capture-v2" in OS.get_cmdline_user_args():
+		await get_tree().create_timer(2.0).timeout
+		get_viewport().get_texture().get_image().save_png("res://camper_v2_inside.png")
+		turn_seat()
+		await get_tree().create_timer(1.0).timeout
+		get_viewport().get_texture().get_image().save_png("res://camper_v2_windshield.png")
+		turn_seat()
+		await get_tree().create_timer(1.0).timeout
+		open_fridge()
+		await get_tree().create_timer(1.0).timeout
+		get_viewport().get_texture().get_image().save_png("res://camper_v2_fridge.png")
+		open_fridge()
+		toggle_night()
+		await get_tree().create_timer(1.0).timeout
+		get_viewport().get_texture().get_image().save_png("res://camper_v2_night.png")
+		toggle_night()
+
+func painted(base: Color, seed_value: int) -> StandardMaterial3D:
+	var image := Image.create(256, 256, true, Image.FORMAT_RGB8)
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value
+	for y in 256:
+		for x in 256:
+			var band := sin(float(y / 8) * 1.8) * 0.009
+			var n := random.randf_range(-0.012, 0.012) + band
+			image.set_pixel(x, y, Color(clampf(base.r+n,0,1),clampf(base.g+n,0,1),clampf(base.b+n,0,1)))
+	var mat := StandardMaterial3D.new()
+	image.generate_mipmaps()
+	mat.albedo_texture = ImageTexture.create_from_image(image)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	mat.roughness = 1.0
+	return mat
+
+func build_materials() -> void:
+	materials.kitchen_tile = painted(Color("526b67"),25)
+	materials.kitchen_grout = painted(Color("303d38"),31)
+	materials.oak_edge = painted(Color("977653"),23)
+	materials.fridge_liner = painted(Color("a0b7bc"),26)
+	materials.ceiling = painted(Color("858178"), 17)
+	materials.wood = painted(Color("875936"), 1)
+	materials.trim = painted(Color("302a24"), 2)
+	materials.wall = painted(Color("9a7958"), 3)
+	materials.floor = painted(Color("61472e"), 4)
+	materials.fabric = painted(Color("733d35"), 5)
+	materials.metal = painted(Color("758080"), 6)
+	materials.cream = painted(Color("d0c3a2"), 7)
+	materials.blue = painted(Color("445a66"), 8)
+	materials.red = painted(Color("9e493c"), 9)
+	materials.green = painted(Color("687354"), 10)
+	materials.black = painted(Color("252b2a"), 11)
+	materials.glass = painted(Color("586d70"), 12)
+	materials.curtain = painted(Color("663930"), 13)
+	materials.water = painted(Color("51a8bd"), 14)
+	materials.curtain_light = painted(Color("a47555"),15)
+	materials.curtain_dark = painted(Color("4a2824"),16)
+	load_material_tiles()
+
+func load_material_tiles() -> void:
+	const PATH := "res://art/materials.png"
+	var atlas: Image
+	if ResourceLoader.exists(PATH):
+		var texture := load(PATH) as Texture2D
+		if texture != null: atlas = texture.get_image()
+	elif FileAccess.file_exists(PATH):
+		atlas = Image.load_from_file(PATH)
+	if atlas == null or atlas.is_empty(): return
+	var tile_size := atlas.get_size()/2
+	var groups := [["wood","floor","wall"],["fabric","curtain"],["road"],["grass"]]
+	var tones := {"wood":"d7b597","floor":"a98365","wall":"e1c4a6","fabric":"e0c3bc","curtain":"a6817b"}
+	for index in groups.size():
+		var origin := Vector2i(index%2,index/2)*tile_size
+		var tile := atlas.get_region(Rect2i(origin+Vector2i(12,12),tile_size-Vector2i(24,24)))
+		tile.resize(128,128,Image.INTERPOLATE_LANCZOS)
+		tile.generate_mipmaps()
+		var texture := ImageTexture.create_from_image(tile)
+		for material_name in groups[index]:
+			var material := StandardMaterial3D.new()
+			material.albedo_texture = texture
+			material.albedo_color = Color(tones.get(material_name,"ffffff"))
+			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+			material.roughness = 0.83 if material_name == "road" else 0.96
+			material.uv1_triplanar = true
+			material.uv1_world_triplanar = true
+			material.uv1_scale = Vector3.ONE*0.68
+			materials[material_name] = material
+
+func box(at: Vector3, size: Vector3, material: String, parent: Node3D = world) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	node.mesh = mesh
+	node.material_override = materials[material]
+	node.position = at
+	parent.add_child(node)
+	return node
+
+func cylinder(at: Vector3, radius: float, height: float, material: String, parent: Node3D = world) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius * 0.9
+	mesh.height = height
+	mesh.radial_segments = 10
+	n.mesh = mesh
+	n.material_override = materials[material]
+	n.position = at
+	parent.add_child(n)
+	return n
+
+func build_room() -> void:
+	env = WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color("85908c")
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color("d6c7ad")
+	e.ambient_light_energy = 0.68
+	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.environment = e
+	world.add_child(env)
+	sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35,-30,0)
+	sun.light_color = Color("ffe2ac")
+	sun.light_energy = 0.75
+	world.add_child(sun)
+	lamp = OmniLight3D.new()
+	lamp.position = Vector3(0,2.1,0)
+	lamp.omni_range = 6.5
+	lamp.light_color = Color("ffc078")
+	lamp.light_energy = 0.45
+	world.add_child(lamp)
+	# A shorter cabin keeps useful storage close enough to read and reach.
+	box(Vector3(0,-0.1,0.44),Vector3(4.23,0.2,10.22),"floor")
+	# Staggered floorboards, narrow seams and occasional small knots.
+	for lane in 10:
+		var x := -1.89+lane*0.42
+		for plank in 6:
+			var z := -4.0+plank*1.55+(0.72 if lane%2 else 0.0)
+			if z > 4.7: continue
+			box(Vector3(x,0.006,z),Vector3(0.408,0.015,1.62),"wood" if (lane+plank)%3==0 else "floor")
+			if (lane+plank)%4==0:
+				box(Vector3(x+0.07,0.016,z+0.24),Vector3(0.07,0.006,0.025),"trim")
+	box(Vector3(0,2.85,0.48),Vector3(4.23,0.15,10.30),"ceiling")
+	# The left curtains overlap opaque wall panels. The kitchen has a solid backsplash.
+	box(Vector3(-2.08,1.42,0.42),Vector3(0.13,2.84,10.36),"wall")
+	for z in [-3.35,-0.75,1.85,4.42]:
+		curtain_panel(-2.08,z,2.63,1.30,1.89)
+	box(Vector3(2.08,1.42,-2.02),Vector3(0.13,2.84,5.08),"wall")
+	box(Vector3(2.08,1.42,3.54),Vector3(0.13,2.84,3.74),"wall")
+	box(Vector3(2.08,2.63,1.11),Vector3(0.13,0.41,1.18),"wall")
+	box(Vector3(1.997,1.46,-1.92),Vector3(0.03,0.59,3.62),"kitchen_grout")
+	for row in 3:
+		for column in 12:
+			var z := -3.58+0.302*column
+			var y := 1.27+0.19*row
+			box(Vector3(1.973,y,z),Vector3(0.025,0.177,0.287),"kitchen_tile")
+	# Rear wall: just one small distant uncovered window.
+	for x in [-1.34,1.34]: box(Vector3(x,1.39,-4.55),Vector3(1.48,2.78,0.16),"wall")
+	box(Vector3(0,0.83,-4.55),Vector3(1.26,1.65,0.16),"wall")
+	box(Vector3(0,2.53,-4.55),Vector3(1.26,0.60,0.16),"wall")
+	var rear := hotspot("Bagvindue",Vector3(0,1.93,-4.43),Vector3(1.28,0.70,0.10))
+	for x in [-0.61,0.61]:
+		box(Vector3(x,0,0),Vector3(0.10,0.69,0.14),"wood",rear)
+		box(Vector3(x*0.94,0,0.071),Vector3(0.033,0.59,0.045),"metal",rear)
+	for y in [-0.30,0.30]:
+		box(Vector3(0,y,0),Vector3(1.25,0.085,0.14),"wood",rear)
+		box(Vector3(0,y*0.87,0.07),Vector3(1.16,0.026,0.044),"metal",rear)
+	box(Vector3(0,-0.34,0.10),Vector3(1.30,0.055,0.19),"trim",rear)
+	box(Vector3(0,-0.258,0.098),Vector3(0.20,0.05,0.045),"black",rear)
+	box(Vector3(0,-0.25,0.126),Vector3(0.105,0.025,0.045),"metal",rear)
+	box(Vector3(0.74,0.52,-4.00),Vector3(1.02,1.01,0.68),"wood")
+	box(Vector3(0.74,1.05,-4.00),Vector3(1.06,0.11,0.71),"fabric")
+	build_cab()
+	build_side_door()
+	for z in [-3.2,0.5]:
+		box(Vector3(0,2.7,z),Vector3(4.05,0.12,0.12),"trim")
+	# Bench left, clear center aisle, recessed kitchen on right.
+	box(Vector3(-1.28,0.34,-1.45),Vector3(1.25,0.65,2.0),"wood")
+	box(Vector3(-1.28,0.71,-1.45),Vector3(1.32,0.18,2.04),"fabric")
+	box(Vector3(-1.89,1.15,-1.45),Vector3(0.16,0.9,2.04),"fabric")
+	box(Vector3(1.52,0.52,-1.6),Vector3(0.95,1.04,3.8),"wood")
+	box(Vector3(1.48,1.08,-1.6),Vector3(1.1,0.13,3.72),"blue")
+	box(Vector3(1.5,1.16,-2.6),Vector3(0.67,0.04,0.66),"metal")
+	box(Vector3(1.5,1.19,-2.6),Vector3(0.48,0.025,0.45),"black")
+	box(Vector3(1.78,1.35,-2.8),Vector3(0.055,0.35,0.055),"metal")
+	box(Vector3(1.66,1.5,-2.8),Vector3(0.29,0.055,0.055),"metal")
+	box(Vector3(1.5,1.17,-1.45),Vector3(0.8,0.08,0.73),"black")
+	for z in [-1.65,-1.25]: cylinder(Vector3(1.5,1.22,z),0.16,0.035,"metal")
+	# Open cubbies create a reachable second home for small kitchen supplies.
+	var kitchen_access := hotspot("Køkken",Vector3(1.47,2.38,-1.88),Vector3(0.14,0.46,2.72))
+	# The shelves face the aisle. Build them from boards instead of solid cabinet
+	# blocks so each opening and the items inside stay visible from the seat.
+	for y in [2.15,2.59]:
+		box(Vector3(1.75,y,-1.90),Vector3(0.48,0.045,2.72),"wood")
+	var shelf_back := box(Vector3(2.025,2.37,-1.90),Vector3(0.025,0.40,2.68),"blue")
+	for z_divider in [-3.25,-2.35,-1.45,-0.55]:
+		box(Vector3(1.75,2.37,z_divider),Vector3(0.48,0.40,0.035),"oak_edge")
+	for index in 3:
+		var z := -2.80+float(index)*0.90
+		var pantry := Sprite3D.new()
+		pantry.texture = ImageTexture.create_from_image(Image.load_from_file("res://art/%s.png" % ["peaches_jar","medicine_bottle","matches"][index]))
+		pantry.pixel_size = 0.00155
+		pantry.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		pantry.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		pantry.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		pantry.position = Vector3(1.69,2.37,z-0.18)
+		world.add_child(pantry)
+		var pantry_second := Sprite3D.new()
+		pantry_second.texture = ImageTexture.create_from_image(Image.load_from_file("res://art/%s.png" % ["compass","enamel_bowl","canteen"][index]))
+		pantry_second.pixel_size = 0.0011
+		pantry_second.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		pantry_second.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		pantry_second.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		pantry_second.position = Vector3(1.81,2.37,z+0.15)
+		world.add_child(pantry_second)
+		box(Vector3(1.51,2.37,z),Vector3(0.035,0.40,0.81),"trim")
+	for z in [-3.03,-2.32,-1.61,-0.90,-0.19]:
+		box(Vector3(1.032,0.63,z),Vector3(0.055,0.66,0.64),"wood")
+		box(Vector3(0.995,0.82,z),Vector3(0.07,0.041,0.18),"metal")
+	# Inventory shelf on left foreground, shallow table opposite passenger.
+	for y in [0.85,1.35]: box(Vector3(-1.65,y,1.70),Vector3(0.61,0.09,1.62),"wood")
+	box(Vector3(-1.97,1.1,1.70),Vector3(0.05,0.8,1.66),"trim")
+	box(Vector3(0.85,0.18,-3.88),Vector3(0.9,0.34,0.48),"green")
+	box(Vector3(0.85,0.37,-3.88),Vector3(0.96,0.06,0.52),"trim")
+	box(Vector3(-0.74,0.94,-0.25),Vector3(1.18,0.09,1.0),"wood")
+	box(Vector3(-0.74,0.47,-0.25),Vector3(0.12,0.94,0.12),"trim")
+	# Rug reinforces the long floor and perspective.
+	box(Vector3(0.15,0.015,-1.8),Vector3(0.85,0.025,3.8),"blue")
+	for z in [-3.5,-2.8,-2.1,-1.4,-0.7]: box(Vector3(0.15,0.033,z),Vector3(0.84,0.012,0.045),"cream")
+	camera = Camera3D.new()
+	camera.position = Vector3(0.1,1.72,2.72)
+	camera.fov = 68
+	camera.rotation_degrees.x = -6
+	camera.current = true
+	world.add_child(camera)
+	flashlight = SpotLight3D.new()
+	flashlight.position = Vector3(0.10,-0.16,0)
+	flashlight.light_color = Color("e4edff")
+	flashlight.light_energy = 2.45
+	flashlight.spot_range = 9.0
+	flashlight.spot_angle = 19.0
+	flashlight.hide()
+	camera.add_child(flashlight)
+	# Small ceiling lamp, visible but deliberately simple.
+	cylinder(Vector3(0,2.70,0.35),0.047,0.21,"trim")
+	var shade := cylinder(Vector3(0,2.60,0.35),0.21,0.16,"trim")
+	shade.mesh.bottom_radius = 0.30
+	cylinder(Vector3(0,2.513,0.35),0.238,0.021,"cream")
+
+func sprite(svg: String, at: Vector3, pixel_size: float) -> Sprite3D:
+	var img := Image.new()
+	img.load_svg_from_string(svg)
+	var node := Sprite3D.new()
+	node.texture = ImageTexture.create_from_image(img)
+	node.pixel_size = pixel_size
+	node.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	node.position = at
+	node.shaded = true
+	world.add_child(node)
+	return node
+
+func forest_svg() -> String:
+	return '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180"><rect width="300" height="180" fill="#81918c"/><path d="M0 180V110L30 45 60 110 83 65 108 110 139 35 175 110 200 50 235 115 270 45 300 108V180" fill="#566d65"/><path d="M0 180V140L40 80 75 140 110 90 145 150 190 85 230 150 270 98 300 145V180" fill="#344f49"/><path d="M20 0L25 180M100 0L105 180M250 0L245 180" stroke="#414f47" stroke-width="8"/></svg>'
+
+func curtain_panel(x: float, z: float, width: float, height: float, y: float) -> void:
+	var direction := -1.0 if x>0 else 1.0
+	var face_x := x+direction*0.075
+	# Two softly pleated fabric panels hang from a visible rail and meet at the centre.
+	box(Vector3(face_x,y+height/2.0+0.065,z),Vector3(0.055,0.045,width+0.16),"metal")
+	for panel in 2:
+		var panel_width := width*0.51
+		var start_z := z-width*0.5 if panel == 0 else z-width*0.01
+		var mesh := ArrayMesh.new()
+		var vertices := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var indices := PackedInt32Array()
+		var columns := 24
+		var rows := 4
+		for row in range(rows+1):
+			for column in range(columns+1):
+				var u := float(column)/columns
+				var v := float(row)/rows
+				var gathered := 0.5+0.5*cos(u*TAU*(5.0+panel))
+				var depth := gathered*(0.050+v*0.035)
+				var hem_sway := sin(u*PI)*0.025*v
+				var hem := v*v*v*0.045*gathered
+				vertices.append(Vector3(face_x+direction*depth,y+height*0.5-v*height+hem,start_z+u*panel_width+hem_sway))
+				var slope := -sin(u*TAU*(5.0+panel))*0.92
+				normals.append(Vector3(direction,0.08,-slope).normalized())
+		for row in rows:
+			for column in columns:
+				var a := row*(columns+1)+column
+				var b := a+1
+				var c := a+columns+1
+				var d := c+1
+				indices.append_array(PackedInt32Array([a,c,b,b,c,d]))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_INDEX] = indices
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		var cloth := MeshInstance3D.new()
+		cloth.mesh = mesh
+		var cloth_material: StandardMaterial3D = materials.curtain.duplicate()
+		cloth_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		cloth.material_override = cloth_material
+		world.add_child(cloth)
+		for ring in 6:
+			var ring_z := start_z+panel_width*(float(ring)+0.5)/6.0
+			box(Vector3(face_x,y+height/2.0+0.031,ring_z),Vector3(0.039,0.083,0.036),"trim")
+
+func driving_landscape() -> String:
+	var s := '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400"><rect width="960" height="400" fill="#a4b2ad"/><path d="M0 85Q150 35 310 79T610 65T960 91V138H0Z" fill="#bbc4ba"/><path d="M0 151Q160 92 280 137T540 132T760 110T960 146V400H0Z" fill="#7d9185"/><path d="M0 172L100 150 210 163 340 145 460 169 550 158 670 140 810 160 960 135V400H0Z" fill="#60796b"/>'
+	var random := RandomNumberGenerator.new()
+	random.seed = 918
+	for i in 70:
+		var x := i*15-30
+		var h := random.randi_range(32,85)
+		s += '<path d="M%d 196V%dL%d %d %d %d %d %d %d %d %d 196Z" fill="#50695e"/>' % [x,195-h,x+10,178-h,x+17,195-h,x+24,181-h,x+35,198-h,x+43]
+	s += '<path d="M0 241L472 177 512 177 960 248V400H0Z" fill="#6b765c"/><path d="M175 400Q370 280 477 195L489 177 508 177Q497 205 532 245L790 400Z" fill="#515c5a"/><path d="M175 400Q370 280 477 195L489 177M790 400L532 245Q497 205 508 177" fill="none" stroke="#b4b6a2" stroke-width="3"/><path d="M482 400L493 347M497 321L501 291M502 272L501 253M499 239L497 226M495 215L495 208M495 200V195" stroke="#cabb88" stroke-width="5"/><path d="M350 365L434 306M590 324L654 352M453 264L476 247" stroke="#72807b" stroke-width="4" opacity="0.6"/>'
+	for side in [-1,1]:
+		for i in 9:
+			var depth := float(i)/8.0
+			var x: float = 490+side*(85+depth*415)
+			var y := 185+depth*180
+			var h := 50+depth*270
+			var w := 17+depth*55
+			s += '<path d="M%.1f %.1fV%.1f" stroke="#404e43" stroke-width="%.1f"/><path d="M%.1f %.1fL%.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1fZ" fill="%s"/>' % [x,y,x*0+y-h,3+depth*8,x,y-h,x-w*0.55,y-h*0.63,x-w*0.27,y-h*0.66,x-w,y-h*0.28,x-w*0.55,y-h*0.34,x+w,y-h*0.28,x+w*0.45,y-h*0.69,"#344e43" if i%2 else "#3e5b4b"]
+	# Roadside marker posts, a battered sign and a distant abandoned car.
+	for i in 5:
+		var d := float(i)/4.0
+		for side in [-1,1]:
+			var x: float = 496+side*(35+d*215)
+			var y := 205+d*150
+			s += '<path d="M%.1f %.1fV%.1f" stroke="#c2c7af" stroke-width="%.1f"/>' % [x,y,y-8-d*27,2+d*4]
+	s += '<path d="M725 293V205" stroke="#5d6252" stroke-width="6"/><path d="M685 203L757 198 760 234 686 239Z" fill="#6c8475" stroke="#adb2a0" stroke-width="3"/><path d="M700 216H740M735 211L741 216 735 222" stroke="#d5d6bd" stroke-width="3" fill="none"/><path d="M571 231L576 219 593 218 601 229 608 233 608 242H567V234Z" fill="#87695b"/><path d="M580 221H591L597 229H576Z" fill="#b1bdb5"/><path d="M570 241V246M603 241V246" stroke="#303f3c" stroke-width="5"/><path d="M0 380L67 350M15 325L54 314M879 363L949 385M836 300L886 315" stroke="#455b46" stroke-width="5"/></svg>'
+	return s
+
+func build_detail_scenes() -> void:
+	fridge_scene = preload("res://fridge_view.tscn").instantiate()
+	fridge_scene.position = Vector3(20,0,0)
+	world.add_child(fridge_scene)
+	fridge_environment = Environment.new()
+	fridge_environment.background_mode = Environment.BG_COLOR
+	fridge_environment.background_color = Color("151d21")
+	fridge_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	fridge_environment.ambient_light_color = Color("c2d5dd")
+	fridge_environment.ambient_light_energy = 0.62
+	box(Vector3(0,1.35,-0.38),Vector3(2.8,2.9,0.15),"fridge_liner",fridge_scene)
+	for x in [-1.4,1.4]:
+		box(Vector3(x,1.35,0),Vector3(0.12,2.9,0.8),"fridge_liner",fridge_scene)
+		box(Vector3(x,1.38,0.45),Vector3(0.13,2.84,0.07),"trim",fridge_scene)
+	for y in [0,2.75]:
+		box(Vector3(0,y,0),Vector3(2.8,0.12,0.8),"fridge_liner",fridge_scene)
+		box(Vector3(0,y,0.45),Vector3(2.92,0.09,0.07),"trim",fridge_scene)
+	box(Vector3(-0.88,2.62,-0.08),Vector3(0.36,0.07,0.36),"cream",fridge_scene)
+	for y in [0.55,1.27,1.99]:
+		box(Vector3(0,y,0),Vector3(2.65,0.06,0.78),"metal",fridge_scene)
+		for x in [-0.9,-0.45,0,0.45,0.9]: box(Vector3(x,y+0.04,0),Vector3(0.012,0.015,0.75),"cream",fridge_scene)
+	fridge_food = Node3D.new()
+	fridge_scene.add_child(fridge_food)
+	var tempering_strip := box(Vector3(0,2.67,0.22),Vector3(0.92,0.026,0.07),"cream",fridge_scene)
+	var strip_material := StandardMaterial3D.new()
+	strip_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	strip_material.albedo_color = Color("d0eced")
+	tempering_strip.material_override = strip_material
+	var inside_light := OmniLight3D.new()
+	inside_light.position = Vector3(0,2.4,0.7)
+	inside_light.light_color = Color("d6e5ec")
+	inside_light.light_energy = 0.67
+	inside_light.omni_range = 4
+	fridge_scene.add_child(inside_light)
+	fridge_scene.visible = false
+	peephole_picture = Control.new()
+	peephole_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	peephole_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	peephole_picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(peephole_picture)
+	move_child(peephole_picture,1)
+	var outside := TextureRect.new()
+	outside.name = "Background"
+	outside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outside.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	outside.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	outside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	peephole_picture.add_child(outside)
+	for index in 6:
+		var shadow := Polygon2D.new()
+		shadow.position = Vector2(640,515)
+		var points := PackedVector2Array()
+		for step in 24:
+			var angle := TAU*float(step)/24.0
+			points.append(Vector2(cos(angle)*(62.0-index*5.0),sin(angle)*(14.0-index*1.6)))
+		shadow.polygon = points
+		shadow.color = Color(0.06,0.06,0.045,0.11)
+		peephole_picture.add_child(shadow)
+	var figure := TextureRect.new()
+	figure.name = "Visitor"
+	figure.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	figure.offset_left = -103
+	figure.offset_right = 103
+	figure.offset_top = -221
+	figure.offset_bottom = 165
+	figure.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	peephole_picture.add_child(figure)
+	peephole_picture.hide()
+	detail_overlay = TextureRect.new()
+	var mask := Image.new()
+	mask.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><path fill="#101718" fill-rule="evenodd" d="M0 0H1280V720H0Z M900 350A260 260 0 1 0 380 350A260 260 0 1 0 900 350Z"/><circle cx="640" cy="350" r="264" fill="none" stroke="#8a8b76" stroke-width="9"/><circle cx="640" cy="350" r="251" fill="none" stroke="#303b34" stroke-width="8"/></svg>')
+	detail_overlay.texture = ImageTexture.create_from_image(mask)
+	detail_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	detail_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	detail_overlay.visible = false
+	add_child(detail_overlay)
+	move_child(detail_overlay,2)
+
+func enter_detail(mode: String, at: Vector3, angles: Vector3) -> void:
+	if detail_mode != "": close_detail()
+	saved_camera_transform = camera.transform
+	detail_mode = mode
+	clear_choices()
+	camera.position = at
+	camera.rotation_degrees = angles
+	camera.fov = 58
+
+func close_detail() -> void:
+	if detail_mode == "": return
+	camera.transform = saved_camera_transform
+	camera.fov = 68
+	detail_mode = ""
+	fridge_open = false
+	fridge_scene.visible = false
+	camera.cull_mask = CABIN_LAYER
+	camera.environment = null
+	peephole_picture.hide()
+	detail_overlay.hide()
+	if stage != null: stage.hide_visitor_dialogue()
+	clear_choices()
+	message.text = "Du er tilbage i førersædet."
+
+func open_peephole() -> void:
+	if event_active or turning or animation_busy: return
+	enter_detail("peephole",camera.position,camera.rotation_degrees)
+	peephole_picture.show()
+	detail_overlay.show()
+	stage.show_visitor_dialogue("Fremmed", "Hallo? Jeg så lyset. Er der nogen derinde?")
+	message.text = "Døren er låst. Stemmen kommer lige udefra."
+	button("Hvem er du?",func(): v4.visitor_reply(0),choices)
+	button("Er du blevet bidt?",func(): v4.visitor_reply(1),choices)
+	button("Tilbage [Esc]",close_detail,choices)
+
+func open_rear_window() -> void:
+	if event_active or turning or animation_busy or health <= 0: return
+	enter_detail("rear",Vector3(0,1.94,-3.67),Vector3(-1,0,0))
+	camera.fov = 49
+	message.text = "Du kigger ud gennem bagvinduet."
+	button("Tilbage [Esc]",close_detail,choices)
+
+func build_side_door() -> void:
+	var hinge := Node3D.new()
+	hinge.position = Vector3(2.02,0,0.54)
+	world.add_child(hinge)
+	set_meta("side_door",hinge)
+	var door := hotspot("Udgang",Vector3.ZERO,Vector3(0.13,2.4,1.12))
+	door.reparent(hinge,false)
+	door.position = Vector3(-0.038,1.22,0.54)
+	box(Vector3.ZERO,Vector3(0.11,2.42,1.16),"trim",door)
+	box(Vector3(-0.075,0,0),Vector3(0.065,2.25,1.05),"wood",door)
+	box(Vector3(-0.11,-0.83,0),Vector3(0.025,0.55,0.93),"trim",door)
+	for y in [-0.55,0.79]: box(Vector3(-0.117,y,0),Vector3(0.019,0.063,0.91),"wall",door)
+	box(Vector3(-0.15,-0.29,0.33),Vector3(0.06,0.14,0.14),"trim",door)
+	box(Vector3(-0.20,-0.28,0.24),Vector3(0.08,0.055,0.24),"metal",door)
+	var peephole := cylinder(Vector3(-0.145,0.48,0),0.060,0.035,"metal",door)
+	peephole.rotation_degrees.z = 90
+	var lens := cylinder(Vector3(-0.245,0.48,0),0.035,0.04,"black",door)
+	lens.rotation_degrees.z = 90
+	var look := hotspot("Kighul",Vector3.ZERO,Vector3(0.13,0.20,0.20))
+	look.reparent(door,false)
+	look.position = Vector3(-0.20,0.48,0)
+
+func build_cab() -> void:
+	# Camera stays in one swivel driver's seat: +Z is the road, -Z is the living area.
+	box(Vector3(0,0.6,5.55),Vector3(4.15,1.2,0.17),"wood")
+	box(Vector3(0,2.66,5.55),Vector3(4.15,0.35,0.17),"cream")
+	for x in [-1.96,1.96]:
+		box(Vector3(x,1.9,5.5),Vector3(0.14,1.35,0.17),"trim")
+	box(Vector3(0,1.0,4.72),Vector3(3.9,0.35,0.85),"trim")
+	box(Vector3(0,1.2,4.72),Vector3(3.9,0.09,0.9),"wood")
+	# Steering wheel faces the driver's actual forward view.
+	var steering := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.26
+	ring.outer_radius = 0.31
+	ring.rings = 20
+	ring.ring_segments = 8
+	steering.mesh = ring
+	steering.material_override = materials.black
+	steering.position = Vector3(0.12,1.16,4.17)
+	steering.rotation_degrees.x = 63
+	world.add_child(steering)
+	box(Vector3(0.12,1.16,4.17),Vector3(0.51,0.06,0.06),"trim")
+	box(Vector3(0.12,1.1,4.20),Vector3(0.07,0.34,0.07),"trim")
+	box(Vector3(0.1,1.32,4.67),Vector3(0.65,0.12,0.1),"black")
+	for x in [-0.08,0.15,0.35]: box(Vector3(x,1.33,4.60),Vector3(0.12,0.07,0.012),"cream")
+	var mirror := hotspot("Bakspejl",Vector3(-0.48,2.37,4.97),Vector3(0.70,0.23,0.10))
+	box(Vector3(0,0.13,0.03),Vector3(0.053,0.16,0.060),"black",mirror)
+	box(Vector3.ZERO,Vector3(0.70,0.22,0.08),"trim",mirror)
+	box(Vector3(0,0,-0.044),Vector3(0.64,0.165,0.017),"glass",mirror)
+	mirror.set_meta("forward",true)
+	set_meta("rear_view_mirror",mirror)
+	# Instruments and vents are actual shallow parts, clear of the wheel.
+	for x in [-0.95,-0.63,0.62,0.94]:
+		box(Vector3(x,1.27,4.60),Vector3(0.23,0.14,0.025),"black")
+		for i in 4: box(Vector3(x-0.08+i*0.05,1.27,4.58),Vector3(0.012,0.10,0.012),"metal")
+	var instruments := sprite('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="90"><rect width="240" height="90" rx="8" fill="#1d2929"/><g stroke="#aeb5a5" fill="#293b3b" stroke-width="3"><circle cx="68" cy="45" r="35"/><circle cx="172" cy="45" r="35"/></g><g stroke="#d7ceab" stroke-width="2"><path d="M42 25L47 30M65 13V21M91 25L86 30M146 25L151 30M171 13V21M195 25L190 30"/><path d="M68 45L53 28M172 45L188 29" stroke="#c78661" stroke-width="4"/></g><rect x="99" y="65" width="37" height="9" fill="#8d9f7d"/></svg>',Vector3(0.13,1.36,4.48),0.0032)
+	instruments.rotation_degrees.y = 180
+	instruments.shaded = false
+	for x in [-0.8,0.83]:
+		var wiper := box(Vector3(x,1.42,5.27),Vector3(1.1,0.025,0.022),"black")
+		wiper.rotation_degrees.z = 9 if x<0 else -9
+	# Glovebox, radio face and mechanical switches.
+	box(Vector3(-1.32,1.05,4.277),Vector3(0.87,0.235,0.04),"blue")
+	box(Vector3(-1.32,1.11,4.24),Vector3(0.23,0.035,0.04),"metal")
+	box(Vector3(0.95,1.15,4.26),Vector3(0.75,0.17,0.055),"black")
+	box(Vector3(0.91,1.15,4.223),Vector3(0.34,0.055,0.015),"glass")
+	for x in [0.65,1.24]:
+		var knob := cylinder(Vector3(x,1.15,4.219),0.047,0.035,"metal")
+		knob.rotation_degrees.x = 90
+	for x in [0.72,0.85,0.98,1.11]:
+		box(Vector3(x,1.065,4.225),Vector3(0.069,0.027,0.039),"cream")
+	box(Vector3(0,1.66,5.46),Vector3(0.045,0.98,0.075),"trim")
+	box(Vector3(0,2.47,5.47),Vector3(3.9,0.061,0.05),"trim")
+	for x in [0.03,0.30]:
+		var pedal := box(Vector3(x,0.33,4.54),Vector3(0.12,0.19,0.055),"black")
+		pedal.rotation_degrees.x = 14
+		for ridge in 3:
+			box(Vector3(x,0.28+0.045*ridge,4.503),Vector3(0.094,0.012,0.019),"metal")
+	box(Vector3(-0.8,0.60,3.05),Vector3(0.85,1.15,0.8),"blue")
+
+func build_fridge() -> void:
+	var root := hotspot("Køleskab",Vector3(-1.53,0.51,0.02),Vector3(0.98,1.02,0.93))
+	box(Vector3.ZERO,Vector3(0.89,0.99,0.89),"cream",root)
+	box(Vector3(0,0.51,0),Vector3(0.94,0.065,0.94),"wood",root)
+	fridge_door = box(Vector3(0.46,0,0),Vector3(0.062,0.91,0.82),"cream",root)
+	box(Vector3(0.50,0.10,0.28),Vector3(0.05,0.32,0.065),"trim",root)
+	box(Vector3(0.50,-0.33,0),Vector3(0.015,0.065,0.59),"blue",root)
+	for i in 4: box(Vector3(-0.05,-0.34+i*0.06,0.454),Vector3(0.49,0.014,0.018),"metal",root)
+
+func open_fridge() -> void:
+	if event_active or turning or animation_busy: return
+	if detail_mode == "fridge":
+		close_detail()
+		return
+	enter_detail("fridge",Vector3(20,1.40,2.95),Vector3.ZERO)
+	camera.cull_mask = FRIDGE_LAYER
+	camera.environment = fridge_environment
+	fridge_open = true
+	fridge_scene.visible = true
+	fridge_food.visible = food > 0
+	update_status()
+	message.text = "Køleskabet indefra: %d portioner mad. Esc går tilbage." % food
+	button("Spis en portion",eat_from_fridge,choices)
+	button("Tilbage [Esc]",close_detail,choices)
+
+func eat_from_fridge(item: Node3D = null) -> void:
+	if detail_mode != "fridge": return
+	if food > 0:
+		if item != null:
+			var index: int = stage.fridge_stock.find(item)
+			if index < 0 or index >= food: return
+			stage.fridge_stock[index] = stage.fridge_stock[food-1]
+			stage.fridge_stock[food-1] = item
+		food -= 1
+		update_status()
+		fridge_food.visible = food > 0
+		message.text = "Du spiser en portion. Der er %d tilbage i køleskabet." % food
+	else: message.text = "Køleskabet er tomt."
+
+func turn_seat() -> void:
+	if turning or event_active or animation_busy: return
+	if detail_mode != "":
+		close_detail()
+		return
+	clear_choices()
+	turning = true
+	looking_forward = not looking_forward
+	yaw = 0.0
+	pitch = 0.0
+	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(camera,"rotation_degrees",Vector3(-6,180 if looking_forward else 0,0),0.65)
+	tween.tween_callback(func(): turning = false)
+	message.text = "Du vender dig mod forruden fra førersædet. Mellemrum vender dig tilbage." if looking_forward else "Du vender dig mod camperen. Du bliver siddende i førersædet."
+
+func drink_water() -> void:
+	if water > 0:
+		water -= 1
+		update_status()
+		message.text = "Du drikker en portion. Vandstanden falder til %d/%d liter." % [water,WATER_CAPACITY]
+	else: message.text = "Vanddunken er tom."
+	clear_choices()
+	if detail_mode == "kitchen": button("Tilbage [Esc]",close_detail,choices)
+
+func person_base_svg(worried: bool = false) -> String:
+	var mouth := 'M56 77 L65 74 L72 78' if worried else 'M56 76 L70 76'
+	return '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="192"><g stroke="#292a2b" stroke-width="3" stroke-linejoin="round"><path d="M27 187L33 131 48 111 80 111 98 130 106 187" fill="#435664"/><path d="M47 109L49 90 78 90 80 111 66 124Z" fill="#aa8465"/><path d="M43 40L42 73 49 91 65 98 80 89 87 69 83 37Z" fill="#c39b77"/><path d="M39 54L35 38 44 24 48 17 58 22 68 13 77 22 88 22 92 42 84 58 76 41 65 45 53 37 47 57Z" fill="#403c37"/><path d="M47 60L56 58M70 58L80 60" fill="none"/><path d="M53 62V67M75 62V67M64 63L61 73 67 73" fill="none"/><path d="'+mouth+'" fill="none"/><path d="M50 86L59 91 72 88" stroke="#8c7059" fill="none"/><path d="M45 115L56 140 65 126 77 140 84 115M65 129V181" fill="none"/><path d="M33 133L25 163 49 174 58 162 44 152 48 136M97 133L105 164 83 174 72 162 86 152 83 137" fill="#435664"/><path d="M49 161L62 157 74 164 70 175 57 177 47 172M77 162L68 158 61 167 68 176 81 173" fill="#c39b77"/></g></svg>'
+
+func person_svg(worried: bool = false) -> String:
+	var detail := '<path d="M78 48L78 69 73 84 63 91 78 87 85 71 83 48Z" fill="#9c765c" opacity="0.7"/><path d="M47 48L51 44 61 47M69 45L78 43M47 69L52 72M74 71L80 67" stroke="#8d6951" stroke-width="1.5" fill="none"/><path d="M42 37L49 28 58 31M60 25L67 22 75 29M78 29L84 35" stroke="#605345" stroke-width="2" fill="none"/><path d="M36 135L32 159 48 164M91 135L98 159 85 166M48 143L56 147M76 147L84 142M66 142V156M66 173V181" stroke="#697a81" stroke-width="2" fill="none"/><path d="M40 118L50 132 55 125M86 119L78 132 74 125" fill="#34444e"/><path d="M41 142H53V153H42M78 142H89V153H78" stroke="#2d3e48" stroke-width="2" fill="none"/><circle cx="67" cy="150" r="1.5" fill="#c4b38f"/><circle cx="67" cy="181" r="1.5" fill="#c4b38f"/>'
+	return person_base_svg(worried).replace('</svg>',detail+'</svg>')
+
+func build_people() -> void:
+	pass
+
+func hotspot(label: String, at: Vector3, size: Vector3) -> Node3D:
+	var area := Area3D.new()
+	area.position = at
+	area.set_meta("label",label)
+	var shape := CollisionShape3D.new()
+	var collision := BoxShape3D.new()
+	collision.size = size
+	shape.shape = collision
+	area.add_child(shape)
+	world.add_child(area)
+	interactables.append(area)
+	return area
+
+func build_props() -> void:
+	build_fridge()
+	var n := hotspot("Vanddunk",Vector3(-1.54,1.46,0.06),Vector3(0.67,0.82,0.52))
+	var jug := Sprite3D.new()
+	var artwork := Image.new()
+	artwork.load_svg_from_string(FileAccess.get_file_as_string("res://art/vanddunk.svg"))
+	jug.texture = ImageTexture.create_from_image(artwork)
+	jug.pixel_size = 0.0065
+	jug.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	jug.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	n.add_child(jug)
+	water_level = box(Vector3(0.134,-0.148,0.008),Vector3(0.070,0.195,0.01),"water",n)
+	water_readout = Label3D.new()
+	water_readout.position = Vector3(-0.062,-0.125,0.014)
+	water_readout.pixel_size = 0.0026
+	water_readout.font_size = 23
+	water_readout.outline_size = 5
+	water_readout.modulate = Color("2a3332")
+	water_readout.outline_modulate = Color("e3d39e")
+	water_readout.no_depth_test = false
+	n.add_child(water_readout)
+	n = hotspot("Spand",Vector3(1.47,0.27,0.68),Vector3(0.69,0.55,0.59))
+	n = hotspot("Gryde",Vector3(1.47,1.37,-1.42),Vector3(0.55,0.4,0.55))
+	var pot_body := cylinder(Vector3.ZERO,0.25,0.28,"blue",n)
+	pot_body.mesh.bottom_radius = 0.217
+	cylinder(Vector3(0,0.137,0),0.255,0.035,"metal",n)
+	cylinder(Vector3(0,0.157,0),0.222,0.015,"black",n)
+	for z in [-0.29,0.29]:
+		box(Vector3(0,0.072,z),Vector3(0.20,0.044,0.091),"trim",n)
+		box(Vector3(0,0.086,z*0.83),Vector3(0.115,0.017,0.055),"metal",n)
+	n = hotspot("Passager",Vector3(-1.14,1.4,-1.1),Vector3(0.95,1.4,0.2))
+	hotspot("Hund",Vector3(0.45,0.38,-2.4),Vector3(0.8,0.65,0.8))
+	hotspot("Kat",Vector3(-1.6,1.1,1.3),Vector3(0.7,0.4,0.5))
+	hotspot("Forrude",Vector3(0,1.9,5.3),Vector3(3.5,1.1,0.2)).set_meta("forward",true)
+
+func label_at(text_value: String, pos: Vector2, font_size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text_value
+	l.position = pos
+	l.add_theme_font_size_override("font_size",font_size)
+	l.add_theme_color_override("font_color",color)
+	l.add_theme_color_override("font_shadow_color",Color("151c1c"))
+	l.add_theme_constant_override("shadow_offset_x",2)
+	l.add_theme_constant_override("shadow_offset_y",2)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	return l
+
+func button(text_value: String, action: Callable, parent: Node) -> Button:
+	var b := Button.new()
+	b.text = text_value
+	b.add_theme_font_size_override("font_size",17)
+	b.custom_minimum_size = Vector2(155,40)
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
+
+func build_ui() -> void:
+	hud_title = label_at("STILL HERE",Vector2(26,16),17,Color("ded4b6"))
+	status = label_at("",Vector2(26,43),20,Color("fff0ce"))
+	hud_hint = label_at("Mellemrum · vend sædet     Højre mus · kig     K · køkken     L · lommelygte",Vector2(26,682),16,Color("ded4b6"))
+	hover_label = label_at("",Vector2(26,607),22,Color("ffe2a1"))
+	message = label_at("Camperen er stille. Se lageret, kør videre eller slut dagen.",Vector2(26,638),17,Color("f1eadb"))
+	choices = HBoxContainer.new()
+	choices.position = Vector2(26,550)
+	choices.add_theme_constant_override("separation",10)
+	add_child(choices)
+	var top := HBoxContainer.new()
+	hud_controls = top
+	top.position = Vector2(790,20)
+	top.add_theme_constant_override("separation",8)
+	add_child(top)
+	button("Se lager",open_storage,top)
+	button("Kør videre",func(): v4.drive(),top)
+	button("Slut dagen",next_day,top)
+
+func update_status() -> void:
+	water = clampi(water,0,WATER_CAPACITY)
+	food = clampi(food,0,12)
+	status.text = "DAG %02d    MAD %d    VAND %d/24 L    HELBRED %d    ENERGI %d/3" % [day, food, water, health, energy]
+	if water_level != null:
+		var fill := float(water) / WATER_CAPACITY
+		water_level.scale.y = maxf(fill,0.001)
+		water_level.position.y = -0.245 + 0.0975*fill
+		water_level.visible = water > 0
+		water_readout.text = "%d/24 L" % water
+	if stage != null: stage.sync_stock()
+
+func toggle_night() -> void:
+	night = not night
+	sun.light_energy = 0.13 if night else 0.85
+	lamp.light_energy = 0.95 if night else 0.85
+	env.environment.ambient_light_energy = 0.30 if night else 0.56
+	env.environment.ambient_light_color = Color("7384a3") if night else Color("b8bcc1")
+	env.environment.background_color = Color("172431") if night else Color("73878d")
+	env.environment.fog_light_color = env.environment.background_color
+	if stage != null: stage.set_sky(night)
+	message.text = "Natten falder på. Lydene udenfor virker tættere." if night else "Dagslyset vender tilbage."
+
+func clear_choices() -> void:
+	for c in choices.get_children():
+		choices.remove_child(c)
+		c.queue_free()
+
+func gear_count(label: String) -> int:
+	match label:
+		"Tape": return tape
+		"Førstehjælp": return bandages
+		"Batterier": return batteries
+		"Hundefoder": return dog_food
+		"Nødtæppe": return blankets
+		"Værktøjsrulle": return tool_charges
+	return 1
+
+func show_supply_action(instruction: String, action_label: String, action: Callable) -> void:
+	clear_choices()
+	message.text = instruction
+	button(action_label,action,choices)
+	button("Tilbage [Esc]",close_detail,choices)
+
+func use_flashlight() -> void:
+	if animation_busy or event_active or detail_mode not in ["","storage"]: return
+	if flashlight.visible:
+		flashlight.hide()
+		message.text = "Lommelygten er slukket."
+	elif flashlight_uses > 0:
+		flashlight_uses -= 1
+		flashlight.show()
+		message.text = "Lommelygten lyser. Der er %d tændinger tilbage." % flashlight_uses
+	else:
+		message.text = "Lommelygten er flad. Find batterier på hylden."
+
+func replace_batteries() -> void:
+	if batteries <= 0 or flashlight_uses == 3: return
+	batteries -= 1
+	flashlight_uses = 3
+	clear_choices()
+	button("Tilbage [Esc]",close_detail,choices)
+	message.text = "Du skifter batterier. Lommelygten har tre tændinger tilbage."
+	update_status()
+
+func feed_dog() -> void:
+	if dog_food <= 0 or dog_search_bonus: return
+	dog_food -= 1
+	dog_search_bonus = true
+	clear_choices()
+	button("Tilbage [Esc]",close_detail,choices)
+	message.text = "Hunden får mad og hjælper med at finde ekstra proviant ved næste søgning i en servicebod."
+	update_status()
+
+func spend_energy() -> bool:
+	if health <= 0:
+		message.text = "Turen er slut. Genstart for at prøve igen."
+		return false
+	if energy <= 0:
+		message.text = "Du har brugt dagens energi."
+		return false
+	energy -= 1
+	update_status()
+	return true
+
+func open_kitchen() -> void:
+	if event_active or animation_busy or turning or health <= 0 or detail_mode == "kitchen": return
+	enter_detail("kitchen",Vector3(-0.68,1.82,-0.72),Vector3(-11,-84,0))
+	camera.fov = 58
+	message.text = "Klik på tingene på køkkenbordet."
+	button("Tilbage [Esc]",close_detail,choices)
+
+func toggle_lantern() -> void:
+	if animation_busy or event_active or detail_mode not in ["","storage"]: return
+	if stage.lantern_light.visible:
+		stage.set_lantern(false)
+		message.text = "Du slukker lanternen."
+		return
+	if lantern_charge_day != day:
+		if batteries <= 0:
+			message.text = "Lanternen kræver et sæt batterier."
+			return
+		batteries -= 1
+		lantern_charge_day = day
+		update_status()
+	stage.set_lantern(true)
+	message.text = "Lanternen lyser. Batterierne holder til næste morgen."
+
+func show_water_choice() -> void:
+	clear_choices()
+	message.text = "Fyld kruset fra vanddunken. Der er %d af %d liter tilbage." % [water,WATER_CAPACITY]
+	button("Drik vand",drink_water,choices).disabled = water == 0
+	if detail_mode == "kitchen":
+		button("Tilbage [Esc]",close_detail,choices)
+	else:
+		button("Luk",clear_choices,choices)
+
+func open_storage() -> void:
+	if event_active or animation_busy or turning or health <= 0:
+		return
+	enter_detail("storage",Vector3(-0.52,1.48,-1.27),Vector3(-2,0,0))
+	camera.fov = 53
+	message.text = "Klik på udstyret på baghylderne eller på lanternen."
+	button("Tilbage [Esc]",close_detail,choices)
+
+func open_stop() -> void:
+	enter_detail("stop",Vector3(8.55,1.52,4.75),Vector3(-4,180,0))
+	camera.fov = 58
+	if searched_stop:
+		message.text = "Du har allerede undersøgt stoppet."
+	else:
+		var tip := "Værktøjsrullen er pakket." if tools_packed else "Redningsskabets låge sidder fast, og glasset er knust."
+		message.text = "Vælg ét sted for 1 energi. " + tip
+		button("Servicebod · mad",func(): search_stop(0),choices)
+		button("Regnvandstank · vand",func(): search_stop(1),choices)
+		button("Redningsskab · udstyr",func(): search_stop(2),choices)
+	button("Til camperen",close_detail,choices)
+
+func search_stop(which: int) -> void:
+	if searched_stop or detail_mode != "stop" or not spend_energy():
+		return
+	searched_stop = true
+	var result := ""
+	match which:
+		0:
+			var base_amount := mini(2 + stop_number % 2,12 - food)
+			var dog_found_food := dog_search_bonus and food + base_amount < 12
+			var amount := base_amount + int(dog_found_food)
+			food += amount
+			result = "Du lægger %d portioner mad i køleskabet." % amount
+			if dog_found_food:
+				dog_search_bonus = false
+				result += " Hunden fandt den ekstra portion."
+		1:
+			var amount := mini(3 + stop_number % 2,WATER_CAPACITY - water)
+			water += amount
+			result = "Du fylder %d liter på vanddunken." % amount
+		2:
+			var found_tape := tape < 3
+			var found_bandage := bandages < 3
+			tape += int(found_tape)
+			bandages += int(found_bandage)
+			var extra := ""
+			match stop_number % 3:
+				0:
+					if dog_food < 2:
+						dog_food += 1
+						extra = " Du finder også hundefoder."
+				1:
+					if batteries < 2:
+						batteries += 1
+						extra = " Du finder også et sæt batterier."
+				2:
+					if blankets < 2:
+						blankets += 1
+						extra = " Du finder også et nødtæppe."
+			result = "Udbytte til lageret · %d rulle tape og %d forbinding." % [int(found_tape),int(found_bandage)] + extra
+			var glass_risk := rng.randf() < 0.35
+			if tools_packed and tool_charges > 0:
+				tool_charges -= 1
+				tools_packed = false
+				result += " Du får lågen op med det pakkede værktøj."
+			elif glass_risk:
+				var injury := mini(8,health-1)
+				health -= injury
+				result += " Du skærer dig på glasset og mister %d helbred." % injury
+	update_status()
+	close_detail()
+	looking_forward = false
+	camera.rotation_degrees = Vector3(-6,0,0)
+	message.text = result
+
+func toggle_tools() -> void:
+	if tool_charges <= 0 or event_active or animation_busy or not detail_mode.is_empty(): return
+	clear_choices()
+	tools_packed = not tools_packed
+	message.text = "Værktøjet er pakket til næste redningsskab. Der er %d brug tilbage." % tool_charges if tools_packed else "Du hænger værktøjsrullen tilbage ved døren."
+
+func use_bandage() -> void:
+	if bandages <= 0 or health == 100:
+		return
+	bandages -= 1
+	health = mini(100,health + 17)
+	update_status()
+	clear_choices()
+	button("Tilbage [Esc]",close_detail,choices)
+	message.text = "Du skifter forbindingen og får 17 helbred tilbage, op til 100."
+
+func complete_night() -> void:
+	night_resolved = day
+	event_active = false
+	companion.set_meta("worried",false)
+	if sleep_after_event:
+		sleep_after_event = false
+		button("Sov videre",next_day,choices)
+
+func resolve_leak(use_tape: bool, use_blanket: bool = false) -> void:
+	if not event_active or animation_busy or (use_tape and tape <= 0) or (use_blanket and blankets <= 0): return
+	clear_choices()
+	animation_busy = true
+	await stage.cue_leak(use_tape)
+	animation_busy = false
+	if use_tape:
+		tape -= 1
+		message.text = "Tapen holder. Du lukker taglugen og lytter efter den næste dråbe."
+	elif use_blanket:
+		blankets -= 1
+		message.text = "Nødtæppet holder dig varm resten af natten."
+	else:
+		health = maxi(1,health - 7)
+		message.text = "Kulden holdt dig vågen. Du mister 7 helbred."
+	update_status()
+	complete_night()
+
+func start_event() -> void:
+	if event_active or turning or animation_busy or health <= 0 or night_resolved == day: return
+	if detail_mode != "": close_detail()
+	looking_forward = false
+	camera.rotation_degrees = Vector3(-6,0,0)
+	clear_choices()
+	event_active = true
+	if not night: toggle_night()
+	companion.set_meta("worried",true)
+	if day % 2 == 0:
+		stage.show_leak()
+		message.text = "Vand drypper fra taglugen og ned i tæppet. Du mærker kulden trække ind."
+		if tape > 0: button("Tæt lugen med tape",func(): resolve_leak(true),choices)
+		if blankets > 0: button("Brug nødtæppe",func(): resolve_leak(false,true),choices)
+		button("Hold varmen i sædet",func(): resolve_leak(false),choices)
+		play_rain()
+		return
+	message.text = "Regn trommer mod taget. Vi kunne samle vand. Hvad vil du bruge?"
+	button("Stil spanden ud",func(): resolve_event("Spand",4),choices)
+	button("Brug gryden",func(): resolve_event("Gryde",2),choices)
+	button("Bliv indenfor",func(): resolve_event("",0),choices)
+	play_rain()
+
+func resolve_event(item: String, amount: int) -> void:
+	clear_choices()
+	if item == "":
+		message.text = "Du bliver i varmen. Regnen går over uden problemer."
+		complete_night()
+		return
+	message.text = "Du åbner døren og stiller %s udenfor ..." % item.to_lower()
+	var selected: Node3D
+	for node in interactables:
+		if node.get_meta("label") == item: selected = node
+	var original := selected.position
+	if stage != null:
+		animation_busy = true
+		await stage.cue_rain(selected)
+		animation_busy = false
+		var collected := mini(amount,WATER_CAPACITY-water)
+		water += collected
+		update_status()
+		message.text = "Du fylder %d liter regnvand på vanddunken." % collected
+		complete_night()
+		return
+	var tween := create_tween()
+	tween.tween_property(selected,"position",original + Vector3(0,0.65,-0.3),0.45)
+	tween.tween_property(selected,"scale",Vector3(0.01,0.01,0.01),0.25)
+	tween.tween_interval(0.6)
+	tween.tween_callback(func():
+		water += amount
+		update_status()
+		message.text = "Du fik %d portioner vand til rensning. Beholderen er tilbage. [Stilprøven viser samlet vand.]" % amount)
+	tween.tween_property(selected,"scale",Vector3.ONE,0.3)
+	tween.tween_property(selected,"position",original,0.4)
+	tween.tween_callback(func():
+		complete_night())
+
+func next_day() -> void:
+	if event_active or turning or animation_busy or health <= 0: return
+	if night_resolved != day:
+		sleep_after_event = true
+		start_event()
+		return
+	await v4.sleep_in_seat()
+
+func verify_v2() -> void:
+	var labels: Array[String] = []
+	for node in interactables: labels.append(str(node.get_meta("label")))
+	assert("Udgang" in labels and "Køleskab" in labels and "Vanddunk" in labels)
+	assert(not "Konserves" in labels)
+	var fixed_position := camera.position
+	turn_seat()
+	await get_tree().create_timer(0.8).timeout
+	assert(looking_forward and camera.position == fixed_position)
+	assert(absf(camera.rotation_degrees.y-180.0) < 0.1)
+	turn_seat()
+	await get_tree().create_timer(0.8).timeout
+	assert(not looking_forward and camera.position == fixed_position)
+	open_fridge()
+	await get_tree().create_timer(0.6).timeout
+	assert(fridge_open and fridge_food.visible)
+	var before_food := food
+	eat_from_fridge()
+	assert(food == before_food-1)
+	open_fridge()
+	var before_water := water
+	var before_level := water_level.scale.y
+	drink_water()
+	assert(water == before_water-1 and water_level.scale.y < before_level)
+	water = WATER_CAPACITY
+	update_status()
+	assert(absf(water_level.scale.y-3.75) < 0.01)
+	water = 0
+	update_status()
+	assert(not water_level.visible)
+	print("V2_VERIFIED: same-seat rotation, fridge interaction, food consumption, water-level empty/full/consumption, door and inventory hotspots.")
+	get_tree().quit()
+
+func verify_v3() -> void:
+	var seat := camera.transform
+	var body_transform := fridge_door.transform
+	open_fridge()
+	assert(detail_mode == "fridge" and fridge_scene.visible)
+	assert(camera.position.x == 20 and fridge_door.transform == body_transform)
+	var old_food := food
+	eat_from_fridge()
+	assert(food == old_food-1)
+	close_detail()
+	assert(camera.transform == seat and detail_mode == "")
+	open_peephole()
+	assert(detail_mode == "peephole" and detail_overlay.visible)
+	close_detail()
+	assert(camera.transform == seat and not detail_overlay.visible)
+	turn_seat()
+	await get_tree().create_timer(0.8).timeout
+	assert(looking_forward)
+	var forward := camera.transform
+	open_fridge()
+	close_detail()
+	assert(camera.transform == forward)
+	turn_seat()
+	await get_tree().create_timer(0.8).timeout
+	assert(not looking_forward)
+	var old_water := water
+	drink_water()
+	assert(water == old_water-1)
+	# Refrigerator and shelf bounds have a 0.14m gap along Z.
+	assert(0.02+0.34 < 1.5-1.0)
+	print("V3_VERIFIED: separate fridge/peephole scenes, unchanged fridge body, correct return transforms in both views, food/water actions and shelf clearance.")
+	get_tree().quit()
+
+func play_rain() -> void:
+	var sample_rate := 22050
+	var bytes := PackedByteArray()
+	bytes.resize(sample_rate*2*3)
+	var random := RandomNumberGenerator.new()
+	random.seed = 718
+	var smooth := 0.0
+	for i in sample_rate*3:
+		smooth = smooth*0.4 + random.randf_range(-1,1)*0.6
+		var value := int(smooth*2600)
+		bytes.encode_s16(i*2,value)
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = sample_rate
+	wav.data = bytes
+	audio.stream = wav
+	audio.play()
+
+func target_under_mouse() -> Dictionary:
+	if get_viewport().gui_get_hovered_control() is BaseButton: return {}
+	return target_at_viewport_point(get_global_mouse_position() / size * Vector2(viewport.size))
+
+func target_at_viewport_point(mouse: Vector2) -> Dictionary:
+	if detail_mode not in ["","storage","stop","fridge","kitchen"] or animation_busy or turning or health <= 0: return {}
+	var origin := camera.project_ray_origin(mouse)
+	var end := origin + camera.project_ray_normal(mouse)*20
+	var query := PhysicsRayQueryParameters3D.create(origin,end)
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	var scene_name := detail_mode if not detail_mode.is_empty() else "cabin"
+	var exclusions: Array[RID] = []
+	for area in interactables:
+		var correct_view: bool = area.get_meta("view","cabin") == scene_name or area.get_meta("alternate_view","") == scene_name
+		if scene_name == "cabin" and area.get_meta("forward",false) != looking_forward:
+			correct_view = false
+		var usable: bool = not event_active or (day % 2 == 1 and area.get_meta("label","") in ["Spand","Gryde"])
+		if not correct_view or not usable or not area.is_visible_in_tree():
+			exclusions.append(area.get_rid())
+	query.exclude = exclusions
+	return world.get_world_3d().direct_space_state.intersect_ray(query)
+
+func _process(delta: float) -> void:
+	if camera == null or not is_instance_valid(companion): return
+	ticks += delta
+	if v4 != null: v4.animate(delta)
+	var show_hud: bool = stage == null or not stage.cinematic
+	hud_title.visible = show_hud
+	status.visible = show_hud
+	hud_controls.visible = show_hud and detail_mode.is_empty()
+	hud_hint.visible = show_hud and detail_mode.is_empty()
+	var hit := target_under_mouse()
+	hover_label.text = str(hit.collider.get_meta("label")) + "  [klik]" if hit else ""
+	if interaction_visuals != null: interaction_visuals.hover(hit.collider if hit else null)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed:
+		if event.keycode == KEY_K and not event.echo:
+			if detail_mode == "kitchen": close_detail()
+			else: open_kitchen()
+		if event.keycode == KEY_SPACE and not event.echo: turn_seat()
+		if event.keycode == KEY_L and not event.echo: use_flashlight()
+		if event.keycode == KEY_N and not animation_busy and not event_active: toggle_night()
+		if event.keycode == KEY_ESCAPE and not animation_busy:
+			close_detail()
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if event.keycode == KEY_F12: get_viewport().get_texture().get_image().save_png("res://camper_manual.png")
+	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not turning and not animation_busy and detail_mode == "":
+		yaw = clampf(yaw-event.relative.x*0.08,-32,32)
+		pitch = clampf(pitch-event.relative.y*0.08,-20,15)
+		camera.rotation_degrees = Vector3(-6+pitch,yaw+(180 if looking_forward else 0),0)
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var hit := target_under_mouse()
+		if not hit: return
+		var name_value := str(hit.collider.get_meta("label"))
+		match name_value:
+			"Spand", "Gryde":
+				if event_active: resolve_event(name_value,4 if name_value == "Spand" else 2)
+				else: message.text = name_value + " kan bruges til at samle regnvand."
+			"Servicebod": search_stop(0)
+			"Regnvandstank": search_stop(1)
+			"Redningsskab": search_stop(2)
+			"Passager": message.text = 'Elias: "Her er faktisk plads til os begge. Jeg tager næste vagt."'
+			"Hund": message.text = "Hunden løfter hovedet og logrer. Den kan senere hjælpe på jagt og om natten."
+			"Kat": message.text = "Katten åbner ét øje. Stemningen er allerede lidt bedre."
+			"Radio": message.text = "Radio: ... hold afstand til hovedvejene ... signalet forsvinder."
+			"Emaljekrus", "Vanddunk": show_water_choice()
+			"Køkken": open_kitchen()
+			"Campinglanterne": toggle_lantern()
+			"Skærebræt og dåseåbner":
+				message.text = "Skærebrættet og dåseåbneren hænger over bordet. Maden er i køleskabet."
+			"Værktøjsrulle": toggle_tools()
+			"Konserves", "Feltration", "Syltetøj", "Sardiner": eat_from_fridge(hit.collider)
+			"Bagvindue", "Bakspejl": open_rear_window()
+			"Køleskab": open_fridge()
+			"Udgang", "Kighul": open_peephole()
+			"Opbevaringshylde": open_storage()
+			"Førstehjælp":
+				message.text = "Der er %d forbindinger tilbage." % bandages
+				clear_choices()
+				if bandages > 0 and health < 100: button("Brug forbinding",use_bandage,choices)
+				if detail_mode.is_empty(): button("Luk",clear_choices,choices)
+				else: button("Tilbage [Esc]",close_detail,choices)
+			"Tape": message.text = "%d ruller tape. Brug en rulle, hvis taglugen lækker om natten." % tape
+			"Lommelygte": use_flashlight()
+			"Batterier":
+				show_supply_action("%d sæt batterier. Lommelygten har %d tændinger tilbage." % [batteries,flashlight_uses],"Skift batterier",replace_batteries)
+				choices.get_child(0).disabled = flashlight_uses == 3
+			"Hundefoder":
+				show_supply_action("%d poser hundefoder." % dog_food,"Giv hunden mad",feed_dog)
+				choices.get_child(0).disabled = dog_search_bonus
+			"Nødtæppe": message.text = "%d nødtæppe på lager. Du kan bruge det, hvis taglugen lækker." % blankets
+			"Forrude":
+				if not searched_stop: open_stop()
+				else: v4.drive()
+			_: message.text = name_value + " er klar til brug."

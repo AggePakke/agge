@@ -1,0 +1,81 @@
+# Still Here - spilbar stilprøve
+
+## Version 14
+
+Klik på køkkenskabene eller tryk K for et nærbillede af det samme køkken. Her kan du bruge radioen, gryden, kruset og redskaberne. Esc går tilbage. Lanternen står på det lave skab bagerst til højre. Den kan tændes fra sædet eller lagervisningen. Det koster ét sæt batterier at tænde den første gang på en spildag, og strømmen holder til næste morgen.
+
+Start spillet med START.bat. Brug OPEN_CLAUDE.bat til at åbne Claude Code direkte i denne projektmappe. Se HANDOFF.md for projektstatus, test og næste arbejdsopgave.
+
+## Version 13
+
+Køkkenet har en flisevæg med skærebræt og dåseåbner. Det blå krus på køkkenbordet bruger vand direkte fra dunken. Klik på værktøjsrullen ved døren for at pakke udstyr til næste redningsskab. Værktøjet kan bruges to gange til at åbne skabet uden at skære sig på glasset. Klik igen i kabinen for at lade værktøjet blive hængende.
+
+Stoppestedet viser serviceboden, vandtanken og redningsskabet samlet i billedet. Klik på et af stederne eller brug knapperne nederst. Valget koster 1 energi.
+
+## Version 12
+
+De fem pladser i reolen bruges til tape, førstehjælp, lommelygte, batterier og nødtæppe. Hundefoder står på hylden under bagvinduet. Klik på udstyret for at bruge det. L tænder eller slukker lommelygten. Et batterisæt giver tre tændinger. Når hunden får mad, kan den finde en ekstra portion ved næste søgning i en servicebod, hvor der er plads til det i køleskabet. Nødtæppet kan bruges ved taglækage.
+
+Køleskabet har fire slags mad, der hver tæller som én portion. Klik på en bestemt vare for at spise den. Klik på bakspejlet fra førerpladsen eller direkte på bagvinduet for at se ud bagtil.
+
+## Version 11
+
+Start med START.bat, eller åbn project.godot i Godot. Brug mellemrum til at vende mod forruden, hold højre museknap for at kigge rundt, og tryk Esc for at gå tilbage fra et nærbillede. Genstande og gennemkig lyser, når du peger på dem.
+
+Mad ligger i køleskabet. Vanddunken oven på køleskabet rummer 24 liter og viser fyldestand. Gryden står i køkkenet, radioen står ved enden af køkkenbordet, og spanden står på gulvet ved døren. På baghylderne kan du klikke på førstehjælp, tape og lommelygte. Udstyrets pladser blandes ved starten af et nyt spil.
+
+Klik på døren for at se den besøgende gennem kighullet. Klik på bagvinduet for at se ud. Kighullet, forruden, bagudsigten og hunden bruger nye billeder. Spillerens krop, hænder og arme vises ikke i førerpladsen eller under de natlige handlinger.
+
+## Version 9
+
+Start med START.bat, eller åbn project.godot. Kabine, lager, køleskab, vej og stoppested vises gennem det samme kamera i 3D. Forsyningerne bruger billeder på flader, som står i rummet og påvirkes af lys og dybde. Klik på hylder, dør og genstande, hold højre museknap for at kigge, og brug mellemrum til at vende mod forruden. Slut dagen for at prøve regnscenen og taglugen. Begge sekvenser afspilles med det eksisterende kamera og de samme genstande som under spil.
+
+## Version 8
+
+Lageret har 12 klikbare pladser, og lagertallene følger det, spilleren bruger og finder. Kørsel og gennemsøgning koster hver én energi. Ved et stop kan spilleren vælge mellem mad, vand og udstyr. Når dagen slutter, kan regn eller en utæt tagluge kræve et valg. Korte scener ved døren og førersædet bruger egne billeder, bevægelse og lyde.
+
+## Version 7
+
+Start med START.bat på denne computer, eller åbn project.godot i Godot. Spillet viser fire illustrerede miljøer med separate lag til figurer og forsyninger. Klik på kighullet, køleskabet eller tingene i kabinen. Mellemrum vender frem mod vejen, højre museknap giver et lille kig til siderne, og Esc går tilbage fra kighullet og køleskabet.
+
+## Version 6 - tidligere
+
+Visuel retning er nu 2.5D. Kabinen er kortere, opbevaring er aabne hylder taettere paa kameraet, de store overskabe er fjernet, og varer paa baghylderne er stoerre. Passageren, hunden og katten er tydelige, haandtegnede 2D-figurer. Forruden og kighullet bruger lagdelte, illustrerede baggrunde, og den besoegende vises i et bredere udsnit. Gardinerne er bygget som stofpaneler med folder, skinne og baand.
+
+Version 6 aendrer kun stilproeven. Den er endnu ikke afproevet i Godot efter denne visuelle revision.
+
+## Version 5 - tidligere
+
+Klikbare objekter får en varm lys kontur, når musen peger på dem. Konturen følger modellens geometri; tomme interaktionsområder får en tynd kant. Knapper i brugerfladen blokerer musevalg af ting bagved.
+
+Pixeludtrykket er genindført med skarp teksturfiltrering og lavere intern opløsning. Figurerne har facetteret 3D-geometri med grove overflader, og menneskernes ansigter er originale pixelmalede portrætter på volumetriske hoveder. Dette er fortsat en foreløbig stilmæssig iteration, ikke en kopi af referencefigurerne.
+
+Bagvinduet er frit igen. Hylderne står i to grupper på hver side og holder den centrale sigtelinje fri. Kighullet har et tættere portræt af den besøgende, blød mørk vignette, begrænset farvetoning og let linseforvrængning frem for den tidligere hårde metalring. Talevalgene fungerer som før.
+
+Ingen nye tests er kørt efter brugerens ønske om selv at teste. Afsnit om version 3 og 4 herunder er historik, ikke en beskrivelse af alle aktuelle funktioner.
+
+## Version 4
+
+Brug Mellemrum til at vende udsynet mellem camper og forrude. Kør en strækning starter en kort automatisk kørselsanimation med fysisk 3D-landskab, vejstriber, vejtræer, motorlyd og let kamerabevægelse. Sov i sædet drejer udsynet fremad, sænker og vipper kameraet, lukker billedet ned og går til en ny morgen. Disse er demonstrationssekvenser uden det endelige energiforbrug, brændstofsystem eller natlige hændelsesforløb.
+
+Passager, hund og kat er nu sammensatte 3D-modeller frem for sprites. Scenen vises med en højere intern opløsning og forbedret teksturfiltrering. En besøgende i kighulsvisningen kan svare på to spørgsmål, mens døren forbliver lukket. Der er endnu ikke et færdigt passagerrekrutterings- eller smittesystem.
+
+Dørvinduet er fjernet og kighullet flyttet højere op. Udsynet gennem det er bredere. Udenfor er der fysisk 3D-geometri frem for en tegnet baggrund. Bagvæggen har brede hylder med tydelige pladsholderforsyninger. Disse visuelle bagvægslagergenstande er endnu ikke koblet til hele inventaret. Køleskabet er under bordhøjde, og vanddunken står på det. Køleskabet åbnes stadig som en separat nærscene.
+
+Denne version afleveres til brugerens egen afprøvning. Ingen yderligere manuel gennemgang er foretaget efter den seneste anmodning om selv at teste.
+
+Start med START.bat på denne computer. Alternativt åbnes project.godot i Godot 4.7.2 eller nyere, og projektet køres med F6/F5.
+
+Klik på ressourcer, passager og dyr. Hold højre museknap og bevæg musen for at kigge. Mellemrum drejer udsynet 180 grader mellem beboelsesdelen og forruden, uden at kameraet forlader førersædet. N skifter dag/nat. R starter en lille regnhændelse. F12 gemmer et billede i projektmappen.
+
+Version 3 har plisserede gardiner, et mere detaljeret plankegulv, flere opbevaringshylder og et lavere køleskab. Køleskabets faste front vender mod højre væg/midtergangen. Klik det for at skifte til en separat indvendig scene, hvor du kan spise. Der er ingen svingende låge, der kan ramme hylderne. Esc eller Tilbage vender tilbage til præcis samme udsyn som før.
+
+Døren på højre side har et klikbart kighul. Hele døren kan også klikkes for at kigge ud. Det viser en afgrænset udendørs nærscene med cirkulær maske. Det er ikke en frit udforskelig lejr. Mellemrum vender udsynet mod et forbedret instrumentbræt og et tegnet vejlandskab med mere dybde, vejpæle, skilt og et efterladt køretøj. Vejen er foreløbig stillestående; kørselssystem og kørselsanimation er ikke implementeret.
+
+Klik vanddunken for at drikke; målevinduet ændrer sig med vandmængden. Knappen Sov i sædet går til næste dag. Passageren og dyrene er originale SVG-figurer.
+
+Denne prøve indeholder et ægte lille 3D-rum, flade originale figurer, håndkodede SVG-illustrationer, grove genererede teksturer, klikbare genstande, enkel lyd, dag/nat og en animeret genstandshandling. Den anvender ingen genererede konceptbilleder som baggrund og ingen importerede modeller.
+
+Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier. Hordelogik, infektion, hele økonomien, ekspeditioner, slutninger og husets indsamling er ikke implementeret. Regnhændelsen er bevidst deterministisk og viser samlet vand uden rensningssystem.
+
+Ældre skærmbilleder fra version 3 viser ikke den nye version 4. Historiske verifikationsfunktioner for version 2 og 3 svarer ikke længere til alle de nye kamerasekvenser.

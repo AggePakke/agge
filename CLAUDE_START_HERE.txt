@@ -1,0 +1,7 @@
+CLAUDE CODE START HERE
+
+This exact folder is the Still Here project. Open it in Claude Code or run OPEN_CLAUDE.bat. Do not search for a different folder or create a new project.
+
+Start by reading CLAUDE.md, HANDOFF.md, GAME_DESIGN_VISION.md, and ASSET_CATALOG.md. The vision file is the intended final game, not a claim that every described system is already implemented. Open project.godot. Source files are main.gd, spatial_stage.gd, visuals_v4.gd, and interaction_visuals.gd. Art files are in art/.
+
+Continue this project in place. If this is a fresh extraction, import assets first with `godot --headless --editor --path . --quit`. Then capture a baseline using review/capture.gd. Preserve the visual style and resource placement rules. Take Godot screenshots after your changes.
