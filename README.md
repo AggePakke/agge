@@ -111,3 +111,10 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 - Scale: the cabin is ~1.3x real size, and props now follow that (24 L jug, radio, bucket, pot, cat, the seated passenger).
 - Peephole: visitors stand right at the door, head and chest in the lens; their lines type out and they lean in while talking.
 - New sprites placed in natural spots: kitchen shelves (water and fire things), the rear top shelf, the left wall shelves (personal finds), and plants, rocks, goods and car parts at the stop. Each cabin item has a hover target and a short description.
+
+## v21 (Claude)
+
+- Looking around: move the mouse to the screen edges (or A/D, arrow keys) to turn your head. Click a place to look closer; right-click or Esc goes back. Keys 1-8: rear shelves, kitchen, peephole, left shelf, right shelf, passenger, rear window, roof hatch. Space faces the windshield. Views glide in and out.
+- Placement: jug back on the fridge, table flush with the fridge top, tool roll on the end of the counter above the bucket, cutting board flat on the tiles, pot as the saucepan sprite, cat and dog moved so nothing clips, bigger radio, new wall shelf on the right with car parts, a low cabinet under the rear window.
+- Looks: glass, sill, reveal and curtains on the rear window with the view set further back; new rug, worktop and ceiling textures (textures.gd); warmer, more saturated curtains and sofa; dome lamp with a glowing lens and the light right under it; open roof hatch shows treetops.
+- review/views.gd captures every look-closer view.

@@ -39,6 +39,11 @@ var night_resolved := 0
 var sleep_after_event := false
 var day := 1
 var yaw := 0.0
+var saved_camera_fov := 68.0
+var camera_tween: Tween
+var mouse_seen := false
+var hatch_rest := 0.0
+var head_key := 0.0
 var pitch := 0.0
 var interactables: Array[Node3D] = []
 var companion: Node3D
@@ -102,7 +107,7 @@ func _ready() -> void:
 	survival = preload("res://survival.gd").new()
 	survival.setup(self)
 	survival.set_seat()
-	message.text = "Day 1. The dog is watching the door. Someone is standing outside."
+	message.text = "Day 1. The dog is watching the door. Someone is standing outside. (Mouse to the edges looks around, click to look closer, right-click goes back.)"
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
 		visual.layers = FRIDGE_LAYER
 	for light in world.find_children("*","Light3D",true,false):
@@ -199,6 +204,9 @@ func build_materials() -> void:
 	materials.curtain_light = painted(Color("a47555"),15)
 	materials.curtain_dark = painted(Color("4a2824"),16)
 	load_material_tiles()
+	var tex = load("res://textures.gd")
+	materials.counter = tex.material(tex.counter(),true,2.2)
+	materials.ceiling = tex.material(tex.ceiling(),true,0.9)
 
 func load_material_tiles() -> void:
 	const PATH := "res://art/materials.png"
@@ -211,11 +219,12 @@ func load_material_tiles() -> void:
 	if atlas == null or atlas.is_empty(): return
 	var tile_size := atlas.get_size()/2
 	var groups := [["wood","floor","wall"],["fabric","curtain"],["road"],["grass"]]
-	var tones := {"wood":"d7b597","floor":"a98365","wall":"e1c4a6","fabric":"e0c3bc","curtain":"a6817b"}
+	var tones := {"wood":"d7b597","floor":"a98365","wall":"e1c4a6","fabric":"f6c69a","curtain":"e09a86"}
 	for index in groups.size():
 		var origin := Vector2i(index%2,index/2)*tile_size
 		var tile := atlas.get_region(Rect2i(origin+Vector2i(12,12),tile_size-Vector2i(24,24)))
 		tile.resize(128,128,Image.INTERPOLATE_LANCZOS)
+		if index == 1: tile = load("res://textures.gd").saturate(tile,1.6,1.12)
 		tile.generate_mipmaps()
 		var texture := ImageTexture.create_from_image(tile)
 		for material_name in groups[index]:
@@ -269,7 +278,7 @@ func build_room() -> void:
 	sun.light_energy = 0.75
 	world.add_child(sun)
 	lamp = OmniLight3D.new()
-	lamp.position = Vector3(0,2.1,0)
+	lamp.position = Vector3(0,2.42,0.35)
 	lamp.omni_range = 6.5
 	lamp.light_color = Color("ffc078")
 	lamp.light_energy = 0.45
@@ -285,7 +294,11 @@ func build_room() -> void:
 			box(Vector3(x,0.006,z),Vector3(0.408,0.015,1.62),"wood" if (lane+plank)%3==0 else "floor")
 			if (lane+plank)%4==0:
 				box(Vector3(x+0.07,0.016,z+0.24),Vector3(0.07,0.006,0.025),"trim")
-	box(Vector3(0,2.85,0.48),Vector3(4.23,0.15,10.30),"ceiling")
+	# Ceiling with an opening for the roof hatch (x -0.27..0.49, z -0.86..-0.14).
+	box(Vector3(-1.1925,2.85,0.48),Vector3(1.845,0.15,10.30),"ceiling")
+	box(Vector3(1.3025,2.85,0.48),Vector3(1.625,0.15,10.30),"ceiling")
+	box(Vector3(0.11,2.85,-2.765),Vector3(0.76,0.15,3.81),"ceiling")
+	box(Vector3(0.11,2.85,2.745),Vector3(0.76,0.15,5.77),"ceiling")
 	# The left curtains overlap opaque wall panels. The kitchen has a solid backsplash.
 	box(Vector3(-2.08,1.42,0.42),Vector3(0.13,2.84,10.36),"wall")
 	for z in [-3.35,-0.75,1.85,4.42]:
@@ -312,9 +325,9 @@ func build_room() -> void:
 		box(Vector3(0,y*0.87,0.07),Vector3(1.16,0.026,0.044),"metal",rear)
 	box(Vector3(0,-0.34,0.10),Vector3(1.30,0.055,0.19),"trim",rear)
 	box(Vector3(0,-0.258,0.098),Vector3(0.20,0.05,0.045),"black",rear)
+	build_rear_window_dressing()
 	box(Vector3(0,-0.25,0.126),Vector3(0.105,0.025,0.045),"metal",rear)
-	box(Vector3(0.74,0.52,-4.00),Vector3(1.02,1.01,0.68),"wood")
-	box(Vector3(0.74,1.05,-4.00),Vector3(1.06,0.11,0.71),"fabric")
+	build_sideboard()
 	build_cab()
 	build_side_door()
 	for z in [-3.2,0.5]:
@@ -324,7 +337,8 @@ func build_room() -> void:
 	box(Vector3(-1.28,0.71,-1.45),Vector3(1.32,0.18,2.04),"fabric")
 	box(Vector3(-1.89,1.15,-1.45),Vector3(0.16,0.9,2.04),"fabric")
 	box(Vector3(1.52,0.52,-1.6),Vector3(0.95,1.04,3.8),"wood")
-	box(Vector3(1.48,1.08,-1.6),Vector3(1.1,0.13,3.72),"blue")
+	box(Vector3(1.48,1.08,-1.6),Vector3(1.1,0.13,3.72),"counter")
+	box(Vector3(0.925,1.08,-1.6),Vector3(0.012,0.135,3.72),"metal")
 	box(Vector3(1.5,1.16,-2.6),Vector3(0.67,0.04,0.66),"metal")
 	box(Vector3(1.5,1.19,-2.6),Vector3(0.48,0.025,0.45),"black")
 	box(Vector3(1.78,1.35,-2.8),Vector3(0.055,0.35,0.055),"metal")
@@ -347,13 +361,10 @@ func build_room() -> void:
 	# Inventory shelf on left foreground, shallow table opposite passenger.
 	for y in [0.85,1.35]: box(Vector3(-1.65,y,1.70),Vector3(0.61,0.09,1.62),"wood")
 	box(Vector3(-1.97,1.1,1.70),Vector3(0.05,0.8,1.66),"trim")
-	box(Vector3(0.85,0.18,-3.88),Vector3(0.9,0.34,0.48),"green")
-	box(Vector3(0.85,0.37,-3.88),Vector3(0.96,0.06,0.52),"trim")
-	box(Vector3(-0.74,0.94,-0.25),Vector3(1.18,0.09,1.0),"wood")
-	box(Vector3(-0.74,0.47,-0.25),Vector3(0.12,0.94,0.12),"trim")
+	box(Vector3(-0.74,1.0075,-0.25),Vector3(1.18,0.09,1.0),"wood")
+	box(Vector3(-0.74,0.48,-0.25),Vector3(0.12,0.96,0.12),"trim")
 	# Rug reinforces the long floor and perspective.
-	box(Vector3(0.15,0.015,-1.8),Vector3(0.85,0.025,3.8),"blue")
-	for z in [-3.5,-2.8,-2.1,-1.4,-0.7]: box(Vector3(0.15,0.033,z),Vector3(0.84,0.012,0.045),"cream")
+	build_rug()
 	camera = Camera3D.new()
 	camera.position = Vector3(0.1,1.72,2.72)
 	camera.fov = 68
@@ -369,10 +380,7 @@ func build_room() -> void:
 	flashlight.hide()
 	camera.add_child(flashlight)
 	# Small ceiling lamp, visible but deliberately simple.
-	cylinder(Vector3(0,2.70,0.35),0.047,0.21,"trim")
-	var shade := cylinder(Vector3(0,2.60,0.35),0.21,0.16,"trim")
-	shade.mesh.bottom_radius = 0.30
-	cylinder(Vector3(0,2.513,0.35),0.238,0.021,"cream")
+	build_lamp()
 
 func sprite(svg: String, at: Vector3, pixel_size: float) -> Sprite3D:
 	var img := Image.new()
@@ -527,8 +535,8 @@ func build_detail_scenes() -> void:
 	figure.name = "Visitor"
 	figure.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	# Close to the door: head and chest fill the lens, the rest is cut off.
-	figure.offset_left = -400
-	figure.offset_right = 30
+	figure.offset_left = -300
+	figure.offset_right = 130
 	figure.offset_top = -95
 	figure.offset_bottom = 735
 	figure.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -549,18 +557,74 @@ func build_detail_scenes() -> void:
 	move_child(detail_overlay,2)
 
 func enter_detail(mode: String, at: Vector3, angles: Vector3) -> void:
-	if detail_mode != "": close_detail()
+	if detail_mode != "": close_detail(true)
 	saved_camera_transform = camera.transform
+	saved_camera_fov = camera.fov
 	detail_mode = mode
 	clear_choices()
 	camera.position = at
 	camera.rotation_degrees = angles
 	camera.fov = 58
+	# Glide from the seat to the new view once the caller has set the final framing.
+	if mode not in ["fridge","peephole"]:
+		var start := saved_camera_transform
+		var start_fov := saved_camera_fov
+		var glide := func():
+			var target := camera.transform
+			var target_fov := camera.fov
+			camera.transform = start
+			camera.fov = start_fov
+			if camera_tween != null and camera_tween.is_valid(): camera_tween.kill()
+			camera_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			camera_tween.tween_property(camera,"transform",target,0.32)
+			camera_tween.tween_property(camera,"fov",target_fov,0.32)
+		glide.call_deferred()
 
-func close_detail() -> void:
+# Frame a view by looking from one point at another.
+func look_view(mode: String, from: Vector3, target: Vector3, fov: float) -> void:
+	var probe := Transform3D(Basis(),from).looking_at(target,Vector3.UP)
+	enter_detail(mode,from,probe.basis.get_euler()*180.0/PI)
+	camera.fov = fov
+
+func open_left_shelf() -> void:
+	if event_active or turning or animation_busy or health <= 0: return
+	look_view("shelf_left",Vector3(-0.55,1.62,1.85),Vector3(-1.70,1.12,1.85),56)
+	message.text = "The shelves by the cat: personal things. Click one to look at it."
+	button("Back [Esc]",close_detail,choices)
+
+func open_right_shelf() -> void:
+	if event_active or turning or animation_busy or health <= 0: return
+	look_view("shelf_right",Vector3(0.75,1.70,2.40),Vector3(1.90,1.55,2.40),56)
+	message.text = "Spare parts for the camper. Click one to look at it."
+	button("Back [Esc]",close_detail,choices)
+
+func open_passenger_view() -> void:
+	if survival.passenger.is_empty() or event_active or turning or animation_busy or health <= 0: return
+	look_view("passenger",Vector3(-0.30,1.66,0.55),companion.position+Vector3(0,0.95,0),50)
+	survival.passenger_menu()
+
+func open_hatch_view() -> void:
+	if event_active or turning or animation_busy or health <= 0: return
+	look_view("hatch",Vector3(0.11,1.90,0.05),Vector3(0.11,3.4,-0.62),62)
+	var hatch: Node3D = stage.hatch
+	hatch_rest = hatch.rotation_degrees.x
+	var t := create_tween().set_trans(Tween.TRANS_SINE)
+	t.tween_property(hatch,"rotation_degrees:x",62.0,0.6)
+	message.text = "You push the roof hatch open and look up at the sky and the treetops."
+	button("Back [Esc]",close_detail,choices)
+
+func close_detail(instant: bool = false) -> void:
 	if detail_mode == "": return
-	camera.transform = saved_camera_transform
-	camera.fov = 68
+	if detail_mode == "hatch" and stage != null:
+		create_tween().tween_property(stage.hatch,"rotation_degrees:x",hatch_rest,0.4)
+	if camera_tween != null and camera_tween.is_valid(): camera_tween.kill()
+	if instant or detail_mode in ["fridge","peephole"]:
+		camera.transform = saved_camera_transform
+		camera.fov = 68
+	else:
+		camera_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		camera_tween.tween_property(camera,"transform",saved_camera_transform,0.28)
+		camera_tween.tween_property(camera,"fov",68.0,0.28)
 	detail_mode = ""
 	fridge_open = false
 	fridge_scene.visible = false
@@ -589,6 +653,88 @@ func open_rear_window() -> void:
 	message.text = "You look out of the rear window."
 	button("Back [Esc]",close_detail,choices)
 
+func build_rear_window_dressing() -> void:
+	var tex = load("res://textures.gd")
+	# Glass pane sits in the frame; the view is further back so it has depth.
+	var glass := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.18,0.62)
+	glass.mesh = quad
+	var gm: StandardMaterial3D = tex.material(tex.glass(),false)
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glass.material_override = gm
+	glass.position = Vector3(0,1.93,-4.50)
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(glass)
+	# Wall reveal around the opening.
+	for x in [-0.645,0.645]: box(Vector3(x,1.93,-4.56),Vector3(0.03,0.70,0.16),"trim")
+	box(Vector3(0,2.265,-4.56),Vector3(1.32,0.03,0.16),"trim")
+	# Sill to put things on.
+	box(Vector3(0,1.575,-4.40),Vector3(1.42,0.035,0.22),"oak_edge")
+	# Short cafe curtains on a rod.
+	box(Vector3(0,2.33,-4.42),Vector3(1.70,0.02,0.02),"metal")
+	for x in [-0.74,0.74]:
+		box(Vector3(x,1.98,-4.43),Vector3(0.26,0.72,0.025),"curtain")
+
+func build_rug() -> void:
+	var tex = load("res://textures.gd")
+	var rug := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.86,3.70)
+	rug.mesh = quad
+	var m: StandardMaterial3D = tex.material(tex.rug(),false)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	rug.material_override = m
+	rug.rotation_degrees.x = -90
+	rug.position = Vector3(0.15,0.018,-1.8)
+	world.add_child(rug)
+
+# Dome lamp with a glowing lens; the room light sits right under it.
+func build_lamp() -> void:
+	var tex = load("res://textures.gd")
+	cylinder(Vector3(0,2.755,0.35),0.20,0.04,"trim")
+	var dome := cylinder(Vector3(0,2.70,0.35),0.17,0.08,"metal")
+	dome.mesh.bottom_radius = 0.21
+	var lens := MeshInstance3D.new()
+	var lens_mesh := CylinderMesh.new()
+	lens_mesh.top_radius = 0.20
+	lens_mesh.bottom_radius = 0.16
+	lens_mesh.height = 0.05
+	lens_mesh.radial_segments = 12
+	lens.mesh = lens_mesh
+	var lit := StandardMaterial3D.new()
+	lit.albedo_color = Color("fff0cc")
+	lit.emission_enabled = true
+	lit.emission = Color("ffd998")
+	lit.emission_energy_multiplier = 1.6
+	lens.material_override = lit
+	lens.position = Vector3(0,2.635,0.35)
+	world.add_child(lens)
+	set_meta("lamp_lens",lit)
+	var halo := Sprite3D.new()
+	halo.texture = ImageTexture.create_from_image(tex.glow())
+	halo.pixel_size = 0.03
+	halo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	halo.shaded = false
+	halo.transparent = true
+	halo.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	halo.position = Vector3(0,2.58,0.35)
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(halo)
+	set_meta("lamp_halo",halo)
+
+# Low cabinet under the rear window: a real surface where things can stand.
+func build_sideboard() -> void:
+	box(Vector3(0.22,0.56,-4.22),Vector3(1.60,1.12,0.50),"wood")
+	box(Vector3(0.22,1.145,-4.20),Vector3(1.66,0.05,0.56),"oak_edge")
+	for x in [-0.18,0.62]:
+		box(Vector3(x,0.56,-3.965),Vector3(0.74,0.96,0.012),"trim")
+		box(Vector3(x,0.56,-3.958),Vector3(0.70,0.92,0.012),"wood")
+		box(Vector3(x+(0.30 if x < 0.2 else -0.30),0.74,-3.945),Vector3(0.03,0.14,0.03),"metal")
+	box(Vector3(0.22,0.03,-3.97),Vector3(1.60,0.06,0.02),"trim")
+
 func build_side_door() -> void:
 	var hinge := Node3D.new()
 	hinge.position = Vector3(2.02,0,0.54)
@@ -603,13 +749,13 @@ func build_side_door() -> void:
 	for y in [-0.55,0.79]: box(Vector3(-0.117,y,0),Vector3(0.019,0.063,0.91),"wall",door)
 	box(Vector3(-0.15,-0.29,0.33),Vector3(0.06,0.14,0.14),"trim",door)
 	box(Vector3(-0.20,-0.28,0.24),Vector3(0.08,0.055,0.24),"metal",door)
-	var peephole := cylinder(Vector3(-0.145,0.48,0),0.060,0.035,"metal",door)
+	var peephole := cylinder(Vector3(-0.112,0.48,0),0.034,0.012,"oak_edge",door)
 	peephole.rotation_degrees.z = 90
-	var lens := cylinder(Vector3(-0.245,0.48,0),0.035,0.04,"black",door)
+	var lens := cylinder(Vector3(-0.118,0.48,0),0.017,0.006,"black",door)
 	lens.rotation_degrees.z = 90
 	var look := hotspot("Peephole",Vector3.ZERO,Vector3(0.13,0.20,0.20))
 	look.reparent(door,false)
-	look.position = Vector3(-0.20,0.48,0)
+	look.position = Vector3(-0.13,0.48,0)
 
 func build_cab() -> void:
 	# Camera stays in one swivel driver's seat: +Z is the road, -Z is the living area.
@@ -768,7 +914,7 @@ func hotspot(label: String, at: Vector3, size: Vector3) -> Node3D:
 func build_props() -> void:
 	build_fridge()
 	# A 24 L jerrycan is about 45 cm tall; the cabin is built ~1.25x real scale.
-	var n := hotspot("Water jug",Vector3(-0.45,0.985+0.28,-0.12),Vector3(0.50,0.58,0.40))
+	var n := hotspot("Water jug",Vector3(-1.55,1.0525+0.28,0.04),Vector3(0.50,0.58,0.40))
 	var jug_root := Node3D.new()
 	jug_root.scale = Vector3.ONE*0.725
 	n.add_child(jug_root)
@@ -793,6 +939,7 @@ func build_props() -> void:
 	n = hotspot("Bucket",Vector3(1.47,0.21,0.68),Vector3(0.52,0.43,0.48))
 	n = hotspot("Pot",Vector3(1.47,1.345,-1.42),Vector3(0.55,0.4,0.55))
 	n.scale = Vector3.ONE*0.78
+	n.set_meta("pot_root",true)
 	var pot_body := cylinder(Vector3.ZERO,0.25,0.28,"blue",n)
 	pot_body.mesh.bottom_radius = 0.217
 	cylinder(Vector3(0,0.137,0),0.255,0.035,"metal",n)
@@ -1004,7 +1151,7 @@ func toggle_tools() -> void:
 	if tool_charges <= 0 or event_active or animation_busy or not detail_mode.is_empty(): return
 	clear_choices()
 	tools_packed = not tools_packed
-	message.text = "The tools are packed for the next rescue cabinet. %d uses left." % tool_charges if tools_packed else "You hang the tool roll back by the door."
+	message.text = "The tools are packed for the next rescue cabinet. %d uses left." % tool_charges if tools_packed else "You hang the tool roll back on the end of the counter."
 
 func use_bandage() -> void:
 	if bandages <= 0 or health == 100:
@@ -1193,7 +1340,7 @@ func target_under_mouse() -> Dictionary:
 	return target_at_viewport_point(get_global_mouse_position() / size * Vector2(viewport.size))
 
 func target_at_viewport_point(mouse: Vector2) -> Dictionary:
-	if detail_mode not in ["","storage","stop","fridge","kitchen"] or animation_busy or turning or health <= 0: return {}
+	if detail_mode not in ["","storage","stop","fridge","kitchen","shelf_left","shelf_right","passenger","rear"] or animation_busy or turning or health <= 0: return {}
 	var origin := camera.project_ray_origin(mouse)
 	var end := origin + camera.project_ray_normal(mouse)*20
 	var query := PhysicsRayQueryParameters3D.create(origin,end)
@@ -1215,6 +1362,7 @@ func _process(delta: float) -> void:
 	if camera == null or not is_instance_valid(companion): return
 	ticks += delta
 	if v4 != null: v4.animate(delta)
+	update_head(delta)
 	var show_hud: bool = stage == null or not stage.cinematic
 	if ui != null: ui.show_hud(show_hud and detail_mode != "peephole")
 	var hit := target_under_mouse()
@@ -1222,7 +1370,44 @@ func _process(delta: float) -> void:
 	if ui != null: ui.process_hover()
 	if interaction_visuals != null: interaction_visuals.hover(hit.collider if hit else null)
 
+# Turn the head a little toward the mouse near the screen edges, or with A/D and the arrow keys.
+func update_head(delta: float) -> void:
+	if detail_mode != "" or turning or animation_busy or (stage != null and stage.cinematic) or health <= 0: return
+	if camera_tween != null and camera_tween.is_running(): return
+	var target_yaw := head_key*34.0
+	var target_pitch := 0.0
+	if mouse_seen and head_key == 0.0:
+		var m := get_viewport().get_mouse_position()/Vector2(get_viewport().get_visible_rect().size)
+		var dx := m.x-0.5
+		if absf(dx) > 0.28: target_yaw = -signf(dx)*clampf((absf(dx)-0.28)/0.2,0,1)*34.0
+		var dy := m.y-0.5
+		if absf(dy) > 0.30 and m.y < 0.85: target_pitch = -signf(dy)*clampf((absf(dy)-0.30)/0.18,0,1)*12.0
+	yaw = lerpf(yaw,target_yaw,clampf(delta*3.0,0,1))
+	pitch = lerpf(pitch,target_pitch,clampf(delta*3.0,0,1))
+	camera.rotation_degrees = Vector3(-6+pitch,yaw+(180 if looking_forward else 0),0)
+
+func open_view_key(key: int) -> void:
+	match key:
+		KEY_1: open_storage()
+		KEY_2: open_kitchen()
+		KEY_3: open_peephole()
+		KEY_4: open_left_shelf()
+		KEY_5: open_right_shelf()
+		KEY_6: open_passenger_view()
+		KEY_7: open_rear_window()
+		KEY_8: open_hatch_view()
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion: mouse_seen = true
+	if event is InputEventKey and not event.echo and event.keycode in [KEY_A,KEY_D,KEY_LEFT,KEY_RIGHT]:
+		var dir := 1.0 if event.keycode in [KEY_A,KEY_LEFT] else -1.0
+		if event.pressed: head_key = dir
+		elif head_key == dir: head_key = 0.0
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode <= KEY_8 and detail_mode == "" and not looking_forward:
+		open_view_key(event.keycode)
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and detail_mode not in ["","fridge"] and not animation_busy:
+		close_detail()
+		return
 	if event is InputEventKey and event.pressed:
 		if event.keycode == KEY_K and not event.echo:
 			if detail_mode == "kitchen": close_detail()
@@ -1234,10 +1419,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			close_detail()
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if event.keycode == KEY_F12: get_viewport().get_texture().get_image().save_png("res://camper_manual.png")
-	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not turning and not animation_busy and detail_mode == "":
-		yaw = clampf(yaw-event.relative.x*0.08,-32,32)
-		pitch = clampf(pitch-event.relative.y*0.08,-20,15)
-		camera.rotation_degrees = Vector3(-6+pitch,yaw+(180 if looking_forward else 0),0)
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var hit := target_under_mouse()
 		if not hit: return
@@ -1250,7 +1431,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Service kiosk": search_stop(0)
 			"Rain tank": search_stop(1)
 			"Rescue cabinet": search_stop(2)
-			"Passenger": survival.passenger_menu()
+			"Passenger": open_passenger_view()
+			"Left shelf": open_left_shelf()
+			"Right shelf": open_right_shelf()
+			"Roof hatch": open_hatch_view()
 			"Dog": message.text = "The dog wags its tail. Fed, it always warns you about danger at night. Hungry, only sometimes." if survival.dog_ready() else "The dog looks at you, then at the dog food on the shelf. Hungry dogs warn you less often."
 			"Cat": survival.pet_cat()
 			"Radio": survival.listen_radio()

@@ -1,0 +1,118 @@
+extends RefCounted
+# Small pixel textures generated in code for cabin surfaces (v21).
+
+static func _c(hex: String) -> Color:
+	return Color(hex)
+
+static func _noise(x: int, y: int, seed_value: int) -> float:
+	var n := int(x*374761393 + y*668265263 + seed_value*1442695041)
+	n = (n ^ (n >> 13)) * 1274126177
+	return float((n ^ (n >> 16)) & 1023) / 1023.0
+
+# Runner rug: dark border, muted field, cream lozenges, fringe at both ends.
+static func rug(w: int = 28, hgt: int = 120) -> Image:
+	var img := Image.create(w,hgt,false,Image.FORMAT_RGBA8)
+	var border := _c("6e2f27")
+	var border2 := _c("a3563a")
+	var field := _c("3f5a5c")
+	var field2 := _c("4c6b69")
+	var motif := _c("d8c59a")
+	var motif2 := _c("b9864f")
+	for y in hgt:
+		for x in w:
+			var col := field if ((x+y)/2)%2 == 0 else field2
+			var fx := x - w/2
+			var fy := (y - 6) % 22 - 11
+			var d := absi(fx) + absi(fy)
+			if d == 7 or d == 6: col = motif
+			elif d <= 2: col = motif2
+			elif d == 4: col = field.darkened(0.25)
+			if x < 3 or x >= w-3 or y < 6 or y >= hgt-6: col = border
+			if x == 1 or x == w-2: col = border2
+			if (y == 3 or y == hgt-4) and x > 1 and x < w-2: col = border2
+			if y < 2 or y >= hgt-2:
+				col = motif if x%2 == 0 else Color(0,0,0,0)
+			var n := _noise(x,y,3)*0.08-0.04
+			if col.a > 0: col = Color(clampf(col.r+n,0,1),clampf(col.g+n,0,1),clampf(col.b+n,0,1))
+			img.set_pixel(x,y,col)
+	return img
+
+# Worktop laminate: sage green with darker and lighter speckles.
+static func counter(size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c("587266")
+	for y in size:
+		for x in size:
+			var n := _noise(x,y,7)
+			var col := base.lightened(0.04) if (x/4+y/4)%2 == 0 else base
+			if n > 0.975: col = base.lightened(0.22)
+			elif n < 0.05: col = base.darkened(0.25)
+			elif n < 0.14: col = base.darkened(0.10)
+			img.set_pixel(x,y,col)
+	return img
+
+# Ceiling: pale tongue-and-groove planks with seams and a few knots.
+static func ceiling(size: int = 64) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c("9d8c6f")
+	for y in size:
+		for x in size:
+			var plank := x / 8
+			var col := base.darkened(0.03*float(plank%3))
+			var grain := _noise(plank,y/3,11)*0.06
+			col = col.darkened(grain)
+			if x % 8 == 0: col = _c("6f6250")
+			elif x % 8 == 1: col = base.lightened(0.05)
+			var knot := _noise(plank,y/9,5)
+			if knot > 0.96 and x%8 > 3 and x%8 < 7: col = _c("8a7656")
+			img.set_pixel(x,y,col)
+	return img
+
+# Soft round glow for the lamp.
+static func glow(size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGBA8)
+	var c := Vector2(size,size)*0.5-Vector2(0.5,0.5)
+	for y in size:
+		for x in size:
+			var d := Vector2(x,y).distance_to(c)/(size*0.5)
+			var a := clampf(1.0-d,0,1)
+			a = floorf(a*a*5.0)/5.0
+			img.set_pixel(x,y,Color(1.0,0.82,0.55,a*0.55))
+	return img
+
+# Glass with a light streak and dust, mostly transparent.
+static func glass(w: int = 48, hgt: int = 24) -> Image:
+	var img := Image.create(w,hgt,false,Image.FORMAT_RGBA8)
+	for y in hgt:
+		for x in w:
+			var a := 0.10
+			var col := Color(0.78,0.86,0.88)
+			var streak := absi((x - y*2) - 10)
+			if streak < 2: a = 0.30
+			elif absi((x - y*2) - 16) < 1: a = 0.22
+			if y >= hgt-3: a += 0.10
+			if _noise(x,y,9) > 0.95: a += 0.18
+			img.set_pixel(x,y,Color(col.r,col.g,col.b,a))
+	return img
+
+static func saturate(img: Image, amount: float, light: float) -> Image:
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x,y)
+			var l := c.get_luminance()
+			var r := clampf((l + (c.r-l)*amount)*light,0,1)
+			var g := clampf((l + (c.g-l)*amount)*light,0,1)
+			var b := clampf((l + (c.b-l)*amount)*light,0,1)
+			img.set_pixel(x,y,Color(r,g,b,c.a))
+	return img
+
+static func material(img: Image, triplanar: bool, scale: float = 1.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.roughness = 0.95
+	if triplanar:
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3.ONE*scale
+	return m

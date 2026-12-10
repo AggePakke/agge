@@ -35,14 +35,19 @@ const DECOR := [
 	["Headlamp","elastic_headlamp",Vector3(-1.38,2.2625,-3.95),0.12,"storage","cabin"],
 	["Antiseptic","antiseptic_bottle",Vector3(-0.86,2.2625,-4.02),0.17,"storage","cabin"],
 	# Left wall shelves by the cat: personal things against the wall, in loose groups.
-	["Notebook","field_notebook",Vector3(-1.80,1.395,1.55),0.20,"cabin",""],
-	["Pocket watch","pocket_watch",Vector3(-1.62,1.395,1.70),0.10,"cabin",""],
-	["Bird charm","wooden_bird_charm",Vector3(-1.80,1.395,2.05),0.12,"cabin",""],
-	["Cassette player","cassette_recorder",Vector3(-1.78,1.395,2.35),0.15,"cabin",""],
-	["Wool socks","wool_socks",Vector3(-1.80,0.895,1.70),0.18,"cabin",""],
-	["Binoculars","binoculars",Vector3(-1.78,0.895,2.00),0.16,"cabin",""],
-	["Road map","folded_map",Vector3(-1.60,0.895,2.10),0.11,"cabin",""],
-	["Camera","disposable_camera",Vector3(-1.80,0.895,2.35),0.11,"cabin",""],
+	["Notebook","field_notebook",Vector3(-1.80,1.395,1.70),0.20,"shelf_left",""],
+	["Pocket watch","pocket_watch",Vector3(-1.58,1.395,1.90),0.10,"shelf_left",""],
+	["Bird charm","wooden_bird_charm",Vector3(-1.80,1.395,2.12),0.12,"shelf_left",""],
+	["Cassette player","cassette_recorder",Vector3(-1.78,1.395,2.38),0.15,"shelf_left",""],
+	["Wool socks","wool_socks",Vector3(-1.80,0.895,1.70),0.18,"shelf_left",""],
+	["Binoculars","binoculars",Vector3(-1.78,0.895,2.00),0.16,"shelf_left",""],
+	["Road map","folded_map",Vector3(-1.60,0.895,2.10),0.11,"shelf_left",""],
+	["Fuse box","fuse_box",Vector3(1.88,1.42,2.08),0.14,"shelf_right",""],
+	["Patch kit","tire_patch_kit",Vector3(1.86,1.42,2.45),0.13,"shelf_right",""],
+	["Pressure gauge","tire_pressure_gauge",Vector3(1.88,1.42,2.75),0.15,"shelf_right",""],
+	["Jumper cables","jumper_cables",Vector3(1.88,1.82,2.20),0.20,"shelf_right",""],
+	["Headlight bulb","headlight_bulb",Vector3(1.86,1.82,2.62),0.15,"shelf_right",""],
+	["Camera","disposable_camera",Vector3(-1.80,0.895,2.35),0.11,"shelf_left",""],
 ]
 const DECOR_TEXT := {
 	"Enamel bowl":"A chipped enamel bowl. Soup tastes better from it.",
@@ -61,6 +66,11 @@ const DECOR_TEXT := {
 	"Binoculars":"Binoculars. Useful for checking the road before you stop.",
 	"Road map":"A folded road map with routes crossed out in pencil.",
 	"Camera":"A disposable camera with four pictures left.",
+	"Fuse box":"Spare fuses for the camper. Electrics fail at the worst time.",
+	"Patch kit":"A tyre patch kit. One flat tyre out here could end the trip.",
+	"Pressure gauge":"A tyre pressure gauge. The front left is always low.",
+	"Jumper cables":"Jumper cables, for the day the battery dies.",
+	"Headlight bulb":"A spare headlight bulb, still in its paper.",
 }
 
 var h
@@ -185,7 +195,9 @@ func exterior_panel(name_value: String, at: Vector3, width: float, angle: float)
 func build_exterior_panels() -> void:
 	# Leave the cab model in front of this illustration. The stop uses its own 3D set.
 	windshield_landscape = exterior_panel("forrude",Vector3(0,1.75,5.67),5.24,180.0)
-	exterior_panel("bagudsigt",Vector3(0,1.93,-4.71),2.52,0.0)
+	# Pushed back from the glass so the view has depth instead of sitting on the wall.
+	var rear_view := exterior_panel("bagudsigt",Vector3(0,1.85,-6.2),4.6,0.0)
+	if rear_view != null: rear_view.material_override.albedo_color = Color(0.82,0.86,0.86)
 	var mirror: Node3D = h.get_meta("rear_view_mirror")
 	var reflection := Sprite3D.new()
 	reflection.texture = load_picture("bagudsigt")
@@ -248,27 +260,41 @@ func build_pickups() -> void:
 		var label: String = object.get_meta("label","")
 		if label == "Pot":
 			object.set_meta("alternate_view","kitchen")
+			if art.get("Pot") != null:
+				for c in object.get_children():
+					if c is MeshInstance3D: c.visible = false
+				var pot := prop(object,"Pot",Vector3.DOWN*0.11,0.30)
+				pot.pixel_size = minf(pot.pixel_size,0.56/pot.texture.get_width())
+				pot.position.y = -0.11 + pot.pixel_size*pot.texture.get_height()*0.5
+				contact_shadow(object,Vector3.DOWN*0.105,0.40)
 		if label == "Bucket":
 			var bucket := prop(object,label,Vector3.DOWN*0.21,0.42)
 			if bucket.texture != null:
 				bucket.pixel_size = minf(bucket.pixel_size,0.50/bucket.texture.get_width())
 				bucket.position.y = -0.21 + bucket.pixel_size*bucket.texture.get_height()*0.5
-	var radio := make_pickup(h.world,"Radio",Vector3(1.39,1.15,0.17),0.17,0.26,"cabin")
+	var radio := make_pickup(h.world,"Radio",Vector3(1.40,1.145,0.10),0.24,0.40,"cabin")
 	var mug := make_pickup(h.world,"Enamel mug",Vector3(1.57,1.15,-1.00),0.13,0.16,"cabin")
-	var board := make_pickup(h.world,"Cutting board",Vector3(1.843,1.38,-0.94),0.42,0.32,"cabin")
+	var board := make_pickup(h.world,"Cutting board",Vector3(1.945,1.38,-0.94),0.40,0.30,"cabin")
 	for object in [radio,mug,board]:
 		object.set_meta("alternate_view","kitchen")
 	var board_sprite: Sprite3D = board.get_child(1)
 	board_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	board_sprite.rotation_degrees.y = -43
-	board.get_child(0).rotation_degrees.y = -43
-	h.box(Vector3(1.913,1.777,-0.94),Vector3(0.13,0.045,0.035),"metal")
-	var door_hinge: Node3D = h.get_meta("side_door")
-	toolkit = make_pickup(door_hinge,"Tool roll",Vector3(-0.24,1.04,0.36),0.24,0.45,"cabin")
-	toolkit.get_child(1).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	h.box(Vector3(-0.143,1.16,0.35),Vector3(0.20,0.043,0.30),"trim",door_hinge)
-	for z in [0.27,0.45]:
-		h.box(Vector3(-0.209,1.212,z),Vector3(0.068,0.094,0.023),"metal",door_hinge)
+	board_sprite.rotation_degrees.y = -90
+	board.get_child(0).rotation_degrees.y = -90
+	board.position.x = 1.945
+	for c in board.get_children():
+		if c.name == "ContactShadow": c.queue_free()
+	h.box(Vector3(1.955,1.775,-0.94),Vector3(0.03,0.03,0.03),"metal")
+	# Tool roll hangs on the end of the kitchen counter, above the bucket.
+	toolkit = make_pickup(h.world,"Tool roll",Vector3(1.52,0.56,0.335),0.24,0.45,"cabin")
+	var roll_sprite: Sprite3D = toolkit.get_child(1)
+	roll_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	roll_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	for c in toolkit.get_children():
+		if c.name == "ContactShadow": c.queue_free()
+	h.box(Vector3(1.52,0.835,0.312),Vector3(0.40,0.025,0.025),"metal")
+	for x in [1.38,1.66]:
+		h.box(Vector3(x,0.81,0.322),Vector3(0.02,0.05,0.02),"metal")
 	var cells := [
 		[1,2,"Canned food"],[2,1,"Jam"],[0,2,"Field ration"],[1,0,"Sardines"],
 		[0,1,"Canned food"],[2,3,"Field ration"],[1,3,"Sardines"],[2,0,"Jam"],
@@ -333,15 +359,10 @@ func build_stock() -> void:
 	for y in [0.73,1.18,1.68,2.23]:
 		h.box(Vector3(-1.26,y,-4.00),Vector3(1.32,0.065,0.54),"wood",stock_body)
 		h.box(Vector3(-1.26,y+0.015,-3.73),Vector3(1.32,0.041,0.04),"oak_edge",stock_body)
-	# The shelf beneath the window holds gear and stays below the sill.
-	h.box(Vector3(0.33,1.23,-4.24),Vector3(1.03,0.07,0.51),"wood",stock_body)
-	h.box(Vector3(0.33,1.25,-3.98),Vector3(1.03,0.04,0.035),"oak_edge",stock_body)
-	for x in [-0.08,0.75]:
-		h.box(Vector3(x,1.11,-4.28),Vector3(0.08,0.22,0.16),"trim",stock_body)
 	var positions := [
 		Vector3(-1.55,1.72,-4.02),Vector3(-0.98,1.72,-3.92),
 		Vector3(-1.50,1.22,-3.94),Vector3(-0.90,1.22,-4.05),Vector3(-1.56,0.77,-4.04),Vector3(-1.00,0.77,-3.93),
-		Vector3(0.45,1.27,-4.10)
+		Vector3(0.05,1.17,-4.22)
 	]
 	var random := RandomNumberGenerator.new()
 	random.randomize()
@@ -365,14 +386,33 @@ func build_stock() -> void:
 		stock.append(item)
 	var access: Node3D = h.hotspot("Storage shelf",Vector3(-1.26,1.45,-3.76),Vector3(1.32,1.57,0.12))
 	access.set_meta("outline_root",stock_body)
-	var lower_access: Node3D = h.hotspot("Storage shelf",Vector3(0.34,1.38,-3.965),Vector3(1.02,0.35,0.14))
+	var lower_access: Node3D = h.hotspot("Storage shelf",Vector3(0.22,1.36,-3.93),Vector3(1.60,0.40,0.10))
 	lower_access.set_meta("outline_root",stock_body)
 	for area in h.interactables:
 		if area.get_meta("label") == "Rear window":
 			area.set_meta("alternate_view","storage")
 			break
 
+# Extra wall shelf on the right, between the door and the driver's seat.
+func build_right_shelf() -> void:
+	for y in [1.40,1.80]:
+		h.box(Vector3(1.86,y,2.40),Vector3(0.30,0.04,1.00),"oak_edge")
+		for z in [1.98,2.82]:
+			h.box(Vector3(1.99,y-0.07,z),Vector3(0.04,0.10,0.04),"trim")
+		h.box(Vector3(1.72,y+0.04,2.40),Vector3(0.02,0.04,1.00),"metal")
+
 func build_decor() -> void:
+	build_right_shelf()
+	h.hotspot("Left shelf",Vector3(-1.62,1.15,2.02),Vector3(0.64,0.80,1.0))
+	h.hotspot("Right shelf",Vector3(1.86,1.62,2.40),Vector3(0.34,0.62,1.02))
+	# Treetops that show through the open roof hatch.
+	var spruce := load_picture("spruce")
+	if spruce != null:
+		art["hatch_spruce"] = spruce
+		for spot in [Vector3(1.6,2.9,-3.2),Vector3(-2.2,2.9,-1.6),Vector3(-0.6,2.9,-4.4),Vector3(2.4,2.9,0.6)]:
+			var tree := prop(h.world,"hatch_spruce",spot,6.5)
+			tree.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	h.hotspot("Roof hatch",Vector3(0.11,2.64,-0.5),Vector3(0.84,0.12,0.78))
 	for entry in DECOR:
 		var label: String = entry[0]
 		var texture := load_picture(entry[1])
@@ -416,7 +456,7 @@ func build_stop_scenery(kiosk: Node3D) -> void:
 
 func build_lantern() -> void:
 	# Leave the shelf below the rear window free for dog food.
-	lantern = make_pickup(h.world,"Lantern",Vector3(0.99,1.107,-3.88),0.28,0.25,"storage")
+	lantern = make_pickup(h.world,"Lantern",Vector3(0.72,1.17,-4.18),0.28,0.25,"storage")
 	lantern.set_meta("alternate_view","cabin")
 	lantern_sprite = lantern.get_child(1)
 	lantern_light = OmniLight3D.new()
@@ -656,20 +696,22 @@ func build_stop() -> void:
 
 func build_actors() -> void:
 	h.companion = Node3D.new()
-	h.companion.position = Vector3(-1.41,0.83,-1.12)
+	h.companion.position = Vector3(-1.22,0.83,-1.12)
 	h.world.add_child(h.companion)
 	prop(h.companion,"Passenger",Vector3.ZERO,0.99)
 	var dog := Node3D.new()
-	dog.position = Vector3(0.66,0.042,-1.98)
+	dog.position = Vector3(0.36,0.042,-2.10)
 	h.world.add_child(dog)
 	var dog_sprite := prop(dog,"Dog",Vector3.ZERO,0.72)
 	if dog_sprite.texture != null:
-		dog_sprite.pixel_size = minf(dog_sprite.pixel_size,1.24/dog_sprite.texture.get_width())
+		dog_sprite.pixel_size = minf(dog_sprite.pixel_size,1.12/dog_sprite.texture.get_width())
 		dog_sprite.position.y = dog_sprite.pixel_size*dog_sprite.texture.get_height()*0.5
+	contact_shadow(dog,Vector3.ZERO,1.0)
 	var cat := Node3D.new()
-	cat.position = Vector3(-1.47,1.396,0.99)
+	cat.position = Vector3(-1.66,1.396,1.22)
 	h.world.add_child(cat)
 	prop(cat,"Cat",Vector3.ZERO,0.29)
+	contact_shadow(cat,Vector3.ZERO,0.50)
 	h.v4.dog = dog
 	h.v4.cat = cat
 	var actor_points := {"Passenger":h.companion.position+Vector3.UP*0.62,"Dog":dog.position+Vector3.UP*0.28,"Cat":cat.position+Vector3.UP*0.10}
@@ -677,8 +719,8 @@ func build_actors() -> void:
 		var label: String = area.get_meta("label","")
 		if actor_points.has(label):
 			area.position = actor_points[label]
-			if label == "Dog": area.get_child(0).shape.size = Vector3(1.23,0.52,0.48)
-			if label == "Cat": area.get_child(0).shape.size = Vector3(0.43,0.22,0.22)
+			if label == "Dog": area.get_child(0).shape.size = Vector3(1.10,0.48,0.48)
+			if label == "Cat": area.get_child(0).shape.size = Vector3(0.55,0.28,0.30)
 			if label == "Passenger": area.get_child(0).shape.size = Vector3(0.70,1.15,0.35)
 
 func build_visitor_dialogue() -> void:

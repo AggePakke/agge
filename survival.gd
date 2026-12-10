@@ -883,7 +883,8 @@ func passenger_menu() -> void:
 	talk.disabled = talk_day == h.day
 	h.button("Check for bites · 1 energy",func(): inspect_passenger(),h.choices)
 	h.button("Ask them to leave",func(): ask_to_leave(),h.choices)
-	h.button("Close",h.clear_choices,h.choices)
+	if h.detail_mode == "passenger": h.button("Back [Esc]",h.close_detail,h.choices)
+	else: h.button("Close",h.clear_choices,h.choices)
 
 func talk_to() -> void:
 	talk_day = h.day
