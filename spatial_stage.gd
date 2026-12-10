@@ -42,6 +42,21 @@ const DECOR := [
 	["Wool socks","wool_socks",Vector3(-1.80,0.895,1.70),0.18,"shelf_left",""],
 	["Binoculars","binoculars",Vector3(-1.78,0.895,2.00),0.16,"shelf_left",""],
 	["Road map","folded_map",Vector3(-1.60,0.895,2.10),0.11,"shelf_left",""],
+	# Open shelves under the rear window.
+	["Rope","yellow_rope",Vector3(-0.33,0.06,-4.18),0.20,"storage","cabin"],
+	["Snare","snare_trap",Vector3(0.02,0.06,-4.25),0.17,"storage","cabin"],
+	["Water bladder","collapsible_water_bladder",Vector3(0.48,0.06,-4.22),0.22,"storage","cabin"],
+	["Gravity filter","gravity_water_filter",Vector3(0.80,0.06,-4.15),0.22,"storage","cabin"],
+	["Hand saw","folding_hand_saw",Vector3(-0.30,0.60,-4.22),0.14,"storage","cabin"],
+	["Fire steel","ferro_rod",Vector3(0.02,0.60,-4.16),0.13,"storage","cabin"],
+	["First aid pouch","first_aid_pouch",Vector3(0.46,0.60,-4.20),0.20,"storage","cabin"],
+	["Map case","waterproof_map_case",Vector3(0.80,0.60,-4.24),0.17,"storage","cabin"],
+	# Bottom board of the rear shelves.
+	["Paracord","paracord_coil",Vector3(-1.55,0.1325,-4.02),0.16,"storage","cabin"],
+	["Lightsticks","chemical_lightsticks",Vector3(-1.18,0.1325,-4.08),0.17,"storage","cabin"],
+	["Flare","emergency_flare",Vector3(-0.88,0.1325,-3.98),0.18,"storage","cabin"],
+	# Keys on a hook on the left wall by the cab.
+	["Keys","keyring",Vector3(-1.95,1.55,2.80),0.13,"cabin",""],
 	["Fuse box","fuse_box",Vector3(1.88,1.42,2.08),0.14,"shelf_right",""],
 	["Patch kit","tire_patch_kit",Vector3(1.86,1.42,2.45),0.13,"shelf_right",""],
 	["Pressure gauge","tire_pressure_gauge",Vector3(1.88,1.42,2.75),0.15,"shelf_right",""],
@@ -66,6 +81,18 @@ const DECOR_TEXT := {
 	"Binoculars":"Binoculars. Useful for checking the road before you stop.",
 	"Road map":"A folded road map with routes crossed out in pencil.",
 	"Camera":"A disposable camera with four pictures left.",
+	"Rope":"Yellow rope. For tying down, climbing, or tying a door shut.",
+	"Snare":"A wire snare. Bent knows how to set these.",
+	"Water bladder":"A folding water bladder for carrying water back from a stop.",
+	"Gravity filter":"A gravity water filter. Hang it up and let it drip.",
+	"Hand saw":"A folding hand saw for firewood and branches.",
+	"Fire steel":"A fire steel. Sparks even when the matches are wet.",
+	"First aid pouch":"A spare first aid pouch, mostly empty.",
+	"Map case":"A waterproof map case with the area around the lake.",
+	"Paracord":"A coil of paracord.",
+	"Lightsticks":"Chemical lightsticks. Silent light for bad nights.",
+	"Flare":"An emergency flare. Bright, loud and a last resort.",
+	"Keys":"The camper keys and two keys you don't recognise.",
 	"Fuse box":"Spare fuses for the camper. Electrics fail at the worst time.",
 	"Patch kit":"A tyre patch kit. One flat tyre out here could end the trip.",
 	"Pressure gauge":"A tyre pressure gauge. The front left is always low.",
@@ -238,8 +265,24 @@ func load_props(file: String, grid: Vector2i, names: Array) -> void:
 				var backdrop := smoothstep(0.52,0.79,low)*(1.0-smoothstep(0.035,0.15,high-low))
 				c.a = smoothstep(0.52,0.92,c.a)*(1.0-backdrop)
 				tile.set_pixel(x,y,c)
-		var used := tile.get_used_rect()
+		# Crop to what actually survives the alpha cut, so sprites rest on surfaces.
+		var used := opaque_rect(tile,0.46)
 		if used.has_area(): art[names[index]] = ImageTexture.create_from_image(tile.get_region(used))
+
+func opaque_rect(img: Image, threshold: float) -> Rect2i:
+	var min_x := img.get_width()
+	var min_y := img.get_height()
+	var max_x := -1
+	var max_y := -1
+	for y in img.get_height():
+		for x in img.get_width():
+			if img.get_pixel(x,y).a > threshold:
+				min_x = mini(min_x,x)
+				max_x = maxi(max_x,x)
+				min_y = mini(min_y,y)
+				max_y = maxi(max_y,y)
+	if max_x < 0: return Rect2i()
+	return Rect2i(min_x,min_y,max_x-min_x+1,max_y-min_y+1)
 
 func prop(parent: Node3D, label: String, foot: Vector3, height: float) -> Sprite3D:
 	var sprite := Sprite3D.new()
@@ -272,8 +315,8 @@ func build_pickups() -> void:
 			if bucket.texture != null:
 				bucket.pixel_size = minf(bucket.pixel_size,0.50/bucket.texture.get_width())
 				bucket.position.y = -0.21 + bucket.pixel_size*bucket.texture.get_height()*0.5
-	var radio := make_pickup(h.world,"Radio",Vector3(1.40,1.145,0.10),0.24,0.40,"cabin")
-	var mug := make_pickup(h.world,"Enamel mug",Vector3(1.57,1.15,-1.00),0.13,0.16,"cabin")
+	var radio := make_pickup(h.world,"Radio",Vector3(1.42,1.145,0.08),0.34,0.58,"cabin")
+	var mug := make_pickup(h.world,"Enamel mug",Vector3(1.60,1.145,-0.72),0.19,0.23,"cabin")
 	var board := make_pickup(h.world,"Cutting board",Vector3(1.945,1.38,-0.94),0.40,0.30,"cabin")
 	for object in [radio,mug,board]:
 		object.set_meta("alternate_view","kitchen")
@@ -353,10 +396,10 @@ func contact_shadow(parent: Node3D, foot: Vector3, width: float) -> MeshInstance
 func build_stock() -> void:
 	stock_body = Node3D.new()
 	h.world.add_child(stock_body)
-	h.box(Vector3(-1.26,1.46,-4.26),Vector3(1.22,1.58,0.08),"trim",stock_body)
+	h.box(Vector3(-1.26,1.135,-4.26),Vector3(1.22,2.27,0.08),"trim",stock_body)
 	for x in [-1.88,-0.64]:
-		h.box(Vector3(x,1.46,-4.00),Vector3(0.09,1.58,0.53),"wood",stock_body)
-	for y in [0.73,1.18,1.68,2.23]:
+		h.box(Vector3(x,1.135,-4.00),Vector3(0.09,2.27,0.53),"wood",stock_body)
+	for y in [0.10,0.73,1.18,1.68,2.23]:
 		h.box(Vector3(-1.26,y,-4.00),Vector3(1.32,0.065,0.54),"wood",stock_body)
 		h.box(Vector3(-1.26,y+0.015,-3.73),Vector3(1.32,0.041,0.04),"oak_edge",stock_body)
 	var positions := [
@@ -384,7 +427,7 @@ func build_stock() -> void:
 		counter.modulate = Color("ead9ae")
 		item.add_child(counter)
 		stock.append(item)
-	var access: Node3D = h.hotspot("Storage shelf",Vector3(-1.26,1.45,-3.76),Vector3(1.32,1.57,0.12))
+	var access: Node3D = h.hotspot("Storage shelf",Vector3(-1.26,1.15,-3.76),Vector3(1.32,2.20,0.12))
 	access.set_meta("outline_root",stock_body)
 	var lower_access: Node3D = h.hotspot("Storage shelf",Vector3(0.22,1.36,-3.93),Vector3(1.60,0.40,0.10))
 	lower_access.set_meta("outline_root",stock_body)

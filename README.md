@@ -118,3 +118,7 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 - Placement: jug back on the fridge, table flush with the fridge top, tool roll on the end of the counter above the bucket, cutting board flat on the tiles, pot as the saucepan sprite, cat and dog moved so nothing clips, bigger radio, new wall shelf on the right with car parts, a low cabinet under the rear window.
 - Looks: glass, sill, reveal and curtains on the rear window with the view set further back; new rug, worktop and ceiling textures (textures.gd); warmer, more saturated curtains and sofa; dome lamp with a glowing lens and the light right under it; open roof hatch shows treetops.
 - review/views.gd captures every look-closer view.
+
+## v22 (Claude)
+
+- Fridge turned so its door faces the seat; one tabletop runs over it. Rear-window curtains hang over the glass and slide aside when you look out. Open shelves under the window and a bottom board on the rear shelves, with rope, filters, saw, flares and more. Bigger radio and mug, pot on a burner, cat cropped to its visible pixels so it rests on the shelf. Keys on a hook by the cab.

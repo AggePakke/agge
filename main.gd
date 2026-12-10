@@ -361,7 +361,9 @@ func build_room() -> void:
 	# Inventory shelf on left foreground, shallow table opposite passenger.
 	for y in [0.85,1.35]: box(Vector3(-1.65,y,1.70),Vector3(0.61,0.09,1.62),"wood")
 	box(Vector3(-1.97,1.1,1.70),Vector3(0.05,0.8,1.66),"trim")
-	box(Vector3(-0.74,1.0075,-0.25),Vector3(1.18,0.09,1.0),"wood")
+	# One tabletop runs over the fridge, so the fridge top is part of the table.
+	box(Vector3(-1.075,1.0200,-0.13),Vector3(1.85,0.065,1.24),"wood")
+	box(Vector3(-1.075,0.982,0.495),Vector3(1.85,0.012,0.012),"oak_edge")
 	box(Vector3(-0.74,0.48,-0.25),Vector3(0.12,0.96,0.12),"trim")
 	# Rug reinforces the long floor and perspective.
 	build_rug()
@@ -586,6 +588,14 @@ func look_view(mode: String, from: Vector3, target: Vector3, fov: float) -> void
 	enter_detail(mode,from,probe.basis.get_euler()*180.0/PI)
 	camera.fov = fov
 
+func set_rear_curtains(open: bool) -> void:
+	if not has_meta("rear_curtains"): return
+	var t := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	for panel in get_meta("rear_curtains"):
+		var side := signf(panel.position.x)
+		t.tween_property(panel,"position:x",side*(0.80 if open else 0.54),0.55)
+		t.tween_property(panel,"scale:x",0.55 if open else 1.0,0.55)
+
 func open_left_shelf() -> void:
 	if event_active or turning or animation_busy or health <= 0: return
 	look_view("shelf_left",Vector3(-0.55,1.62,1.85),Vector3(-1.70,1.12,1.85),56)
@@ -615,6 +625,7 @@ func open_hatch_view() -> void:
 
 func close_detail(instant: bool = false) -> void:
 	if detail_mode == "": return
+	if detail_mode == "rear": set_rear_curtains(false)
 	if detail_mode == "hatch" and stage != null:
 		create_tween().tween_property(stage.hatch,"rotation_degrees:x",hatch_rest,0.4)
 	if camera_tween != null and camera_tween.is_valid(): camera_tween.kill()
@@ -650,6 +661,7 @@ func open_rear_window() -> void:
 	if event_active or turning or animation_busy or health <= 0: return
 	enter_detail("rear",Vector3(0,1.94,-3.67),Vector3(-1,0,0))
 	camera.fov = 49
+	set_rear_curtains(true)
 	message.text = "You look out of the rear window."
 	button("Back [Esc]",close_detail,choices)
 
@@ -675,8 +687,16 @@ func build_rear_window_dressing() -> void:
 	box(Vector3(0,1.575,-4.40),Vector3(1.42,0.035,0.22),"oak_edge")
 	# Short cafe curtains on a rod.
 	box(Vector3(0,2.33,-4.42),Vector3(1.70,0.02,0.02),"metal")
-	for x in [-0.74,0.74]:
-		box(Vector3(x,1.98,-4.43),Vector3(0.26,0.72,0.025),"curtain")
+	var panels: Array = []
+	for x in [-0.54,0.54]:
+		var panel := Node3D.new()
+		panel.position = Vector3(x,1.98,-4.43)
+		world.add_child(panel)
+		box(Vector3.ZERO,Vector3(0.42,0.76,0.025),"curtain",panel)
+		for i in 3:
+			box(Vector3(-0.14+i*0.14,0,0.016),Vector3(0.025,0.74,0.01),"curtain_dark",panel)
+		panels.append(panel)
+	set_meta("rear_curtains",panels)
 
 func build_rug() -> void:
 	var tex = load("res://textures.gd")
@@ -727,13 +747,14 @@ func build_lamp() -> void:
 
 # Low cabinet under the rear window: a real surface where things can stand.
 func build_sideboard() -> void:
-	box(Vector3(0.22,0.56,-4.22),Vector3(1.60,1.12,0.50),"wood")
+	# Open shelving under the rear window so things are visible from the seat.
+	box(Vector3(0.22,0.56,-4.455),Vector3(1.60,1.12,0.03),"wall")
+	for x in [-0.565,1.005,0.22]:
+		box(Vector3(x,0.56,-4.22),Vector3(0.04 if x != 0.22 else 0.03,1.12,0.50),"wood")
+	for y in [0.04,0.58]:
+		box(Vector3(0.22,y,-4.22),Vector3(1.60,0.04,0.50),"wood")
+		box(Vector3(0.22,y+0.002,-3.968),Vector3(1.60,0.044,0.012),"oak_edge")
 	box(Vector3(0.22,1.145,-4.20),Vector3(1.66,0.05,0.56),"oak_edge")
-	for x in [-0.18,0.62]:
-		box(Vector3(x,0.56,-3.965),Vector3(0.74,0.96,0.012),"trim")
-		box(Vector3(x,0.56,-3.958),Vector3(0.70,0.92,0.012),"wood")
-		box(Vector3(x+(0.30 if x < 0.2 else -0.30),0.74,-3.945),Vector3(0.03,0.14,0.03),"metal")
-	box(Vector3(0.22,0.03,-3.97),Vector3(1.60,0.06,0.02),"trim")
 
 func build_side_door() -> void:
 	var hinge := Node3D.new()
@@ -817,9 +838,9 @@ func build_cab() -> void:
 	box(Vector3(-0.8,0.60,3.05),Vector3(0.85,1.15,0.8),"blue")
 
 func build_fridge() -> void:
-	var root := hotspot("Fridge",Vector3(-1.53,0.51,0.02),Vector3(0.98,1.02,0.93))
-	box(Vector3.ZERO,Vector3(0.89,0.99,0.89),"cream",root)
-	box(Vector3(0,0.51,0),Vector3(0.94,0.065,0.94),"wood",root)
+	var root := hotspot("Fridge",Vector3(-1.53,0.49,0.02),Vector3(0.98,0.98,0.93))
+	root.rotation_degrees.y = -90
+	box(Vector3.ZERO,Vector3(0.89,0.97,0.89),"cream",root)
 	fridge_door = box(Vector3(0.46,0,0),Vector3(0.062,0.91,0.82),"cream",root)
 	box(Vector3(0.50,0.10,0.28),Vector3(0.05,0.32,0.065),"trim",root)
 	box(Vector3(0.50,-0.33,0),Vector3(0.015,0.065,0.59),"blue",root)
@@ -937,7 +958,7 @@ func build_props() -> void:
 	water_readout.no_depth_test = false
 	n.add_child(water_readout)
 	n = hotspot("Bucket",Vector3(1.47,0.21,0.68),Vector3(0.52,0.43,0.48))
-	n = hotspot("Pot",Vector3(1.47,1.345,-1.42),Vector3(0.55,0.4,0.55))
+	n = hotspot("Pot",Vector3(1.50,1.3233,-1.25),Vector3(0.55,0.4,0.55))
 	n.scale = Vector3.ONE*0.78
 	n.set_meta("pot_root",true)
 	var pot_body := cylinder(Vector3.ZERO,0.25,0.28,"blue",n)
@@ -1118,9 +1139,8 @@ func show_water_choice() -> void:
 func open_storage() -> void:
 	if event_active or animation_busy or turning or health <= 0:
 		return
-	enter_detail("storage",Vector3(-0.52,1.48,-1.27),Vector3(-2,0,0))
-	camera.fov = 53
-	message.text = "Click the gear on the rear shelves, or the lantern."
+	look_view("storage",Vector3(0.15,1.50,-0.55),Vector3(-0.35,1.0,-4.3),62)
+	message.text = "The rear shelves and the open shelves under the window. Click something to use or look at it."
 	button("Back [Esc]",close_detail,choices)
 
 func open_stop() -> void:
