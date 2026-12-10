@@ -307,14 +307,18 @@ func build_room() -> void:
 	for z in [-3.35,-0.75,1.85,4.42]:
 		curtain_panel(-2.08,z,2.63,1.30,1.89)
 	box(Vector3(2.08,1.42,-2.02),Vector3(0.13,2.84,5.08),"wall")
-	box(Vector3(2.08,1.42,3.54),Vector3(0.13,2.84,3.74),"wall")
+	box(Vector3(2.08,1.42,3.015),Vector3(0.13,2.84,2.69),"wall")
+	box(Vector3(2.08,0.725,4.885),Vector3(0.13,1.45,1.05),"wall")
+	box(Vector3(2.08,2.57,4.885),Vector3(0.13,0.54,1.05),"wall")
+	box(Vector3(2.08,1.875,4.39),Vector3(0.13,0.86,0.06),"wall")
+	box(Vector3(2.08,1.875,5.36),Vector3(0.13,0.86,0.10),"wall")
 	box(Vector3(2.08,2.63,1.11),Vector3(0.13,0.41,1.18),"wall")
-	box(Vector3(1.997,1.45,-1.60),Vector3(0.03,0.61,3.72),"kitchen_grout")
+	box(Vector3(1.997,1.45,-2.105),Vector3(0.03,0.61,4.73),"kitchen_grout")
 	for row in 3:
-		for column in 12:
-			var z := -3.46+0.155+0.31*column
+		for column in 15:
+			var z := -4.47+0.1577+0.3153*column
 			var y := 1.145+0.105+0.20*row
-			box(Vector3(1.973,y,z),Vector3(0.025,0.185,0.295),"kitchen_tile")
+			box(Vector3(1.973,y,z),Vector3(0.025,0.185,0.300),"kitchen_tile")
 	# Rear wall: just one small distant uncovered window.
 	for x in [-1.34,1.34]: box(Vector3(x,1.39,-4.55),Vector3(1.48,2.78,0.16),"wall")
 	box(Vector3(0,0.83,-4.55),Vector3(1.26,1.65,0.16),"wall")
@@ -342,7 +346,7 @@ func build_room() -> void:
 	box(Vector3(1.52,0.52,-1.6),Vector3(0.95,1.04,3.8),"wood")
 	# Worktop in pieces around the sink opening (x 1.27..1.73, z -2.82..-2.38).
 	box(Vector3(1.48,1.08,-3.14),Vector3(1.1,0.13,0.64),"counter")
-	box(Vector3(1.48,1.08,-0.94),Vector3(1.1,0.13,2.64),"counter")
+	box(Vector3(1.48,1.08,-1.06),Vector3(1.1,0.13,2.64),"counter")
 	box(Vector3(1.10,1.08,-2.60),Vector3(0.34,0.13,0.44),"counter")
 	box(Vector3(1.88,1.08,-2.60),Vector3(0.30,0.13,0.44),"counter")
 	box(Vector3(1.50,1.05,-2.60),Vector3(0.46,0.012,0.44),"metal")
@@ -377,8 +381,8 @@ func build_room() -> void:
 	# One tabletop runs over the fridge, so the fridge top is part of the table.
 	box(Vector3(-1.075,1.0200,-0.13),Vector3(1.85,0.065,1.24),"wood")
 	box(Vector3(-1.075,0.982,0.495),Vector3(1.85,0.012,0.012),"oak_edge")
-	box(Vector3(-0.62,0.495,-0.14),Vector3(0.11,0.99,0.11),"trim")
-	box(Vector3(-0.62,0.015,-0.14),Vector3(0.42,0.03,0.42),"trim")
+	box(Vector3(-0.62,0.495,0.08),Vector3(0.11,0.99,0.11),"trim")
+	box(Vector3(-0.62,0.015,0.08),Vector3(0.42,0.03,0.42),"trim")
 	# Rug reinforces the long floor and perspective.
 	build_rug()
 	camera = Camera3D.new()
@@ -863,24 +867,33 @@ func build_cab() -> void:
 	ring.ring_segments = 8
 	steering.mesh = ring
 	steering.material_override = materials.black
-	steering.position = Vector3(0.12,1.16,4.17)
-	steering.rotation_degrees.x = 63
-	world.add_child(steering)
-	box(Vector3(0.12,1.16,4.17),Vector3(0.51,0.06,0.06),"trim")
-	box(Vector3(0.12,1.1,4.20),Vector3(0.07,0.34,0.07),"trim")
-	box(Vector3(0.1,1.32,4.67),Vector3(0.65,0.12,0.1),"black")
-	for x in [-0.08,0.15,0.35]: box(Vector3(x,1.33,4.60),Vector3(0.12,0.07,0.012),"cream")
-	var mirror := hotspot("Rear-view mirror",Vector3(-0.48,2.37,4.97),Vector3(0.70,0.23,0.10))
-	box(Vector3(0,0.13,0.03),Vector3(0.053,0.16,0.060),"black",mirror)
-	box(Vector3.ZERO,Vector3(0.70,0.22,0.08),"trim",mirror)
-	box(Vector3(0,0,-0.044),Vector3(0.64,0.165,0.017),"glass",mirror)
-	mirror.set_meta("forward",true)
-	set_meta("rear_view_mirror",mirror)
+	var wheel := Node3D.new()
+	wheel.position = Vector3(0.12,1.16,4.17)
+	wheel.rotation_degrees.x = 63
+	world.add_child(wheel)
+	steering.position = Vector3.ZERO
+	wheel.add_child(steering)
+	# Three spokes, a horn pad and the column, all in the wheel's own plane.
+	for spoke in [[Vector3(-0.15,0,0.0),Vector3(0.24,0.03,0.05),0.0],[Vector3(0.15,0,0.0),Vector3(0.24,0.03,0.05),0.0],[Vector3(0,0,0.15),Vector3(0.05,0.03,0.24),0.0]]:
+		box(spoke[0],spoke[1],"trim",wheel)
+	var hub := cylinder(Vector3(0,-0.01,0.02),0.085,0.05,"trim",wheel)
+	hub.mesh.bottom_radius = 0.095
+	var pad := cylinder(Vector3(0,-0.04,0.02),0.05,0.012,"metal",wheel)
+	pad.mesh.bottom_radius = 0.05
+	var column := cylinder(Vector3(0,0.20,0.0),0.045,0.36,"black",wheel)
+	column.mesh.bottom_radius = 0.06
+	box(Vector3(-0.11,0.12,-0.02),Vector3(0.12,0.018,0.018),"black",wheel)
+	box(Vector3(0.11,0.12,-0.02),Vector3(0.12,0.018,0.018),"black",wheel)
+	# Gauge binnacle: a hooded pod instead of a flat plate.
+	box(Vector3(0.13,1.47,4.52),Vector3(0.84,0.035,0.26),"dash_top")
+	for x in [-0.29,0.55]: box(Vector3(x,1.37,4.55),Vector3(0.035,0.20,0.22),"dash_top")
+	box(Vector3(0.13,1.37,4.66),Vector3(0.84,0.22,0.04),"black")
+	build_mirror()
 	# Instruments and vents are actual shallow parts, clear of the wheel.
 	for x in [-0.95,-0.63,0.62,0.94]:
 		box(Vector3(x,1.27,4.60),Vector3(0.23,0.14,0.025),"black")
 		for i in 4: box(Vector3(x-0.08+i*0.05,1.27,4.58),Vector3(0.012,0.10,0.012),"metal")
-	var instruments := sprite('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="90"><rect width="240" height="90" rx="8" fill="#1d2929"/><g stroke="#aeb5a5" fill="#293b3b" stroke-width="3"><circle cx="68" cy="45" r="35"/><circle cx="172" cy="45" r="35"/></g><g stroke="#d7ceab" stroke-width="2"><path d="M42 25L47 30M65 13V21M91 25L86 30M146 25L151 30M171 13V21M195 25L190 30"/><path d="M68 45L53 28M172 45L188 29" stroke="#c78661" stroke-width="4"/></g><rect x="99" y="65" width="37" height="9" fill="#8d9f7d"/></svg>',Vector3(0.13,1.36,4.48),0.0032)
+	var instruments := sprite(INSTRUMENT_SVG,Vector3(0.13,1.37,4.62),0.0032)
 	instruments.rotation_degrees.y = 180
 	instruments.shaded = false
 	for x in [-0.8,0.83]:
@@ -910,14 +923,103 @@ func build_cab() -> void:
 	box(Vector3(-0.8,1.05,2.80),Vector3(0.74,0.80,0.14),"fabric")
 	box(Vector3(-0.8,1.55,2.80),Vector3(0.36,0.20,0.12),"fabric")
 
+const INSTRUMENT_SVG := '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="64"><rect width="250" height="64" rx="6" fill="#141b1b"/><g fill="#1f2c2c" stroke="#8f988a" stroke-width="2"><circle cx="40" cy="34" r="22"/><circle cx="125" cy="34" r="28"/><circle cx="210" cy="34" r="22"/></g><g stroke="#d9cfa8" stroke-width="2"><path d="M101 34h6M143 34h6M125 10v6M108 17l4 4M142 17l-4 4M22 34h5M53 34h5M40 16v5M192 34h5M223 34h5M210 16v5"/></g><g stroke="#e0763a" stroke-width="3" stroke-linecap="round"><path d="M125 34L112 20M40 34L30 44M210 34L222 24"/></g><circle cx="125" cy="34" r="3" fill="#d9cfa8"/><rect x="111" y="46" width="28" height="7" fill="#0a0f0f" stroke="#566"/><text x="113" y="52" font-size="7" fill="#c9c08a" font-family="monospace">04721</text><text x="34" y="54" font-size="7" fill="#a9b09a" font-family="monospace">E  F</text><text x="204" y="54" font-size="7" fill="#a9b09a" font-family="monospace">C H</text><circle cx="78" cy="12" r="3" fill="#8a2a22"/><circle cx="88" cy="12" r="3" fill="#7a6a1e"/><circle cx="162" cy="12" r="3" fill="#2a6a3a"/><circle cx="172" cy="12" r="3" fill="#24466e"/></svg>'
+
+func build_mirror() -> void:
+	# Rounded mirror on a short stalk from the roof, angled toward the driver.
+	var mirror := hotspot("Rear-view mirror",Vector3(-0.42,2.36,5.02),Vector3(0.62,0.22,0.10))
+	box(Vector3(0,0.17,0.06),Vector3(0.04,0.20,0.04),"black",mirror)
+	box(Vector3(0,0.34,0.06),Vector3(0.13,0.16,0.12),"dash_top",mirror)
+	var housing := box(Vector3.ZERO,Vector3(0.46,0.19,0.07),"black",mirror)
+	for x in [-0.23,0.23]:
+		var cap := cylinder(Vector3(x,0,0),0.095,0.07,"black",mirror)
+		cap.mesh.bottom_radius = 0.095
+		cap.rotation_degrees.x = 90
+	box(Vector3(0,0,-0.038),Vector3(0.48,0.165,0.01),"trim",mirror)
+	mirror.rotation_degrees = Vector3(-6,-8,0)
+	set_meta("mirror_body",housing)
+	mirror.set_meta("forward",true)
+	set_meta("rear_view_mirror",mirror)
+
+func build_side_window() -> void:
+	# One real opening in the right cab wall, with the forest well outside it.
+	var view := load("res://art/forrude.png") as Texture2D
+	if view != null:
+		var out := Sprite3D.new()
+		out.texture = view
+		out.region_enabled = true
+		var sz := view.get_size()
+		out.region_rect = Rect2(0,sz.y*0.02,sz.x*0.30,sz.y*0.62)
+		out.pixel_size = 1.5/(sz.x*0.30)
+		out.shaded = false
+		out.modulate = Color(0.95,0.97,0.95)
+		out.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		out.position = Vector3(2.32,1.85,4.84)
+		out.rotation_degrees.y = -90
+		world.add_child(out)
+	var tex = load("res://textures.gd")
+	var gm: StandardMaterial3D = tex.material(tex.glass(48,24),false)
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gm.albedo_color = Color(1,1,1,0.18)
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var pane := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.86,0.82)
+	pane.mesh = q
+	pane.material_override = gm
+	pane.position = Vector3(2.07,1.875,4.84)
+	pane.rotation_degrees.y = -90
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(pane)
+	# Rubber seal, chrome lock knob and a door card below the window.
+	for e in [[Vector3(2.03,2.30,4.84),Vector3(0.05,0.04,0.90)],[Vector3(2.03,1.45,4.84),Vector3(0.05,0.04,0.90)],[Vector3(2.03,1.875,4.40),Vector3(0.05,0.86,0.04)],[Vector3(2.03,1.875,5.28),Vector3(0.05,0.86,0.04)]]:
+		box(e[0],e[1],"black")
+	box(Vector3(2.00,1.43,4.84),Vector3(0.10,0.04,1.00),"dash_top")
+	box(Vector3(2.01,0.95,4.84),Vector3(0.04,0.90,1.00),"dash")
+	box(Vector3(1.94,1.02,4.80),Vector3(0.12,0.07,0.55),"dash_top")
+	box(Vector3(1.98,1.20,4.55),Vector3(0.03,0.04,0.14),"metal")
+	var crank := box(Vector3(1.97,0.80,4.95),Vector3(0.025,0.025,0.16),"metal")
+	crank.rotation_degrees.x = 30
+	box(Vector3(1.98,1.52,5.20),Vector3(0.02,0.08,0.02),"metal")
+	for i in 5: box(Vector3(1.985,0.70+i*0.035,4.60),Vector3(0.01,0.012,0.22),"black")
+
 func build_cab_details() -> void:
+	build_side_window()
+	# Bonnet visible through the bottom of the windshield.
+	var bonnet := box(Vector3(0,1.38,5.60),Vector3(3.70,0.20,0.04),"cream")
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color("8f8a7c")
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bonnet.material_override = bm
+	box(Vector3(0,1.482,5.59),Vector3(3.60,0.012,0.045),"metal")
+	# Defroster grille along the base of the glass.
+	box(Vector3(0,1.252,5.05),Vector3(3.10,0.012,0.10),"black")
+	for i in 30: box(Vector3(-1.5+i*0.103,1.26,5.05),Vector3(0.02,0.01,0.09),"trim")
+	# Speaker grilles in the dash ends and a stitched front edge.
+	for x in [-1.70,1.70]:
+		box(Vector3(x,1.252,4.75),Vector3(0.26,0.012,0.18),"black")
+		for i in 4: box(Vector3(x,1.26,4.68+i*0.045),Vector3(0.22,0.008,0.012),"trim")
+	box(Vector3(0,1.248,4.285),Vector3(3.85,0.006,0.012),"oak_edge")
+	# Switch row: lights, wipers, a red hazard button.
+	for i in 4:
+		box(Vector3(-0.42+i*0.07,1.05,4.275),Vector3(0.035,0.06,0.03),"cream" if i < 3 else "red")
+	# Grab handles on the A-pillars.
+	for x in [-1.86,1.86]:
+		box(Vector3(x,2.05,5.30),Vector3(0.04,0.40,0.04),"dash_top")
+	# Centre: gear lever and handbrake between the seats.
+	box(Vector3(-0.36,0.55,3.95),Vector3(0.30,0.20,0.45),"dash")
+	var lever := box(Vector3(-0.36,0.80,3.98),Vector3(0.03,0.36,0.03),"metal")
+	lever.rotation_degrees.x = -12
+	var knob := cylinder(Vector3(-0.36,0.99,3.94),0.045,0.06,"black")
+	knob.mesh.bottom_radius = 0.04
+	var brake := box(Vector3(-0.28,0.70,3.80),Vector3(0.04,0.04,0.30),"black")
+	brake.rotation_degrees.x = 18
 	var tex = load("res://textures.gd")
 	# Sun visors folded up, one with a map tucked behind it.
 	for x in [-0.95,0.95]:
 		var visor := box(Vector3(x,2.38,5.22),Vector3(0.85,0.03,0.30),"dash_top")
 		visor.rotation_degrees.x = -12
-	var map := sprite('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30"><rect width="60" height="30" fill="#cdbb8f"/><path d="M0 10L20 18 40 6 60 14M15 0L22 30" stroke="#7a8f6c" stroke-width="3" fill="none"/></svg>',Vector3(0.95,2.33,5.12),0.006)
-	map.rotation_degrees.y = 180
 	# Windshield glass with streaks, in a thicker rubber frame.
 	var glass := MeshInstance3D.new()
 	var quad := QuadMesh.new()
@@ -935,37 +1037,8 @@ func build_cab_details() -> void:
 	world.add_child(glass)
 	box(Vector3(0,1.27,5.43),Vector3(3.86,0.05,0.05),"black")
 	box(Vector3(0,2.42,5.43),Vector3(3.86,0.05,0.05),"black")
-	# Side windows in the cab doors.
-	for side in [-1.0,1.0]:
-		var x: float = side*2.005
-		box(Vector3(x,1.88,4.80),Vector3(0.03,0.78,1.10),"black")
-		var pane := MeshInstance3D.new()
-		var pq := QuadMesh.new()
-		pq.size = Vector2(1.00,0.68)
-		pane.mesh = pq
-		var pm := StandardMaterial3D.new()
-		var pic: Texture2D = load("res://art/bagudsigt.png")
-		pm.albedo_texture = pic
-		pm.albedo_color = Color(0.80,0.84,0.84)
-		pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		pm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		pm.uv1_scale = Vector3(0.45,0.8,1)
-		pm.uv1_offset = Vector3(0.05 if side < 0 else 0.5,0.12,0)
-		pane.material_override = pm
-		pane.position = Vector3(x-side*0.018,1.88,4.80)
-		pane.rotation_degrees.y = -90*side
-		world.add_child(pane)
-		var g2 := MeshInstance3D.new()
-		var gq := QuadMesh.new()
-		gq.size = Vector2(1.00,0.68)
-		g2.mesh = gq
-		g2.material_override = gm
-		g2.position = Vector3(x-side*0.03,1.88,4.80)
-		g2.rotation_degrees.y = -90*side
-		world.add_child(g2)
-		box(Vector3(x-side*0.03,1.52,4.80),Vector3(0.06,0.03,1.12),"dash_top")
 	# Things on the dashboard.
-	for item in [["compass",Vector3(-1.15,1.245,4.55),0.10]]:
+	for item in [["compass",Vector3(-1.15,1.245,4.55),0.10],["pocketknife",Vector3(-0.62,1.245,4.45),0.05],["letter_fragment",Vector3(0.95,2.30,5.10),0.13],["driving_goggles",Vector3(-1.62,1.245,4.62),0.08]]:
 		var t := load("res://art/%s.png" % item[0]) as Texture2D
 		if t == null: continue
 		var spr := Sprite3D.new()
@@ -979,14 +1052,14 @@ func build_cab_details() -> void:
 	# A carved bird hangs from the mirror on a string.
 	var bird_tex := load("res://art/wooden_bird_charm.png") as Texture2D
 	if bird_tex != null:
-		box(Vector3(-0.48,2.12,4.95),Vector3(0.006,0.22,0.006),"trim")
+		box(Vector3(-0.42,2.10,5.00),Vector3(0.006,0.18,0.006),"trim")
 		var bird := Sprite3D.new()
 		bird.texture = bird_tex
 		bird.pixel_size = 0.10/bird_tex.get_height()
 		bird.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		bird.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		bird.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		bird.position = Vector3(-0.48,1.97,4.95)
+		bird.position = Vector3(-0.42,1.97,5.00)
 		world.add_child(bird)
 		set_meta("mirror_bird",bird)
 

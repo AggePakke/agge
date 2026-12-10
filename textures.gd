@@ -130,15 +130,13 @@ static func vinyl(size: int = 32, hex: String = "2f2723") -> Image:
 			img.set_pixel(x,y,col)
 	return img
 
-# Upholstery: mustard corduroy, vertical ribs.
+# Upholstery: calm mustard wool, only a faint weave.
 static func upholstery(size: int = 32, hex: String = "a37a34") -> Image:
 	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
 	var base := _c(hex)
 	for y in size:
 		for x in size:
-			var col := base
-			if x % 4 == 0: col = base.darkened(0.16)
-			elif x % 4 == 2: col = base.lightened(0.05)
-			col = col.darkened(_noise(x,y,13)*0.07)
+			var col := base.darkened(_noise(x,y,13)*0.05)
+			if (x+y) % 2 == 0: col = col.lightened(0.015)
 			img.set_pixel(x,y,col)
 	return img

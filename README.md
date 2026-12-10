@@ -132,3 +132,10 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 - Sofa in mustard corduroy (textures.upholstery) so it no longer matches the red curtains.
 - New wood stove on a tiled plinth in the rear right corner. "Light the stove" costs 1 match once a day: mood +8 now, mood +2 and +3 extra healing overnight.
 - Cab: dark vinyl dashboard, subtle windshield glass, thicker frame, sun visors with a map, side windows, passenger seat with backrest, compass on the dash, carved bird hanging from the mirror.
+
+## v24 (Claude)
+- Sofa upholstery is a calm plain mustard wool.
+- Fixed the groove beside the sink; splashback tiles now run from the rear wall to the end of the worktop.
+- Cutting board leans on the worktop against the tiles instead of hanging.
+- Table leg moved forward so it reads as centred under the free tabletop.
+- Cab: real side window in the right door (opening, rubber seal, door card, armrest, crank), rounded rear-view mirror on a roof mount, hooded gauge pod with speedo/fuel/temp and warning lights, three-spoke wheel with horn pad and stalks, bonnet visible through the windshield, defroster grille, speaker grilles, switch row with hazard button, grab handles, gear lever and handbrake, pocket knife/goggles on the dash and a letter tucked in the visor.

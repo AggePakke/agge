@@ -230,12 +230,12 @@ func build_exterior_panels() -> void:
 	if reflection.texture != null:
 		var region_size := reflection.texture.get_size()
 		reflection.region_enabled = true
-		reflection.region_rect = Rect2(0,region_size.y*0.25,region_size.x,region_size.x*0.25)
-		reflection.pixel_size = 0.59/region_size.x
+		reflection.region_rect = Rect2(region_size.x*0.08,region_size.y*0.30,region_size.x*0.84,region_size.x*0.84*0.33)
+		reflection.pixel_size = 0.45/(region_size.x*0.84)
 	reflection.flip_h = true
-	reflection.modulate = Color("849f9c")
+	reflection.modulate = Color("b4c8c2")
 	reflection.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	reflection.position.z = -0.056
+	reflection.position.z = -0.046
 	reflection.rotation_degrees.y = 180.0
 	mirror.add_child(reflection)
 	h.peephole_picture.get_node("Background").texture = load_picture("kighul")
@@ -316,17 +316,14 @@ func build_pickups() -> void:
 				bucket.position.y = -0.21 + bucket.pixel_size*bucket.texture.get_height()*0.5
 	var radio := make_pickup(h.world,"Radio",Vector3(1.42,1.145,0.08),0.30,0.50,"cabin")
 	var mug := make_pickup(h.world,"Enamel mug",Vector3(1.60,1.145,-0.72),0.16,0.20,"cabin")
-	var board := make_pickup(h.world,"Cutting board",Vector3(1.945,1.38,-0.94),0.40,0.30,"cabin")
+	var board := make_pickup(h.world,"Cutting board",Vector3(1.90,1.145,-0.36),0.40,0.30,"cabin")
 	for object in [radio,mug,board]:
 		object.set_meta("alternate_view","kitchen")
 	var board_sprite: Sprite3D = board.get_child(1)
 	board_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	board_sprite.rotation_degrees.y = -90
+	# Leans on the worktop against the tiles, top resting on the wall.
+	board_sprite.rotation_degrees = Vector3(-9,-90,0)
 	board.get_child(0).rotation_degrees.y = -90
-	board.position.x = 1.945
-	for c in board.get_children():
-		if c.name == "ContactShadow": c.queue_free()
-	h.box(Vector3(1.955,1.775,-0.94),Vector3(0.03,0.03,0.03),"metal")
 	# Tool roll hangs on the end of the kitchen counter, above the bucket.
 	toolkit = make_pickup(h.world,"Tool roll",Vector3(1.52,0.56,0.335),0.24,0.45,"cabin")
 	var roll_sprite: Sprite3D = toolkit.get_child(1)
