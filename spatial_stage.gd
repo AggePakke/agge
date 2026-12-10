@@ -12,7 +12,7 @@ const NEW_PROPS := {
 	"Field ration":"feltration","Jam":"syltetoej","Sardines":"sardiner",
 	"Medicine":"medicine_bottle","Matches":"matches"
 }
-const GEAR_SIZE := {"Tape":0.13,"First aid":0.22,"Flashlight":0.15,"Batteries":0.12,"Emergency blanket":0.17,"Medicine":0.15,"Dog food":0.27}
+const GEAR_SIZE := {"Tape":0.09,"First aid":0.17,"Flashlight":0.10,"Batteries":0.13,"Emergency blanket":0.15,"Medicine":0.13,"Dog food":0.40}
 const PASSENGERS := [
 	"passenger_mira","passenger_older_man","passenger_asha","passenger_burgundy",
 	"passenger_jun","passenger_braids","passenger_beanie","passenger_older_woman"
@@ -22,47 +22,46 @@ const PASSENGERS := [
 # [label, file, foot position, height, view, alternate view]
 const DECOR := [
 	# Kitchen display shelves (open): small groups pushed toward the back, not lined up on the edge.
-	["Matches","matches",Vector3(1.84,2.1725,-3.02),0.09,"cabin","kitchen"],
-	["Enamel bowl","enamel_bowl",Vector3(1.74,2.1725,-2.68),0.13,"cabin","kitchen"],
-	["Canteen","canteen",Vector3(1.86,2.1725,-2.06),0.30,"cabin","kitchen"],
-	["Water tablets","purification_tablets",Vector3(1.70,2.1725,-1.80),0.15,"cabin","kitchen"],
-	["Water filter","squeeze_water_filter",Vector3(1.86,2.1725,-1.20),0.28,"cabin","kitchen"],
-	["Storm lighter","storm_lighter",Vector3(1.72,2.1725,-0.92),0.10,"cabin","kitchen"],
+	["Matches","matches",Vector3(1.84,2.1725,-3.02),0.07,"cabin","kitchen"],
+	["Enamel bowl","enamel_bowl",Vector3(1.74,2.1725,-2.68),0.1,"cabin","kitchen"],
+	["Canteen","canteen",Vector3(1.86,2.1725,-2.06),0.26,"cabin","kitchen"],
+	["Water tablets","purification_tablets",Vector3(1.70,2.1725,-1.80),0.11,"cabin","kitchen"],
+	["Water filter","squeeze_water_filter",Vector3(1.86,2.1725,-1.20),0.22,"cabin","kitchen"],
+	["Storm lighter","storm_lighter",Vector3(1.72,2.1725,-0.92),0.08,"cabin","kitchen"],
 	# Worktop: soap tucked against the tiles beside the sink.
-	["Soap","soap",Vector3(1.90,1.145,-2.20),0.08,"cabin","kitchen"],
+	["Soap","soap",Vector3(1.88,1.145,-2.25),0.07,"cabin","kitchen"],
 	# Top board of the rear shelves: radio gear and light, against the back.
 	["Walkie-talkie","walkie_talkie",Vector3(-1.70,2.2625,-4.05),0.26,"storage","cabin"],
 	["Headlamp","elastic_headlamp",Vector3(-1.38,2.2625,-3.95),0.12,"storage","cabin"],
 	["Antiseptic","antiseptic_bottle",Vector3(-0.86,2.2625,-4.02),0.17,"storage","cabin"],
 	# Left wall shelves by the cat: personal things against the wall, in loose groups.
-	["Notebook","field_notebook",Vector3(-1.80,1.395,1.70),0.20,"shelf_left",""],
-	["Pocket watch","pocket_watch",Vector3(-1.58,1.395,1.90),0.10,"shelf_left",""],
-	["Bird charm","wooden_bird_charm",Vector3(-1.80,1.395,2.12),0.12,"shelf_left",""],
+	["Notebook","field_notebook",Vector3(-1.80,1.395,1.70),0.22,"shelf_left",""],
+	["Pocket watch","pocket_watch",Vector3(-1.58,1.395,1.90),0.08,"shelf_left",""],
 	["Cassette player","cassette_recorder",Vector3(-1.78,1.395,2.38),0.15,"shelf_left",""],
 	["Wool socks","wool_socks",Vector3(-1.80,0.895,1.70),0.18,"shelf_left",""],
-	["Binoculars","binoculars",Vector3(-1.78,0.895,2.00),0.16,"shelf_left",""],
+	["Binoculars","binoculars",Vector3(-1.78,0.895,2.00),0.15,"shelf_left",""],
 	["Road map","folded_map",Vector3(-1.60,0.895,2.10),0.11,"shelf_left",""],
 	# Open shelves under the rear window.
-	["Rope","yellow_rope",Vector3(-0.33,0.06,-4.18),0.20,"storage","cabin"],
+	["Rope","yellow_rope",Vector3(-0.33,0.06,-4.18),0.13,"storage","cabin"],
 	["Snare","snare_trap",Vector3(0.02,0.06,-4.25),0.17,"storage","cabin"],
-	["Water bladder","collapsible_water_bladder",Vector3(0.48,0.06,-4.22),0.22,"storage","cabin"],
-	["Gravity filter","gravity_water_filter",Vector3(0.80,0.06,-4.15),0.22,"storage","cabin"],
-	["Hand saw","folding_hand_saw",Vector3(-0.30,0.60,-4.22),0.14,"storage","cabin"],
-	["Fire steel","ferro_rod",Vector3(0.02,0.60,-4.16),0.13,"storage","cabin"],
-	["First aid pouch","first_aid_pouch",Vector3(0.46,0.60,-4.20),0.20,"storage","cabin"],
-	["Map case","waterproof_map_case",Vector3(0.80,0.60,-4.24),0.17,"storage","cabin"],
+	["Water bladder","collapsible_water_bladder",Vector3(0.48,0.06,-4.22),0.3,"storage","cabin"],
+	["Gravity filter","gravity_water_filter",Vector3(0.80,0.06,-4.15),0.32,"storage","cabin"],
+	["Hand saw","folding_hand_saw",Vector3(-0.30,0.60,-4.22),0.1,"storage","cabin"],
+	["Fire steel","ferro_rod",Vector3(0.02,0.60,-4.16),0.12,"storage","cabin"],
+	["First aid pouch","first_aid_pouch",Vector3(0.46,0.60,-4.20),0.18,"storage","cabin"],
+	["Map case","waterproof_map_case",Vector3(0.80,0.60,-4.24),0.22,"storage","cabin"],
 	# Bottom board of the rear shelves.
-	["Paracord","paracord_coil",Vector3(-1.55,0.1325,-4.02),0.16,"storage","cabin"],
-	["Lightsticks","chemical_lightsticks",Vector3(-1.18,0.1325,-4.08),0.17,"storage","cabin"],
-	["Flare","emergency_flare",Vector3(-0.88,0.1325,-3.98),0.18,"storage","cabin"],
+	["Paracord","paracord_coil",Vector3(-1.55,0.1325,-4.02),0.1,"storage","cabin"],
+	["Lightsticks","chemical_lightsticks",Vector3(-1.18,0.1325,-4.08),0.2,"storage","cabin"],
+	["Flare","emergency_flare",Vector3(-0.88,0.1325,-3.98),0.22,"storage","cabin"],
 	# Keys on a hook on the left wall by the cab.
 	["Keys","keyring",Vector3(-1.95,1.55,2.80),0.13,"cabin",""],
 	["Fuse box","fuse_box",Vector3(1.88,1.42,2.08),0.14,"shelf_right",""],
 	["Patch kit","tire_patch_kit",Vector3(1.86,1.42,2.45),0.13,"shelf_right",""],
-	["Pressure gauge","tire_pressure_gauge",Vector3(1.88,1.42,2.75),0.15,"shelf_right",""],
-	["Jumper cables","jumper_cables",Vector3(1.88,1.82,2.20),0.20,"shelf_right",""],
-	["Headlight bulb","headlight_bulb",Vector3(1.86,1.82,2.62),0.15,"shelf_right",""],
-	["Camera","disposable_camera",Vector3(-1.80,0.895,2.35),0.11,"shelf_left",""],
+	["Pressure gauge","tire_pressure_gauge",Vector3(1.88,1.42,2.75),0.14,"shelf_right",""],
+	["Jumper cables","jumper_cables",Vector3(1.88,1.82,2.20),0.18,"shelf_right",""],
+	["Headlight bulb","headlight_bulb",Vector3(1.86,1.82,2.62),0.12,"shelf_right",""],
+	["Camera","disposable_camera",Vector3(-1.80,0.895,2.35),0.1,"shelf_left",""],
 ]
 const DECOR_TEXT := {
 	"Enamel bowl":"A chipped enamel bowl. Soup tastes better from it.",
@@ -315,8 +314,8 @@ func build_pickups() -> void:
 			if bucket.texture != null:
 				bucket.pixel_size = minf(bucket.pixel_size,0.50/bucket.texture.get_width())
 				bucket.position.y = -0.21 + bucket.pixel_size*bucket.texture.get_height()*0.5
-	var radio := make_pickup(h.world,"Radio",Vector3(1.42,1.145,0.08),0.34,0.58,"cabin")
-	var mug := make_pickup(h.world,"Enamel mug",Vector3(1.60,1.145,-0.72),0.19,0.23,"cabin")
+	var radio := make_pickup(h.world,"Radio",Vector3(1.42,1.145,0.08),0.30,0.50,"cabin")
+	var mug := make_pickup(h.world,"Enamel mug",Vector3(1.60,1.145,-0.72),0.16,0.20,"cabin")
 	var board := make_pickup(h.world,"Cutting board",Vector3(1.945,1.38,-0.94),0.40,0.30,"cabin")
 	for object in [radio,mug,board]:
 		object.set_meta("alternate_view","kitchen")
@@ -373,7 +372,7 @@ func contact_shadow(parent: Node3D, foot: Vector3, width: float) -> MeshInstance
 			for x in 32:
 				var d := Vector2((x-15.5)/16.0,(y-7.5)/8.0).length()
 				var a := clampf(1.0-d,0.0,1.0)
-				a = floorf(minf(a*1.6,1.0)*4.0)/4.0*0.7
+				a = floorf(minf(a*1.8,1.0)*4.0)/4.0*0.85
 				img.set_pixel(x,y,Color(0.05,0.03,0.02,a))
 		shadow_material = StandardMaterial3D.new()
 		shadow_material.albedo_texture = ImageTexture.create_from_image(img)
@@ -382,14 +381,14 @@ func contact_shadow(parent: Node3D, foot: Vector3, width: float) -> MeshInstance
 		shadow_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		shadow_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var quad := QuadMesh.new()
-	quad.size = Vector2(width*1.05,width*0.45)
+	quad.size = Vector2(width*1.05,width*0.55)
 	var m := MeshInstance3D.new()
 	m.name = "ContactShadow"
 	m.mesh = quad
 	m.material_override = shadow_material
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.rotation_degrees.x = -90
-	m.position = foot + Vector3.UP*0.004
+	m.position = foot + Vector3(0,0.004,0.04)
 	parent.add_child(m)
 	return m
 
@@ -499,7 +498,7 @@ func build_stop_scenery(kiosk: Node3D) -> void:
 
 func build_lantern() -> void:
 	# Leave the shelf below the rear window free for dog food.
-	lantern = make_pickup(h.world,"Lantern",Vector3(0.72,1.17,-4.18),0.28,0.25,"storage")
+	lantern = make_pickup(h.world,"Lantern",Vector3(0.72,1.17,-4.18),0.32,0.28,"storage")
 	lantern.set_meta("alternate_view","cabin")
 	lantern_sprite = lantern.get_child(1)
 	lantern_light = OmniLight3D.new()
@@ -743,7 +742,7 @@ func build_actors() -> void:
 	h.world.add_child(h.companion)
 	prop(h.companion,"Passenger",Vector3.ZERO,0.99)
 	var dog := Node3D.new()
-	dog.position = Vector3(0.36,0.042,-2.10)
+	dog.position = Vector3(0.36,0.034,-2.10)
 	h.world.add_child(dog)
 	var dog_sprite := prop(dog,"Dog",Vector3.ZERO,0.72)
 	if dog_sprite.texture != null:
@@ -751,7 +750,7 @@ func build_actors() -> void:
 		dog_sprite.position.y = dog_sprite.pixel_size*dog_sprite.texture.get_height()*0.5
 	contact_shadow(dog,Vector3.ZERO,1.0)
 	var cat := Node3D.new()
-	cat.position = Vector3(-1.66,1.396,1.22)
+	cat.position = Vector3(-1.66,1.388,1.22)
 	h.world.add_child(cat)
 	prop(cat,"Cat",Vector3.ZERO,0.29)
 	contact_shadow(cat,Vector3.ZERO,0.50)

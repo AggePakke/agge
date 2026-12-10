@@ -66,6 +66,7 @@ var h
 var mood := 60
 var medicine := 1
 var matches := 2
+var stove_day := -1
 var noise := 0
 var tonight := ""
 var dog_fed_day := -1
@@ -644,6 +645,11 @@ func overnight() -> String:
 	if satiety >= 45 and hydration >= 45 and energy_debt == 0:
 		heal = 8 if h.stage.lantern_light.visible or mood >= 60 else 5
 	if h.stage.lantern_light.visible: change_mood(3)
+	if stove_day == h.day:
+		change_mood(2)
+		if heal > 0: heal += 3
+		lines.append("The stove kept the cold out.")
+		h.set_stove(false)
 	if not passenger.is_empty(): overnight_passenger(lines)
 	else:
 		change_mood(-3)
@@ -972,6 +978,24 @@ func cook_meal() -> void:
 	h.update_status()
 	h.message.text = "The pot simmers and the camper smells of soup. Hunger filled, mood +12, health +5.%s" % extra
 	if h.detail_mode == "kitchen": h.button("Back [Esc]",h.close_detail,h.choices)
+
+func stove_menu() -> void:
+	h.clear_choices()
+	if stove_day == h.day:
+		h.message.text = "The little stove ticks as it heats. It will keep the cold out tonight."
+	else:
+		h.message.text = "A small wood stove with a pile of dry branches. One match lights it: mood +8 now, and a warmer, better night's rest. Matches: %d." % matches
+	h.button("Light the stove",func(): light_stove(),h.choices).disabled = stove_day == h.day or matches <= 0
+	h.button("Close",h.clear_choices,h.choices)
+
+func light_stove() -> void:
+	give("matches",-1)
+	stove_day = h.day
+	change_mood(8)
+	h.set_stove(true)
+	h.update_status()
+	h.clear_choices()
+	h.message.text = "The kindling catches. Orange light flickers across the floor. Mood +8."
 
 func pot_menu() -> void:
 	h.clear_choices()

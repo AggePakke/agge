@@ -122,3 +122,13 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 ## v22 (Claude)
 
 - Fridge turned so its door faces the seat; one tabletop runs over it. Rear-window curtains hang over the glass and slide aside when you look out. Open shelves under the window and a bottom board on the rear shelves, with rope, filters, saw, flares and more. Bigger radio and mug, pot on a burner, cat cropped to its visible pixels so it rests on the shelf. Keys on a hook by the cab.
+
+## v23 (Claude)
+- Table leg centred under the free part of the tabletop, with a foot plate.
+- Cat and dog sit a little lower and have darker contact shadows.
+- Rear-window curtains now hang inside the frame and slide aside within it.
+- Splashback tiles line up with the worktop; the sink is a real recessed basin with a drain; faucet moved over it.
+- Prop sizes differentiated (small items smaller, dog food and lantern bigger).
+- Sofa in mustard corduroy (textures.upholstery) so it no longer matches the red curtains.
+- New wood stove on a tiled plinth in the rear right corner. "Light the stove" costs 1 match once a day: mood +8 now, mood +2 and +3 extra healing overnight.
+- Cab: dark vinyl dashboard, subtle windshield glass, thicker frame, sun visors with a map, side windows, passenger seat with backrest, compass on the dash, carved bird hanging from the mirror.

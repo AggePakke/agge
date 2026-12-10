@@ -116,3 +116,29 @@ static func material(img: Image, triplanar: bool, scale: float = 1.0) -> Standar
 		m.uv1_world_triplanar = true
 		m.uv1_scale = Vector3.ONE*scale
 	return m
+
+# Dashboard vinyl: near-black brown with a fine grain.
+static func vinyl(size: int = 32, hex: String = "2f2723") -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c(hex)
+	for y in size:
+		for x in size:
+			var n := _noise(x,y,21)
+			var col := base
+			if n > 0.92: col = base.lightened(0.04)
+			elif n < 0.08: col = base.darkened(0.07)
+			img.set_pixel(x,y,col)
+	return img
+
+# Upholstery: mustard corduroy, vertical ribs.
+static func upholstery(size: int = 32, hex: String = "a37a34") -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c(hex)
+	for y in size:
+		for x in size:
+			var col := base
+			if x % 4 == 0: col = base.darkened(0.16)
+			elif x % 4 == 2: col = base.lightened(0.05)
+			col = col.darkened(_noise(x,y,13)*0.07)
+			img.set_pixel(x,y,col)
+	return img
