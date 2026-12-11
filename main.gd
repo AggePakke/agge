@@ -362,7 +362,7 @@ func build_room() -> void:
 	box(Vector3(1.52,0.52,-1.6),Vector3(0.95,1.04,3.8),"wood",counter_root)
 	# Worktop in pieces around the sink opening (x 1.27..1.73, z -2.82..-2.38).
 	box(Vector3(1.48,1.08,-3.14),Vector3(1.1,0.13,0.64),"counter",counter_root)
-	box(Vector3(1.48,1.08,-1.06),Vector3(1.1,0.13,2.64),"counter",counter_root)
+	box(Vector3(1.48,1.08,-1.01),Vector3(1.1,0.13,2.74),"counter",counter_root)
 	box(Vector3(1.10,1.08,-2.60),Vector3(0.34,0.13,0.44),"counter",counter_root)
 	box(Vector3(1.88,1.08,-2.60),Vector3(0.30,0.13,0.44),"counter",counter_root)
 	box(Vector3(1.50,1.05,-2.60),Vector3(0.46,0.012,0.44),"metal")
@@ -372,7 +372,7 @@ func build_room() -> void:
 		box(rim[0],rim[1],"metal")
 	var drain := cylinder(Vector3(1.50,1.058,-2.60),0.035,0.006,"black")
 	drain.mesh.bottom_radius = 0.035
-	box(Vector3(0.925,1.08,-1.6),Vector3(0.012,0.135,3.72),"metal")
+	box(Vector3(0.925,1.08,-1.55),Vector3(0.012,0.135,3.82),"metal")
 	box(Vector3(1.86,1.30,-2.60),Vector3(0.05,0.31,0.05),"metal")
 	box(Vector3(1.72,1.44,-2.60),Vector3(0.30,0.045,0.045),"metal")
 	box(Vector3(1.58,1.41,-2.60),Vector3(0.04,0.06,0.04),"metal")
@@ -396,7 +396,7 @@ func build_room() -> void:
 	for y in [0.85,1.35]: box(Vector3(-1.65,y,1.70),Vector3(0.61,0.09,1.62),"wood")
 	box(Vector3(-1.97,1.1,1.70),Vector3(0.05,0.8,1.66),"trim")
 	# One tabletop runs over the fridge, so the fridge top is part of the table.
-	box(Vector3(-1.075,1.0200,-0.13),Vector3(1.85,0.065,1.24),"wood")
+	box(Vector3(-1.075,1.0200,0.035),Vector3(1.85,0.065,0.91),"wood")
 	box(Vector3(-1.075,0.982,0.495),Vector3(1.85,0.012,0.012),"oak_edge")
 	box(Vector3(-0.62,0.495,0.08),Vector3(0.11,0.99,0.11),"trim")
 	box(Vector3(-0.62,0.015,0.08),Vector3(0.42,0.03,0.42),"trim")

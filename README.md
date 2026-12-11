@@ -167,3 +167,12 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 - Small items are drawn larger so they read at a glance.
 - The camper is truly empty: the water jug, pot, bucket, mug and cutting board now wait in the house too. Rain can only be caught if you brought the bucket or the pot.
 - Plank floors, painted cabinets and doors, open interior doors and sunlight with shadows outside.
+
+## v28: night, fewer things, items that catch the eye
+
+- 15 seconds to look, 60 seconds to pack.
+- The dog is picked up like the cat (two slots).
+- The house holds only basic things: food, two water cans, matches, pot, bucket, flashlight, batteries, tape, radio, blanket, medicine, bandages, dog food, tool roll, the dog and the cat.
+- Every item twinkles and pulses gently and is lit on its own, so you can tell what can be taken.
+- It is night outside: moonlight, dark windows, warm lamps inside, streetlights, porch and camper lights.
+- Camper: the table no longer pokes through the sofa, and the worktop overhangs the front end of the counter.

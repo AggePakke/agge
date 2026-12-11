@@ -6,7 +6,7 @@ extends Node
 
 const ORIGIN := Vector3(300,0,0)
 const LOOK_TIME := 15.0
-const PACK_TIME := 45.0
+const PACK_TIME := 60.0
 const HANDS := 3
 const EYE := 1.70
 const WALK := 3.0
@@ -33,7 +33,7 @@ const SUPPLIES := {
 }
 # Camper belongings you can bring: label -> [slots, height]
 const BELONGINGS := {
-	"Radio": [1,0.30], "Lantern": [1,0.32], "Tool roll": [1,0.24], "Cat": [2,0.29],
+	"Radio": [1,0.30], "Lantern": [1,0.32], "Tool roll": [1,0.24], "Cat": [2,0.29], "Dog": [2,0.62],
 	"Enamel mug": [1,0.16], "Cutting board": [1,0.40], "Pot": [1,0.30], "Bucket": [2,0.42],
 }
 # Small things are drawn a bit larger than life so they read at a glance.
@@ -77,6 +77,7 @@ var warn_tween: Tween
 var font: Font
 var view_tex: Texture2D
 var rng := RandomNumberGenerator.new()
+var saved_env := {}
 
 func setup(host) -> void:
 	h = host
@@ -301,7 +302,7 @@ func window(at: Vector3, normal: Vector3, width: float = 1.1, curtains: Material
 	elif normal.x > 0.5: yaw = 90.0
 	else: yaw = -90.0
 	var region := Rect2(rng.randf_range(0.0,0.55),0.18,0.4,0.42)
-	picture(at+normal*0.004,Vector2(width,1.0),yaw,region,Color(0.92,0.95,0.95))
+	picture(at+normal*0.004,Vector2(width,1.0),yaw,region,Color(0.26,0.31,0.46))
 	var side := Vector3(1,0,0) if along_x else Vector3(0,0,1)
 	var depth := Vector3(0,0,1) if along_x else Vector3(1,0,0)
 	var f := 0.07
@@ -332,8 +333,9 @@ func lamp(at: Vector3, color: String, energy: float) -> void:
 	var l := OmniLight3D.new()
 	l.position = at
 	l.light_color = Color(color)
-	l.light_energy = energy
-	l.omni_range = 5.5
+	l.light_energy = energy*1.7
+	l.omni_range = 6.0
+	l.shadow_enabled = true
 	root.add_child(l)
 
 # ---------------------------------------------------------------- house
@@ -740,8 +742,8 @@ func build_exterior() -> void:
 	var porch_lamp := OmniLight3D.new()
 	porch_lamp.position = Vector3(6,2.1,-0.6)
 	porch_lamp.light_color = Color("f3c98a")
-	porch_lamp.light_energy = 0.6
-	porch_lamp.omni_range = 4
+	porch_lamp.light_energy = 1.4
+	porch_lamp.omni_range = 7
 	root.add_child(porch_lamp)
 	cyl(Vector3(6.75,2.0,-0.12),0.07,0.16,mats.cream)
 	bx(Vector3(7.3,1.25,-0.1),Vector3(0.3,0.15,0.04),mats.trim)
@@ -765,6 +767,12 @@ func build_exterior() -> void:
 	line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for e in [[Vector3(0,0.03,-0.8),Vector3(2.2,0.02,0.06)],[Vector3(0,0.03,0.8),Vector3(2.2,0.02,0.06)],[Vector3(-1.1,0.03,0),Vector3(0.06,0.02,1.6)],[Vector3(1.1,0.03,0),Vector3(0.06,0.02,1.6)]]:
 		bx(zone_center+e[0],e[1],line_mat)
+	var camper_lamp := OmniLight3D.new()
+	camper_lamp.position = zone_center+Vector3(0,2.6,-0.6)
+	camper_lamp.light_color = Color("ffd38a")
+	camper_lamp.light_energy = 1.6
+	camper_lamp.omni_range = 5
+	root.add_child(camper_lamp)
 	var sign := Label3D.new()
 	sign.text = "LOAD HERE"
 	sign.font = font
@@ -915,6 +923,12 @@ func build_surroundings() -> void:
 		cyl(Vector3(x,2.5,-15.4),0.06,5.0,mats.metal)
 		bx(Vector3(x,4.95,-15.9),Vector3(0.2,0.08,1.0),mats.metal)
 		bx(Vector3(x,4.88,-16.3),Vector3(0.24,0.06,0.3),mats.cream)
+		var street := OmniLight3D.new()
+		street.position = Vector3(x,4.6,-16.3)
+		street.light_color = Color("f0a75a")
+		street.light_energy = 2.2
+		street.omni_range = 11
+		root.add_child(street)
 	# An abandoned car on the road, door open.
 	var car := Node3D.new()
 	car.position = Vector3(17,0,-19.5)
@@ -962,15 +976,15 @@ func build_surroundings() -> void:
 			sprite_at(birch,spot,5.5)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38,152,0)
-	sun.light_color = Color("e9e2d2")
-	sun.light_energy = 0.75
+	sun.light_color = Color("9fb3d9")
+	sun.light_energy = 0.38
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 40.0
 	root.add_child(sun)
 	var daylight := OmniLight3D.new()
 	daylight.position = Vector3(8,6,-6)
-	daylight.light_color = Color("d4dcdc")
-	daylight.light_energy = 1.0
+	daylight.light_color = Color("7f93b8")
+	daylight.light_energy = 0.35
 	daylight.omni_range = 18
 	root.add_child(daylight)
 
@@ -995,68 +1009,73 @@ func put(label: String, surface_name: String, u: float = 0.0, v: float = 0.0) ->
 	add_pickup(label,foot)
 
 func build_items() -> void:
-	# Kitchen: food, water, matches and kitchen things.
-	put("Canned food","counter_south",0.1,-0.3); put("Canned food","counter_south",-0.1,0.1)
-	put("Sardines","kitchen_table",-0.2,-0.3); put("Jam","kitchen_table",0.2,0.25)
-	put("Peaches","plate_shelf",-0.3); put("Field ration","pantry_top",0,-0.2)
-	put("Matches","counter_mid",0.1,0.3); put("Enamel bowl","plate_shelf",0.3)
-	put("Storm lighter","counter_mid",-0.1,-0.3); put("Soap","counter_south",0.3,0.42)
-	add_pickup("Pot",Vector3(11.55,0.955,3.3)); put("Enamel mug","kitchen_table",-0.25,0.3)
-	put("Cutting board","counter_south",0.25,-0.05)
-	put("Canteen","plate_shelf_top",0.0); put("Water filter","fridge_top",0.0,0.0)
+	# Few, basic things, each where you would look for it.
+	# Kitchen: food and water.
+	put("Canned food","counter_south",0.05,-0.3); put("Canned food","counter_south",-0.05,0.05)
+	put("Peaches","plate_shelf",-0.2); put("Sardines","kitchen_table",-0.15,-0.25)
+	put("Matches","counter_mid",0.0,0.25)
+	add_pickup("Pot",Vector3(11.55,0.955,3.3))
 	add_pickup("Water can",Vector3(8.0,0,0.5))
-	# Hall: maps and outdoor things.
-	put("Road map","hall_chest",0,-0.2); put("Map case","hall_chest",0,0.3)
-	put("Wool socks","hall_bench",0,-0.3); put("Headlamp","hall_shoes",0,0.2)
-	# Living room.
-	put("Batteries","coffee_table",-0.2,-0.2); put("Cassette player","tv_unit",0,0.1)
-	put("Binoculars","bookshelf_mid",0.3); put("Camera","bookshelf_top",-0.3)
-	put("Emergency blanket","sofa",0,0.3); put("Radio","coffee_table",0.1,0.3)
-	# Bathroom.
-	put("Medicine","mirror_cabinet",0,-0.2); put("Bandages","sink_edge",0,0.3)
-	put("Antiseptic","cistern",0,0.2); put("Tape","basket",0,0)
-	put("First aid pouch","tub_rim",0,-0.2)
-	# Bedroom.
-	put("Notebook","nightstand_w",0,0); put("Pocket watch","drawers",0,-0.2)
-	put("Emergency blanket","wardrobe_top",0,-0.3); put("Flashlight","nightstand_e",0,0)
+	# Hall: the flashlight by the door.
+	put("Flashlight","hall_chest",0,0.0)
+	# Living room: radio, batteries, a blanket and the dog.
+	put("Radio","coffee_table",0.0,0.25); put("Batteries","coffee_table",-0.1,-0.25)
+	put("Emergency blanket","sofa",0,0.3)
+	add_pickup("Dog",Vector3(2.6,0,3.9))
+	# Bathroom: medicine and bandages.
+	put("Medicine","mirror_cabinet",0,0.0); put("Bandages","sink_edge",0,0.2)
+	# Bedroom: the cat on the bed.
 	put("Cat","bed",0.1,0.2)
-	# Utility room.
-	put("Dog food","ushelf_1",0,-0.25); put("Batteries","ushelf_3",0,0.3)
-	put("Water bladder","ushelf_2",0,-0.3); put("Gravity filter","ushelf_4",0,0.1)
-	put("Water tablets","washer",-0.3,0); put("Lightsticks","eshelf_2",0,0)
-	put("Snare","eshelf_1",0,0.2); put("Canned food","ushelf_2",0,0.25)
-	put("Tape","eshelf_3",0,-0.2)
+	# Utility room: bucket, dog food, tape, a second water can, more food.
 	add_pickup("Bucket",Vector3(8.6,0,5.6))
-	# Garage: tools and camper parts.
-	put("Tool roll","workbench",0,-0.3); put("Fire steel","workbench",0,0.1)
-	put("Hand saw","workbench",0,0.4); put("Jumper cables","gshelf_1",-0.35)
-	put("Fuse box","gshelf_2",-0.2); put("Patch kit","gshelf_2",0.25)
-	put("Pressure gauge","gshelf_3",-0.3); put("Headlight bulb","gshelf_3",0.2)
-	put("Rope","bench_shelf",0,-0.2); put("Paracord","bench_shelf",0,0.3)
-	put("Flare","drum",0,0); put("Lantern","tyres",0,0)
-	put("Walkie-talkie","gshelf_1",0.3); put("Field ration","gshelf_1",0.05)
-	add_pickup("Water can",Vector3(13.2,0,1.2))
-	# The dog waits in the living room.
-	var dog_tex := art_for("Dog")
-	if dog_tex != null:
-		dog = Node3D.new()
-		dog.position = Vector3(2.5,0,3.7)
-		root.add_child(dog)
-		var ds := sprite_at(dog_tex,Vector3.ZERO,0.62,dog)
-		ds.name = "Sprite"
-		var area := Area3D.new()
-		area.collision_layer = 8
-		area.collision_mask = 0
-		area.set_meta("label","Dog")
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(0.8,0.62,0.8)
-		shape.shape = box
-		shape.position = Vector3(0,0.31,0)
-		area.add_child(shape)
-		dog.add_child(area)
-		area.set_meta("sprite",ds)
-		pickups.append(area)
+	add_pickup("Water can",Vector3(11.0,0,5.6))
+	put("Dog food","ushelf_1",0,-0.25); put("Canned food","ushelf_2",0,0.25)
+	put("Tape","eshelf_2",0,0)
+	# Garage: the tool roll.
+	put("Tool roll","workbench",0,-0.1)
+
+var glint_texture: Texture2D
+
+# A small twinkle above every item so you can tell what can be taken.
+func add_glint(area: Area3D, height: float) -> void:
+	if glint_texture == null:
+		var img := Image.create(9,9,false,Image.FORMAT_RGBA8)
+		for i in 9:
+			var a := 1.0 - absf(i-4)/5.0
+			img.set_pixel(i,4,Color(1,0.93,0.62,a))
+			img.set_pixel(4,i,Color(1,0.93,0.62,a))
+		img.set_pixel(4,4,Color(1,1,0.9,1))
+		for d in [Vector2i(3,3),Vector2i(5,5),Vector2i(3,5),Vector2i(5,3)]: img.set_pixelv(d,Color(1,0.9,0.55,0.55))
+		glint_texture = ImageTexture.create_from_image(img)
+	var g := Sprite3D.new()
+	g.texture = glint_texture
+	g.pixel_size = 0.011
+	g.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	g.shaded = false
+	g.transparent = true
+	g.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	g.position = Vector3(0,height+0.09,0)
+	g.name = "Glint"
+	area.add_child(g)
+	area.set_meta("glint",g)
+	area.set_meta("phase",rng.randf()*TAU)
+
+func pulse_items() -> void:
+	var t := Time.get_ticks_msec()*0.001
+	for area in pickups:
+		if not is_instance_valid(area): continue
+		var p: float = area.get_meta("phase",0.0)
+		var w := 0.5+0.5*sin(t*3.2+p)
+		if area.has_meta("glint"):
+			var g: Sprite3D = area.get_meta("glint")
+			g.modulate.a = 0.35+0.65*w
+			var sc := 0.75+0.45*w
+			g.scale = Vector3(sc,sc,sc)
+			g.visible = area != focus
+		if area != focus:
+			var sprite: Sprite3D = area.get_meta("sprite")
+			var lift := 0.86+0.2*w
+			sprite.modulate = Color(lift,lift*0.97,lift*0.9)
 
 func item_info(label: String) -> Array:
 	# Returns [texture key, slots, height].
@@ -1081,6 +1100,9 @@ func add_pickup(label: String, foot: Vector3) -> void:
 	area.set_meta("texture",texture)
 	root.add_child(area)
 	var s := sprite_at(texture,Vector3.ZERO,height,area)
+	# Items are lit on their own so they stand out from the room, even in shadow.
+	s.shaded = false
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var width := height*float(texture.get_width())/texture.get_height()
 	s.name = "Sprite"
 	area.set_meta("sprite",s)
@@ -1103,6 +1125,7 @@ func add_pickup(label: String, foot: Vector3) -> void:
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shadow.material_override = sm
 	area.add_child(shadow)
+	add_glint(area,height)
 	pickups.append(area)
 
 # ---------------------------------------------------------------- player
@@ -1209,6 +1232,7 @@ func begin() -> void:
 			child.visible = false
 			hidden_ui.append(child)
 	layer.visible = true
+	set_night(true)
 	# The camper starts empty: what you carry out is what you have.
 	h.food = 0
 	h.water = 0
@@ -1228,6 +1252,27 @@ func begin() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	update_hud()
 
+# Night outside while you pack; the camper scene gets its own light back after.
+func set_night(on: bool) -> void:
+	var e: Environment = h.env.environment
+	if on:
+		saved_env = {"amb":e.ambient_light_color,"amb_e":e.ambient_light_energy,"fog":e.fog_light_color,"fog_d":e.fog_density,"bg":e.background_color,"sun":h.sun.visible}
+		e.ambient_light_color = Color("4a5878")
+		e.ambient_light_energy = 0.42
+		e.fog_light_color = Color("141b28")
+		e.fog_density = 0.03
+		e.background_color = Color("0d1320")
+		h.sun.visible = false
+		if h.stage != null: h.stage.set_sky(true)
+	elif not saved_env.is_empty():
+		e.ambient_light_color = saved_env.amb
+		e.ambient_light_energy = saved_env.amb_e
+		e.fog_light_color = saved_env.fog
+		e.fog_density = saved_env.fog_d
+		e.background_color = saved_env.bg
+		h.sun.visible = saved_env.sun
+		if h.stage != null: h.stage.set_sky(false)
+
 func _process(delta: float) -> void:
 	if phase == "off" or phase == "done": return
 	if phase in ["look","pack"]:
@@ -1243,6 +1288,7 @@ func _process(delta: float) -> void:
 	move(delta)
 	move_dog(delta)
 	update_focus()
+	pulse_items()
 	update_hud()
 	zone_material.albedo_color.a = 0.30+0.18*sin(Time.get_ticks_msec()*0.005)
 
@@ -1337,11 +1383,9 @@ func update_hud() -> void:
 		else: prompt = "[F] Drive away now"
 	elif focus != null:
 		var name_value: String = focus.get_meta("label")
-		if name_value == "Dog":
-			prompt = "The dog" if phase == "look" else ("[E] Call the dog" if dog_state == "home" else "")
-		elif phase == "look": prompt = name_value
+		if phase == "look": prompt = name_value
 		elif slots_used() + int(focus.get_meta("slots")) > HANDS: prompt = name_value + "  -  no space"
-		else: prompt = "[E] Take " + name_value.to_lower()
+		else: prompt = "[E] Take " + ("the " if name_value in ["Dog","Cat","Radio"] else "") + name_value.to_lower()
 	prompt_label.text = prompt
 	prompt_label.add_theme_color_override("font_color",Color("ff6a5a") if prompt.ends_with("no space") else Color("ffe08a"))
 	for i in HANDS:
@@ -1393,15 +1437,6 @@ func interact() -> void:
 		return
 	if focus == null: return
 	var name_value: String = focus.get_meta("label")
-	if name_value == "Dog":
-		if dog_state == "home":
-			dog_state = "following"
-			pickups.erase(focus)
-			focus.get_meta("sprite").modulate = Color.WHITE
-			focus = null
-			title_label.text = "The dog follows you. Lead it to the camper."
-			get_tree().create_timer(2.5).timeout.connect(clear_title.bind("The dog"))
-		return
 	var slots: int = focus.get_meta("slots")
 	if slots_used() + slots > HANDS:
 		warn("NO MORE SPACE" if slots_used() >= HANDS else "NOT ENOUGH SPACE  (needs %d slots)" % slots)
@@ -1474,6 +1509,7 @@ func hand_over(lost: Array) -> void:
 	camera.transform = saved_transform
 	camera.fov = saved_fov
 	camera.cull_mask = h.CABIN_LAYER
+	set_night(false)
 	for child in hidden_ui: child.visible = true
 	hidden_ui.clear()
 	h.intro_active = false
