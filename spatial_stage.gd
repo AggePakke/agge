@@ -12,7 +12,7 @@ const NEW_PROPS := {
 	"Field ration":"feltration","Jam":"syltetoej","Sardines":"sardiner",
 	"Medicine":"medicine_bottle","Matches":"matches"
 }
-const GEAR_SIZE := {"Tape":0.09,"First aid":0.17,"Flashlight":0.10,"Batteries":0.13,"Emergency blanket":0.15,"Medicine":0.13,"Dog food":0.40}
+const GEAR_SIZE := {"Tape":0.14,"First aid":0.2,"Flashlight":0.16,"Batteries":0.16,"Emergency blanket":0.2,"Medicine":0.17,"Dog food":0.40}
 const PASSENGERS := [
 	"passenger_mira","passenger_older_man","passenger_asha","passenger_burgundy",
 	"passenger_jun","passenger_braids","passenger_beanie","passenger_older_woman"
@@ -22,12 +22,12 @@ const PASSENGERS := [
 # [label, file, foot position, height, view, alternate view]
 const DECOR := [
 	# Kitchen display shelves (open): small groups pushed toward the back, not lined up on the edge.
-	["Matches","matches",Vector3(1.84,2.1725,-3.02),0.07,"cabin","kitchen"],
-	["Enamel bowl","enamel_bowl",Vector3(1.74,2.1725,-2.68),0.1,"cabin","kitchen"],
+	["Matches","matches",Vector3(1.84,2.1725,-3.02),0.16,"cabin","kitchen"],
+	["Enamel bowl","enamel_bowl",Vector3(1.74,2.1725,-2.62),0.16,"cabin","kitchen"],
 	["Canteen","canteen",Vector3(1.86,2.1725,-2.06),0.26,"cabin","kitchen"],
-	["Water tablets","purification_tablets",Vector3(1.70,2.1725,-1.80),0.11,"cabin","kitchen"],
+	["Water tablets","purification_tablets",Vector3(1.70,2.1725,-1.78),0.17,"cabin","kitchen"],
 	["Water filter","squeeze_water_filter",Vector3(1.86,2.1725,-1.20),0.22,"cabin","kitchen"],
-	["Storm lighter","storm_lighter",Vector3(1.72,2.1725,-0.92),0.08,"cabin","kitchen"],
+	["Storm lighter","storm_lighter",Vector3(1.72,2.1725,-0.90),0.16,"cabin","kitchen"],
 	# Worktop: soap tucked against the tiles beside the sink.
 	["Soap","soap",Vector3(1.88,1.145,-2.25),0.07,"cabin","kitchen"],
 	# Top board of the rear shelves: radio gear and light, against the back.
@@ -55,29 +55,30 @@ const DECOR := [
 	["Lightsticks","chemical_lightsticks",Vector3(-1.18,0.1325,-4.08),0.2,"storage","cabin"],
 	["Flare","emergency_flare",Vector3(-0.88,0.1325,-3.98),0.22,"storage","cabin"],
 	# v31: small survival tools that can be brought from the house.
-	["Pocketknife","pocketknife",Vector3(-1.12,2.2625,-4.02),0.07,"storage","cabin"],
-	["Sewing kit","sewing_kit",Vector3(-0.58,2.2625,-3.98),0.09,"storage","cabin"],
-	["Rehydration salts","rehydration_salts",Vector3(-0.60,0.1325,-4.02),0.12,"storage","cabin"],
+	["Pocketknife","pocketknife",Vector3(-1.21,1.2125,-4.02),0.2,"storage","cabin"],
+	["Sewing kit","sewing_kit",Vector3(-0.66,1.2125,-4.0),0.2,"storage","cabin"],
+	["Rehydration salts","rehydration_salts",Vector3(1.88,1.02,2.62),0.17,"shelf_right",""],
 	["Compass","compass",Vector3(-1.74,1.395,2.16),0.07,"shelf_left",""],
 	["Whistle","rescue_whistle",Vector3(-1.62,0.895,2.36),0.07,"shelf_left",""],
 	["Bird charm","wooden_bird_charm",Vector3(-1.62,1.395,2.56),0.08,"shelf_left",""],
 	# v32: free spots on the middle boards of the rear shelves, between the stock.
-	["Solar charger","solar_charger",Vector3(-1.25,1.7125,-4.0),0.14,"storage","cabin"],
-	["Disposable camera","disposable_camera",Vector3(-0.74,1.7125,-4.02),0.09,"storage","cabin"],
-	["Splint","folded_splint",Vector3(-1.22,1.2125,-4.0),0.16,"storage","cabin"],
-	["Tourniquet","tourniquet_kit",Vector3(-0.70,1.2125,-4.02),0.12,"storage","cabin"],
-	["Water test strips","water_test_strips",Vector3(-1.28,0.7625,-4.0),0.1,"storage","cabin"],
-	["Tinder","waterproof_tinder",Vector3(-0.74,0.7625,-4.02),0.1,"storage","cabin"],
-	["Inhaler","inhaler",Vector3(1.86,1.82,2.42),0.09,"shelf_right",""],
+	["Solar charger","solar_charger",Vector3(1.86,1.82,2.44),0.17,"shelf_right",""],
+	["Disposable camera","disposable_camera",Vector3(-0.68,1.7125,-4.02),0.2,"storage","cabin"],
+	["Splint","folded_splint",Vector3(1.86,1.02,2.10),0.24,"shelf_right",""],
+	["Tourniquet","tourniquet_kit",Vector3(1.86,1.02,2.38),0.17,"shelf_right",""],
+	["Water test strips","water_test_strips",Vector3(-1.29,0.7625,-4.0),0.22,"storage","cabin"],
+	["Tinder","waterproof_tinder",Vector3(-0.70,0.7625,-4.02),0.22,"storage","cabin"],
+	["Inhaler","inhaler",Vector3(1.84,1.02,2.82),0.14,"shelf_right",""],
 	# Keys on a hook on the left wall by the cab.
 	["Keys","keyring",Vector3(-1.95,1.55,2.80),0.13,"cabin",""],
 	["Fuse box","fuse_box",Vector3(1.88,1.42,2.08),0.14,"shelf_right",""],
 	["Patch kit","tire_patch_kit",Vector3(1.86,1.42,2.45),0.13,"shelf_right",""],
 	["Pressure gauge","tire_pressure_gauge",Vector3(1.88,1.42,2.75),0.14,"shelf_right",""],
-	["Jumper cables","jumper_cables",Vector3(1.88,1.82,2.20),0.18,"shelf_right",""],
-	["Headlight bulb","headlight_bulb",Vector3(1.86,1.82,2.62),0.12,"shelf_right",""],
+	["Jumper cables","jumper_cables",Vector3(1.88,1.82,2.14),0.2,"shelf_right",""],
+	["Headlight bulb","headlight_bulb",Vector3(1.86,1.82,2.74),0.14,"shelf_right",""],
 	["Camera","disposable_camera",Vector3(-1.80,0.895,2.35),0.1,"shelf_left",""],
 ]
+const MIN_DECOR_SIZE := {"storage":0.2,"kitchen":0.14,"cabin":0.13,"shelf_left":0.14,"shelf_right":0.14}
 const DECOR_TEXT := {
 	"Enamel bowl":"A chipped enamel bowl. Soup tastes better from it.",
 	"Water tablets":"Purification tablets. Rainwater from the bucket is safer with these.",
@@ -101,7 +102,7 @@ const DECOR_TEXT := {
 	"Compass":"A compass.",
 	"Whistle":"A rescue whistle.",
 	"Rope":"Yellow rope. For tying down, climbing, or tying a door shut.",
-	"Snare":"A wire snare. Bent knows how to set these.",
+	"Snare":"A wire snare. Walt knows how to set these.",
 	"Water bladder":"A folding water bladder for carrying water back from a stop.",
 	"Gravity filter":"A gravity water filter. Hang it up and let it drip.",
 	"Hand saw":"A folding hand saw for firewood and branches.",
@@ -111,10 +112,10 @@ const DECOR_TEXT := {
 	"Paracord":"A coil of paracord.",
 	"Lightsticks":"Chemical lightsticks. Silent light for bad nights.",
 	"Flare":"An emergency flare. Bright, loud and a last resort.",
-	"Keys":"The camper keys and two keys you don't recognise.",
+	"Keys":"The camper keys and two keys you don't recognize.",
 	"Fuse box":"Spare fuses for the camper. Electrics fail at the worst time.",
-	"Patch kit":"A tyre patch kit. One flat tyre out here could end the trip.",
-	"Pressure gauge":"A tyre pressure gauge. The front left is always low.",
+	"Patch kit":"A tire patch kit. One flat tire out here could end the trip.",
+	"Pressure gauge":"A tire pressure gauge. The front left is always low.",
 	"Jumper cables":"Jumper cables, for the day the battery dies.",
 	"Headlight bulb":"A spare headlight bulb, still in its paper.",
 }
@@ -456,7 +457,7 @@ func build_stock() -> void:
 
 # Extra wall shelf on the right, between the door and the driver's seat.
 func build_right_shelf() -> void:
-	for y in [1.40,1.80]:
+	for y in [1.00,1.40,1.80]:
 		h.box(Vector3(1.86,y,2.40),Vector3(0.30,0.04,1.00),"oak_edge")
 		for z in [1.98,2.82]:
 			h.box(Vector3(1.99,y-0.07,z),Vector3(0.04,0.10,0.04),"trim")
@@ -465,7 +466,7 @@ func build_right_shelf() -> void:
 func build_decor() -> void:
 	build_right_shelf()
 	h.hotspot("Left shelf",Vector3(-1.62,1.15,2.02),Vector3(0.64,0.80,1.0))
-	h.hotspot("Right shelf",Vector3(1.86,1.62,2.40),Vector3(0.34,0.62,1.02))
+	h.hotspot("Right shelf",Vector3(1.86,1.42,2.40),Vector3(0.34,1.02,1.02))
 	# Treetops that show through the open roof hatch.
 	var spruce := load_picture("spruce")
 	if spruce != null:
@@ -479,7 +480,9 @@ func build_decor() -> void:
 		var texture := load_picture(entry[1])
 		if texture == null: continue
 		art[label] = texture
-		var item := make_pickup(h.world,label,entry[2],entry[3],entry[3]*3.0,entry[4])
+		# v33: small things were unreadable; every item gets a floor size for its view.
+		var size: float = maxf(entry[3],MIN_DECOR_SIZE.get(entry[4],0.1))
+		var item := make_pickup(h.world,label,entry[2],size,size*3.0,entry[4])
 		if entry[5] != "": item.set_meta("alternate_view",entry[5])
 		if label == "Matches": h.set_meta("shelf_matches",item)
 

@@ -75,12 +75,16 @@ func lit() -> bool:
 
 func random_loot(n: int) -> String:
 	var pool := ["food","water","bandages","batteries","matches","tape","medicine","blankets"]
-	var got := []
+	var counts := {}
 	for i in n:
 		var id: String = pool[h.rng.randi_range(0,pool.size()-1)]
 		var amt := 2 if id == "water" else 1
-		if s.give(id,amt) > 0: got.append(s.ITEM_NAMES[id])
-	return ", ".join(got) if not got.is_empty() else "nothing you can carry"
+		var got: int = s.give(id,amt)
+		if got > 0: counts[id] = counts.get(id,0) + got
+	var parts := []
+	for id in counts:
+		parts.append("%d %s" % [counts[id],s.ITEM_NAMES[id]] if counts[id] > 1 else s.ITEM_NAMES[id])
+	return ", ".join(parts) if not parts.is_empty() else "nothing you can carry"
 
 func lose_random(n: int) -> String:
 	var lost := []
@@ -112,7 +116,7 @@ func wolf(warned: bool) -> void:
 	var body := "A grey shape circles the camper in the moonlight. A wolf, thin and alone. It stops by the door and sniffs at the gap."
 	if warned: body = "The dog's hackles rise. " + body
 	card("A wolf in the clearing",body)
-	var throw_food = s.chance(76,[[s.has_trait("butcher"),8,"Preben throws it far"],[warned,4,"you saw it coming"]])
+	var throw_food = s.chance(76,[[s.has_trait("butcher"),8,"Frank throws it far"],[warned,4,"you saw it coming"]])
 	choice({"label":"Throw out food","cost":{"food":1},"pct":throw_food.pct,"reasons":throw_food.reasons,
 		"hint":"Most wolves take the food and go.",
 		"win":func():
@@ -194,7 +198,7 @@ func cold() -> void:
 	choice({"label":"Grit your teeth","sleep":true,"win":func():
 		if s.has_trait("farmer"):
 			s.change_mood(-2)
-			return "Henning shows you how to sleep sitting up, knees in, coat over your head. You get through it. Mood -2."
+			return "Earl shows you how to sleep sitting up, knees in, coat over your head. You get through it. Mood -2."
 		var dmg := hurt(5,7)
 		s.change_mood(-5)
 		if s.roll(15):
@@ -211,7 +215,7 @@ func rats() -> void:
 			return "The cat goes still, then pounces. The scratching stops. Mood +3.",
 			"lose":func(): return "The cat chases one into the wall. The other gets a portion of food. Food %d." % s.give("food",-1)})
 	if s.gear.has("Snare"):
-		var snare = s.chance(65,[[s.has_trait("trapper"),20,"Bent sets it"]])
+		var snare = s.chance(65,[[s.has_trait("trapper"),20,"Walt sets it"]])
 		choice({"label":"Set the snare by the fridge","pct":snare.pct,"reasons":snare.reasons,
 			"win":func(): return "Snap. Ugh. But the food is safe.",
 			"lose":func(): return "They're too clever for the snare. Food %d." % s.give("food",-1)})
@@ -308,7 +312,7 @@ func storm() -> void:
 		"lose":func():
 			s.change_mood(-4)
 			return "The tape tears and the hatch bangs open and shut all night. Mood -4."})
-	var ride = s.chance(55,[[s.has_trait("carpenter"),10,"Ejnar wedged the loose things"]])
+	var ride = s.chance(55,[[s.has_trait("carpenter"),10,"Gus wedged the loose things"]])
 	choice({"label":"Ride it out","sleep":true,"pct":ride.pct,"reasons":ride.reasons,
 		"win":func():
 			if s.roll(4): return "In the morning a broken branch lies on the roof with a squirrel's stash of hazelnuts. Food +%d." % s.give("food",1)
@@ -333,7 +337,7 @@ func boar(warned: bool) -> void:
 			return "It wants more and butts the door hard enough to bend the hinge. Health -%d." % dmg})
 	var armed: bool = s.gear.has("Hand saw") or s.gear.has("Pocketknife") or h.owns("Tool roll")
 	if armed:
-		var hunt = s.chance(18,[[dog_ok(),10,"the dog corners it"],[s.has_trait("guard"),10,"Karsten helps"],[s.has_trait("butcher"),12,"Preben knows where to strike"],[s.gear.has("Rope"),5,"rope for its legs"]])
+		var hunt = s.chance(18,[[dog_ok(),10,"the dog corners it"],[s.has_trait("guard"),10,"Marcus helps"],[s.has_trait("butcher"),12,"Frank knows where to strike"],[s.gear.has("Rope"),5,"rope for its legs"]])
 		choice({"label":"Try to take it down","hint":"Dangerous. A lot of meat.","pct":hunt.pct,"reasons":hunt.reasons,
 			"win":func():
 				var got = s.give("raw_meat",4)
@@ -355,7 +359,7 @@ func deer() -> void:
 			return "A fawn steps out after it. For a while the world feels normal. Mood +10."
 		return "You watch until it fades into the trees. Mood +6."})
 	if s.gear.has("Rope") or s.gear.has("Snare"):
-		var catch_it = s.chance(20,[[s.has_trait("trapper"),15,"Bent has done this before"]])
+		var catch_it = s.chance(20,[[s.has_trait("trapper"),15,"Walt has done this before"]])
 		choice({"label":"Try to catch it","pct":catch_it.pct,"reasons":catch_it.reasons,
 			"win":func(): return "Your noose catches a hind leg. Raw meat +%d. Cook it soon." % s.give("raw_meat",3),
 			"lose":func(): return "It bolts, and a hoof catches your chest. Health -%d." % hurt(6,10)})
@@ -381,7 +385,7 @@ func window_face(warned: bool) -> void:
 	elif h.owns("Tool roll"): tool = "pry bar"
 	elif s.gear.has("Pocketknife"): tool = "pocketknife"
 	if tool != "":
-		var end_it = s.chance(70,[[s.has_trait("guard"),10,"Karsten holds the window"],[s.has_trait("carpenter"),5,"Ejnar opens it just enough"],[tool == "pocketknife",-15,"a short blade"]])
+		var end_it = s.chance(70,[[s.has_trait("guard"),10,"Marcus holds the window"],[s.has_trait("carpenter"),5,"Gus opens it just enough"],[tool == "pocketknife",-15,"a short blade"]])
 		choice({"label":"End it with the %s" % tool,"pct":end_it.pct,"reasons":end_it.reasons,
 			"win":func():
 				s.change_mood(-4)
@@ -459,7 +463,7 @@ func radio_voice() -> void:
 				return "Too many questions: how many, what supplies, which road. You stop answering. They know you're out here."
 			return "Static. Then nothing."})
 	if s.gear.has("Notebook") or s.gear.has("Road map"):
-		var note = s.chance(70,[[s.has_trait("scholar"),20,"Viggo knows the grid"]])
+		var note = s.chance(70,[[s.has_trait("scholar"),20,"Ellis knows the grid"]])
 		choice({"label":"Write down the grid reference","pct":note.pct,"reasons":note.reasons,
 			"win":func():
 				s.stop_bonus = 1
@@ -495,7 +499,7 @@ func hail() -> void:
 		"lose":func(): return "The blanket tears on the frame. Health -%d." % hurt(3,3)})
 	if h.owns("Pot") or h.owns("Bucket"):
 		choice({"label":"Fill the %s with hail" % ("pot" if h.owns("Pot") else "bucket"),"hint":"Hail is water","win":func():
-			return "You scoop hail through the side door until your hands are numb. It melts into %d litres of clean water." % s.give("water",2)})
+			return "You scoop hail through the side door until your hands are numb. It melts into %d liters of clean water." % s.give("water",2)})
 	var endure = s.chance(50,[])
 	choice({"label":"Endure it","sleep":true,"pct":endure.pct,"reasons":endure.reasons,
 		"win":func(): return "It passes. The hatch has a new dent, but it holds.",
@@ -550,7 +554,7 @@ func confession() -> void:
 	if p.bitten:
 		p.clue = true
 		card("A confession","%s rolls up their sleeve in the lantern light. A bite, dark at the edges. \"I should have told you at the door.\"" % p.name)
-		var cure = s.chance(55-p.infection*20,[[s.has_trait("nurse"),20,"Asha knows what to do"],[s.has_trait("pharmacist"),15,"Inger knows the dose"],[s.gear.has("Antiseptic"),10,"antiseptic first"]])
+		var cure = s.chance(55-p.infection*20,[[s.has_trait("nurse"),20,"Asha knows what to do"],[s.has_trait("pharmacist"),15,"Doris knows the dose"],[s.gear.has("Antiseptic"),10,"antiseptic first"]])
 		choice({"label":"Give them medicine","cost":{"medicine":1},"pct":cure.pct,"reasons":cure.reasons,
 			"win":func():
 				p.bitten = false
@@ -575,7 +579,7 @@ func confession() -> void:
 		if r < 0.03 and not s.charm:
 			s.charm = true
 			s.gear.sync()
-			return "\"My father carved this. I want you to have it.\" A small wooden bird. (All chances +5%%) Trust +6, mood +5."
+			return "\"My father carved this. I want you to have it.\" A small wooden bird. Trust +6, mood +5."
 		if r < 0.13:
 			s.stop_bonus = 2
 			return "\"There's a cache. Under the sign at the next rest stop. I buried it the first week.\" Trust +6, mood +5."
@@ -619,7 +623,7 @@ func owl() -> void:
 		return "It flaps off, screeching. Something in the trees answers."})
 
 func abandoned_car() -> void:
-	card("An abandoned car","You noticed an abandoned car twenty metres back. Now its hazard lights are blinking in the dark. Someone, or something, turned them on.")
+	card("An abandoned car","You noticed an abandoned car twenty meters back. Now its hazard lights are blinking in the dark. Someone, or something, turned them on.")
 	var kind := light_label()
 	if kind != "":
 		var go = s.chance(55,[[dog_ok(),10,"the dog sniffs it first"]]+light_mods(kind))
@@ -657,13 +661,13 @@ func morning() -> bool:
 		wanderer()
 		return true
 	if not s.roll(50) or day < 2: return false
-	var pool := ["mushrooms","stream","tyre","tree","frost","note","tracks"]
+	var pool := ["mushrooms","stream","tire","tree","frost","note","tracks"]
 	if dog_ok(): pool.append("dog")
 	if s.roll(10): pool.append("trader")
 	match pool[h.rng.randi_range(0,pool.size()-1)]:
 		"mushrooms": mushrooms()
 		"stream": stream()
-		"tyre": flat_tyre()
+		"tire": flat_tyre()
 		"tree": fallen_tree()
 		"frost": frost()
 		"note": note()
@@ -735,9 +739,9 @@ func wanderer() -> void:
 func mushrooms() -> void:
 	card("Mushrooms","A ring of brown mushrooms has come up by the back wheel overnight. A few of them have white spots.")
 	if s.has_trait("scholar"):
-		choice({"label":"Ask Viggo which are safe","win":func():
+		choice({"label":"Ask Ellis which are safe","win":func():
 			return "\"Those, yes. Those will kill you.\" He picks the good ones. Food +%d." % s.give("food",2)})
-	var pick = s.chance(75,[[s.has_trait("farmer"),10,"Henning knows a few"]])
+	var pick = s.chance(75,[[s.has_trait("farmer"),10,"Earl knows a few"]])
 	choice({"label":"Pick and eat them","pct":pick.pct,"reasons":pick.reasons,
 		"win":func():
 			s.feed(20)
@@ -752,7 +756,7 @@ func stream() -> void:
 	var amount := 3 + (2 if h.owns("Canteen") else 0) + (2 if s.gear.has("Water bladder") else 0)
 	var safe: bool = s.gear.has("Water filter") or s.gear.has("Gravity filter") or s.gear.has("Water tablets")
 	if safe:
-		choice({"label":"Fill up and filter it","hint":"%d litres" % amount,"win":func():
+		choice({"label":"Fill up and filter it","hint":"%d liters" % amount,"win":func():
 			if s.gear.has("Water tablets") and not s.gear.has("Water filter") and not s.gear.has("Gravity filter"): s.gear.use_up("Water tablets")
 			s.hydrate(20)
 			return "Clean, cold water. You drink your fill. Water +%d." % s.give("water",amount)})
@@ -772,13 +776,13 @@ func stream() -> void:
 			return "Something in the water disagrees with you. Water +%d, but you're sick." % amount})
 
 func flat_tyre() -> void:
-	card("A flat tyre","The camper leans to one side. The front left tyre is flat, a nail in the tread.")
+	card("A flat tire","The camper leans to one side. The front left tire is flat, a nail in the tread.")
 	if s.gear.has("Patch kit"):
-		var patch = s.chance(90,[[s.has_trait("mechanic"),8,"Sofie does it"]])
+		var patch = s.chance(90,[[s.has_trait("mechanic"),8,"Tess does it"]])
 		choice({"label":"Use the patch kit","pct":patch.pct,"reasons":patch.reasons,
 			"win":func(): return "Plug, glue, pump. Good as new." + (" The pressure gauge says it's perfect." if s.gear.has("Pressure gauge") else ""),
 			"lose":func(): return "The first plug won't hold. The second does. It costs you the morning. %s" % ("Energy -1." if h.spend_energy() else "")})
-	var fix = s.chance(60,[[h.owns("Tool roll"),15,"you have tools"],[s.has_trait("mechanic"),20,"Sofie knows how"]])
+	var fix = s.chance(60,[[h.owns("Tool roll"),15,"you have tools"],[s.has_trait("mechanic"),20,"Tess knows how"]])
 	choice({"label":"Change it by hand","hint":"Costs 1 energy","pct":fix.pct,"reasons":fix.reasons,
 		"win":func():
 			h.spend_energy()
@@ -881,7 +885,7 @@ func roof() -> void:
 			var dmg := hurt(6,10)
 			return "The hatch pops open and a hand comes through. You slam it back. Health -%d." % dmg})
 	if s.gear.has("Hand saw") or h.owns("Tool roll"):
-		var jab = s.chance(55,[[s.has_trait("guard"),15,"Karsten does it"]])
+		var jab = s.chance(55,[[s.has_trait("guard"),15,"Marcus does it"]])
 		choice({"label":"Push it off through the hatch","pct":jab.pct,"reasons":jab.reasons,
 			"win":func():
 				if s.roll(4): return "It rolls off the roof with a thud. In the morning, under it: a backpack. Inside: %s." % random_loot(2)
@@ -976,7 +980,7 @@ func under() -> void:
 	choice({"label":"Wait for it to crawl out","sleep":true,"pct":wait.pct,"reasons":wait.reasons,
 		"win":func(): return "It drags itself out the other side and off into the ditch.",
 		"lose":func(): return "It tears at the water pipe. By morning the jug has leaked. Water %d." % s.give("water",-3)})
-	choice({"label":"Drive forward a few metres","win":func():
+	choice({"label":"Drive forward a few meters","win":func():
 		s.noise += 1
 		s.change_mood(-4)
 		return "The wheels bump over something. You don't look. Mood -4."})
@@ -1079,8 +1083,8 @@ func herd() -> void:
 				return "Only half of them follow. Health -%d getting through the rest." % hurt(4,8)})
 
 func truck() -> void:
-	card("A crashed supply truck","A lorry on its side in the ditch. The cargo door is jammed, and something is moving inside.")
-	var open_it = s.chance(45,[[h.owns("Tool roll"),20,"the pry bar"],[s.gear.has("Hand saw"),10,"the saw cuts the strap"],[s.has_trait("mechanic"),10,"Sofie finds the latch"]])
+	card("A crashed supply truck","A semi on its side in the ditch. The cargo door is jammed, and something is moving inside.")
+	var open_it = s.chance(45,[[h.owns("Tool roll"),20,"the pry bar"],[s.gear.has("Hand saw"),10,"the saw cuts the strap"],[s.has_trait("mechanic"),10,"Tess finds the latch"]])
 	choice({"label":"Force the cargo door","hint":"Costs 1 energy","pct":open_it.pct,"reasons":open_it.reasons,
 		"win":func():
 			h.spend_energy()
@@ -1094,8 +1098,8 @@ func truck() -> void:
 	choice({"label":"Keep driving","win":func(): return "Not worth it. Probably."})
 
 func pharmacy() -> void:
-	card("A pharmacy sign","A green cross on a sign, pointing down a side road. Two kilometres.")
-	var go = s.chance(50,[[s.has_trait("pharmacist"),20,"Inger knows where to look"],[s.has_trait("nurse"),10,"Asha knows what to take"]])
+	card("A pharmacy sign","A green cross on a sign, pointing down a side road. A mile.")
+	var go = s.chance(50,[[s.has_trait("pharmacist"),20,"Doris knows where to look"],[s.has_trait("nurse"),10,"Asha knows what to take"]])
 	choice({"label":"Take the detour","hint":"Costs 1 energy","pct":go.pct,"reasons":go.reasons,
 		"win":func():
 			h.spend_energy()
@@ -1115,7 +1119,7 @@ func orchard() -> void:
 
 func bridge() -> void:
 	card("The bridge is out","The bridge over the river has collapsed into the water. You have to find another way.")
-	var route = s.chance(45,[[s.gear.has("Road map"),25,"the road map"],[s.gear.has("Compass"),15,"the compass"],[s.has_trait("scholar"),15,"Viggo knows the old roads"]])
+	var route = s.chance(45,[[s.gear.has("Road map"),25,"the road map"],[s.gear.has("Compass"),15,"the compass"],[s.has_trait("scholar"),15,"Ellis knows the old roads"]])
 	choice({"label":"Find another route","pct":route.pct,"reasons":route.reasons,
 		"win":func(): return "A farm track and a ford. You're through in half an hour.",
 		"lose":func():
@@ -1129,7 +1133,7 @@ func lake() -> void:
 	card("A lake","A still lake right by the road. Fish rising in the reeds.")
 	var line: bool = s.gear.has("Paracord") or s.gear.has("Rope")
 	if line:
-		var fish = s.chance(50,[[s.gear.has("Pocketknife"),10,"you carve a hook"],[s.has_trait("trapper"),20,"Bent knows fish"]])
+		var fish = s.chance(50,[[s.gear.has("Pocketknife"),10,"you carve a hook"],[s.has_trait("trapper"),20,"Walt knows fish"]])
 		choice({"label":"Fish with a cord line","hint":"Costs 1 energy","pct":fish.pct,"reasons":fish.reasons,
 			"win":func():
 				h.spend_energy()
@@ -1148,7 +1152,7 @@ func lake() -> void:
 
 func farm() -> void:
 	card("A burning farm","A farmhouse burns beside the road. Someone has painted HELP on the barn roof, but the paint looks old.")
-	var go = s.chance(40,[[s.gear.has("Inhaler"),10,"you can breathe in there"],[s.has_trait("guard"),10,"Karsten covers you"]])
+	var go = s.chance(40,[[s.gear.has("Inhaler"),10,"you can breathe in there"],[s.has_trait("guard"),10,"Marcus covers you"]])
 	choice({"label":"Search the barn","hint":"Costs 1 energy","pct":go.pct,"reasons":go.reasons,
 		"win":func():
 			h.spend_energy()

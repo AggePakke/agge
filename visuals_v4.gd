@@ -299,6 +299,7 @@ func engine_sound() -> void:
 
 func drive() -> void:
 	if h.animation_busy or h.turning or h.event_active: return
+	if not h.survival.jobs.can_drive(): return
 	if not h.spend_energy(): return
 	if h.detail_mode != "": h.close_detail()
 	if not h.looking_forward:
@@ -319,6 +320,7 @@ func drive() -> void:
 	h.animation_busy = false
 	h.stop_number += 1
 	h.searched_stop = false
+	h.survival.jobs.after_drive()
 	if not h.survival.road_event(): h.open_stop()
 
 func sleep_in_seat() -> void:

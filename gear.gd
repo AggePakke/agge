@@ -28,7 +28,7 @@ const INFO := {
 	"Headlamp":"A headlamp. Hands-free light outside at night. Uses the flashlight batteries.",
 	"Cassette player":"A cassette player with one tape. Music lifts your mood, and passengers love it.",
 	"Notebook":"Your field notebook. Write every day; it helps on sleepless nights.",
-	"Soap":"A bar of soap. Wash up with a litre of water: mood, and a cleaner wound.",
+	"Soap":"A bar of soap. Wash up with a liter of water: mood, and a cleaner wound.",
 	"Enamel bowl":"An enamel bowl. Shared meals mean more, and it catches a little extra rain.",
 	"Pocketknife":"A pocketknife. Frees snared animals, cuts meat, and a last defence at the window.",
 	"Sewing kit":"A sewing kit. Stitch a wound closed, or mend your clothes.",
@@ -36,11 +36,11 @@ const INFO := {
 	"Rehydration salts":"Rehydration salts. Fixes thirst fast and settles a sick stomach.",
 	"Compass":"A compass. You won't get lost going out at night.",
 	"Pocket watch":"A pocket watch that still ticks. Traders would want it.",
-	"Patch kit":"A tyre patch kit. Fixes a flat in minutes.",
-	"Pressure gauge":"A tyre pressure gauge. Goes with the patch kit.",
+	"Patch kit":"A tire patch kit. Fixes a flat in minutes.",
+	"Pressure gauge":"A tire pressure gauge. Goes with the patch kit.",
 	"Jumper cables":"Jumper cables. Pull power from an abandoned car's battery.",
 	"Antiseptic":"Antiseptic. Cleans a wound for sure, and helps treat a bite.",
-	"Bird charm":"A carved wooden bird. Somehow, things go a little better with it. (All chances +5%)",
+	"Bird charm":"A carved wooden bird. Somehow, things go a little better with it.",
 	"Canteen":"A canteen. Fill it at streams for extra water.",
 	"Cutting board":"The cutting board. Meat prepared on it goes further when you cook it.",
 	"Solar charger":"A folding solar charger. Leave it in the windscreen: on a good day it charges a set of batteries.",
@@ -99,7 +99,7 @@ func light_fire() -> bool:
 func fire_word() -> String:
 	if s.matches > 0: return "a match"
 	if has("Storm lighter"): return "the lighter (%d left)" % uses["Storm lighter"]
-	if has("Fire steel"): return "the fire steel" + (" and tinder" if has("Tinder") else " (75%)")
+	if has("Fire steel"): return "the fire steel" + (" and tinder" if has("Tinder") else "")
 	return "nothing to light it with"
 
 func adopt_dog() -> void:
@@ -185,7 +185,7 @@ func click(label: String) -> bool:
 				done("You write down the day: what you ate, who you saw, what you're afraid of. Mood +3."),h.choices)
 			b.disabled = s.write_day == h.day
 		"Soap":
-			var b: Button = h.button("Wash up  (1 litre)",func():
+			var b: Button = h.button("Wash up  (1 liter)",func():
 				s.give("water",-1)
 				s.wash_day = h.day
 				s.change_mood(5)
@@ -225,7 +225,7 @@ func click(label: String) -> bool:
 				else:
 					s.damage(4)
 					done("Your hands shake too much. Health -4. The wound is still open.")
-			var b: Button = h.button("Stitch the wound  (70%)",stitch,h.choices)
+			var b: Button = h.button("Stitch the wound",stitch,h.choices)
 			b.disabled = s.wound == 0
 			var m: Button = h.button("Mend your clothes",func():
 				s.set_meta("mend_day",h.day)
@@ -275,7 +275,7 @@ func scan() -> void:
 		done("Through the binoculars you watch the tree line. Tonight: %s" % (s.EVENT_TITLES[s.tonight].to_lower() if hint == "" else "signs of " + s.EVENT_TITLES[s.tonight].to_lower() + "."))
 	elif r < 0.9:
 		s.stop_bonus = maxi(s.stop_bonus,1)
-		done("A farmhouse with an unbroken window, two kilometres on. The next stop will be better.")
+		done("A farmhouse with an unbroken window, a mile on. The next stop will be better.")
 	else:
 		done("Fields, crows, an empty road. Nothing.")
 
@@ -310,7 +310,7 @@ func cook_meat() -> void:
 		notes.append("cut on the board, nothing goes to waste")
 	if s.has_trait("butcher"):
 		per += 1
-		notes.append("Preben bones it like a pro")
+		notes.append("Frank bones it like a pro")
 	var got = s.give("food",n*per)
 	s.change_mood(5)
 	s.feed(15)

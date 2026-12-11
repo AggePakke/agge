@@ -8,37 +8,37 @@ extends RefCounted
 const ROSTER := [
 	{"id":"asha","name":"Asha","sprite":"passenger_asha",
 	 "intro":"Hello? I'm a nurse. I haven't eaten since yesterday.",
-	 "story":"I worked in the A&E in Viborg until the power ran out. Since then I've been walking along the road.",
+	 "story":"I worked in the ER in Duluth until the power ran out. Since then I've been walking along the road.",
 	 "story2":"The last night at the hospital we locked the doors from the inside. I still hear the knocking.",
-	 "story3":"I had a brother in Aarhus. If you ever drive that way... no. Forget it. It's been too long.",
+	 "story3":"I had a brother in Minneapolis. If you ever drive that way... no. Forget it. It's been too long.",
 	 "help":"heal","help_text":"Ask Asha to look at your wounds",
 	 "wants":["blanket","hot_meal","medicine"],
 	 "trait":"nurse","trait_text":"Nurse: bandages heal more, and she is better at treating bites.",
 	 "weak":"worrier","weak_text":"Worrier: mood drops a little every night.","honest":0.85},
-	{"id":"bent","name":"Bent","sprite":"passenger_beanie",
+	{"id":"bent","name":"Walt","sprite":"passenger_beanie",
 	 "intro":"Evening. I can set snares and clean fish, if you need it.",
-	 "story":"I lived in a summer house by the fjord. I've got by on what I could catch.",
+	 "story":"I lived in a cabin up on Lake Superior. I've got by on what I could catch.",
 	 "story2":"My wife used to laugh at my snares. Now they're the only reason I'm alive.",
-	 "story3":"There's a hut by Limfjorden with a smokehouse. If the world ever calms down, that's where I'm going.",
-	 "help":"snare","help_text":"Ask Bent to set a snare tonight",
+	 "story3":"There's a fish camp on Rainy Lake with a smokehouse. If the world ever calms down, that's where I'm going.",
+	 "help":"snare","help_text":"Ask Walt to set a snare tonight",
 	 "wants":["food","hot_meal","stove"],
 	 "trait":"trapper","trait_text":"Trapper: finds extra food at stops and may catch something in the morning.",
 	 "weak":"hungry","weak_text":"Big appetite: eats two portions every night.","honest":0.6},
-	{"id":"sofie","name":"Sofie","sprite":"passenger_braids",
+	{"id":"sofie","name":"Tess","sprite":"passenger_braids",
 	 "intro":"I heard your engine. Sounds like something's loose on the pulley.",
-	 "story":"I was an apprentice at a garage in Skive. I can patch almost anything with tape and wire.",
+	 "story":"I was an apprentice at a garage in Bemidji. I can patch almost anything with tape and wire.",
 	 "story2":"The boss gave me the keys the day it started. Told me to drive. I didn't have a licence.",
 	 "story3":"I keep a list of every car that still runs. It's getting shorter.",
-	 "help":"fix","help_text":"Ask Sofie to patch something together",
+	 "help":"fix","help_text":"Ask Tess to patch something together",
 	 "wants":["batteries","music","water"],
 	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, and rescue cabinets open without broken glass.",
 	 "weak":"impatient","weak_text":"Impatient: loses trust twice as fast.","honest":0.75},
-	{"id":"karsten","name":"Karsten","sprite":"passenger_burgundy",
+	{"id":"karsten","name":"Marcus","sprite":"passenger_burgundy",
 	 "intro":"Easy. I've stood guard before. I just want out of the dark.",
-	 "story":"I was a guard at a warehouse in Holstebro. In the end there was nothing left to guard.",
+	 "story":"I was a guard at a warehouse in Thunder Bay. In the end there was nothing left to guard.",
 	 "story2":"I let people in, at the warehouse. Too many. One of them was bitten.",
 	 "story3":"I don't sleep much. Somebody has to listen. Might as well be me.",
-	 "help":"watch","help_text":"Ask Karsten to keep watch tonight",
+	 "help":"watch","help_text":"Ask Marcus to keep watch tonight",
 	 "wants":["food","stove","water"],
 	 "trait":"guard","trait_text":"Guard: better odds against threats at night.",
 	 "weak":"temper","weak_text":"Short fuse: arguments happen more often.","honest":0.55},
@@ -60,63 +60,63 @@ const ROSTER := [
 	 "wants":["music","hot_meal","food"],
 	 "trait":"optimist","trait_text":"Optimist: mood rises every night.",
 	 "weak":"loud","weak_text":"Talks loudly: searches make noise more often.","honest":0.7},
-	{"id":"henning","name":"Henning","sprite":"passenger_older_man",
+	{"id":"henning","name":"Earl","sprite":"passenger_older_man",
 	 "intro":"I'm too old to sleep in a ditch. Have you got room on the floor?",
-	 "story":"I had a farm near Karup. I know how to keep warm and catch rainwater.",
+	 "story":"I had a farm outside Brainerd. I know how to keep warm and catch rainwater.",
 	 "story2":"I buried my dog behind the barn the second week. Best friend I ever had.",
 	 "story3":"Rain comes from the west here. Put the bucket on the west side and you'll get twice as much.",
-	 "help":"forage","help_text":"Ask Henning to forage by the road",
+	 "help":"forage","help_text":"Ask Earl to forage by the road",
 	 "wants":["blanket","stove","water"],
 	 "trait":"farmer","trait_text":"Farmer: no cold damage from leaks, and more water from rain.",
-	 "weak":"frail","weak_text":"Frail: drinks two litres every night.","honest":0.8},
-	{"id":"inger","name":"Inger","sprite":"passenger_older_woman",
+	 "weak":"frail","weak_text":"Frail: drinks two liters every night.","honest":0.8},
+	{"id":"inger","name":"Doris","sprite":"passenger_older_woman",
 	 "intro":"I've got pills in my bag. I'll share them if I can come in from the cold.",
 	 "story":"I was a pharmacist for forty years. I can tell which pills are still good.",
 	 "story2":"People robbed the pharmacy the first night. I hid the good stuff in the ceiling.",
-	 "story3":"My husband is in a care home in Herning. I don't want to know. I want to know.",
-	 "help":"pills","help_text":"Ask Inger to sort her pills",
+	 "story3":"My husband is in a nursing home in Hibbing. I don't want to know. I want to know.",
+	 "help":"pills","help_text":"Ask Doris to sort her pills",
 	 "wants":["blanket","water","stove"],
 	 "trait":"pharmacist","trait_text":"Pharmacist: finds medicine more often, and bandages heal more.",
 	 "weak":"knees","weak_text":"Bad knees: can't help barricading.","honest":0.85},
-	{"id":"preben","name":"Preben","sprite":"passenger_butcher_happy",
+	{"id":"preben","name":"Frank","sprite":"passenger_butcher_happy",
 	 "poses":{"stand":"passenger_butcher_happy","sad":"passenger_butcher_sad","cross":"passenger_butcher_crossed",
 		"sit":"passenger_butcher_sit","sitsad":"passenger_butcher_sitsad","sitcross":"passenger_butcher_sitcross"},
-	 "intro":"Evening! Preben. I had the butcher's shop in Sevel. I can turn a rabbit into three dinners.",
+	 "intro":"Evening! Frank. I had the butcher shop in Ely. I can turn a rabbit into three dinners.",
 	 "story":"Thirty years behind the counter. Everybody in town knew my sausages. Now nobody's left to buy them.",
 	 "story2":"I gave the whole cold room away the first week. People queued around the block. I'd do it again.",
-	 "story3":"My daughter studied in Copenhagen. I tell myself the trains were still running when it started.",
-	 "help":"butcher","help_text":"Ask Preben to prepare meat",
+	 "story3":"My daughter was at college in Chicago. I tell myself the trains were still running when it started.",
+	 "help":"butcher","help_text":"Ask Frank to prepare meat",
 	 "wants":["hot_meal","stove","food"],
 	 "trait":"butcher","trait_text":"Butcher: raw meat goes further and is always safe, and he can hunt small game.",
 	 "weak":"grief","weak_text":"Grieving: mood drops at night unless you talked with him that day.","honest":0.8},
-	{"id":"viggo","name":"Viggo","sprite":"passenger_scholar_happy",
+	{"id":"viggo","name":"Ellis","sprite":"passenger_scholar_happy",
 	 "poses":{"stand":"passenger_scholar_happy","sad":"passenger_scholar_sad","cross":"passenger_scholar_crossed",
 		"sit":"passenger_scholar_sit","sitsad":"passenger_scholar_sitsad","sitcross":"passenger_scholar_sitcross"},
-	 "intro":"Good evening. Viggo. I worked at the museum in Holstebro. I can read maps, plants and weather.",
+	 "intro":"Good evening. Ellis. I worked at the county museum in Grand Rapids. I can read maps, plants and weather.",
 	 "story":"Curator of natural history. Mushrooms, birds, old roads. Turns out that is useful now.",
 	 "story2":"I locked myself in the archive for nine days. The papers kept me sane. Mostly.",
 	 "story3":"Every place we pass has a story. Someone should write it down. I think that someone is you.",
-	 "help":"study","help_text":"Ask Viggo to study the map",
+	 "help":"study","help_text":"Ask Ellis to study the map",
 	 "wants":["music","blanket","hot_meal"],
 	 "trait":"scholar","trait_text":"Scholar: knows safe plants and mushrooms, reads the radio and maps for better stops.",
 	 "weak":"clumsy","weak_text":"Clumsy: sometimes knocks over the water at night.","honest":0.9},
-	{"id":"ejnar","name":"Ejnar","sprite":"passenger_farmer_happy",
+	{"id":"ejnar","name":"Gus","sprite":"passenger_farmer_happy",
 	 "poses":{"stand":"passenger_farmer_happy","sad":"passenger_farmer_sad","cross":"passenger_farmer_crossed",
 		"sit":"passenger_farmer_sit","sitsad":"passenger_farmer_sitsad","sitcross":"passenger_farmer_sitcross"},
-	 "intro":"Ejnar. I built half the barns around here. I can make that door hold, if you let me in.",
+	 "intro":"Gus. I built half the barns around here. I can make that door hold, if you let me in.",
 	 "story":"Carpenter for fifty-one years. Never once used a nail gun. Hands and a hammer.",
 	 "story2":"I boarded up my own house so well I couldn't get back in. Slept in the shed instead.",
 	 "story3":"My hands shake now. But they still know where a beam wants to go.",
-	 "help":"reinforce","help_text":"Ask Ejnar to reinforce the door",
+	 "help":"reinforce","help_text":"Ask Gus to reinforce the door",
 	 "wants":["stove","food","blanket"],
 	 "trait":"carpenter","trait_text":"Carpenter: barricades hold better, and he can reinforce the door without tape.",
 	 "weak":"snorer","weak_text":"Snores: on bad nights the noise carries further.","honest":0.75},
-	{"id":"tove","name":"Tove","sprite":"passenger_painter",
-	 "intro":"I'm Tove. I paint. Used to, anyway. I haven't talked to anyone in a week.",
-	 "story":"I had a studio above the bakery in Lemvig. The smell of bread and turpentine. I miss both.",
+	{"id":"tove","name":"Ruth","sprite":"passenger_painter",
+	 "intro":"I'm Ruth. I paint. Used to, anyway. I haven't talked to anyone in a week.",
+	 "story":"I had a studio above the bakery in Grand Marais. The smell of bread and turpentine. I miss both.",
 	 "story2":"I painted every face I saw in the first month. So someone would remember them.",
 	 "story3":"When this is over I want to paint the road. All of it. With you driving.",
-	 "help":"paint","help_text":"Ask Tove to paint",
+	 "help":"paint","help_text":"Ask Ruth to paint",
 	 "wants":["music","water","hot_meal"],
 	 "trait":"painter","trait_text":"Painter: can black out the windows so lights don't draw anything in, and lifts your mood.",
 	 "weak":"wanderer","weak_text":"Wanders: sometimes slips out at dawn and comes back hours later.","honest":0.7},
@@ -136,7 +136,7 @@ const EVENT_TITLES := {
 	"strom":"The lights die","under":"Something under the camper","tyv":"A hand at the window"
 }
 const RADIO_HINTS := {
-	"regn":"... showers over central Jutland tonight ... put something out for the water ...",
+	"regn":"... showers over the Arrowhead tonight ... put something out for the water ...",
 	"laek":"... strong wind and rain ... check roofs and hatches ...",
 	"vandrere":"... groups moving along the country roads after dark ... turn off your lights ...",
 	"dyr":"... wild animals moving towards settlements ... don't leave food outside ...",
@@ -148,7 +148,7 @@ const RADIO_HINTS := {
 	"hagl":"... heavy showers with hail ...",
 	"lys":"... vehicles moving at night ... not all of them are friendly ...",
 	"vildsvin":"... wild boar in the fields ... do not approach ...",
-	"taage":"... dense fog tonight ... visibility under ten metres ...",
+	"taage":"... dense fog tonight ... visibility under ten meters ...",
 	"stjerner":"... clear skies, a cold and quiet night ..."
 }
 
@@ -214,6 +214,7 @@ var tea_day := -1
 var walkie_day := -1
 var wanderer_out := false
 var log_lines := []
+var jobs
 var after_card: Callable
 
 func setup(host) -> void:
@@ -225,6 +226,8 @@ func setup(host) -> void:
 	ev.setup(self)
 	gear = preload("res://gear.gd").new()
 	gear.setup(self)
+	jobs = preload("res://dayjobs.gd").new()
+	jobs.setup(self)
 
 # ---------- Item pipeline ----------
 
@@ -265,7 +268,7 @@ func give(id: String, n: int) -> int:
 	return after - before
 
 const ITEM_NAMES := {
-	"food":"food","water":"litres of water","tape":"tape","bandages":"bandage","batteries":"batteries",
+	"food":"food","water":"liters of water","tape":"tape","bandages":"bandage","batteries":"batteries",
 	"dog_food":"dog food","blankets":"emergency blanket","medicine":"medicine","matches":"matches","flashlight":"flashlight",
 	"raw_meat":"raw meat","wood":"firewood"
 }
@@ -317,7 +320,7 @@ func chance(base: int, mods: Array) -> Dictionary:
 	for m in all_mods:
 		if m[0]:
 			pct += m[1]
-			reasons.append("%s %+d%%" % [m[2],m[1]])
+			reasons.append(("helps: " if m[1] > 0 else "hurts: ") + str(m[2]))
 	return {"pct":clampi(pct,5,98),"reasons":reasons}
 
 func roll(pct: int) -> bool:
@@ -409,7 +412,6 @@ func add_choice(choice: Dictionary) -> Button:
 	var cost: Dictionary = choice.get("cost",{})
 	var text: String = choice.label
 	if not cost.is_empty() and not text.to_lower().contains(cost_text(cost).to_lower()): text += "  (" + cost_text(cost) + ")"
-	if choice.get("pct",-1) >= 0: text += "   %d%%" % choice.pct
 	var b := Button.new()
 	if choice.get("sleep",false):
 		b = sleep_pill
@@ -542,9 +544,9 @@ func dog_warning() -> bool:
 
 # Shared modifiers for anything that threatens the camper at night.
 func guard_mods(warned: bool) -> Array:
-	return [[warned,10,"the dog warned you"],[has_trait("guard"),10,"Karsten keeps watch"],
+	return [[warned,10,"the dog warned you"],[has_trait("guard"),10,"Marcus keeps watch"],
 		[watch_night == h.day,10,"someone is on watch"],[reinforced_night == h.day,15,"the door is reinforced"],
-		[has_trait("carpenter"),5,"Ejnar checked the hinges"]]
+		[has_trait("carpenter"),5,"Gus checked the hinges"]]
 
 func lit_mod() -> Array:
 	var lit: bool = h.stage.lantern_light.visible
@@ -563,12 +565,12 @@ func night_rain() -> void:
 	var tied: bool = gear.has("Rope") or gear.has("Paracord")
 	var bowl := 1 if gear.has("Enamel bowl") else 0
 	if has_bucket and has_pot:
-		var both := chance(72,[[has_trait("farmer"),10,"Henning knows where to put it"],[tied,12,"you can tie them down"]])
-		add_choice({"label":"Put everything out","hint":"%d litres if nothing tips over" % (6+bonus+bowl),"pct":both.pct,"reasons":both.reasons,
+		var both := chance(72,[[has_trait("farmer"),10,"Earl knows where to put it"],[tied,12,"you can tie them down"]])
+		add_choice({"label":"Put everything out","hint":"%d liters if nothing tips over" % (6+bonus+bowl),"pct":both.pct,"reasons":both.reasons,
 			"win":func(): return await rain_collect("Bucket",6+bonus+bowl,false),
 			"lose":func(): return await rain_collect("Bucket",6+bonus,true)})
 	if has_bucket:
-		var bucket := chance(80,[[has_trait("farmer"),10,"Henning knows where to put it"],[tied,12,"the bucket is tied down"]])
+		var bucket := chance(80,[[has_trait("farmer"),10,"Earl knows where to put it"],[tied,12,"the bucket is tied down"]])
 		add_choice({"label":"Put the bucket out","pct":bucket.pct,"reasons":bucket.reasons,
 			"win":func(): return await rain_collect("Bucket",4+bonus,false),
 			"lose":func(): return await rain_collect("Bucket",4+bonus,true)})
@@ -576,7 +578,7 @@ func night_rain() -> void:
 		add_choice({"label":"Put the pot out","hint":"%d liter" % (2+bonus),
 			"win":func(): return await rain_collect("Pot",2+bonus,false)})
 	if not has_bucket and not has_pot and (bowl > 0 or h.owns("Enamel mug")):
-		add_choice({"label":"Hold the mug out of the window","hint":"1 litre, slowly","win":func():
+		add_choice({"label":"Hold the mug out of the window","hint":"1 liter, slowly","win":func():
 			var got := give("water",1)
 			return "Your arm goes numb, but you fill the mug again and again. Water +%d." % got})
 	add_choice({"label":"Stay inside and sleep","sleep":true,"win":func():
@@ -595,17 +597,17 @@ func rain_collect(item: String, liters: int, tipped: bool) -> String:
 	rain_bonus = 0
 	if tipped: liters = 1
 	var got := give("water",liters)
-	if tipped: return "The wind knocks the bucket over. You save only %d litres." % got
+	if tipped: return "The wind knocks the bucket over. You save only %d liters." % got
 	if roll(3):
 		give("food",1)
-		return "You pour %d litres of rainwater into the jug. A fat frog sits in the bucket. Food +1." % got
-	return "You pour %d litres of rainwater into the jug." % got
+		return "You pour %d liters of rainwater into the jug. A fat frog sits in the bucket. Food +1." % got
+	return "You pour %d liters of rainwater into the jug." % got
 
 func night_leak() -> void:
 	h.stage.show_leak()
 	h.play_rain()
 	show_card("The roof hatch leaks","Water drips from the roof hatch onto the rug. The cold creeps in. Without help you'll lose health and mood.")
-	var tape := chance(75,[[has_trait("mechanic"),25,"Sofie seals it"]])
+	var tape := chance(75,[[has_trait("mechanic"),25,"Tess seals it"]])
 	add_choice({"label":"Tape the hatch","cost":{"tape":1},"pct":tape.pct,"reasons":tape.reasons,
 		"win":func(): return await leak_fix(true,true),"lose":func(): return await leak_fix(true,false)})
 	add_choice({"label":"Use the blanket","cost":{"blankets":1},"win":func():
@@ -624,7 +626,7 @@ func leak_fix(taped: bool, held: bool) -> String:
 	if taped and held: return "The tape holds. You close the hatch and listen for the next drop."
 	if has_trait("farmer"):
 		change_mood(-3)
-		return "Henning spreads his coat over you both. You get through the cold. Mood -3."
+		return "Earl spreads his coat over you both. You get through the cold. Mood -3."
 	h.health = maxi(0,h.health-7)
 	change_mood(-8)
 	return ("The tape won't stick in the wet. " if taped else "") + "The cold keeps you awake. Health -7, mood -8."
@@ -637,7 +639,7 @@ func night_walkers(warned: bool) -> void:
 	if lit: intro += " The lantern still glows behind the curtains."
 	show_card("Something at the door",intro)
 	var helper := not passenger.is_empty()
-	var quiet := chance(55,[[warned,15,"the dog warned you"],lit_mod(),[has_trait("scout"),10,"Jun is good at keeping quiet"],[has_trait("guard"),10,"Karsten keeps watch"],[has_weakness("loud"),-10,"Mira whispers too loudly"],[has_weakness("snorer"),-10,"Ejnar snores"],[painted,10,"the windows are painted black"]])
+	var quiet := chance(55,[[warned,15,"the dog warned you"],lit_mod(),[has_trait("scout"),10,"Jun is good at keeping quiet"],[has_trait("guard"),10,"Marcus keeps watch"],[has_weakness("loud"),-10,"Mira whispers too loudly"],[has_weakness("snorer"),-10,"Gus snores"],[painted,10,"the windows are painted black"]])
 	add_choice({"label":"Lights out, stay quiet","sleep":true,"pct":quiet.pct,"reasons":quiet.reasons,
 		"win":func():
 			h.stage.set_lantern(false)
@@ -646,14 +648,14 @@ func night_walkers(warned: bool) -> void:
 		"lose":func():
 			h.stage.set_lantern(false)
 			return walkers_break_in()})
-	var bar := chance(80,[[warned,10,"the dog gave you time"],[has_trait("mechanic"),10,"Sofie reinforces it"],[has_trait("guard"),10,"Karsten holds it shut"],[has_trait("carpenter"),15,"Ejnar braces it"],[reinforced_night == h.day,15,"the door is reinforced"],[has_weakness("knees"),-10,"Inger can't help"],[helper and not has_weakness("knees"),5,"there are two of you"]])
+	var bar := chance(80,[[warned,10,"the dog gave you time"],[has_trait("mechanic"),10,"Tess reinforces it"],[has_trait("guard"),10,"Marcus holds it shut"],[has_trait("carpenter"),15,"Gus braces it"],[reinforced_night == h.day,15,"the door is reinforced"],[has_weakness("knees"),-10,"Doris can't help"],[helper and not has_weakness("knees"),5,"there are two of you"]])
 	add_choice({"label":"Barricade","cost":{"tape":1},"pct":bar.pct,"reasons":bar.reasons,
 		"win":func():
 			change_mood(-2)
 			return "You tape the latch and shove the crate against the door. It shudders, but holds. Mood -2.",
 		"lose":func(): return walkers_break_in()})
 	if gear.has("Rope") or gear.has("Paracord"):
-		var tie := chance(68,[[reinforced_night == h.day,15,"the door is reinforced"],[has_trait("carpenter"),10,"Ejnar knows the knots"],[warned,5,"you had time"]])
+		var tie := chance(68,[[reinforced_night == h.day,15,"the door is reinforced"],[has_trait("carpenter"),10,"Gus knows the knots"],[warned,5,"you had time"]])
 		add_choice({"label":"Tie the door shut","hint":"Rope around the handle and the seat frame","pct":tie.pct,"reasons":tie.reasons,
 			"win":func():
 				change_mood(-2)
@@ -677,7 +679,7 @@ func night_walkers(warned: bool) -> void:
 			"win":func(): return "Three long blasts towards the road, then you drop down and hold still. The footsteps follow the sound away.",
 			"lose":func(): return "They hear exactly where it came from. " + walkers_break_in()})
 	if gear.has("Hand saw") or h.owns("Tool roll") or gear.has("Pocketknife"):
-		var fight := chance(35,[[has_trait("guard"),15,"Karsten fights with you"],[has_trait("carpenter"),5,"Ejnar swings a mean plank"],[gear.has("Hand saw"),10,"the saw has reach"],[warned,5,"you were ready"]])
+		var fight := chance(35,[[has_trait("guard"),15,"Marcus fights with you"],[has_trait("carpenter"),5,"Gus swings a mean plank"],[gear.has("Hand saw"),10,"the saw has reach"],[warned,5,"you were ready"]])
 		add_choice({"label":"Fight at the door","hint":"Risky","pct":fight.pct,"reasons":fight.reasons,
 			"win":func():
 				change_mood(-5)
@@ -703,7 +705,7 @@ func walkers_break_in() -> String:
 	if not passenger.is_empty() and roll(35):
 		passenger.trust = clampi(passenger.trust-10,0,100)
 		extra = " %s is shaken and blames you." % passenger.name
-	return "The door gives. You shove and hit until they pull back. Health -%d, mood -12, and the jug lost %d litres.%s" % [dmg,-lost,extra]
+	return "The door gives. You shove and hit until they pull back. Health -%d, mood -12, and the jug lost %d liters.%s" % [dmg,-lost,extra]
 
 func night_animal(warned: bool) -> void:
 	show_card("Rummaging outside",("The dog is already at the door, growling. " if warned else "") + "Something is rooting through the bucket and boxes outside. It sounds like a large animal.")
@@ -940,9 +942,10 @@ func overnight() -> String:
 	energy_debt = 0
 	noise = 0
 	talks_today = 0
+	jobs.new_day()
 	if has_trait("trapper") and roll(30):
 		give("food",1)
-		lines.append("Bent caught a hare in his snare. Food +1.")
+		lines.append("Walt caught a hare in his snare. Food +1.")
 	tonight = pick_tonight()
 	if passenger.is_empty() and visitor.is_empty() and roll(25):
 		visitor = new_visitor()
@@ -1124,7 +1127,7 @@ func look_closer() -> void:
 	else:
 		note = "The clothes are dirty, but hands and neck look clean."
 	door_buttons()
-	h.message.text = note + "  (Chance to spot a bite: %d%%)" % clampi(find_pct,0,100)
+	h.message.text = note
 
 func invite() -> void:
 	if not passenger.is_empty(): return
@@ -1211,14 +1214,16 @@ func passenger_menu() -> void:
 	var help: Button = h.button(str(p.get("help_text","Ask for help")),func(): ask_help(),h.choices)
 	help.disabled = help_day == h.day or p.trust < 40
 	help.tooltip_text = "Needs trust 40. Once a day." if p.trust < 40 else "Once a day."
+	var afternoon: Button = h.button("Spend the afternoon together · 1 energy",func(): jobs.afternoon(),h.choices)
+	afternoon.disabled = jobs.afternoon_day == h.day or h.energy <= 0
 	h.button("Check for bites · 1 energy",func(): inspect_passenger(),h.choices)
 	h.button("Ask them to leave",func(): ask_to_leave(),h.choices)
 	if h.detail_mode == "passenger": h.button("Back [Esc]",h.close_detail,h.choices)
 	else: h.button("Close",h.clear_choices,h.choices)
 
 const WANT_TEXT := {
-	"blanket":"a blanket of their own","food":"an extra portion of food","water":"two litres of water to wash with",
-	"medicine":"something for the pain","batteries":"batteries for their torch","hot_meal":"a hot meal",
+	"blanket":"a blanket of their own","food":"an extra portion of food","water":"two liters of water to wash with",
+	"medicine":"something for the pain","batteries":"batteries for their flashlight","hot_meal":"a hot meal",
 	"stove":"a warm night by the stove","music":"some music"
 }
 const WANT_COST := {"blanket":{"blankets":1},"food":{"food":1},"water":{"water":2},"medicine":{"medicine":1},"batteries":{"batteries":1}}
@@ -1253,7 +1258,7 @@ func talk_menu() -> void:
 	if h.owns("Enamel mug"):
 		var tea: Button = h.button("Make tea",func(): talk_tea(),h.choices)
 		tea.disabled = tea_day == h.day or h.water <= 0 or not gear.can_light()
-		tea.tooltip_text = "1 litre of water and a flame. Once a day."
+		tea.tooltip_text = "1 liter of water and a flame. Once a day."
 	h.button("Back",func(): passenger_menu(),h.choices)
 
 func after_talk(trust: int, mood_delta: int) -> String:
@@ -1326,7 +1331,7 @@ func fulfil_want() -> void:
 	if r < 4.0 and not charm:
 		charm = true
 		gear.sync()
-		gift = " They press a small carved bird into your hand. \"For luck.\" (All chances +5%)"
+		gift = " They press a small carved bird into your hand. \"For luck.\""
 	elif r < 30.0:
 		var pool := ["bandages","batteries","matches","tape","food"]
 		var id: String = pool[h.rng.randi_range(0,pool.size()-1)]
@@ -1393,17 +1398,17 @@ func ask_help() -> void:
 			text = "Asha cleans and dresses your cuts properly. Health +%d, wounds treated." % healed
 		"snare":
 			snare_set = true
-			text = "Bent sets a snare by the tree line. Check it in the morning."
+			text = "Walt sets a snare by the tree line. Check it in the morning."
 		"fix":
 			if h.owns("Tool roll") and h.tool_charges < 2 and roll(60):
 				h.tool_charges += 1
 				h.stage.sync_stock()
-				text = "Sofie straightens the bent pry bar. The tool roll has another use."
+				text = "Tess straightens the bent pry bar. The tool roll has another use."
 			else:
-				text = "Sofie strips wire from the dashboard and winds it into tape. Tape +%d." % give("tape",1)
+				text = "Tess strips wire from the dashboard and winds it into tape. Tape +%d." % give("tape",1)
 		"watch":
 			watch_night = h.day
-			text = "Karsten sits by the door with the lights off. \"Sleep. I'll wake you.\" Threats tonight are easier."
+			text = "Marcus sits by the door with the lights off. \"Sleep. I'll wake you.\" Threats tonight are easier."
 		"water":
 			if roll(80): text = "Jun comes back from a ditch with the canteen full. Water +%d." % give("water",3)
 			else:
@@ -1414,33 +1419,33 @@ func ask_help() -> void:
 			text = "Mira does impressions of people you both have never met. You laugh until it hurts. Mood +10."
 		"forage":
 			var r: float = h.rng.randf()
-			if r < 0.65: text = "Henning comes back with an apron full of crab apples and nettles. Food +%d." % give("food",1)
-			elif r < 0.9: text = "Henning comes back empty-handed. \"Too early in the year.\""
-			else: text = "Henning comes back with a hare from someone's old trap. Raw meat +%d." % give("raw_meat",1)
+			if r < 0.65: text = "Earl comes back with an apron full of crab apples and nettles. Food +%d." % give("food",1)
+			elif r < 0.9: text = "Earl comes back empty-handed. \"Too early in the year.\""
+			else: text = "Earl comes back with a hare from someone's old trap. Raw meat +%d." % give("raw_meat",1)
 		"pills":
-			if roll(35): text = "Inger finds a strip of good pills in the lining of her bag. Medicine +%d." % give("medicine",1)
-			else: text = "Inger sorts her pills by colour and date. \"None of these are worth taking.\""
+			if roll(35): text = "Doris finds a strip of good pills in the lining of her bag. Medicine +%d." % give("medicine",1)
+			else: text = "Doris sorts her pills by color and date. \"None of these are worth taking.\""
 		"butcher":
 			if raw_meat > 0:
 				var n := raw_meat
 				give("raw_meat",-n)
 				var got := give("food",n*2)
-				text = "Preben salts and smokes the meat over the stove pipe. %d raw meat becomes %d portions of food." % [n,got]
-			elif roll(45): text = "Preben comes back from the hedgerow with a pigeon and a grin. Raw meat +%d." % give("raw_meat",1)
-			else: text = "Preben comes back with nothing. \"They know a butcher when they see one.\""
+				text = "Frank salts and smokes the meat over the stove pipe. %d raw meat becomes %d portions of food." % [n,got]
+			elif roll(45): text = "Frank comes back from the hedgerow with a pigeon and a grin. Raw meat +%d." % give("raw_meat",1)
+			else: text = "Frank comes back with nothing. \"They know a butcher when they see one.\""
 		"study":
 			stop_bonus = 1
-			text = "Viggo pores over the map. \"The next stop has a back room. And tonight: %s\"" % RADIO_HINTS.get(tonight,"... calm, I think ...")
+			text = "Ellis pores over the map. \"The next stop has a back room. And tonight: %s\"" % RADIO_HINTS.get(tonight,"... calm, I think ...")
 		"reinforce":
 			reinforced_night = h.day
-			text = "Ejnar braces the door with a cut seat slat and two hinges from the cupboards. It will hold better tonight."
+			text = "Gus braces the door with a cut seat slat and two hinges from the cupboards. It will hold better tonight."
 		"paint":
 			if not painted:
 				painted = true
-				text = "Tove paints the insides of the windows black, leaving thin stars. Light no longer shows outside."
+				text = "Ruth paints the insides of the windows black, leaving thin stars. Light no longer shows outside."
 			else:
 				change_mood(8)
-				text = "Tove paints you asleep in the driver's seat, in soot and coffee. Mood +8."
+				text = "Ruth paints you asleep in the driver's seat, in soot and coffee. Mood +8."
 		_:
 			change_mood(4)
 			text = "They help where they can. Mood +4."
@@ -1455,8 +1460,8 @@ func inspect_passenger() -> void:
 	h.clear_choices()
 	var pct: int = chance(75,[[h.flashlight.visible,10,"the flashlight is on"],[p.infection >= 1,15,"the symptoms are obvious"]]).pct
 	if p.bitten and roll(pct):
-		show_card("A bite","You find a half-healed bite on %s's forearm. (Chance to find it: %d%%)" % [p.name,pct])
-		var cure := chance(55 - p.infection*20,[[has_trait("nurse"),20,"Asha knows what she's doing"],[has_trait("pharmacist"),15,"Inger gets the dose right"]])
+		show_card("A bite","You find a half-healed bite on %s's forearm." % p.name)
+		var cure := chance(55 - p.infection*20,[[has_trait("nurse"),20,"Asha knows what she's doing"],[has_trait("pharmacist"),15,"Doris gets the dose right"]])
 		add_choice({"label":"Give medicine","cost":{"medicine":1},"pct":cure.pct,"reasons":cure.reasons,
 			"win":func():
 				p.bitten = false
@@ -1472,7 +1477,7 @@ func inspect_passenger() -> void:
 		add_choice({"label":"Leave it for now","sleep":true,"win":func(): return "You say nothing. But you keep watch."})
 		return
 	trust_change(-6)
-	h.message.text = "You find no bite%s. %s takes it badly. Trust -6. (Chance to find a bite: %d%%)" % [" you're sure of" if p.bitten else "",p.name,pct]
+	h.message.text = "You find no bite%s. %s takes it badly. Trust -6." % [" you're sure of" if p.bitten else "",p.name]
 
 func ask_to_leave() -> void:
 	var name: String = passenger.name
@@ -1509,7 +1514,7 @@ func cook_meal() -> void:
 		return
 	var cost := {"food":1,"water":1}
 	if not can_pay(cost) or not gear.can_light():
-		h.message.text = "A hot meal needs 1 food, 1 litre of water and a flame (%s)." % gear.fire_word()
+		h.message.text = "A hot meal needs 1 food, 1 liter of water and a flame (%s)." % gear.fire_word()
 		if h.detail_mode == "kitchen": h.button("Back [Esc]",h.close_detail,h.choices)
 		return
 	if not gear.light_fire():
@@ -1562,7 +1567,7 @@ func light_stove() -> void:
 
 func pot_menu() -> void:
 	h.clear_choices()
-	h.message.text = "The pot. A hot meal costs 1 food, 1 litre of water and a flame (%s). Raw meat must be cooked here before it's food. Raw meat: %d." % [gear.fire_word(),raw_meat]
+	h.message.text = "The pot. A hot meal costs 1 food, 1 liter of water and a flame (%s). Raw meat must be cooked here before it's food. Raw meat: %d." % [gear.fire_word(),raw_meat]
 	h.button("Cook a hot meal",func(): cook_meal(),h.choices).disabled = meal_day == h.day or not can_pay({"food":1,"water":1}) or not gear.can_light()
 	var meat: Button = h.button("Cook the raw meat",func(): gear.cook_meat(),h.choices)
 	meat.disabled = raw_meat <= 0 or h.water <= 0 or not gear.can_light()
@@ -1621,7 +1626,7 @@ func search(which: int) -> String:
 		1:
 			var liters: int = h.rng.randi_range(3,5) + (2 if has_trait("scout") else 0) + (3 if gear.has("Water bladder") else 0) + stop_bonus*2
 			var got := give("water",liters)
-			lines.append("You fill %d litres into the water jug." % got)
+			lines.append("You fill %d liters into the water jug." % got)
 			if roll(20) and (gear.has("Water filter") or gear.has("Gravity filter")):
 				lines.append("The water is rusty, but the filter takes care of it.")
 			elif roll(20):
@@ -1639,7 +1644,7 @@ func search(which: int) -> String:
 				h.tools_packed = false
 				lines.append("You get the door open with the packed tools.")
 			elif has_trait("mechanic"):
-				lines.append("Sofie gets the door open without breaking more glass.")
+				lines.append("Tess gets the door open without breaking more glass.")
 			elif roll(35):
 				var injury := mini(8,h.health-1)
 				h.health -= injury
@@ -1651,7 +1656,7 @@ func search(which: int) -> String:
 	if has_weakness("wanderer"): noise_pct += 10
 	if roll(noise_pct):
 		noise += 1
-		lines.append("That was loud. Something may have heard you. (Chance %d%%)" % noise_pct)
+		lines.append("That was loud. Something may have heard you.")
 	if passenger.is_empty() and visitor.is_empty() and roll(30):
 		visitor = new_visitor()
 		lines.append("Someone saw you and follows you back to the camper.")

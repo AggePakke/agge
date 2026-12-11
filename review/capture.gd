@@ -36,6 +36,15 @@ func hit_test(area: Node3D) -> void:
 		quit(1)
 		assert(false)
 
+# Sleep, then dismiss whatever morning card turns up (they can arrive late).
+func wake_up() -> void:
+	var s = game.survival
+	var start_day: int = game.day
+	for i in 40:
+		await create_timer(0.25).timeout
+		if s.morning_active and s.card.visible: s.continue_night()
+		if game.day > start_day and not game.animation_busy and not s.morning_active and i > 18: return
+
 func choose(prefix: String) -> void:
 	var s = game.survival
 	for attempt in 30:
@@ -120,8 +129,7 @@ func run_checks() -> void:
 	await choose("Lights out")
 	await shot("11_nat_resultat")
 	s.continue_night()
-	await create_timer(4.5).timeout
-	if s.morning_active: s.continue_night()
+	await wake_up()
 	assert(game.day == 2)
 	await shot("12_morgen")
 
@@ -135,8 +143,7 @@ func run_checks() -> void:
 	await choose("Put the pot")
 	assert(game.water >= water_before)
 	s.continue_night()
-	await create_timer(4.5).timeout
-	if s.morning_active: s.continue_night()
+	await wake_up()
 	assert(game.day == 3)
 
 	# Night: knock, look through the peephole in the dark

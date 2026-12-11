@@ -185,6 +185,21 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 - A new camper model: van cab with bonnet, sloping windscreen, grille and lights, luton over the cab, framed windows with blinds, stripes, awning, hatches, dual rear wheels, ladder, spare wheel, roof vents and solar panel.
 - The house ceiling no longer flickers (it shared a plane with the roof).
 
+## v33: something to do with every point of energy
+
+- No percentages on the choice buttons or in the texts. The game still rolls the odds; the tooltip only says what helps or hurts.
+- Small items in the camper are bigger and easier to read. Each view has a minimum item size, and the medical things (splint, tourniquet, rehydration salts, inhaler) now sit on a new bottom board of the right wall shelf, with the solar charger up top.
+- In the house you can pick up items low in shelves and on top of tall furniture. The aim assist gives each item its own sight line, so a shelf board in front no longer blocks it, but walls still do. All 75 house items can now be reached.
+- Daily energy uses, inspired by Don't Sleep With The Fishes:
+  - At the stop: fish at the lake (1 energy, again and again, with or without bait; raw meat, a rare sunken backpack, and the odd thing in the reeds), or go deep into the forest (all energy, at least 2; big finds, new gear, a locked box, or a bad run-in).
+  - The tool roll: work on the camper (1 energy, or 2 with the patch kit). Every drive wears it down. A worn camper can stall on the road and costs energy, and at 100 it won't start. You can also reinforce the door for the night (1 energy and a roll of tape).
+  - The locked box (olive steel case on the floor): pry it open (1 energy, with a chance to fail) or take your time (2 energy, always works).
+  - The passenger: spend the afternoon together (1 energy, once a day; trust and mood, sometimes a slip of the sleeve or a small gift).
+  - The roof hatch: keep watch (1 energy; a hint about the night, a better next stop, and someone on watch tonight).
+- The windshield always opens the stop view; drive with the DRIVE ON sign.
+- The people are North American now: Walt (trapper), Tess (mechanic), Marcus (guard), Earl (farmer), Doris (pharmacist), Frank (butcher), Ellis (scholar), Gus (carpenter) and Ruth (painter) join Asha, Jun and Mira. Their stories happen around Duluth, Lake Superior, Bemidji, Thunder Bay, Brainerd, Hibbing, Ely, Grand Rapids, Grand Marais, Minneapolis and Chicago. Spelling is American (tire, liter, meter).
+- A new zombie model (zombie_model.gd): a narrower skull with brow, sunken eyes, cheekbones, a missing nose tip, bared teeth and a hanging jaw; a tapered chest, neck tendons, clawed hands with knuckles, boots with soles and laces, a bite on the forearm. The worker wears a plaid flannel shirt, jeans and a canvas jacket; the patient a printed gown with ECG pads and a wristband; the hiker a shell jacket, a pack with straps and a beanie. It is still angular, with pixel textures for skin, cloth, plaid and denim.
+
 ## v32: on the road, more nights, more tools, livelier house
 
 - The new characters no longer have a dark outline: the edge pixels from the sheet background are stripped.

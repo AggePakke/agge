@@ -817,7 +817,7 @@ func build_garage() -> void:
 	# Stacked tyres, an oil drum, jerry cans and a ladder on the wall.
 	for i in 3: cyl(Vector3(12.55,0.11+i*0.22,4.4),0.34,0.2,mats.black)
 	for i in 3: cyl(Vector3(12.55,0.11+i*0.22,4.4),0.16,0.21,mats.metal)
-	surface("tyres",Vector3(12.55,0.66,4.4),0.24,0.24)
+	surface("tires",Vector3(12.55,0.66,4.4),0.24,0.24)
 	blocker(Vector3(12.55,0.35,4.4),Vector3(0.7,0.7,0.7))
 	cyl(Vector3(16.5,0.45,6.4),0.3,0.9,mats.blue)
 	blocker(Vector3(16.5,0.45,6.4),Vector3(0.6,0.9,0.6))
@@ -1261,132 +1261,16 @@ func segment(parent: Node3D, pivot: Vector3, size: Vector3, mat: Material) -> No
 
 func build_zombie() -> void:
 	# Three kinds of dead: a farm worker, a hospital patient and a hiker.
+	# v33: the model itself lives in zombie_model.gd.
 	zvariant = rng.randi_range(0,2)
-	var skin := blotched(["6b7558","7a8270","66705a"][zvariant],"58483a","4e5843",11)
-	var shirt := blotched(["4f5559","9fb4bd","5a6a4a"][zvariant],"3c2a22","2a2d30",23)
-	var pants := blotched(["3e3a33","7a8270","2e3440"][zvariant],"2a2420","24211d",37)
-	var blood := flat("4a1210")
-	var bone := flat("cfc6a8")
-	var eye := StandardMaterial3D.new()
-	eye.albedo_color = Color("d9d3a0")
-	eye.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	zombie = Node3D.new()
+	var model = preload("res://zombie_model.gd").new(self)
+	var parts: Dictionary = model.build(zvariant)
+	zombie = parts.root
+	parts.erase("root")
 	zombie.position = Vector3(11.2,0,10.2)
 	zombie.visible = false
 	root.add_child(zombie)
-	# Hips, then a hunched torso. Everything faces -z.
-	var hips := Node3D.new()
-	hips.position = Vector3(0,0.92,0)
-	zombie.add_child(hips)
-	bx(Vector3(0,0.04,0),Vector3(0.34,0.18,0.2),pants,hips)
-	bx(Vector3(0,0.13,0),Vector3(0.36,0.05,0.22),flat("2a2018"),hips)
-	var torso := Node3D.new()
-	torso.position = Vector3(0,0.12,0)
-	hips.add_child(torso)
-	bx(Vector3(0,0.2,0),Vector3(0.36,0.34,0.21),shirt,torso)
-	bx(Vector3(0,0.46,0.01),Vector3(0.44,0.2,0.24),shirt,torso)
-	# Torn shirt: a hanging flap, holes showing skin, stains, a rib.
-	bx(Vector3(0.1,0.02,-0.11),Vector3(0.12,0.1,0.02),shirt,torso)
-	bx(Vector3(-0.08,0.24,-0.106),Vector3(0.1,0.12,0.012),skin,torso)
-	for y in [0.21,0.25,0.29]: bx(Vector3(-0.08,y,-0.114),Vector3(0.08,0.012,0.008),bone,torso)
-	bx(Vector3(0.09,0.4,-0.126),Vector3(0.14,0.16,0.01),blood,torso)
-	bx(Vector3(-0.13,0.5,-0.126),Vector3(0.06,0.05,0.01),blood,torso)
-	bx(Vector3(0,0.6,-0.01),Vector3(0.1,0.12,0.1),skin,torso)
-	# Sloped trapezius so the shoulders aren't a flat shelf.
-	for side in [-1.0,1.0]:
-		var trap := bx(Vector3(side*0.12,0.57,0.01),Vector3(0.16,0.07,0.2),shirt,torso)
-		trap.rotation_degrees.z = -side*22
-	var head := Node3D.new()
-	head.position = Vector3(0,0.64,-0.02)
-	torso.add_child(head)
-	bx(Vector3(0,0.12,0),Vector3(0.2,0.22,0.22),skin,head)
-	# Balding scalp: hair only at the back and in thin patches.
-	bx(Vector3(0,0.235,0.07),Vector3(0.21,0.035,0.11),flat("2b2520"),head)
-	bx(Vector3(0.07,0.2,0.07),Vector3(0.08,0.06,0.1),flat("2b2520"),head)
-	bx(Vector3(-0.08,0.17,0.1),Vector3(0.06,0.1,0.04),flat("2b2520"),head)
-	bx(Vector3(0,0.155,-0.108),Vector3(0.18,0.03,0.012),flat("3e4632"),head)
-	for x in [-0.05,0.05]:
-		bx(Vector3(x,0.125,-0.106),Vector3(0.055,0.04,0.012),flat("120e0c"),head)
-		bx(Vector3(x,0.125,-0.112),Vector3(0.018,0.018,0.006),eye,head)
-	bx(Vector3(0,0.08,-0.118),Vector3(0.03,0.05,0.03),skin,head)
-	bx(Vector3(0,0.02,-0.103),Vector3(0.1,0.02,0.012),flat("1a0e0c"),head)
-	for x in [-0.03,0.0,0.03]: bx(Vector3(x,0.034,-0.108),Vector3(0.012,0.014,0.006),bone,head)
-	var jaw := Node3D.new()
-	jaw.position = Vector3(0,0.02,0.04)
-	head.add_child(jaw)
-	bx(Vector3(0,-0.025,-0.06),Vector3(0.16,0.05,0.14),skin,jaw)
-	bx(Vector3(0,-0.003,-0.125),Vector3(0.1,0.012,0.012),flat("1a0e0c"),jaw)
-	bx(Vector3(0.03,-0.05,-0.12),Vector3(0.04,0.04,0.02),blood,jaw)
-	for x in [-0.105,0.105]: bx(Vector3(x,0.12,0.0),Vector3(0.02,0.06,0.04),skin,head)
-	# Arms: shoulder and elbow joints, ragged sleeves, bony hands.
-	var arms := []
-	var forearms := []
-	for side in [-1.0,1.0]:
-		var upper := segment(torso,Vector3(side*0.25,0.52,0),Vector3(0.11,0.32,0.11),shirt)
-		bx(Vector3(0,-0.3,0),Vector3(0.09,0.06,0.09),skin,upper)
-		var fore := segment(upper,Vector3(0,-0.32,0),Vector3(0.08,0.28,0.08),skin)
-		bx(Vector3(0,-0.32,-0.01),Vector3(0.09,0.09,0.04),skin,fore)
-		for f in [-0.03,-0.01,0.01,0.03]:
-			var finger := bx(Vector3(f,-0.41,-0.015),Vector3(0.014,0.1,0.014),skin,fore)
-			finger.rotation_degrees.x = -14
-		bx(Vector3(side*0.035,-0.37,-0.03),Vector3(0.014,0.06,0.014),skin,fore)
-		bx(Vector3(0,-0.12,-0.041),Vector3(0.05,0.07,0.004),blood,fore)
-		arms.append(upper)
-		forearms.append(fore)
-	# Legs: hip and knee joints, torn trouser leg, worn shoes.
-	var legs := []
-	var shins := []
-	for side in [-1.0,1.0]:
-		var thigh := segment(hips,Vector3(side*0.1,0,0),Vector3(0.14,0.44,0.15),pants)
-		var shin := segment(thigh,Vector3(0,-0.44,0),Vector3(0.12,0.42,0.13),pants if side < 0 else skin)
-		if side > 0: bx(Vector3(0,-0.05,0),Vector3(0.14,0.1,0.15),pants,shin)
-		bx(Vector3(0,-0.45,-0.05),Vector3(0.13,0.07,0.26),flat("231e19"),shin)
-		legs.append(thigh)
-		shins.append(shin)
-	# v31 detail: an open work jacket over the shirt, a dropped shoulder,
-	# thin hair, a torn cheek, one missing ear, a belt and one bare foot.
-	var jacket := blotched(["4a4334","9fb4bd","8a2a22"][zvariant],"2f2a20","2a261d",51)
-	if zvariant == 1:
-		# Hospital gown: open at the back, a wristband, bare legs.
-		bx(Vector3(0,-0.04,0.0),Vector3(0.42,0.2,0.26),shirt,hips)
-		bx(Vector3(0.0,-0.26,-0.02),Vector3(0.40,0.2,0.24),shirt,hips)
-		bx(Vector3(0,-0.32,0),Vector3(0.012,0.06,0.07),flat("e8e8e0"),forearms[0])
-	if zvariant == 2:
-		# Hiker: rucksack with a rolled mat, and a beanie.
-		bx(Vector3(0,0.36,0.2),Vector3(0.34,0.42,0.16),flat("3e4a2c"),torso)
-		cyl(Vector3(0,0.62,0.22),0.07,0.38,flat("6b5a3a"),Vector3(0,0,90))
-		bx(Vector3(0,0.25,0.02),Vector3(0.22,0.06,0.24),flat("8a2a22"),head)
-	for side in ([-1.0,1.0] if zvariant != 1 else []):
-		var panel := Node3D.new()
-		panel.position = Vector3(side*0.15,0.56,-0.11)
-		panel.rotation_degrees = Vector3(-6,side*-10,side*4)
-		torso.add_child(panel)
-		bx(Vector3(0,-0.24,0),Vector3(0.15,0.5,0.025),jacket,panel)
-		bx(Vector3(side*0.02,-0.52,0.005),Vector3(0.06,0.08,0.02),jacket,panel)
-		bx(Vector3(-side*0.04,-0.02,-0.005),Vector3(0.07,0.1,0.02),jacket,panel)
-	bx(Vector3(0,0.46,0.12),Vector3(0.46,0.42,0.03),jacket,torso)
-	bx(Vector3(0,0.66,0.03),Vector3(0.26,0.06,0.2),jacket,torso)
-	bx(Vector3(-0.05,0.565,-0.112),Vector3(0.1,0.018,0.01),bone,torso)
-	bx(Vector3(0,0.135,-0.115),Vector3(0.05,0.04,0.01),flat("6b5a3a"),hips)
-	for t in [[-0.07,0.258,0.03],[0.04,0.262,-0.05],[0.08,0.255,0.06],[-0.02,0.26,0.08]]:
-		bx(Vector3(t[0],t[1],t[2]),Vector3(0.025,0.05,0.025),flat("2b2520"),head)
-	bx(Vector3(0.075,0.09,-0.105),Vector3(0.05,0.06,0.014),blood,head)
-	bx(Vector3(0.082,0.085,-0.11),Vector3(0.02,0.04,0.008),bone,head)
-	for ear in head.get_children():
-		if ear is MeshInstance3D and is_equal_approx(ear.position.x,0.105) and is_equal_approx(ear.position.y,0.12): ear.visible = false
-	for part in [arms[0],arms[1]]:
-		bx(Vector3(0,-0.02,0),Vector3(0.13,0.12,0.13),jacket,part)
-		bx(Vector3(0,-0.26,0.02),Vector3(0.12,0.05,0.12),jacket,part)
-	for f in forearms:
-		for nail in [-0.03,-0.01,0.01,0.03]: bx(Vector3(nail,-0.445,-0.012),Vector3(0.012,0.012,0.012),flat("2a2218"),f)
-	# Ragged trouser hems.
-	for sx in [-0.04,0.0,0.045]: bx(Vector3(sx,-0.39,-0.06),Vector3(0.03,0.05,0.012),pants,shins[0])
-	# The right shoe is gone: a bare grey foot with dark toes.
-	var shoe: Node3D = shins[1].get_child(shins[1].get_child_count()-1)
-	shoe.visible = false
-	bx(Vector3(0,-0.45,-0.04),Vector3(0.11,0.05,0.22),skin,shins[1])
-	for toe in [-0.035,-0.01,0.015,0.04]: bx(Vector3(toe,-0.46,-0.155),Vector3(0.018,0.03,0.02),flat("3a3a2c"),shins[1])
-	zparts = {"hips":hips,"torso":torso,"head":head,"jaw":jaw,"arm_l":arms[0],"arm_r":arms[1],"fore_l":forearms[0],"fore_r":forearms[1],"leg_l":legs[0],"leg_r":legs[1],"shin_l":shins[0],"shin_r":shins[1]}
+	zparts = parts
 	zgroan = AudioStreamPlayer3D.new()
 	zgroan.stream = groan_stream()
 	zgroan.unit_size = 3.0
@@ -1649,7 +1533,7 @@ func build_items() -> void:
 	put("Gravity filter","washer",-0.3,0); put("Water bladder","washer",0.3,0)
 	put("Hand saw","workbench",0,0.35); put("Pocketknife","workbench",0,-0.42); put("Fire steel","drum",0,0)
 	put("Flare","gshelf_2",0.3); put("Jumper cables","gshelf_3",-0.3); put("Walkie-talkie","gshelf_3",0.3)
-	put("Patch kit","bench_shelf",0,0.3); put("Pressure gauge","gshelf_1",-0.3); put("Snare","tyres",0,0)
+	put("Patch kit","bench_shelf",0,0.3); put("Pressure gauge","gshelf_1",-0.3); put("Snare","tires",0,0)
 	put("Solar charger","gshelf_1",0.3); put("Disposable camera","tv_unit",0,-0.25); put("Splint","ushelf_1",0,0.25)
 	put("Tourniquet","cistern",0,-0.25); put("Water test strips","plate_shelf_top",0.3); put("Tinder","bench_shelf",0,-0.3)
 	put("Inhaler","drawers",0,0.25)
@@ -1947,7 +1831,7 @@ func move_dog(delta: float) -> void:
 
 func update_focus() -> void:
 	var from := camera.global_position
-	var to := from + (-camera.global_transform.basis.z)*2.4
+	var to := from + (-camera.global_transform.basis.z)*2.8
 	var query := PhysicsRayQueryParameters3D.create(from,to,2|8)
 	query.collide_with_areas = true
 	query.collide_with_bodies = true
@@ -1962,24 +1846,42 @@ func update_focus() -> void:
 		if focus != null: focus.get_meta("sprite").modulate = Color(1.45,1.3,0.95)
 
 # Forgiving aim: the closest pickup near the centre of the view, not hidden by a wall.
-func nearest_in_view(from: Vector3, blocked_at: Vector3) -> Area3D:
+# v33: items low in a shelf or on top of tall furniture sit behind the board the ray
+# hits first, so each candidate gets its own sight line that ignores the last 0.5 m.
+func nearest_in_view(from: Vector3, _blocked_at: Vector3) -> Area3D:
 	var forward := -camera.global_transform.basis.z
-	var reach := minf(from.distance_to(blocked_at)+0.25,2.6)
+	var space := camera.get_world_3d().direct_space_state
 	var best: Area3D = null
 	var best_score := 1e9
 	for area in pickups:
 		if not is_instance_valid(area) or not area.visible: continue
-		var centre: Vector3 = area.global_position+Vector3(0,0.1,0)
+		var sprite: Sprite3D = area.get_meta("sprite")
+		var half := 0.1
+		if sprite != null and sprite.texture != null: half = sprite.pixel_size*sprite.texture.get_height()*0.5
+		var centre: Vector3 = area.global_position+Vector3(0,half,0)
 		var to_item := centre-from
 		var dist := to_item.length()
-		if dist > reach or dist < 0.05: continue
+		if dist > 2.8 or dist < 0.05: continue
 		var angle := rad_to_deg(forward.angle_to(to_item/dist))
-		if angle > 9.0: continue
+		# Wider cone when the item is far above or below eye height.
+		var limit := 10.0 + 6.0*clampf(absf(to_item.y)/1.2,0.0,1.0)
+		if angle > limit: continue
+		var query := PhysicsRayQueryParameters3D.create(from,centre,2)
+		query.exclude = [body.get_rid()]
+		var wall := space.intersect_ray(query)
+		if wall and from.distance_to(wall.position) < dist-0.05:
+			# A full-height wall always blocks; furniture only when well in front of the item.
+			if is_wall(wall.collider) or from.distance_to(wall.position) < dist-0.75: continue
 		var score := angle+dist*1.5
 		if score < best_score:
 			best_score = score
 			best = area
 	return best
+
+func is_wall(c: Object) -> bool:
+	if not c is StaticBody3D or c.get_child_count() == 0: return false
+	var shape = c.get_child(0)
+	return shape is CollisionShape3D and shape.shape is BoxShape3D and shape.shape.size.y >= WALL_H-0.05
 
 func in_zone_point(p: Vector3) -> bool:
 	return absf(p.x-zone_center.x) < 1.4 and absf(p.z-zone_center.z) < 1.1

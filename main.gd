@@ -112,6 +112,7 @@ func _ready() -> void:
 	survival = preload("res://survival.gd").new()
 	survival.setup(self)
 	survival.gear.sync()
+	survival.jobs.build_box()
 	survival.set_seat()
 	message.text = "Day 1. The dog is watching the door. Someone is standing outside. (Mouse to the edges looks around, click to look closer, right-click goes back.)"
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
@@ -640,8 +641,8 @@ func open_left_shelf() -> void:
 
 func open_right_shelf() -> void:
 	if event_active or turning or animation_busy or health <= 0: return
-	look_view("shelf_right",Vector3(0.75,1.70,2.40),Vector3(1.90,1.55,2.40),56)
-	message.text = "Spare parts for the camper. Click one to look at it."
+	look_view("shelf_right",Vector3(0.50,1.47,2.40),Vector3(1.90,1.44,2.40),64)
+	message.text = "Spare parts up top, medical things on the bottom board. Click one to look at it."
 	button("Back [Esc]",close_detail,choices)
 
 func open_passenger_view() -> void:
@@ -657,6 +658,9 @@ func open_hatch_view() -> void:
 	var t := create_tween().set_trans(Tween.TRANS_SINE)
 	t.tween_property(hatch,"rotation_degrees:x",62.0,0.6)
 	message.text = "You push the roof hatch open and look up at the sky and the treetops."
+	if not night:
+		var watch := button("Keep watch from the roof · 1 energy",func(): survival.jobs.keep_watch(),choices)
+		watch.disabled = energy <= 0 or survival.jobs.watch_day == day
 	button("Back [Esc]",close_detail,choices)
 
 func close_detail(instant: bool = false) -> void:
@@ -1155,7 +1159,7 @@ func drink_water() -> void:
 		water -= 1
 		var got: int = survival.hydrate(40)
 		update_status()
-		message.text = "You drink a litre. Thirst +%d (%s). The jug has %d/%d litres." % [got,survival.need_word(survival.hydration,"water"),water,WATER_CAPACITY]
+		message.text = "You drink a liter. Thirst +%d (%s). The jug has %d/%d liters." % [got,survival.need_word(survival.hydration,"water"),water,WATER_CAPACITY]
 	else: message.text = "The water jug is empty."
 	clear_choices()
 	if detail_mode == "kitchen": button("Back [Esc]",close_detail,choices)
@@ -1382,7 +1386,7 @@ func toggle_lantern() -> void:
 
 func show_water_choice() -> void:
 	clear_choices()
-	message.text = "Fill the mug from the jug. %d of %d litres left." % [water,WATER_CAPACITY]
+	message.text = "Fill the mug from the jug. %d of %d liters left." % [water,WATER_CAPACITY]
 	button("Drink water",drink_water,choices).disabled = water == 0
 	if detail_mode == "kitchen":
 		button("Back [Esc]",close_detail,choices)
@@ -1428,11 +1432,19 @@ func open_stop() -> void:
 		message.text = "You've already searched this stop."
 	else:
 		var tip := "The tool roll is packed." if tools_packed else "The rescue cabinet door is stuck and the glass is broken."
-		message.text = "Pick one place for 1 energy. " + tip
+		message.text = "Search one place for 1 energy, or fish and explore. " + tip
 		button("Service kiosk · food",func(): search_stop(0),choices)
 		button("Rain tank · water",func(): search_stop(1),choices)
 		button("Rescue cabinet · gear",func(): search_stop(2),choices)
+	var fish := button("Fish at the lake · 1 energy",func(): survival.jobs.fish_card(),choices)
+	fish.disabled = energy <= 0
+	var forest := button("Into the forest · all energy",func(): survival.jobs.forest_card(),choices)
+	forest.disabled = energy < 2 or survival.jobs.forest_day == day
+	forest.tooltip_text = "Needs at least 2 energy."
 	button("Back to the camper",close_detail,choices)
+	if survival.jobs.pending_note != "":
+		message.text = survival.jobs.pending_note + " " + message.text
+		survival.jobs.pending_note = ""
 
 func search_stop(which: int) -> void:
 	if searched_stop or detail_mode != "stop" or not spend_energy():
@@ -1446,7 +1458,7 @@ func search_stop(which: int) -> void:
 	message.text = result
 
 func toggle_tools() -> void:
-	if tool_charges <= 0 or event_active or animation_busy or not detail_mode.is_empty(): return
+	if tool_charges <= 0 or event_active or animation_busy: return
 	clear_choices()
 	tools_packed = not tools_packed
 	message.text = "The tools are packed for the next rescue cabinet. %d uses left." % tool_charges if tools_packed else "You hang the tool roll back on the end of the counter."
@@ -1524,7 +1536,7 @@ func resolve_event(item: String, amount: int) -> void:
 		var collected := mini(amount,WATER_CAPACITY-water)
 		water += collected
 		update_status()
-		message.text = "You pour %d litres of rainwater into the water jug." % collected
+		message.text = "You pour %d liters of rainwater into the water jug." % collected
 		complete_night()
 		return
 	var tween := create_tween()
@@ -1781,7 +1793,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Kitchen": open_kitchen()
 			"Lantern": toggle_lantern()
 			"Cutting board": survival.gear.click("Cutting board")
-			"Tool roll": toggle_tools()
+			"Tool roll": survival.jobs.tools_menu()
+			"Locked box": survival.jobs.box_card()
 			"Canned food", "Field ration", "Jam", "Sardines": eat_from_fridge(hit.collider)
 			"Rear window", "Rear-view mirror": open_rear_window()
 			"Fridge": open_fridge()
@@ -1791,7 +1804,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			"First aid":
 				message.text = "%d bandages left." % bandages
 				clear_choices()
-				if survival.wound > 0: message.text += " Your wound needs cleaning: a bandage cleans it (75%)."
+				if survival.wound > 0: message.text += " Your wound needs cleaning: a bandage should clean it."
 				if bandages > 0 and (health < 100 or survival.wound > 0): button("Use bandage",use_bandage,choices)
 				if detail_mode.is_empty(): button("Close",clear_choices,choices)
 				else: button("Back [Esc]",close_detail,choices)
@@ -1804,9 +1817,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				show_supply_action("%d bags of dog food." % dog_food,"Feed the dog",feed_dog)
 				choices.get_child(0).disabled = dog_search_bonus
 			"Emergency blanket": message.text = "%d emergency blankets. Use one when the cold gets in." % blankets
-			"Windshield":
-				if not searched_stop: open_stop()
-				else: v4.drive()
+			"Windshield": open_stop()
 			_:
 				if not survival.gear.click(name_value):
 					message.text = stage.DECOR_TEXT.get(name_value,name_value + " is ready to use.")

@@ -1,0 +1,369 @@
+extends RefCounted
+# Still Here v33: things to spend the day's energy on, so no energy is left over
+# for lack of anything to do. Inspired by the daily choices in Don't Sleep With
+# The Fishes (fish, dive, talk, repair), with our own places and items.
+#   Stop:      fish from the shore (with or without bait), go deep into the forest (all energy)
+#   Tool roll: work on the camper (wear), reinforce the door
+#   Passenger: spend the afternoon together
+#   Roof hatch: keep watch from the roof
+# Odds stay internal: the cards only show the choices.
+
+var s
+var h
+
+var wear := 10          # 0 = runs like new, 100 = won't start
+var fished_today := 0
+var afternoon_day := -1
+var watch_day := -1
+var forest_day := -1
+var locked_box := false  # brought back from the forest, opened with energy
+
+var pending_note := ""
+var box_node: Node3D
+
+func setup(survival) -> void:
+	s = survival
+	h = survival.h
+
+func new_day() -> void:
+	fished_today = 0
+
+# The locked box is plain geometry (steel case, lid, hasp) on the floor by the kitchen.
+func build_box() -> void:
+	box_node = Node3D.new()
+	box_node.position = Vector3(0.36,0,-1.35)
+	box_node.rotation_degrees.y = -8
+	h.world.add_child(box_node)
+	for pair in [["lockbox","4d5a3a"],["lockbox_lid","3a4430"],["lockbox_steel","9a9484"]]:
+		if not h.materials.has(pair[0]):
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(pair[1])
+			m.roughness = 0.7
+			m.metallic = 0.25 if pair[0] == "lockbox_steel" else 0.1
+			h.materials[pair[0]] = m
+	h.box(Vector3(0,0.10,0),Vector3(0.44,0.20,0.28),"lockbox",box_node)
+	h.box(Vector3(0,0.215,0),Vector3(0.46,0.04,0.30),"lockbox_lid",box_node)
+	h.box(Vector3(0,0.205,0.152),Vector3(0.40,0.012,0.006),"lockbox_steel",box_node)
+	h.box(Vector3(0,0.15,0.146),Vector3(0.06,0.09,0.012),"lockbox_steel",box_node)
+	h.box(Vector3(0,0.10,0.152),Vector3(0.035,0.04,0.012),"trim",box_node)
+	for x in [-0.245,0.245]:
+		h.box(Vector3(x,0.16,0),Vector3(0.02,0.025,0.12),"lockbox_steel",box_node)
+	var area: Node3D = h.hotspot("Locked box",Vector3.ZERO,Vector3(0.48,0.26,0.32))
+	area.reparent(box_node,false)
+	area.position = Vector3(0,0.12,0)
+	area.set_meta("view","cabin")
+	sync_box()
+
+func sync_box() -> void:
+	if box_node != null: box_node.visible = locked_box
+
+# ---------- Card helpers ----------
+
+func open_card(title: String, body: String, after: Callable = Callable()) -> void:
+	h.clear_choices()
+	s.morning_active = true
+	h.event_active = true
+	s.after_card = after
+	s.show_card(title,body)
+	s.result_title = title
+
+# A choice that costs energy. "energy": n (or -1 for all of it).
+func job(d: Dictionary) -> void:
+	var need: int = d.get("energy",1)
+	var all_of_it := need < 0
+	if all_of_it: need = 2
+	var win: Callable = d.win
+	var lose: Callable = d.get("lose",d.win)
+	d.win = func():
+		var spent := spend(-1 if all_of_it else need)
+		return win.call(spent)
+	d.lose = func():
+		var spent := spend(-1 if all_of_it else need)
+		return lose.call(spent)
+	var cost_word := "all energy" if all_of_it else ("%d energy" % need)
+	if not str(d.label).contains("energy"): d.label = "%s · %s" % [d.label,cost_word]
+	var b: Button = s.add_choice(d)
+	if h.energy < need:
+		b.disabled = true
+		b.text = d.label + "  · too tired"
+
+func spend(n: int) -> int:
+	var spent := 0
+	if n < 0: n = h.energy
+	for i in n:
+		if h.spend_energy(): spent += 1
+	return spent
+
+func back_choice(label: String = "Not now") -> void:
+	s.add_choice({"label":label,"win":func():
+		s.continue_night()
+		return null})
+
+func back_to_stop() -> Callable:
+	return func():
+		h.close_detail(true)
+		h.open_stop()
+
+# ---------- Fishing (stop) ----------
+
+func fish_card() -> void:
+	var tries := "" if fished_today == 0 else " The fish have gone quiet where you already tried."
+	open_card("The lake","Grey water behind the reeds. Something rises now and then.%s" % tries,back_to_stop())
+	var tired := fished_today*8
+	var line_bonus := [s.gear.has("Paracord"),8,"good line"]
+	var knife_bonus := [s.gear.has("Pocketknife"),4,"a sharp knife for bait"]
+	var trapper := [s.has_trait("trapper"),10,"%s reads the water" % pname_or("someone")]
+	var quiet := [s.has_weakness("loud"),-8,"%s won't keep quiet" % pname_or("someone")]
+	var plain: Dictionary = s.chance(42-tired,[line_bonus,knife_bonus,trapper,quiet])
+	job({"label":"Fish without bait","pct":plain.pct,"reasons":plain.reasons,
+		"hint":"A hand line and patience.",
+		"win":func(_n): return catch(false),"lose":func(_n): return miss()})
+	if s.raw_meat > 0 or h.food > 0:
+		var bait_cost := {"raw_meat":1} if s.raw_meat > 0 else {"food":1}
+		var baited: Dictionary = s.chance(70-tired,[line_bonus,knife_bonus,trapper,quiet])
+		job({"label":"Fish with bait","cost":bait_cost,"pct":baited.pct,"reasons":baited.reasons,
+			"hint":"Bait brings the bigger ones.",
+			"win":func(_n): return catch(true),"lose":func(_n): return miss()})
+	back_choice("Leave the lake")
+
+func pname_or(fallback: String) -> String:
+	return s.passenger.name if not s.passenger.is_empty() else fallback
+
+func catch(baited: bool) -> String:
+	fished_today += 1
+	var r: float = h.rng.randf()
+	# Rare: the line snags something that isn't a fish.
+	if r < 0.04:
+		var loot: String = s.ev.random_loot(2)
+		return "The line snags on a sunken backpack. Inside, wrapped in plastic: %s." % loot
+	var big: bool = baited and r < 0.40 or (not baited and r < 0.12)
+	var got: int = s.give("raw_meat",2 if big else 1)
+	s.change_mood(4)
+	if got == 0:
+		s.give("food",1)
+		return "A fat trout. No room for raw fish, so you eat half on the shore. Food +1. Mood +4."
+	if big: return "A big pike, heavy and furious. Raw meat +%d. Cook it in the pot. Mood +4." % got
+	return "A small perch. Raw meat +%d. Cook it in the pot. Mood +4." % got
+
+func miss() -> String:
+	fished_today += 1
+	if h.rng.randf() < 0.06:
+		var dmg: int = s.ev.hurt(6,12)
+		return "Nothing bites. Then something in the reeds does. You get away from the shore with a torn hand. Health -%d." % dmg
+	if h.rng.randf() < 0.3:
+		s.change_mood(2)
+		return "Nothing bites, but the quiet does you good. Mood +2."
+	return "The line goes slack again and again. Nothing today."
+
+# ---------- The forest (stop, all energy) ----------
+
+func forest_card() -> void:
+	if forest_day == h.day:
+		h.message.text = "You've been into the forest today. Your legs won't take it again."
+		return
+	open_card("The forest","An old logging track goes up into the trees, away from the road. Far in, people left things behind. Things also live there.\nIt takes the rest of the day. The more energy you bring, the further you get.",back_to_stop())
+	var n: int = h.energy
+	var mods := [[n >= 3,10,"a long day out"],[n >= 4,8,"fresh legs"],[h.has_dog and s.dog_hurt == 0,8,"the dog scouts ahead"],
+		[s.has_trait("scout"),10,"%s knows the trail" % pname_or("someone")],[s.gear.has("Compass") or s.gear.has("Road map") or s.gear.has("Map case"),6,"you won't get lost"],
+		[s.wound > 0,-12,"your wound slows you down"],[h.health < 50,-10,"you're weak"]]
+	var go: Dictionary = s.chance(48,mods)
+	job({"label":"Go deep into the forest","energy":-1,"pct":go.pct,"reasons":go.reasons,
+		"hint":"Big finds, real danger. Uses all your energy.",
+		"win":func(spent): return forest_win(spent),"lose":func(spent): return forest_lose(spent)})
+	back_choice("Stay near the camper")
+
+func forest_win(spent: int) -> String:
+	forest_day = h.day
+	var r: float = h.rng.randf()
+	var lines := []
+	if r < 0.05:
+		# Rare: a hunter's cabin that nobody came back to.
+		lines.append("A hunter's cabin, door nailed shut from the inside. Nobody answers. In the pantry: %s." % s.ev.random_loot(3+spent))
+		s.give("food",2)
+		lines.append("And two jars of preserves. Food +2.")
+	else:
+		lines.append("You find an abandoned camp under the spruces. You bring back %s." % s.ev.random_loot(spent+1))
+	var tool := find_gear()
+	if tool != "" and h.rng.randf() < 0.30 + 0.1*spent:
+		lines.append("Hanging from a branch: a %s. You take it." % tool.to_lower())
+	if not locked_box and h.rng.randf() < 0.35:
+		locked_box = true
+		sync_box()
+		lines.append("And a locked steel box, too heavy to open here. It's on the floor of the camper now.")
+	s.change_mood(6)
+	lines.append("Mood +6.")
+	return " ".join(lines)
+
+func forest_lose(spent: int) -> String:
+	forest_day = h.day
+	var r: float = h.rng.randf()
+	if r < 0.45:
+		var dmg: int = s.ev.hurt(12,22)
+		if h.rng.randf() < 0.5: s.wound = maxi(s.wound,1)
+		return "They come out of the ferns, three of them. You run until your lungs burn and lose the trail. Health -%d.%s" % [dmg," A gash on your leg needs cleaning." if s.wound > 0 else ""]
+	if r < 0.75:
+		s.change_mood(-6)
+		return "Hours of wet moss and fallen trees, and every camp is already picked clean. Mood -6."
+	var loot: String = s.ev.random_loot(1)
+	var dmg: int = s.ev.hurt(4,9)
+	return "You twist an ankle on the way back but limp home with %s. Health -%d." % [loot,dmg]
+
+# Gives a piece of gear the camper doesn't have yet. Returns its label, or "".
+func find_gear() -> String:
+	var pool := ["Compass","Whistle","Paracord","Rope","Lightsticks","Flare","Tinder","Water tablets","Fire steel","Headlamp","Binoculars","Sewing kit","Antiseptic","Pocketknife","Snare","Hand saw"]
+	pool.shuffle()
+	for label in pool:
+		if s.gear.has(label): continue
+		var a: Node3D = s.gear.area_for(label)
+		if a == null: continue
+		a.visible = true
+		if s.gear.uses.has(label): s.gear.uses[label] = maxi(s.gear.uses[label],2)
+		return label
+	return ""
+
+# ---------- The locked box (by the kitchen) ----------
+
+func box_card() -> void:
+	open_card("The locked box","A steel box with a rusty padlock. It rattles when you tip it.")
+	var mods := [[s.gear.has("Hand saw"),12,"the saw takes the hasp"],[s.gear.has("Pocketknife"),6,"the knife for leverage"],[s.has_trait("mechanic"),12,"%s knows locks" % pname_or("someone")]]
+	var pry: Dictionary = s.chance(62,mods)
+	job({"label":"Pry it open","pct":pry.pct,"reasons":pry.reasons,
+		"win":func(_n):
+			locked_box = false
+			sync_box()
+			if h.rng.randf() < 0.08:
+				s.charm = true
+				s.gear.sync()
+				return "Inside, wrapped in a sock: a small carved bird, and a photo of a family by a lake. You keep the bird."
+			return "The lid gives. Inside: %s." % s.ev.random_loot(3),
+		"lose":func(_n): return "The padlock holds and the screwdriver slips. Your knuckles bleed. Try again another day."})
+	if h.energy >= 2:
+		job({"label":"Take your time with it","energy":2,"pct":-1,
+			"win":func(_n):
+				locked_box = false
+				sync_box()
+				return "You work the hinge pins out one by one. Inside: %s." % s.ev.random_loot(3)})
+	back_choice("Leave it")
+
+# ---------- The camper itself (tool roll) ----------
+
+func wear_word() -> String:
+	if wear < 25: return "The camper runs well."
+	if wear < 50: return "The engine sounds a little rough."
+	if wear < 75: return "The camper is struggling: a rattle underneath, a smell of hot oil."
+	return "The camper is close to breaking down."
+
+func tools_menu() -> void:
+	h.clear_choices()
+	var box := " There's a locked box on the floor." if locked_box else ""
+	h.message.text = "The tool roll. %s%s" % [wear_word(),box]
+	var fix: Button = h.button("Work on the camper · 1 energy",func(): repair_card(),h.choices)
+	fix.disabled = h.energy <= 0 or wear <= 0
+	var door: Button = h.button("Reinforce the door · 1 energy",func(): reinforce(),h.choices)
+	door.disabled = h.energy <= 0 or h.tape <= 0 or s.reinforced_night == h.day
+	door.tooltip_text = "Needs a roll of tape."
+	if locked_box:
+		var b: Button = h.button("Open the locked box",func(): box_card(),h.choices)
+		b.disabled = h.energy <= 0
+	if h.tool_charges > 0:
+		h.button("Hang the tools back up" if h.tools_packed else "Pack the tools for a rescue cabinet",func():
+			h.clear_choices()
+			h.toggle_tools(),h.choices)
+	h.button("Close",h.clear_choices,h.choices)
+
+func repair_card() -> void:
+	open_card("Under the hood","%s An hour with the tools now saves a breakdown on the road." % wear_word())
+	var fix: Dictionary = s.chance(78,[[s.has_trait("mechanic"),15,"%s knows engines" % pname_or("someone")],[s.gear.has("Fuse box"),6,"spare fuses"],[s.gear.has("Headlight bulb"),3,"a spare bulb"],[h.health < 40,-10,"your hands shake"]])
+	job({"label":"Work on the engine","pct":fix.pct,"reasons":fix.reasons,
+		"win":func(_n):
+			var gain := 28 + (14 if s.has_trait("mechanic") else 0)
+			wear = maxi(0,wear-gain)
+			var extra := ""
+			if h.rng.randf() < 0.05:
+				s.give("batteries",1)
+				extra = " Behind the battery, someone hid a spare set of batteries. Batteries +1."
+			return "Oil, a new fuse, a belt pulled tight. %s%s" % [wear_word(),extra],
+		"lose":func(_n):
+			wear = maxi(0,wear-8)
+			var dmg: int = s.ev.hurt(3,7)
+			return "A bolt shears and the wrench slips into the fan housing. You fix a little. Health -%d. %s" % [dmg,wear_word()]})
+	if s.gear.has("Patch kit"):
+		job({"label":"Patch the tires too","energy":2,"pct":-1,
+			"win":func(_n):
+				wear = maxi(0,wear-45)
+				return "Engine and tires both. It takes most of the day. %s" % wear_word()})
+	back_choice("Later")
+
+func reinforce() -> void:
+	h.clear_choices()
+	if not h.spend_energy(): return
+	s.give("tape",-1)
+	s.reinforced_night = h.day
+	h.message.text = "You brace the door frame with a board from under the bench and tape over the gaps. The door holds better tonight."
+
+# Called after every drive: the road wears the camper down.
+func after_drive() -> void:
+	wear = mini(100,wear + h.rng.randi_range(8,14))
+	if wear >= 70 and s.roll(wear-45):
+		var lost := spend(1)
+		wear = maxi(0,wear-10)
+		pending_note = "The engine coughs and dies on a hill. You get it going again, but it costs you%s. Work on the camper soon." % (" an hour of energy" if lost > 0 else " your nerves")
+	elif wear >= 50: pending_note = "The engine sounds rough. The tool roll could help."
+
+func can_drive() -> bool:
+	if wear >= 100:
+		h.message.text = "The camper won't start. Work on it with the tool roll first."
+		return false
+	return true
+
+# ---------- With the passenger ----------
+
+func afternoon() -> void:
+	if s.passenger.is_empty() or afternoon_day == h.day: return
+	if not h.spend_energy(): return
+	afternoon_day = h.day
+	var p: Dictionary = s.passenger
+	var gain := 8 + (4 if s.mood >= 60 else 0)
+	s.trust_change(gain)
+	s.change_mood(6)
+	var lines := ["You spend the afternoon with %s: cards on the table, an old argument about music, a long silence that isn't awkward. Trust +%d. Mood +6." % [p.name,gain]]
+	if p.get("bitten",false) and s.roll(35):
+		lines.append("Once, when they reach for a card, they tug their sleeve down fast.")
+	elif s.roll(6):
+		lines.append("At the end, %s pushes %s over to you. \"I don't need it.\"" % [p.name,s.ev.random_loot(1)])
+	h.clear_choices()
+	h.message.text = " ".join(lines)
+	h.update_status()
+
+# ---------- Roof hatch ----------
+
+# What you can see from the roof about the coming night.
+const WATCH_SIGHTS := {
+	"regn":"Clouds pile up in the west. Rain tonight.","laek":"Clouds pile up in the west. Rain tonight.",
+	"vandrere":"Shapes drift slowly between the trees, heading this way.","ulv":"Big paw prints in the mud by the ditch.",
+	"storm":"The treetops bend in long waves. Wind is coming.","kulde":"The sky is hard and clear. It will be a cold one.",
+	"banken":"A lone figure walks the road toward the camper.","vildsvin":"Churned-up earth along the forest edge.",
+	"hagl":"Heavy clouds with a sick yellow tinge.","taage":"Mist is already rising from the ditches.",
+	"lys":"Far down the road, headlights flicker and go dark.","skud":"Gunshots, far to the north. Then nothing.",
+	"roeg":"A column of smoke stands over the trees.","tyv":"Footprints circle the camper. They aren't yours.",
+	"dyr":"Something has been digging by the trash cans.","rotter":"Droppings along the door sill.",
+	"hjort":"Deer slip across the clearing at dusk.","ugle":"An owl watches you from a dead pine.",
+	"raab":"Someone is shouting, far away in the forest.","bil":"A car without lights crawls along the ridge road.",
+}
+
+func keep_watch() -> void:
+	if watch_day == h.day or not h.spend_energy(): return
+	watch_day = h.day
+	s.watch_night = h.day
+	h.clear_choices()
+	var lines := ["You sit on the roof for an hour with the hatch open, watching the tree line."]
+	if WATCH_SIGHTS.has(s.tonight) and s.roll(75):
+		lines.append(WATCH_SIGHTS[s.tonight])
+	else:
+		lines.append("Nothing moves out there. For now.")
+	if s.roll(40):
+		s.stop_bonus = maxi(s.stop_bonus,1)
+		lines.append("Further down the road you spot a shed with an intact roof. The next stop looks promising.")
+	lines.append("You'll sleep lighter tonight, ready.")
+	h.message.text = " ".join(lines)
+	h.button("Back [Esc]",h.close_detail,h.choices)
