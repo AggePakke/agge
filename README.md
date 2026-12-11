@@ -184,3 +184,9 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 - Things outside worth the risk: a pallet behind the garage, a bin next to the camper, a crate and a water can at the shed.
 - A new camper model: van cab with bonnet, sloping windscreen, grille and lights, luton over the cab, framed windows with blinds, stripes, awning, hatches, dual rear wheels, ladder, spare wheel, roof vents and solar panel.
 - The house ceiling no longer flickers (it shared a plane with the roof).
+
+## v30: a sharper zombie, no dead ends, more to find
+
+- The zombie is rebuilt from hard-edged blocks with pixel textures: hunched, torn shirt, exposed ribs, one bare shin, a hanging jaw. Hips, knees, shoulders and elbows are jointed; it limps and drags with choppy 12 fps poses. It is slower (1.15 m/s) and faces where it walks.
+- No dead ends: a new doorway joins the bedroom and the bathroom, so every room is on a loop (hall, living room, bedroom, bathroom; hall, kitchen, utility, yard). The yard runs all the way round the house.
+- More useful things: jam, two canteens (water), a first aid pouch (bandages), antiseptic (medicine), extra matches, a blanket, batteries and tape, and a garden table on the lawn.
