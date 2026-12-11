@@ -34,6 +34,9 @@ var fridge_environment: Environment
 const CABIN_LAYER := 1
 var intro_active := false
 var house
+var has_dog := true
+var has_cat := true
+var has_flashlight := true
 const FRIDGE_LAYER := 2
 var stop_number := 0
 var searched_stop := true
@@ -1300,6 +1303,7 @@ func gear_count(label: String) -> int:
 		"Dog food": return dog_food
 		"Emergency blanket": return blankets
 		"Tool roll": return tool_charges
+		"Flashlight": return 1 if has_flashlight else 0
 		"Medicine": return survival.medicine if survival != null else 1
 	return 1
 
@@ -1652,6 +1656,26 @@ func target_at_viewport_point(mouse: Vector2) -> Dictionary:
 	return world.get_world_3d().direct_space_state.intersect_ray(query)
 
 # The house escape runs first when the game is started normally.
+# After the house opening: only what was carried to the camper is in it.
+func apply_intro(owned: Dictionary) -> void:
+	var optional := ["Radio","Lantern","Tool roll","Flashlight","Dog","Cat"]
+	for entry in stage.DECOR:
+		if entry[0] != "Keys": optional.append(entry[0])
+	has_dog = owned.has("Dog")
+	has_cat = owned.has("Cat")
+	has_flashlight = owned.has("Flashlight")
+	if not owned.has("Tool roll"): tool_charges = 0
+	if not has_flashlight: flashlight_uses = 0
+	for area in interactables:
+		if not is_instance_valid(area): continue
+		var label: String = area.get_meta("label","")
+		if label in optional and not owned.has(label):
+			area.visible = false
+			area.set_meta("intro_hidden",true)
+	if not has_dog and v4.dog != null: v4.dog.visible = false
+	if not has_cat and v4.cat != null: v4.cat.visible = false
+	if stage != null: stage.sync_stock()
+
 func start_intro(force: bool = false) -> void:
 	if not force:
 		if get_tree().current_scene != self: return

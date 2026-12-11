@@ -146,3 +146,14 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 - Hover highlights: the storage shelf highlights both the tall shelving and the low shelves, the wood stove has its own close view, and the kitchen highlights the worktop instead of the cupboards.
 - New opening, house_phase.gd: 15 seconds to look around a small house (hall, living room, kitchen, bathroom, bedroom, utility room), then 100 seconds to carry supplies out to the camper. Two hands; big things (water bottles, dog food) need both. Stand in the yellow LOAD HERE area in front of the camper door and press E to stow what you hold; F there drives away early. When time runs out you leave and keep what is in the camper; what you still hold is lost. Starting supplies are now what you carried out (plus 1 food, 2 L water, 1 match).
 - The opening only runs when the game is started normally (not from review scripts). Start with `-- --skip-intro` to skip it.
+
+## v26: the house, the garage and an empty camper
+
+- Mouse look in the house is read in `_input`, so it always turns the head. Click recaptures the mouse; Esc releases it.
+- Three hand slots, shown as a bar at the bottom. The water can and dog food take two slots, the cat takes two.
+- Only existing sprites are used in the house. Every item sits on a measured surface (table, shelf, counter, bench) instead of floating.
+- Doorways are 1.1 m and kept clear; the TV unit no longer blocks the bedroom door.
+- The camper starts empty. Food, water, matches, gear, decor, the radio, lantern, tool roll, flashlight, dog and cat appear only if you load them (`main.apply_intro`). Without the dog there are no dog warnings; without the cat no cat lines.
+- The house is rebuilt: per-room wallpaper and tiles, door frames, skirting, windows with a view and curtains, sofa with cushions, bookshelf, kitchen with cabinets and fridge, bathroom with tub, bedroom with wardrobe, utility room with washer.
+- A garage on the east side with a workbench, pegboard, shelves, tyres and car parts.
+- Outside: pitched roof, chimney, porch, a fenced plot with a closed gate, hedges, a road with streetlights, an abandoned car, neighbouring houses and woods.

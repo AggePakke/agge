@@ -370,6 +370,7 @@ func start_night() -> void:
 		"forvandling": night_turned(warn)
 
 func dog_warning() -> bool:
+	if not h.has_dog: return false
 	return roll(100 if dog_ready() else 40)
 
 func night_rain() -> void:
@@ -492,7 +493,7 @@ func night_animal(warned: bool) -> void:
 func night_quiet() -> void:
 	var lit: bool = h.stage.lantern_light.visible
 	var gain := 6 + (4 if lit else 0) + (4 if not passenger.is_empty() else 0)
-	var body := "No sounds outside. The cat curls up beside you, purring."
+	var body := "No sounds outside." + (" The cat curls up beside you, purring." if h.has_cat else "")
 	if lit: body += " The lantern gives a warm glow."
 	if not passenger.is_empty(): body += " %s talks about the time before." % passenger.name
 	show_card("A quiet night",body)
@@ -653,7 +654,7 @@ func overnight() -> String:
 	if not passenger.is_empty(): overnight_passenger(lines)
 	else:
 		change_mood(-3)
-	if mood < 35 and roll(50):
+	if h.has_cat and mood < 35 and roll(50):
 		change_mood(4)
 		lines.append("The cat slept on your chest. Mood +4.")
 	if mood == 0:

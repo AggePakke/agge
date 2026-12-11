@@ -207,3 +207,93 @@ static func grass(size: int = 32) -> Image:
 			elif n < 0.1: col = _c("7d7346")
 			img.set_pixel(x,y,col)
 	return img
+
+# Upholstery weave in any colour: fine diagonal twill.
+static func weave(hex: String, size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c(hex)
+	for y in size:
+		for x in size:
+			var col := base
+			if (x+y) % 4 == 0: col = base.darkened(0.12)
+			elif (x+y) % 4 == 2: col = base.lightened(0.05)
+			col = col.darkened(_noise(x,y,51)*0.06)
+			img.set_pixel(x,y,col)
+	return img
+
+# Poured concrete with stains.
+static func concrete(size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c("8a877f")
+	for y in size:
+		for x in size:
+			var col := base.darkened(_noise(x/4,y/4,61)*0.10+_noise(x,y,62)*0.06)
+			if _noise(x/6,y/6,63) > 0.9: col = col.darkened(0.12)
+			img.set_pixel(x,y,col)
+	return img
+
+# Roof: overlapping rows of dark tiles.
+static func roof(size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c("3b3532")
+	for y in size:
+		for x in size:
+			var col := base.darkened(_noise((x+(y/8)*4)/8,y/8,71)*0.18)
+			if y % 8 == 7: col = _c("1f1c1b")
+			elif y % 8 == 0: col = col.lightened(0.08)
+			if (x+(y/8)*4) % 8 == 0: col = col.darkened(0.25)
+			img.set_pixel(x,y,col)
+	return img
+
+# Pegboard: brown board with a grid of holes.
+static func pegboard(size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c("9b7a55")
+	for y in size:
+		for x in size:
+			var col := base.darkened(_noise(x,y,81)*0.05)
+			if x % 4 == 2 and y % 4 == 2: col = _c("2a221b")
+			img.set_pixel(x,y,col)
+	return img
+
+# Picket fence strip with see-through gaps (use alpha scissor).
+static func pickets(hex: String = "d9d2bf", w: int = 32, hgt: int = 32) -> Image:
+	var img := Image.create(w,hgt,false,Image.FORMAT_RGBA8)
+	var base := _c(hex)
+	for y in hgt:
+		for x in w:
+			var col := Color(0,0,0,0)
+			var px := x % 8
+			if px >= 1 and px <= 5:
+				var top := 3 if px == 3 else (2 if px == 2 or px == 4 else 4)
+				if y >= top: col = base.darkened(_noise(x,y,91)*0.10 + (0.12 if px == 5 else 0.0))
+			if y >= 10 and y <= 12: col = base.darkened(0.18)
+			if y >= 24 and y <= 26: col = base.darkened(0.18)
+			img.set_pixel(x,y,col)
+	return img
+
+# Clipped hedge.
+static func hedge(size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	for y in size:
+		for x in size:
+			var n := _noise(x,y,101)
+			var col := _c("344526")
+			if n > 0.75: col = _c("4f6436")
+			elif n > 0.5: col = _c("3e522c")
+			elif n < 0.12: col = _c("1f2b17")
+			img.set_pixel(x,y,col)
+	return img
+
+# Old asphalt.
+static func asphalt(size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c("3d3d3b")
+	for y in size:
+		for x in size:
+			var n := _noise(x,y,111)
+			var col := base
+			if n > 0.85: col = _c("55544f")
+			elif n < 0.1: col = _c("2b2b2a")
+			img.set_pixel(x,y,col)
+	return img
