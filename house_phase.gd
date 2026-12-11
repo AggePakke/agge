@@ -103,6 +103,7 @@ var zgroan: AudioStreamPlayer3D
 var znext_groan := 1.5
 var zlook := 0.0
 var grid: AStarGrid2D
+var scare
 
 func setup(host) -> void:
 	h = host
@@ -115,6 +116,8 @@ func setup(host) -> void:
 	root.position = ORIGIN
 	h.world.add_child(root)
 	build_materials()
+	scare = preload("res://house_scare.gd").new()
+	scare.setup(self)
 	build_house()
 	build_garage()
 	build_exterior()
@@ -122,6 +125,7 @@ func setup(host) -> void:
 	build_yard_props()
 	build_zombie()
 	build_items()
+	scare.pick_faulty()
 	build_player()
 	build_overlay()
 
@@ -359,11 +363,13 @@ func skirting(x1: float, z1: float, x2: float, z2: float) -> void:
 func lamp(at: Vector3, color: String, energy: float) -> void:
 	var l := OmniLight3D.new()
 	l.position = at
-	l.light_color = Color(color)
-	l.light_energy = energy*1.7
-	l.omni_range = 6.0
+	# v34: dimmer, yellower bulbs; some of them flicker (house_scare.gd).
+	l.light_color = Color(color).lerp(Color("d9c78e"),0.45)
+	l.light_energy = energy*1.2
+	l.omni_range = 5.5
 	l.shadow_enabled = true
 	root.add_child(l)
+	if scare != null: scare.add_light(l)
 
 # ---------------------------------------------------------------- house
 
@@ -385,7 +391,7 @@ func build_house() -> void:
 	bx(Vector3(6,WALL_H-0.02,4.5),Vector3(12.2,0.08,9.2),mats.ceiling)
 	# Outer walls: boards outside, the room finish inside.
 	wall_x(-0.04,0,12,[[5.45,6.55]],mats.outside,0.08)
-	wall_x(9.04,0,12,[[10.75,11.65]],mats.outside,0.08)
+	wall_x(9.04,0,12,[[9.6,10.4],[10.75,11.65]],mats.outside,0.08)
 	wall_z(-0.04,0,9,[],mats.outside,0.08)
 	wall_z(12.04,0,9,[[6.0,6.95]],mats.outside,0.08)
 	wall_x(0.03,0,4.5,[],mats.living,0.06)
@@ -394,9 +400,10 @@ func build_house() -> void:
 	jambs_x(0.0,[5.45,6.55],0.14)
 	wall_x(8.97,0,4.5,[],mats.bed,0.06)
 	wall_x(8.97,4.5,7.5,[],mats.bath,0.06)
-	wall_x(8.97,7.5,12,[[10.75,11.65]],mats.utility,0.06)
+	wall_x(8.97,7.5,12,[[9.6,10.4],[10.75,11.65]],mats.utility,0.06)
 	jambs_x(9.0,[10.75,11.65],0.14)
 	build_back_door()
+	scare.build_window()
 	wall_z(0.03,0,5,[],mats.living,0.06)
 	wall_z(0.03,5,9,[],mats.bed,0.06)
 	wall_z(11.97,0,5,[],mats.kitchen,0.06)
@@ -420,7 +427,7 @@ func build_house() -> void:
 	window(Vector3(9.4,1.5,0.06),Vector3(0,0,1),1.2,mats.towel)
 	window(Vector3(0.06,1.5,7.0),Vector3(1,0,0),1.0,mats.duvet)
 	window(Vector3(6.0,1.8,8.94),Vector3(0,0,-1),0.7)
-	window(Vector3(9.6,1.6,8.94),Vector3(0,0,-1),0.8)
+	# v34: the utility window is a real one now (house_scare.build_window).
 	# The front door stands open into the hall.
 	bx(Vector3(5.50,1.1,0.55),Vector3(0.05,2.2,1.0),mats.outside_c)
 	bx(Vector3(5.53,1.6,0.55),Vector3(0.02,0.5,0.6),mats.glass)
@@ -499,7 +506,8 @@ func build_details() -> void:
 	cyl(Vector3(11.7,1.75,5.33),0.22,0.8,mats.white)
 	cyl(Vector3(11.7,1.3,5.33),0.02,0.2,mats.metal)
 	bx(Vector3(9.9,2.25,7.6),Vector3(3.2,0.012,0.012),mats.white)
-	for c in [[8.8,mats.blue,0.36],[9.3,mats.towel,0.3],[9.8,mats.white,0.4],[10.5,mats.green,0.32],[11.0,mats.duvet,0.28]]:
+	# v34: nothing hangs in front of the window beside the back door.
+	for c in [[8.3,mats.blue,0.36],[8.75,mats.towel,0.3],[9.2,mats.white,0.4],[11.05,mats.green,0.32],[11.45,mats.duvet,0.28]]:
 		bx(Vector3(c[0],2.25-c[2]*0.5,7.6),Vector3(0.36,c[2],0.02),c[1])
 		for d in [-0.15,0.15]: bx(Vector3(c[0]+d,2.26,7.6),Vector3(0.02,0.04,0.025),mats.wood)
 	for t in [[Vector3(11.86,0.7,8.6),mats.wood,-6.0],[Vector3(11.80,0.7,8.78),mats.trim,5.0]]:
@@ -1373,6 +1381,9 @@ func build_grid() -> void:
 			if not space.intersect_shape(q,1).is_empty(): grid.set_point_solid(Vector2i(x,y),true)
 
 func release_zombie() -> void:
+	# v34: it was at the window beside the door; now it comes through the door.
+	zombie.position = Vector3(11.2,0,10.2)
+	zombie.rotation_degrees.y = 0.0
 	zombie.visible = true
 	zstate = "entering"
 	zclock = ZOMBIE_DELAY
@@ -1762,7 +1773,7 @@ func set_night(on: bool) -> void:
 	if on:
 		saved_env = {"amb":e.ambient_light_color,"amb_e":e.ambient_light_energy,"fog":e.fog_light_color,"fog_d":e.fog_density,"bg":e.background_color,"sun":h.sun.visible}
 		e.ambient_light_color = Color("4a5878")
-		e.ambient_light_energy = 0.42
+		e.ambient_light_energy = 0.3
 		e.fog_light_color = Color("141b28")
 		e.fog_density = 0.03
 		e.background_color = Color("0d1320")
@@ -1794,6 +1805,7 @@ func _process(delta: float) -> void:
 	move(delta)
 	move_dog(delta)
 	update_zombie(delta)
+	scare.update(delta,phase,clock)
 	update_focus()
 	pulse_items()
 	update_hud()

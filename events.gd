@@ -52,6 +52,7 @@ func choice(d: Dictionary) -> void:
 
 func hurt(lo: int, hi: int) -> int:
 	var dmg: int = h.rng.randi_range(lo,hi)
+	h.anims.rattle(0.03 + 0.002*dmg)
 	# A tourniquet kit takes the worst out of one big injury.
 	if dmg >= 14 and s.gear.has("Tourniquet"):
 		s.gear.use_up("Tourniquet")

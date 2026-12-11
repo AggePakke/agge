@@ -527,6 +527,7 @@ func start_night() -> void:
 	h.message.text = "Today's noise has drawn something in." if drawn else ""
 	h.companion.set_meta("worried",true)
 	var warn := dog_warning()
+	h.nightfx.play(event)
 	match event:
 		"regn": night_rain()
 		"laek": night_leak()
@@ -652,6 +653,7 @@ func night_walkers(warned: bool) -> void:
 	add_choice({"label":"Barricade","cost":{"tape":1},"pct":bar.pct,"reasons":bar.reasons,
 		"win":func():
 			change_mood(-2)
+			h.anims.tape_door()
 			return "You tape the latch and shove the crate against the door. It shudders, but holds. Mood -2.",
 		"lose":func(): return walkers_break_in()})
 	if gear.has("Rope") or gear.has("Paracord"):
@@ -1493,6 +1495,7 @@ func pet_cat() -> void:
 		h.message.text = "The cat has had enough attention for today."
 		return
 	cat_day = h.day
+	h.anims.cat_purr()
 	change_mood(6)
 	h.message.text = "The cat purrs in your lap for a while. Mood +6."
 
@@ -1501,6 +1504,7 @@ func listen_radio() -> void:
 		h.message.text = "The radio only hisses. Try again tomorrow."
 		return
 	radio_day = h.day
+	h.anims.radio_tune()
 	change_mood(3)
 	if roll(65) and RADIO_HINTS.has(tonight):
 		h.message.text = "Radio: \"%s\" Mood +3." % RADIO_HINTS[tonight]
@@ -1522,6 +1526,8 @@ func cook_meal() -> void:
 		if h.detail_mode == "kitchen": h.button("Back [Esc]",h.close_detail,h.choices)
 		return
 	pay(cost)
+	h.anims.strike_flame(gear.last_fire,"pot")
+	h.anims.pot_steam()
 	meal_day = h.day
 	change_mood(12)
 	h.health = mini(100,h.health+5)
@@ -1554,6 +1560,7 @@ func light_stove() -> void:
 		if h.detail_mode == "stove": h.button("Back [Esc]",h.close_detail,h.choices)
 		return
 	stove_day = h.day
+	h.anims.strike_flame(gear.last_fire,"stove")
 	var gain := 8
 	if wood > 0:
 		give("wood",-1)
@@ -1580,6 +1587,7 @@ func medicine_menu() -> void:
 	if wound > 0 or sick > 0:
 		var fix: Button = h.button("Treat the %s" % ("wound" if wound > 0 else "sickness"),func():
 			give("medicine",-1)
+			h.anims.heal()
 			wound = 0
 			sick = 0
 			h.clear_choices()
@@ -1588,6 +1596,7 @@ func medicine_menu() -> void:
 		fix.disabled = medicine <= 0
 	var b: Button = h.button("Take a pill · +20 health",func():
 		give("medicine",-1)
+		h.anims.heal()
 		h.health = mini(100,h.health+20)
 		h.update_status()
 		h.clear_choices()

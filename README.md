@@ -185,6 +185,12 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 - A new camper model: van cab with bonnet, sloping windscreen, grille and lights, luton over the cab, framed windows with blinds, stripes, awning, hatches, dual rear wheels, ladder, spare wheel, roof vents and solar panel.
 - The house ceiling no longer flickers (it shared a plane with the roof).
 
+## v34: scarier house, item animations, nights you can see
+
+- `house_scare.gd`: a real window next to the utility-room back door. During the 15 s look phase the zombie stands outside it and bangs on the glass, faster and faster; blood smears and cracks appear. House lamps are dimmer and warmer, two of them buzz, and while packing and being chased the lights flicker and black out more often the closer the zombie gets.
+- `item_anims.gd`: flashlight stutters on and sweeps, matches/lighter/fire steel flare at the stove or pot, the pot steams, bandages and medicine pulse a red vignette with a heartbeat, the dog hops, the cat purrs, the radio glows, taping the door leaves metal strips until morning, and getting hurt shakes the camera. The rain bucket already goes out of the door.
+- `night_fx.gd`: night events are shown in the cabin: shadows walking past the left curtains (walkers, thief, wolf, animals), a face rising in the rear window (curtains slide open), thumps and dust on the roof, headlights sweeping the cabin, power cuts, muzzle flashes and storm lightning.
+
 ## v33: something to do with every point of energy
 
 - No percentages on the choice buttons or in the texts. The game still rolls the odds; the tooltip only says what helps or hurts.

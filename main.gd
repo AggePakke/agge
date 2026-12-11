@@ -68,6 +68,8 @@ var water_level: MeshInstance3D
 var water_readout: Label3D
 const WATER_CAPACITY := 24
 var v4
+var anims
+var nightfx
 var interaction_visuals
 var animation_busy := false
 var detail_mode := ""
@@ -103,6 +105,10 @@ func _ready() -> void:
 	build_detail_scenes()
 	v4 = preload("res://visuals_v4.gd").new()
 	v4.setup(self)
+	anims = preload("res://item_anims.gd").new()
+	anims.setup(self)
+	nightfx = preload("res://night_fx.gd").new()
+	nightfx.setup(self)
 	interaction_visuals = preload("res://interaction_visuals.gd").new()
 	interaction_visuals.setup(self)
 	stage = preload("res://spatial_stage.gd").new()
@@ -1326,6 +1332,7 @@ func use_flashlight() -> void:
 	elif flashlight_uses > 0:
 		flashlight_uses -= 1
 		flashlight.show()
+		anims.flashlight_on()
 		message.text = "The flashlight is on. %d uses left." % flashlight_uses
 	else:
 		message.text = "The flashlight is dead. Find batteries on the shelf."
@@ -1342,6 +1349,7 @@ func replace_batteries() -> void:
 func feed_dog() -> void:
 	if dog_food <= 0 or dog_search_bonus: return
 	dog_food -= 1
+	anims.dog_hop()
 	dog_search_bonus = true
 	survival.dog_fed_day = day
 	clear_choices()
@@ -1467,6 +1475,7 @@ func use_bandage() -> void:
 	if bandages <= 0 or (health == 100 and survival.wound == 0):
 		return
 	bandages -= 1
+	anims.heal()
 	var heal: int = survival.bandage_heal()
 	health = mini(100,health + heal)
 	update_status()

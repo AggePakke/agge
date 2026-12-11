@@ -82,13 +82,18 @@ func can_light() -> bool:
 	return s.matches > 0 or has("Storm lighter") or has("Fire steel")
 
 # Uses a match first, then the lighter, then the fire steel (which can fail).
+var last_fire := "match"
+
 func light_fire() -> bool:
 	if s.matches > 0:
 		s.give("matches",-1)
+		last_fire = "match"
 		return true
 	if has("Storm lighter"):
 		use_up("Storm lighter")
+		last_fire = "lighter"
 		return true
+	last_fire = "steel"
 	if has("Fire steel"):
 		if has("Tinder"):
 			use_up("Tinder")
@@ -301,6 +306,8 @@ func cook_meat() -> void:
 		done("The fire steel only throws sparks. Try again.")
 		return
 	s.give("water",-1)
+	h.anims.strike_flame(last_fire,"pot")
+	h.anims.pot_steam()
 	var n: int = s.raw_meat
 	s.give("raw_meat",-n)
 	var per := 2

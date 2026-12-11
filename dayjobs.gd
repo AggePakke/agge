@@ -299,6 +299,7 @@ func reinforce() -> void:
 	if not h.spend_energy(): return
 	s.give("tape",-1)
 	s.reinforced_night = h.day
+	h.anims.tape_door()
 	h.message.text = "You brace the door frame with a board from under the bench and tape over the gaps. The door holds better tonight."
 
 # Called after every drive: the road wears the camper down.
