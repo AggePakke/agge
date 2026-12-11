@@ -119,6 +119,7 @@ func run_checks() -> void:
 	await shot("11_nat_resultat")
 	s.continue_night()
 	await create_timer(4.5).timeout
+	if s.morning_active: s.continue_night()
 	assert(game.day == 2)
 	await shot("12_morgen")
 
@@ -133,6 +134,7 @@ func run_checks() -> void:
 	assert(game.water >= water_before)
 	s.continue_night()
 	await create_timer(4.5).timeout
+	if s.morning_active: s.continue_night()
 	assert(game.day == 3)
 
 	# Night: knock, look through the peephole in the dark

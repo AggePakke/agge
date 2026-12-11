@@ -95,6 +95,12 @@ var zclock := 0.0
 var zpath: PackedVector2Array = PackedVector2Array()
 var zrepath := 0.0
 var zstep := 0.0
+var zreach := 0.0
+var zstumble := 0.0
+var znext_stumble := 5.0
+var zgroan: AudioStreamPlayer3D
+var znext_groan := 1.5
+var zlook := 0.0
 var grid: AStarGrid2D
 
 func setup(host) -> void:
@@ -1188,7 +1194,8 @@ func build_zombie() -> void:
 	head.position = Vector3(0,0.64,-0.02)
 	torso.add_child(head)
 	bx(Vector3(0,0.12,0),Vector3(0.2,0.22,0.22),skin,head)
-	bx(Vector3(0,0.24,0.02),Vector3(0.21,0.04,0.22),flat("2b2520"),head)
+	# Balding scalp: hair only at the back and in thin patches.
+	bx(Vector3(0,0.235,0.07),Vector3(0.21,0.035,0.11),flat("2b2520"),head)
 	bx(Vector3(0.07,0.2,0.07),Vector3(0.08,0.06,0.1),flat("2b2520"),head)
 	bx(Vector3(-0.08,0.17,0.1),Vector3(0.06,0.1,0.04),flat("2b2520"),head)
 	bx(Vector3(0,0.155,-0.108),Vector3(0.18,0.03,0.012),flat("3e4632"),head)
@@ -1227,7 +1234,73 @@ func build_zombie() -> void:
 		bx(Vector3(0,-0.45,-0.05),Vector3(0.13,0.07,0.26),flat("231e19"),shin)
 		legs.append(thigh)
 		shins.append(shin)
+	# v31 detail: an open work jacket over the shirt, a dropped shoulder,
+	# thin hair, a torn cheek, one missing ear, a belt and one bare foot.
+	var jacket := blotched("4a4334","2f2a20","2a261d",51)
+	for side in [-1.0,1.0]:
+		var panel := Node3D.new()
+		panel.position = Vector3(side*0.15,0.56,-0.11)
+		panel.rotation_degrees = Vector3(-6,side*-10,side*4)
+		torso.add_child(panel)
+		bx(Vector3(0,-0.24,0),Vector3(0.15,0.5,0.025),jacket,panel)
+		bx(Vector3(side*0.02,-0.52,0.005),Vector3(0.06,0.08,0.02),jacket,panel)
+		bx(Vector3(-side*0.04,-0.02,-0.005),Vector3(0.07,0.1,0.02),jacket,panel)
+	bx(Vector3(0,0.46,0.12),Vector3(0.46,0.42,0.03),jacket,torso)
+	bx(Vector3(0,0.66,0.03),Vector3(0.26,0.06,0.2),jacket,torso)
+	bx(Vector3(-0.05,0.565,-0.112),Vector3(0.1,0.018,0.01),bone,torso)
+	bx(Vector3(0,0.135,-0.115),Vector3(0.05,0.04,0.01),flat("6b5a3a"),hips)
+	for t in [[-0.07,0.258,0.03],[0.04,0.262,-0.05],[0.08,0.255,0.06],[-0.02,0.26,0.08]]:
+		bx(Vector3(t[0],t[1],t[2]),Vector3(0.025,0.05,0.025),flat("2b2520"),head)
+	bx(Vector3(0.075,0.09,-0.105),Vector3(0.05,0.06,0.014),blood,head)
+	bx(Vector3(0.082,0.085,-0.11),Vector3(0.02,0.04,0.008),bone,head)
+	for ear in head.get_children():
+		if ear is MeshInstance3D and is_equal_approx(ear.position.x,0.105) and is_equal_approx(ear.position.y,0.12): ear.visible = false
+	for part in [arms[0],arms[1]]:
+		bx(Vector3(0,-0.02,0),Vector3(0.13,0.12,0.13),jacket,part)
+		bx(Vector3(0,-0.26,0.02),Vector3(0.12,0.05,0.12),jacket,part)
+	for f in forearms:
+		for nail in [-0.03,-0.01,0.01,0.03]: bx(Vector3(nail,-0.445,-0.012),Vector3(0.012,0.012,0.012),flat("2a2218"),f)
+	# Ragged trouser hems.
+	for sx in [-0.04,0.0,0.045]: bx(Vector3(sx,-0.39,-0.06),Vector3(0.03,0.05,0.012),pants,shins[0])
+	# The right shoe is gone: a bare grey foot with dark toes.
+	var shoe: Node3D = shins[1].get_child(shins[1].get_child_count()-1)
+	shoe.visible = false
+	bx(Vector3(0,-0.45,-0.04),Vector3(0.11,0.05,0.22),skin,shins[1])
+	for toe in [-0.035,-0.01,0.015,0.04]: bx(Vector3(toe,-0.46,-0.155),Vector3(0.018,0.03,0.02),flat("3a3a2c"),shins[1])
 	zparts = {"hips":hips,"torso":torso,"head":head,"jaw":jaw,"arm_l":arms[0],"arm_r":arms[1],"fore_l":forearms[0],"fore_r":forearms[1],"leg_l":legs[0],"leg_r":legs[1],"shin_l":shins[0],"shin_r":shins[1]}
+	zgroan = AudioStreamPlayer3D.new()
+	zgroan.stream = groan_stream()
+	zgroan.unit_size = 3.0
+	zgroan.max_distance = 22.0
+	zgroan.volume_db = -4.0
+	zgroan.position = Vector3(0,1.6,0)
+	zombie.add_child(zgroan)
+
+# A low, wet groan built from a wobbling sawtooth and noise (no audio files).
+func groan_stream() -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate*1.5)
+	var data := PackedByteArray()
+	data.resize(n*2)
+	var phase_value := 0.0
+	var lp := 0.0
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 913
+	for i in n:
+		var t := float(i)/rate
+		var env := minf(1.0,t*5.0)*minf(1.0,(1.5-t)*2.2)
+		var f := 78.0 + 22.0*sin(t*3.1) + 9.0*sin(t*17.0) - 14.0*t
+		phase_value = fmod(phase_value + f/rate,1.0)
+		var raw := (phase_value*2.0-1.0)*0.55 + noise.randf_range(-1.0,1.0)*0.45*(0.6+0.4*sin(t*23.0))
+		lp += (raw-lp)*0.09
+		var v := clampf(lp*env*1.6,-1.0,1.0)
+		data.encode_s16(i*2,int(v*30000))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = data
+	return wav
 
 var anim_hold := 0.0
 
@@ -1250,15 +1323,23 @@ func animate_zombie(delta: float, moving: bool) -> void:
 	head.rotation_degrees = Vector3(18+4*sin(zstep*0.6),10*sin(zstep*0.31),-16+6*s)
 	var jaw: Node3D = zparts.jaw
 	jaw.rotation_degrees.x = -8-12*absf(sin(zstep*0.8))
+	head.rotation_degrees.y += clampf(zlook,-40.0,40.0)
+	if zstumble > 0.0:
+		torso.rotation_degrees.x = -40
+		head.rotation_degrees.x = 34
+		hips.position.y = 0.86
 	(zparts.leg_l as Node3D).rotation_degrees.x = -30*s*w
 	(zparts.shin_l as Node3D).rotation_degrees.x = -maxf(0.0,40*s)*w-4
 	(zparts.leg_r as Node3D).rotation_degrees = Vector3(18*s*w,0,4)
 	(zparts.shin_r as Node3D).rotation_degrees.x = -maxf(0.0,-15*s)*w-10
 	# Left arm reaches forward, right arm hangs and swings.
-	(zparts.arm_l as Node3D).rotation_degrees = Vector3(70+8*c,0,-6)
-	(zparts.fore_l as Node3D).rotation_degrees.x = 18+6*s
-	(zparts.arm_r as Node3D).rotation_degrees = Vector3(14+16*s*w,0,10)
-	(zparts.fore_r as Node3D).rotation_degrees.x = 25+10*c*w
+	# Close to you, both arms come up and grab.
+	var r := zreach
+	(zparts.arm_l as Node3D).rotation_degrees = Vector3(lerpf(70+8*c,88+5*s,r),0,lerpf(-6.0,4.0,r))
+	(zparts.fore_l as Node3D).rotation_degrees.x = lerpf(18+6*s,6+10*absf(c),r)
+	(zparts.arm_r as Node3D).rotation_degrees = Vector3(lerpf(14+16*s*w,82-6*c,r),0,lerpf(10.0,-4.0,r))
+	(zparts.fore_r as Node3D).rotation_degrees.x = lerpf(25+10*c*w,10+10*absf(s),r)
+	if r > 0.5: jaw.rotation_degrees.x = -10-22*absf(sin(zstep*2.4))
 
 func cell_of(p: Vector3) -> Vector2i:
 	return Vector2i(clampi(int((p.x-GRID_MIN.x)/CELL),0,grid.region.size.x-1),clampi(int((p.z-GRID_MIN.y)/CELL),0,grid.region.size.y-1))
@@ -1299,7 +1380,10 @@ func update_zombie(delta: float) -> void:
 	var moving := false
 	if zstate == "entering":
 		zclock -= delta
-		if zclock <= 0.0: zstate = "chasing"
+		zlook = 25.0*sin(zclock*7.0)*(1.0 if fmod(zclock,0.6) < 0.3 else 0.0)
+		if zclock <= 0.0:
+			zstate = "chasing"
+			if zgroan != null: zgroan.play()
 	elif zstate == "chasing" and phase == "pack":
 		if grid == null: build_grid()
 		var me := Vector2(zombie.position.x,zombie.position.z)
@@ -1315,9 +1399,29 @@ func update_zombie(delta: float) -> void:
 		if me.distance_to(target) > 1.2:
 			while zpath.size() > 0 and me.distance_to(zpath[0]) < 0.12: zpath.remove_at(0)
 			if zpath.size() > 0: goal = zpath[0]
+		var dist := me.distance_to(target)
+		zreach = move_toward(zreach,1.0 if dist < 2.6 else 0.0,delta*2.5)
+		# Head turns towards you; it groans more often the closer it gets.
+		var to_player := target-me
+		var face_dir := Vector2(-sin(zombie.rotation.y),-cos(zombie.rotation.y))
+		zlook = rad_to_deg(face_dir.angle_to(to_player))
+		znext_groan -= delta
+		if znext_groan <= 0.0 and zgroan != null:
+			zgroan.pitch_scale = rng.randf_range(0.78,1.08)
+			zgroan.play()
+			znext_groan = rng.randf_range(2.0,4.5) if dist < 6.0 else rng.randf_range(4.5,8.0)
+		# Now and then it stumbles; up close it lunges.
+		znext_stumble -= delta
+		if znext_stumble <= 0.0:
+			zstumble = 0.55
+			znext_stumble = rng.randf_range(5.0,10.0)
+		zstumble = maxf(0.0,zstumble-delta)
+		var speed := ZOMBIE_SPEED
+		if zstumble > 0.0: speed *= 0.3
+		elif dist < 2.2: speed *= 1.3
 		var dir := goal-me
 		if dir.length() > 0.02:
-			var step := dir.normalized()*minf(ZOMBIE_SPEED*delta,dir.length())
+			var step := dir.normalized()*minf(speed*delta,dir.length())
 			zombie.position += Vector3(step.x,0,step.y)
 			var want := atan2(-dir.x,-dir.y)
 			zombie.rotation.y = lerp_angle(zombie.rotation.y,want,minf(1.0,delta*5.0))
@@ -1339,8 +1443,16 @@ func die() -> void:
 	var small := make_label("Starting over...",22,Color("e8d8c0"))
 	small.position = Vector2(240,370)
 	small.size = Vector2(800,40)
+	if zgroan != null:
+		zgroan.pitch_scale = 0.7
+		zgroan.volume_db = 4.0
+		zgroan.play()
+	# Snap the view to its face before everything goes red.
+	var face := zombie.global_position + Vector3(0,1.4,0)
+	var look := camera.global_transform.looking_at(face,Vector3.UP)
 	var t := create_tween()
-	t.tween_property(camera,"rotation_degrees:z",-28.0,0.5)
+	t.tween_property(camera,"global_transform",look,0.18)
+	t.tween_property(camera,"rotation_degrees:z",-16.0,0.5)
 	t.parallel().tween_property(fade,"color:a",0.75,0.5)
 	t.tween_interval(2.0)
 	t.tween_property(fade,"color",Color(0,0,0,1),0.6)
@@ -1406,6 +1518,19 @@ func build_items() -> void:
 	put("Peaches","garden_table",-0.2,0); put("Canteen","garden_table",0.25,0.1)
 	# Garage: the tool roll.
 	put("Tool roll","workbench",0,-0.1)
+	# v31: tools that each have a real use in the camper (see gear.gd).
+	put("Cassette player","tv_unit",0,0.1); put("Binoculars","bookshelf_mid",-0.3); put("Notebook","bookshelf_mid",0.25)
+	put("Whistle","hall_chest",0,-0.35); put("Compass","hall_chest",0,0.35); put("Headlamp","hall_bench",0,-0.3)
+	put("Wool socks","hall_shoes",0,0.25)
+	put("Enamel bowl","plate_shelf",0.25); put("Water tablets","plate_shelf_top",-0.1); put("Storm lighter","counter_mid",0,-0.25)
+	put("Enamel mug","kitchen_table",0.2,0.25); put("Road map","kitchen_table",-0.2,0.3); put("Cutting board","counter_south",0,0.38)
+	put("Soap","sink_edge",0,-0.25); put("Sewing kit","basket",0,0); put("Rehydration salts","mirror_cabinet",0,0.35)
+	put("Pocket watch","nightstand_e",0,0); put("Lightsticks","drawers",0,-0.25)
+	put("Rope","ushelf_4",0,0.1); put("Paracord","ushelf_2",0,-0.3); put("Water filter","ushelf_3",0,0.3)
+	put("Gravity filter","washer",-0.3,0); put("Water bladder","washer",0.3,0)
+	put("Hand saw","workbench",0,0.35); put("Pocketknife","workbench",0,-0.42); put("Fire steel","drum",0,0)
+	put("Flare","gshelf_2",0.3); put("Jumper cables","gshelf_3",-0.3); put("Walkie-talkie","gshelf_3",0.3)
+	put("Patch kit","bench_shelf",0,0.3); put("Pressure gauge","gshelf_1",-0.3); put("Snare","tyres",0,0)
 
 var glint_texture: Texture2D
 

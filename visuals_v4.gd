@@ -359,6 +359,7 @@ func sleep_in_seat() -> void:
 		h.survival.end_run("The night took the last of your strength. " + morning)
 	else:
 		h.message.text = morning
+		h.survival.morning_event()
 
 func capture() -> void:
 	await h.get_tree().create_timer(2).timeout

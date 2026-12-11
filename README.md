@@ -185,6 +185,16 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 - A new camper model: van cab with bonnet, sloping windscreen, grille and lights, luton over the cab, framed windows with blinds, stripes, awning, hatches, dual rear wheels, ladder, spare wheel, roof vents and solar panel.
 - The house ceiling no longer flickers (it shared a plane with the roof).
 
+## v31: nights full of choices, four new passengers, everything has a use
+
+- 20 new night events, each with odds that are not 50/50 and a rare (<5%) twist: a wolf (throw food: about 76% it leaves, otherwise it bites; ~4% it brings you something back), cold snaps, rats, headlights on the road, a voice in the woods, storm, wild boar (you can try to hunt it), a deer, a face at the rear window, a clear sky, sleepless nights, a voice on the radio, something under the camper, hail, fog, an owl, an abandoned car, and passenger nights (nightmare, fridge thief, confession).
+- 11 morning events in the camper: the snare, a trader on a cargo bike (several trades), a wandering passenger, mushrooms (some are poisonous), a stream (filter or boil it), a flat tyre, a fallen tree, frost, a note on the windscreen, wolf tracks, and the dog bringing something back.
+- New states: raw meat (cook it in the pot with a flame; the cutting board, pocketknife and the butcher make it go further; it spoils), wounds (clean with a bandage, antiseptic, medicine, soap or the sewing kit, or they fester), stomach sickness (medicine or rehydration salts), firewood (hand saw; the stove burns all night).
+- Every item has a job. Bucket and pot catch rain and scare animals, the pot cooks meat and boils stream water, rope ties the door and the bucket down, binoculars and the map improve the next stop, the walkie-talkie calls traders, the cassette player and notebook lift your mood, the fire steel and storm lighter replace matches, the flare scatters anything once, and more. 30 new pickups in the house (living room, hall, kitchen, bathroom, bedroom, utility room and garage).
+- Four new passengers from Agge's character sheets: Preben the butcher, Viggo the museum scholar, Ejnar the carpenter and Tove the painter. They sit in a pose that shows how they feel (content, sad, arms crossed), and visitors with crossed arms at the door are more often hiding a bite.
+- Talking is deeper: up to three topics a day (how they are, their story in three parts that opens with trust, what they need, are they hiding something, share a meal, make tea), requests that expire, gifts (a rare carved bird gives +5% to every chance), and one help action per passenger per day.
+- The zombie wears a torn open jacket, is balding, has a torn cheek, one ear and a bare foot; it turns its head to you, reaches with both arms when close, stumbles now and then, lunges at the end, and groans (generated sound, no files).
+
 ## v30: a sharper zombie, no dead ends, more to find
 
 - The zombie is rebuilt from hard-edged blocks with pixel textures: hunched, torn shirt, exposed ribs, one bare shin, a hanging jaw. Hips, knees, shoulders and elbows are jointed; it limps and drags with choppy 12 fps poses. It is slower (1.15 m/s) and faces where it walks.

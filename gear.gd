@@ -1,0 +1,275 @@
+extends RefCounted
+# Still Here v31: what every loose item in the camper is good for.
+# Gear is owned when its sprite is in the camper (main.owns). Consumables
+# keep a use count; when the last use is gone the sprite disappears too.
+
+var s
+var h
+var uses := {"Flare":1,"Lightsticks":3,"Rehydration salts":2,"Water tablets":4,"Storm lighter":6,"Sewing kit":4,"Antiseptic":3}
+
+const INFO := {
+	"Rope":"Yellow rope. Ties the door shut on bad nights, holds the bucket down in a storm, and tows fallen trees.",
+	"Paracord":"Paracord. Ties down the rain bucket and the hatch, and works as a door lashing.",
+	"Snare":"A wire snare. Set it by the trees in the evening and check it in the morning. Also stops rats.",
+	"Binoculars":"Binoculars. Scan the area once a day: spot what's coming tonight, or a better stop.",
+	"Road map":"A road map. Plan the route once a day for a better next stop.",
+	"Map case":"A waterproof map case. Planning with it makes the next stop better.",
+	"Walkie-talkie":"A walkie-talkie. Costs a set of batteries to scan. Traders answer. So do others.",
+	"Water tablets":"Purification tablets. Stream water is safe with them.",
+	"Water filter":"A squeeze filter. Stream water and rusty tank water are safe with it.",
+	"Gravity filter":"A gravity filter. Stream water and rusty tank water are safe with it.",
+	"Water bladder":"A folding water bladder. You bring back more from tanks and streams.",
+	"Fire steel":"A fire steel. Lights the stove and the pot without matches, if your hands are steady.",
+	"Storm lighter":"A storm lighter. Lights anything, a few more times.",
+	"Hand saw":"A folding saw. Cut firewood for the stove, clear fallen trees, and defend the rear window.",
+	"Flare":"An emergency flare. One use. Scatters almost anything at night, but everyone hears it.",
+	"Lightsticks":"Chemical lightsticks. Silent light for going outside at night.",
+	"Wool socks":"Thick wool socks. Cold nights are easier, and dry feet lift your mood.",
+	"Headlamp":"A headlamp. Hands-free light outside at night. Uses the flashlight batteries.",
+	"Cassette player":"A cassette player with one tape. Music lifts your mood, and passengers love it.",
+	"Notebook":"Your field notebook. Write every day; it helps on sleepless nights.",
+	"Soap":"A bar of soap. Wash up with a litre of water: mood, and a cleaner wound.",
+	"Enamel bowl":"An enamel bowl. Shared meals mean more, and it catches a little extra rain.",
+	"Pocketknife":"A pocketknife. Frees snared animals, cuts meat, and a last defence at the window.",
+	"Sewing kit":"A sewing kit. Stitch a wound closed, or mend your clothes.",
+	"Whistle":"A rescue whistle. Signal from the hatch without opening the door.",
+	"Rehydration salts":"Rehydration salts. Fixes thirst fast and settles a sick stomach.",
+	"Compass":"A compass. You won't get lost going out at night.",
+	"Pocket watch":"A pocket watch that still ticks. Traders would want it.",
+	"Patch kit":"A tyre patch kit. Fixes a flat in minutes.",
+	"Pressure gauge":"A tyre pressure gauge. Goes with the patch kit.",
+	"Jumper cables":"Jumper cables. Pull power from an abandoned car's battery.",
+	"Antiseptic":"Antiseptic. Cleans a wound for sure, and helps treat a bite.",
+	"Bird charm":"A carved wooden bird. Somehow, things go a little better with it. (All chances +5%)",
+	"Canteen":"A canteen. Fill it at streams for extra water.",
+	"Cutting board":"The cutting board. Meat prepared on it goes further when you cook it.",
+}
+
+func setup(survival) -> void:
+	s = survival
+	h = survival.h
+
+func area_for(label: String) -> Node3D:
+	for a in h.interactables:
+		if is_instance_valid(a) and a.get_meta("label","") == label: return a
+	return null
+
+func has(label: String) -> bool:
+	if label == "Bird charm": return s.charm
+	return h.owns(label) and uses.get(label,1) > 0
+
+func use_up(label: String) -> void:
+	if not uses.has(label): return
+	uses[label] = maxi(0,uses[label]-1)
+	if uses[label] == 0: lose(label)
+
+func lose(label: String) -> void:
+	var a := area_for(label)
+	if a != null: a.visible = false
+
+func sync() -> void:
+	var charm := area_for("Bird charm")
+	if charm != null: charm.visible = s.charm
+
+func can_light() -> bool:
+	return s.matches > 0 or has("Storm lighter") or has("Fire steel")
+
+# Uses a match first, then the lighter, then the fire steel (which can fail).
+func light_fire() -> bool:
+	if s.matches > 0:
+		s.give("matches",-1)
+		return true
+	if has("Storm lighter"):
+		use_up("Storm lighter")
+		return true
+	if has("Fire steel"): return s.roll(75)
+	return false
+
+func fire_word() -> String:
+	if s.matches > 0: return "a match"
+	if has("Storm lighter"): return "the lighter (%d left)" % uses["Storm lighter"]
+	if has("Fire steel"): return "the fire steel (75%)"
+	return "nothing to light it with"
+
+func adopt_cat() -> void:
+	h.has_cat = true
+	var a := area_for("Cat")
+	if a != null:
+		a.visible = true
+		a.remove_meta("intro_hidden")
+	if h.v4.cat != null: h.v4.cat.visible = true
+
+func back() -> void:
+	if h.detail_mode != "": h.button("Back [Esc]",h.close_detail,h.choices)
+	else: h.button("Close",h.clear_choices,h.choices)
+
+func done(text: String) -> void:
+	h.clear_choices()
+	h.message.text = text
+	h.update_status()
+	back()
+
+func play_music(at_night: bool = false) -> String:
+	s.music_day = h.day
+	var gain := 9 if at_night else 6
+	s.change_mood(gain)
+	var plays: int = s.get_meta("plays",0) + 1
+	s.set_meta("plays",plays)
+	var extra := ""
+	if plays % 3 == 0:
+		if h.batteries > 0:
+			s.give("batteries",-1)
+			extra = " The batteries are flat; you swap in a fresh set."
+		else: extra = " The tape slows to a groan. It needs batteries."
+	if not s.passenger.is_empty():
+		s.trust_change(3)
+		extra += " %s hums along. Trust +3." % s.passenger.name
+	return "The one tape, side B. You know every word. Mood +%d.%s" % [gain,extra]
+
+# Returns true if this label has its own use menu.
+func click(label: String) -> bool:
+	if not INFO.has(label): return false
+	h.clear_choices()
+	h.message.text = INFO[label]
+	match label:
+		"Snare":
+			var b: Button = h.button("Set the snare · 1 energy",func():
+				if not h.spend_energy(): return
+				s.snare_set = true
+				done("You set the wire where a path crosses the ditch. Check it in the morning."),h.choices)
+			b.disabled = s.snare_set
+			if s.snare_set: h.message.text = "The snare is already set. Check it in the morning."
+		"Binoculars":
+			var b: Button = h.button("Scan the area",func(): scan(),h.choices)
+			b.disabled = s.scout_day == h.day
+		"Road map", "Map case":
+			var b: Button = h.button("Plan the route",func():
+				s.map_day = h.day
+				var gain := 1 if s.roll(70) else 0
+				s.stop_bonus = maxi(s.stop_bonus,gain)
+				done("You trace a route past three villages and a rest stop that might not be picked clean." if gain > 0 else "Every road on the map is crossed out in pencil. You find nothing new."),h.choices)
+			b.disabled = s.map_day == h.day
+		"Walkie-talkie":
+			var b: Button = h.button("Scan the channels  (batteries)",func(): walkie(),h.choices)
+			b.disabled = s.walkie_day == h.day or h.batteries <= 0
+		"Cassette player":
+			var b: Button = h.button("Play the tape",func(): done(play_music()),h.choices)
+			b.disabled = s.music_day == h.day
+		"Notebook":
+			h.message.text = "Day %d. Still here. %s" % [h.day,"Not alone." if not s.passenger.is_empty() else "Just me and the animals."]
+			if not s.log_lines.is_empty(): h.message.text += " Last entry: " + str(s.log_lines[-1])
+			var b: Button = h.button("Write today's entry",func():
+				s.write_day = h.day
+				s.change_mood(3)
+				s.log_lines.append("Day %d: %s" % [h.day,s.mood_word().to_lower()])
+				done("You write down the day: what you ate, who you saw, what you're afraid of. Mood +3."),h.choices)
+			b.disabled = s.write_day == h.day
+		"Soap":
+			var b: Button = h.button("Wash up  (1 litre)",func():
+				s.give("water",-1)
+				s.wash_day = h.day
+				s.change_mood(5)
+				var extra := ""
+				if s.wound > 0 and s.roll(50):
+					s.wound = 0
+					extra = " You scrub the wound clean. It looks better already."
+				done("Cold water and soap. You feel almost human. Mood +5.%s" % extra),h.choices)
+			b.disabled = s.wash_day == h.day or h.water <= 0
+		"Hand saw":
+			var b: Button = h.button("Cut firewood · 1 energy",func():
+				if not h.spend_energy(): return
+				done("You saw dead branches into stove lengths. Firewood +%d. With firewood the stove burns all night." % s.give("wood",2)),h.choices)
+			b.disabled = s.wood >= 4
+		"Wool socks":
+			var b: Button = h.button("Put on dry socks",func():
+				s.set_meta("socks_day",h.day)
+				s.change_mood(3)
+				done("Dry wool socks. A small luxury. Mood +3."),h.choices)
+			b.disabled = s.get_meta("socks_day",-1) == h.day
+		"Rehydration salts":
+			var b: Button = h.button("Drink the salts  (%d left)" % uses["Rehydration salts"],func():
+				use_up("Rehydration salts")
+				s.hydrate(40)
+				var extra := ""
+				if s.sick > 0:
+					s.sick = 0
+					extra = " Your stomach settles."
+				done("Salty and awful, and exactly what your body needed. Thirst eased.%s" % extra),h.choices)
+			b.disabled = s.hydration >= 90 and s.sick == 0
+		"Sewing kit":
+			var stitch := func():
+				use_up("Sewing kit")
+				if s.roll(70):
+					s.wound = 0
+					done("You bite on a strap and stitch. It's ugly, but it's closed.")
+				else:
+					s.damage(4)
+					done("Your hands shake too much. Health -4. The wound is still open.")
+			var b: Button = h.button("Stitch the wound  (70%)",stitch,h.choices)
+			b.disabled = s.wound == 0
+			var m: Button = h.button("Mend your clothes",func():
+				s.set_meta("mend_day",h.day)
+				s.change_mood(2)
+				done("You patch the elbow of your coat. It's warmer. Mood +2."),h.choices)
+			m.disabled = s.get_meta("mend_day",-1) == h.day
+		"Antiseptic":
+			var b: Button = h.button("Clean the wound  (%d left)" % uses["Antiseptic"],func():
+				use_up("Antiseptic")
+				s.wound = 0
+				done("It stings like fire. Then it's clean."),h.choices)
+			b.disabled = s.wound == 0
+		"Canteen":
+			h.show_water_choice()
+			return true
+	back()
+	return true
+
+func scan() -> void:
+	s.scout_day = h.day
+	var r: float = h.rng.randf()
+	if r < 0.6 and s.EVENT_TITLES.has(s.tonight):
+		var hint: String = s.RADIO_HINTS.get(s.tonight,"")
+		done("Through the binoculars you watch the tree line. Tonight: %s" % (s.EVENT_TITLES[s.tonight].to_lower() if hint == "" else "signs of " + s.EVENT_TITLES[s.tonight].to_lower() + "."))
+	elif r < 0.9:
+		s.stop_bonus = maxi(s.stop_bonus,1)
+		done("A farmhouse with an unbroken window, two kilometres on. The next stop will be better.")
+	else:
+		done("Fields, crows, an empty road. Nothing.")
+
+func walkie() -> void:
+	s.walkie_day = h.day
+	s.give("batteries",-1)
+	var r: float = h.rng.randf()
+	if r < 0.35:
+		s.trader_coming = true
+		done("A crackly voice: \"Trader here. I'll pass your way tomorrow morning.\"")
+	elif r < 0.55:
+		done("Someone is reading out warnings: %s" % s.RADIO_HINTS.get(s.tonight,"\"... nothing tonight, stay safe ...\""))
+	elif r < 0.65:
+		s.noise += 1
+		done("A voice asks where you are. You don't answer, but you've been heard.")
+	else:
+		done("Static on every channel. A dog barking, once, very far away.")
+
+# Raw meat cooked in the pot: needs a flame and a litre of water.
+func cook_meat() -> void:
+	if s.raw_meat <= 0 or h.water <= 0 or not can_light(): return
+	if not light_fire():
+		done("The fire steel only throws sparks. Try again.")
+		return
+	s.give("water",-1)
+	var n: int = s.raw_meat
+	s.give("raw_meat",-n)
+	var per := 2
+	var notes := []
+	if h.owns("Cutting board") or has("Pocketknife"):
+		per += 1
+		notes.append("cut on the board, nothing goes to waste")
+	if s.has_trait("butcher"):
+		per += 1
+		notes.append("Preben bones it like a pro")
+	var got = s.give("food",n*per)
+	s.change_mood(5)
+	s.feed(15)
+	var extra := (" (" + ", ".join(notes) + ")") if not notes.is_empty() else ""
+	done("The meat stews in the pot until it falls apart. %d raw meat becomes %d portions of food%s. Mood +5." % [n,got,extra])

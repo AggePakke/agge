@@ -111,6 +111,7 @@ func _ready() -> void:
 	ui.setup(self)
 	survival = preload("res://survival.gd").new()
 	survival.setup(self)
+	survival.gear.sync()
 	survival.set_seat()
 	message.text = "Day 1. The dog is watching the door. Someone is standing outside. (Mouse to the edges looks around, click to look closer, right-click goes back.)"
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
@@ -1451,7 +1452,7 @@ func toggle_tools() -> void:
 	message.text = "The tools are packed for the next rescue cabinet. %d uses left." % tool_charges if tools_packed else "You hang the tool roll back on the end of the counter."
 
 func use_bandage() -> void:
-	if bandages <= 0 or health == 100:
+	if bandages <= 0 or (health == 100 and survival.wound == 0):
 		return
 	bandages -= 1
 	var heal: int = survival.bandage_heal()
@@ -1779,8 +1780,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Enamel mug", "Water jug": show_water_choice()
 			"Kitchen": open_kitchen()
 			"Lantern": toggle_lantern()
-			"Cutting board":
-				message.text = "The cutting board and tin opener hang above the counter. Food lives in the fridge."
+			"Cutting board": survival.gear.click("Cutting board")
 			"Tool roll": toggle_tools()
 			"Canned food", "Field ration", "Jam", "Sardines": eat_from_fridge(hit.collider)
 			"Rear window", "Rear-view mirror": open_rear_window()
@@ -1791,7 +1791,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			"First aid":
 				message.text = "%d bandages left." % bandages
 				clear_choices()
-				if bandages > 0 and health < 100: button("Use bandage",use_bandage,choices)
+				if survival.wound > 0: message.text += " Your wound needs cleaning: a bandage cleans it (75%)."
+				if bandages > 0 and (health < 100 or survival.wound > 0): button("Use bandage",use_bandage,choices)
 				if detail_mode.is_empty(): button("Close",clear_choices,choices)
 				else: button("Back [Esc]",close_detail,choices)
 			"Tape": message.text = "%d rolls of tape. For leaks and barricades at night." % tape
@@ -1806,7 +1807,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Windshield":
 				if not searched_stop: open_stop()
 				else: v4.drive()
-			"Canteen": show_water_choice()
-			"Notebook":
-				message.text = "Day %d. Still here. %s" % [day,"Not alone." if not survival.passenger.is_empty() else "Just me and the animals."]
-			_: message.text = stage.DECOR_TEXT.get(name_value,name_value + " is ready to use.")
+			_:
+				if not survival.gear.click(name_value):
+					message.text = stage.DECOR_TEXT.get(name_value,name_value + " is ready to use.")
