@@ -32,6 +32,8 @@ var lantern_charge_day := 0
 var flashlight: SpotLight3D
 var fridge_environment: Environment
 const CABIN_LAYER := 1
+var intro_active := false
+var house
 const FRIDGE_LAYER := 2
 var stop_number := 0
 var searched_stop := true
@@ -115,6 +117,7 @@ func _ready() -> void:
 	audio = AudioStreamPlayer.new()
 	add_child(audio)
 	update_status()
+	start_intro.call_deferred()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if "--verify-v2" in OS.get_cmdline_user_args():
@@ -207,7 +210,6 @@ func build_materials() -> void:
 	var tex = load("res://textures.gd")
 	materials.counter = tex.material(tex.counter(),true,2.2)
 	materials.ceiling = tex.material(tex.ceiling(),true,0.9)
-	materials.fabric = tex.material(tex.upholstery(),true,2.4)
 	materials.dash = tex.material(tex.vinyl(),true,2.0)
 	materials.dash_top = tex.material(tex.vinyl(32,"3a302a"),true,2.0)
 
@@ -227,7 +229,11 @@ func load_material_tiles() -> void:
 		var origin := Vector2i(index%2,index/2)*tile_size
 		var tile := atlas.get_region(Rect2i(origin+Vector2i(12,12),tile_size-Vector2i(24,24)))
 		tile.resize(128,128,Image.INTERPOLATE_LANCZOS)
-		if index == 1: tile = load("res://textures.gd").saturate(tile,1.6,1.12)
+		var plain: Image = null
+		if index == 1:
+			plain = load("res://textures.gd").saturate(tile.duplicate(),0.0,2.0)
+			plain.generate_mipmaps()
+			tile = load("res://textures.gd").saturate(tile,1.6,1.12)
 		tile.generate_mipmaps()
 		var texture := ImageTexture.create_from_image(tile)
 		for material_name in groups[index]:
@@ -239,6 +245,10 @@ func load_material_tiles() -> void:
 			material.uv1_triplanar = true
 			material.uv1_world_triplanar = true
 			material.uv1_scale = Vector3.ONE*0.68
+			if material_name == "fabric" and plain != null:
+				material.albedo_texture = ImageTexture.create_from_image(plain)
+				material.albedo_color = Color("f0b443")
+				material.uv1_scale = Vector3.ONE*0.9
 			materials[material_name] = material
 
 func box(at: Vector3, size: Vector3, material: String, parent: Node3D = world) -> MeshInstance3D:
@@ -343,12 +353,15 @@ func build_room() -> void:
 	box(Vector3(-1.28,0.34,-1.45),Vector3(1.25,0.65,2.0),"wood")
 	box(Vector3(-1.28,0.71,-1.45),Vector3(1.32,0.18,2.04),"fabric")
 	box(Vector3(-1.89,1.15,-1.45),Vector3(0.16,0.9,2.04),"fabric")
-	box(Vector3(1.52,0.52,-1.6),Vector3(0.95,1.04,3.8),"wood")
+	var counter_root := Node3D.new()
+	world.add_child(counter_root)
+	set_meta("counter_root",counter_root)
+	box(Vector3(1.52,0.52,-1.6),Vector3(0.95,1.04,3.8),"wood",counter_root)
 	# Worktop in pieces around the sink opening (x 1.27..1.73, z -2.82..-2.38).
-	box(Vector3(1.48,1.08,-3.14),Vector3(1.1,0.13,0.64),"counter")
-	box(Vector3(1.48,1.08,-1.06),Vector3(1.1,0.13,2.64),"counter")
-	box(Vector3(1.10,1.08,-2.60),Vector3(0.34,0.13,0.44),"counter")
-	box(Vector3(1.88,1.08,-2.60),Vector3(0.30,0.13,0.44),"counter")
+	box(Vector3(1.48,1.08,-3.14),Vector3(1.1,0.13,0.64),"counter",counter_root)
+	box(Vector3(1.48,1.08,-1.06),Vector3(1.1,0.13,2.64),"counter",counter_root)
+	box(Vector3(1.10,1.08,-2.60),Vector3(0.34,0.13,0.44),"counter",counter_root)
+	box(Vector3(1.88,1.08,-2.60),Vector3(0.30,0.13,0.44),"counter",counter_root)
 	box(Vector3(1.50,1.05,-2.60),Vector3(0.46,0.012,0.44),"metal")
 	for side in [[Vector3(1.50,1.10,-2.815),Vector3(0.46,0.09,0.012)],[Vector3(1.50,1.10,-2.385),Vector3(0.46,0.09,0.012)],[Vector3(1.275,1.10,-2.60),Vector3(0.012,0.09,0.44)],[Vector3(1.725,1.10,-2.60),Vector3(0.012,0.09,0.44)]]:
 		box(side[0],side[1],"metal")
@@ -363,7 +376,8 @@ func build_room() -> void:
 	box(Vector3(1.5,1.17,-1.45),Vector3(0.8,0.08,0.73),"black")
 	for z in [-1.65,-1.25]: cylinder(Vector3(1.5,1.22,z),0.16,0.035,"metal")
 	# Open cubbies create a reachable second home for small kitchen supplies.
-	var kitchen_access := hotspot("Kitchen",Vector3(1.47,2.38,-1.88),Vector3(0.14,0.46,2.72))
+	var kitchen_access := hotspot("Kitchen",Vector3(1.50,0.60,-1.60),Vector3(0.98,1.08,3.76))
+	kitchen_access.set_meta("outline_root",counter_root)
 	# The shelves face the aisle. Build them from boards instead of solid cabinet
 	# blocks so each opening and the items inside stay visible from the seat.
 	for y in [2.15,2.59]:
@@ -644,6 +658,9 @@ func open_hatch_view() -> void:
 func close_detail(instant: bool = false) -> void:
 	if detail_mode == "": return
 	if detail_mode == "rear": set_rear_curtains(false)
+	if detail_mode == "door":
+		var hinge: Node3D = get_meta("side_door")
+		create_tween().set_trans(Tween.TRANS_SINE).tween_property(hinge,"rotation_degrees:y",0.0,0.45)
 	if detail_mode == "hatch" and stage != null:
 		create_tween().tween_property(stage.hatch,"rotation_degrees:x",hatch_rest,0.4)
 	if camera_tween != null and camera_tween.is_valid(): camera_tween.kill()
@@ -767,9 +784,11 @@ func build_lamp() -> void:
 # Small wood stove in the rear right corner: warmth on bad nights.
 func build_stove() -> void:
 	# Raised on a tiled plinth so it shows above the worktop.
-	box(Vector3(1.50,0.32,-4.00),Vector3(0.66,0.64,0.62),"kitchen_grout")
-	box(Vector3(1.50,0.645,-4.00),Vector3(0.70,0.03,0.66),"kitchen_tile")
-	var root := hotspot("Wood stove",Vector3(1.50,1.07,-4.00),Vector3(0.55,0.70,0.50))
+	var root := hotspot("Wood stove",Vector3(1.50,0.80,-4.00),Vector3(0.66,1.30,0.60))
+	root.position = Vector3(1.50,1.07,-4.00)
+	root.get_child(0).position = Vector3(0,-0.27,0)
+	box(Vector3(0,-0.75,0),Vector3(0.66,0.64,0.62),"kitchen_grout",root)
+	box(Vector3(0,-0.425,0),Vector3(0.70,0.03,0.66),"kitchen_tile",root)
 	box(Vector3(0,-0.40,0),Vector3(0.62,0.06,0.58),"metal",root)
 	for x in [-0.20,0.20]:
 		for z in [-0.17,0.17]:
@@ -818,13 +837,16 @@ func set_stove(lit: bool) -> void:
 func build_sideboard() -> void:
 	build_stove()
 	# Open shelving under the rear window so things are visible from the seat.
+	var sb := Node3D.new()
+	world.add_child(sb)
+	set_meta("sideboard_root",sb)
 	box(Vector3(0.22,0.56,-4.455),Vector3(1.60,1.12,0.03),"wall")
 	for x in [-0.565,1.005,0.22]:
-		box(Vector3(x,0.56,-4.22),Vector3(0.04 if x != 0.22 else 0.03,1.12,0.50),"wood")
+		box(Vector3(x,0.56,-4.22),Vector3(0.04 if x != 0.22 else 0.03,1.12,0.50),"wood",sb)
 	for y in [0.04,0.58]:
-		box(Vector3(0.22,y,-4.22),Vector3(1.60,0.04,0.50),"wood")
-		box(Vector3(0.22,y+0.002,-3.968),Vector3(1.60,0.044,0.012),"oak_edge")
-	box(Vector3(0.22,1.145,-4.20),Vector3(1.66,0.05,0.56),"oak_edge")
+		box(Vector3(0.22,y,-4.22),Vector3(1.60,0.04,0.50),"wood",sb)
+		box(Vector3(0.22,y+0.002,-3.968),Vector3(1.60,0.044,0.012),"oak_edge",sb)
+	box(Vector3(0.22,1.145,-4.20),Vector3(1.66,0.05,0.56),"oak_edge",sb)
 
 func build_side_door() -> void:
 	var hinge := Node3D.new()
@@ -1362,6 +1384,31 @@ func show_water_choice() -> void:
 	else:
 		button("Close",clear_choices,choices)
 
+func open_stove() -> void:
+	if event_active or animation_busy or turning or health <= 0: return
+	look_view("stove",Vector3(0.45,1.60,-2.55),Vector3(1.50,1.05,-4.0),56)
+	survival.stove_menu()
+
+func door_menu() -> void:
+	if event_active and survival.current_event == "banken":
+		open_peephole()
+		return
+	if event_active or animation_busy or turning or health <= 0: return
+	clear_choices()
+	message.text = "The side door. Look first, or open it."
+	button("Look through the peephole",open_peephole,choices)
+	button("Open the door",open_door,choices)
+	button("Close",clear_choices,choices)
+
+func open_door() -> void:
+	clear_choices()
+	look_view("door",Vector3(0.55,1.66,0.45),Vector3(3.6,1.35,1.25),64)
+	var hinge: Node3D = get_meta("side_door")
+	var t := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.tween_property(hinge,"rotation_degrees:y",78.0,0.7)
+	message.text = "You open the door. Cold, wet air and the smell of pine. It's quiet out there, for now."
+	button("Close the door [Esc]",close_detail,choices)
+
 func open_storage() -> void:
 	if event_active or animation_busy or turning or health <= 0:
 		return
@@ -1604,7 +1651,18 @@ func target_at_viewport_point(mouse: Vector2) -> Dictionary:
 	query.exclude = exclusions
 	return world.get_world_3d().direct_space_state.intersect_ray(query)
 
+# The house escape runs first when the game is started normally.
+func start_intro(force: bool = false) -> void:
+	if not force:
+		if get_tree().current_scene != self: return
+		if "--skip-intro" in OS.get_cmdline_user_args(): return
+	house = preload("res://house_phase.gd").new()
+	add_child(house)
+	house.setup(self)
+	house.begin()
+
 func _process(delta: float) -> void:
+	if intro_active: return
 	if camera == null or not is_instance_valid(companion): return
 	ticks += delta
 	if v4 != null: v4.animate(delta)
@@ -1644,6 +1702,7 @@ func open_view_key(key: int) -> void:
 		KEY_8: open_hatch_view()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if intro_active: return
 	if event is InputEventMouseMotion: mouse_seen = true
 	if event is InputEventKey and not event.echo and event.keycode in [KEY_A,KEY_D,KEY_LEFT,KEY_RIGHT]:
 		var dir := 1.0 if event.keycode in [KEY_A,KEY_LEFT] else -1.0
@@ -1679,7 +1738,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Rescue cabinet": search_stop(2)
 			"Passenger": open_passenger_view()
 			"Left shelf": open_left_shelf()
-			"Wood stove": survival.stove_menu()
+			"Wood stove": open_stove()
 			"Right shelf": open_right_shelf()
 			"Roof hatch": open_hatch_view()
 			"Dog": message.text = "The dog wags its tail. Fed, it always warns you about danger at night. Hungry, only sometimes." if survival.dog_ready() else "The dog looks at you, then at the dog food on the shelf. Hungry dogs warn you less often."
@@ -1696,7 +1755,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Canned food", "Field ration", "Jam", "Sardines": eat_from_fridge(hit.collider)
 			"Rear window", "Rear-view mirror": open_rear_window()
 			"Fridge": open_fridge()
-			"Door", "Peephole": open_peephole()
+			"Door": door_menu()
+			"Peephole": open_peephole()
 			"Storage shelf": open_storage()
 			"First aid":
 				message.text = "%d bandages left." % bandages

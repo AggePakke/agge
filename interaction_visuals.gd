@@ -63,6 +63,8 @@ func hover(area) -> void:
 	if not contours.has(current):
 		var meshes: Array = []
 		make_contours(current,meshes)
+		if area.has_meta("outline_extra"):
+			for extra in area.get_meta("outline_extra"): make_contours(extra,meshes)
 		# Empty interaction zones such as the windscreen use their exact surface
 		# outline, rather than silently having no visual feedback.
 		if meshes.is_empty() and current is Area3D:

@@ -425,8 +425,10 @@ func build_stock() -> void:
 		stock.append(item)
 	var access: Node3D = h.hotspot("Storage shelf",Vector3(-1.26,1.15,-3.76),Vector3(1.32,2.20,0.12))
 	access.set_meta("outline_root",stock_body)
+	access.set_meta("outline_extra",[h.get_meta("sideboard_root")])
 	var lower_access: Node3D = h.hotspot("Storage shelf",Vector3(0.22,1.36,-3.93),Vector3(1.60,0.40,0.10))
 	lower_access.set_meta("outline_root",stock_body)
+	lower_access.set_meta("outline_extra",[h.get_meta("sideboard_root")])
 	for area in h.interactables:
 		if area.get_meta("label") == "Rear window":
 			area.set_meta("alternate_view","storage")
@@ -640,10 +642,33 @@ func build_door_scenery() -> void:
 			for y in [0.39,0.84]:
 				var slat: Node3D = h.box(Vector3((x+next_x)*0.50,y,z+0.76),Vector3(0.075,0.105,1.58),"wood")
 				slat.rotation.y = atan2(next_x-x,1.52)
+	var spruce := load_picture("spruce")
 	for i in 12:
 		var x := 12.0 + float(i%3)*2.0
 		var z := -9.5+float(i)*1.6
-		fir(h.world,Vector3(x,-0.16,z),4.6+float(i%4)*1.03,0.83+float(i%3)*0.23,i)
+		if spruce != null:
+			art["door_spruce"] = spruce
+			prop(h.world,"door_spruce",Vector3(x,-0.16,z),4.6+float(i%4)*1.03)
+		else:
+			fir(h.world,Vector3(x,-0.16,z),4.6+float(i%4)*1.03,0.83+float(i%3)*0.23,i)
+	for pair in [["fern",Vector3(4.2,-0.09,-0.4),0.5],["dry_grass",Vector3(4.9,-0.09,2.3),0.45],["fern",Vector3(8.6,-0.09,2.6),0.6],["dry_grass",Vector3(6.4,-0.09,-1.6),0.4]]:
+		var t := load_picture(pair[0])
+		if t == null: continue
+		art["door_"+pair[0]] = t
+		prop(h.world,"door_"+pair[0],pair[1],pair[2])
+	var back := load_picture("forrude")
+	if back != null:
+		var plate := Sprite3D.new()
+		plate.texture = back
+		plate.region_enabled = true
+		plate.region_rect = Rect2(0,0,back.get_width()*0.35,back.get_height()*0.75)
+		plate.pixel_size = 22.0/(back.get_width()*0.35)
+		plate.shaded = false
+		plate.modulate = Color(0.82,0.86,0.86)
+		plate.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		plate.position = Vector3(19.0,5.5,1.2)
+		plate.rotation_degrees.y = -90
+		h.world.add_child(plate)
 	for i in 9:
 		var x := 7.9+cos(float(i)*2.4)*1.42
 		var z := -2.0+float(i)*0.69

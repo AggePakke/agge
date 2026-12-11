@@ -986,7 +986,8 @@ func stove_menu() -> void:
 	else:
 		h.message.text = "A small wood stove with a pile of dry branches. One match lights it: mood +8 now, and a warmer, better night's rest. Matches: %d." % matches
 	h.button("Light the stove",func(): light_stove(),h.choices).disabled = stove_day == h.day or matches <= 0
-	h.button("Close",h.clear_choices,h.choices)
+	if h.detail_mode == "stove": h.button("Back [Esc]",h.close_detail,h.choices)
+	else: h.button("Close",h.clear_choices,h.choices)
 
 func light_stove() -> void:
 	give("matches",-1)
@@ -996,6 +997,7 @@ func light_stove() -> void:
 	h.update_status()
 	h.clear_choices()
 	h.message.text = "The kindling catches. Orange light flickers across the floor. Mood +8."
+	if h.detail_mode == "stove": h.button("Back [Esc]",h.close_detail,h.choices)
 
 func pot_menu() -> void:
 	h.clear_choices()

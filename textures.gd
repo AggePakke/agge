@@ -140,3 +140,70 @@ static func upholstery(size: int = 32, hex: String = "a37a34") -> Image:
 			if (x+y) % 2 == 0: col = col.lightened(0.015)
 			img.set_pixel(x,y,col)
 	return img
+
+# ---- House textures (v25) ----
+
+# Wallpaper: two-tone stripes with a small repeating motif.
+static func wallpaper(a: String, b: String, motif: String, size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	for y in size:
+		for x in size:
+			var col := _c(a) if (x/4)%2 == 0 else _c(b)
+			var mx := x % 16 - 8
+			var my := y % 16 - 8
+			if (x/16 + y/16) % 2 == 0 and absi(mx)+absi(my) <= 2: col = _c(motif)
+			col = col.darkened(_noise(x,y,31)*0.05)
+			img.set_pixel(x,y,col)
+	return img
+
+# Vertical boards with dark seams, for outside walls and panelling.
+static func boards(hex: String, size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c(hex)
+	for y in size:
+		for x in size:
+			var col := base.darkened(_noise(x/8,y/6,7)*0.10)
+			if x % 8 == 0: col = base.darkened(0.42)
+			elif x % 8 == 1: col = base.lightened(0.05)
+			col = col.darkened(_noise(x,y,9)*0.05)
+			img.set_pixel(x,y,col)
+	return img
+
+# Square floor or wall tiles with grout.
+static func tiles(a: String, b: String, grout: String, size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	for y in size:
+		for x in size:
+			var col := _c(a) if ((x/8)+(y/8))%2 == 0 else _c(b)
+			if x % 8 == 0 or y % 8 == 0: col = _c(grout)
+			col = col.darkened(_noise(x,y,17)*0.05)
+			img.set_pixel(x,y,col)
+	return img
+
+# Wet gravel for the driveway.
+static func gravel(size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c("5f5a52")
+	for y in size:
+		for x in size:
+			var n := _noise(x,y,23)
+			var col := base
+			if n > 0.8: col = _c("8a8273")
+			elif n > 0.6: col = _c("6f685d")
+			elif n < 0.12: col = _c("3b3833")
+			img.set_pixel(x,y,col)
+	return img
+
+# Rough meadow grass.
+static func grass(size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c("4b5a36")
+	for y in size:
+		for x in size:
+			var n := _noise(x,y,41)
+			var col := base
+			if n > 0.78: col = _c("6b7a45")
+			elif n > 0.55: col = _c("56653c")
+			elif n < 0.1: col = _c("7d7346")
+			img.set_pixel(x,y,col)
+	return img

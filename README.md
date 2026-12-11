@@ -139,3 +139,10 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 - Cutting board leans on the worktop against the tiles instead of hanging.
 - Table leg moved forward so it reads as centred under the free tabletop.
 - Cab: real side window in the right door (opening, rubber seal, door card, armrest, crank), rounded rear-view mirror on a roof mount, hooded gauge pod with speedo/fuel/temp and warning lights, three-spoke wheel with horn pad and stalks, bonnet visible through the windshield, defroster grille, speaker grilles, switch row with hazard button, grab handles, gear lever and handbrake, pocket knife/goggles on the dash and a letter tucked in the visor.
+
+## v25 (Claude)
+- Sofa keeps its shape but uses the woven fabric texture, tinted mustard.
+- Clicking the side door now asks: look through the peephole, or open the door (the door swings open and you look outside). The peephole lens itself still opens the peephole directly.
+- Hover highlights: the storage shelf highlights both the tall shelving and the low shelves, the wood stove has its own close view, and the kitchen highlights the worktop instead of the cupboards.
+- New opening, house_phase.gd: 15 seconds to look around a small house (hall, living room, kitchen, bathroom, bedroom, utility room), then 100 seconds to carry supplies out to the camper. Two hands; big things (water bottles, dog food) need both. Stand in the yellow LOAD HERE area in front of the camper door and press E to stow what you hold; F there drives away early. When time runs out you leave and keep what is in the camper; what you still hold is lost. Starting supplies are now what you carried out (plus 1 food, 2 L water, 1 match).
+- The opening only runs when the game is started normally (not from review scripts). Start with `-- --skip-intro` to skip it.
