@@ -183,6 +183,8 @@ var card_choices: HFlowContainer
 var game_over := false
 var live_choices := []
 var sleep_pill: Button
+var prepared_title: Label
+var prepared_row: HFlowContainer
 # v31: night and morning events, gear and talk live in their own files.
 var ev
 var gear
@@ -368,6 +370,19 @@ func build_card() -> void:
 	card_body.add_theme_font_size_override("font_size",22)
 	h.ui.outline(card_body,6)
 	box.add_child(card_body)
+	# v35, "You are prepared": items that fit this event, as picture tiles.
+	prepared_title = Label.new()
+	prepared_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prepared_title.add_theme_font_size_override("font_size",20)
+	prepared_title.add_theme_color_override("font_color",Color("9fe08a"))
+	h.ui.outline(prepared_title,4)
+	box.add_child(prepared_title)
+	prepared_row = HFlowContainer.new()
+	prepared_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	prepared_row.custom_minimum_size.x = 900
+	prepared_row.add_theme_constant_override("h_separation",10)
+	prepared_row.add_theme_constant_override("v_separation",8)
+	box.add_child(prepared_row)
 	card_choices = HFlowContainer.new()
 	card_choices.alignment = FlowContainer.ALIGNMENT_CENTER
 	card_choices.custom_minimum_size.x = 900
@@ -402,6 +417,11 @@ func show_card(title: String, body: String) -> void:
 	sleep_pill.disabled = false
 	card_title.text = title.to_upper()
 	card_body.text = body
+	gear.reset_offers()
+	for c in prepared_row.get_children():
+		prepared_row.remove_child(c)
+		c.queue_free()
+	refresh_prepared()
 	card.show()
 
 func hide_card() -> void:
@@ -412,6 +432,9 @@ func add_choice(choice: Dictionary) -> Button:
 	var cost: Dictionary = choice.get("cost",{})
 	var text: String = choice.label
 	if not cost.is_empty() and not text.to_lower().contains(cost_text(cost).to_lower()): text += "  (" + cost_text(cost) + ")"
+	if gear.pending_item != "" and not choice.has("item"): choice["item"] = gear.pending_item
+	gear.pending_item = ""
+	if choice.has("item"): return add_item_tile(choice,text)
 	var b := Button.new()
 	if choice.get("sleep",false):
 		b = sleep_pill
@@ -429,6 +452,140 @@ func add_choice(choice: Dictionary) -> Button:
 	live_choices.append(choice)
 	return b
 
+func tile_style(border: Color, glow: Color, bg: Color) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg
+	st.border_color = border
+	st.set_border_width_all(2)
+	st.shadow_color = glow
+	st.shadow_size = 6 if glow.a > 0 else 0
+	st.set_content_margin_all(6)
+	return st
+
+func item_texture(label: String) -> Texture2D:
+	if h.stage.art.has(label) and h.stage.art[label] != null: return h.stage.art[label]
+	return null
+
+# One owned item that fits this event: its picture, what it does, a soft green
+# glow when the mouse is over it.
+func add_item_tile(choice: Dictionary, text: String) -> Button:
+	var b := Button.new()
+	b.icon = item_texture(choice.item)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.custom_minimum_size = Vector2(150,104)
+	b.text = text
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.add_theme_font_size_override("font_size",13)
+	b.add_theme_constant_override("icon_max_width",54)
+	b.add_theme_stylebox_override("normal",tile_style(Color("8a9a6a"),Color(0,0,0,0),Color(0.08,0.08,0.06,0.82)))
+	b.add_theme_stylebox_override("hover",tile_style(Color("a8ff9a"),Color(0.45,1.0,0.45,0.45),Color(0.10,0.14,0.09,0.9)))
+	b.add_theme_stylebox_override("pressed",tile_style(Color("d8ffc8"),Color(0.45,1.0,0.45,0.6),Color(0.12,0.18,0.1,0.95)))
+	b.add_theme_stylebox_override("disabled",tile_style(Color("555048"),Color(0,0,0,0),Color(0.06,0.06,0.05,0.7)))
+	b.add_theme_color_override("font_hover_color",Color("d8ffc8"))
+	b.disabled = not can_pay(choice.get("cost",{}))
+	var tips := ["Uses: " + str(choice.item)]
+	if choice.has("hint"): tips.append(choice.hint)
+	tips.append_array(choice.get("reasons",[]))
+	b.tooltip_text = "\n".join(tips)
+	b.pressed.connect(func(): pick(choice))
+	# A slow shimmer so the eye finds the things you can use.
+	var tw := b.create_tween().set_loops()
+	tw.tween_property(b,"self_modulate",Color(1.18,1.22,1.1),0.9).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(b,"self_modulate",Color.WHITE,0.9).set_trans(Tween.TRANS_SINE)
+	b.set_meta("owned",true)
+	prepared_row.add_child(b)
+	live_choices.append(choice)
+	refresh_prepared()
+	return b
+
+# Items that would have helped here but aren't packed, greyed out after the owned ones.
+func refresh_prepared() -> void:
+	for c in prepared_row.get_children():
+		if not c.get_meta("owned",false):
+			prepared_row.remove_child(c)
+			c.queue_free()
+	var owned := 0
+	for c in prepared_row.get_children(): owned += 1
+	for label in gear.missing:
+		var b := Button.new()
+		b.icon = item_texture(label)
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.custom_minimum_size = Vector2(96,84)
+		b.text = label
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.add_theme_font_size_override("font_size",12)
+		b.add_theme_constant_override("icon_max_width",40)
+		b.add_theme_stylebox_override("disabled",tile_style(Color("3e3a34"),Color(0,0,0,0),Color(0.05,0.05,0.04,0.6)))
+		b.disabled = true
+		b.modulate = Color(0.55,0.55,0.55,0.75)
+		b.tooltip_text = "Not packed. %s would help here." % label
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		prepared_row.add_child(b)
+	var any := prepared_row.get_child_count() > 0
+	prepared_title.visible = any
+	prepared_row.visible = any
+	prepared_title.text = "YOU ARE PREPARED" if owned > 0 else "NOTHING PACKED FOR THIS"
+
+# v35: something walks out of the trees at the outdoor camp.
+func threat_card(camp) -> void:
+	h.clear_choices()
+	morning_active = true
+	h.event_active = true
+	after_card = Callable()
+	show_card("Out of the trees","A figure steps out between the spruces and starts towards the fire. Slow, dragging one foot. It has seen you.")
+	result_title = "Out of the trees"
+	add_choice({"label":"Back inside, now","hint":"Safe. The camp is over for today.","win":func():
+		camp.threat_over(true)
+		change_mood(-3)
+		return "You leave everything where it is and pull the door shut. It stands by the fire until dark. Mood -3."})
+	if gear.offer("Flare"):
+		add_choice({"label":"Light a flare","hint":"Uses the flare. Loud and bright.","pct":92,"reasons":["fire scares them"],
+			"win":func():
+				gear.use_up("Flare")
+				noise += 1
+				camp.threat_over(false)
+				return "Red light hisses across the clearing. It stops, sways, and turns back into the trees.",
+			"lose":func():
+				gear.use_up("Flare")
+				camp.threat_over(true)
+				return "The flare sputters out in the wet grass. You run for the door. Health -%d." % ev.hurt(6,10)})
+	if camp.fire_lit:
+		var brand := chance(70,[[has_trait("guard"),10,"Marcus stands with you"]])
+		add_choice({"label":"Swing a burning branch","hint":"Risky, but it hates the fire.","pct":brand.pct,"reasons":brand.reasons,
+			"win":func():
+				camp.threat_over(false)
+				change_mood(-2)
+				return "You pull a branch from the fire and swing it. It flinches from the flames and shuffles away. Mood -2.",
+			"lose":func():
+				camp.threat_over(true)
+				if roll(25): wound = maxi(wound,1)
+				return "It doesn't stop. Its hand closes on your sleeve before you tear free. Health -%d." % ev.hurt(10,16)})
+	if gear.offer("Whistle"):
+		var lure := chance(55,[])
+		add_choice({"label":"Lure it off with the whistle","hint":"Blow it from behind the camper, then hide.","pct":lure.pct,"reasons":lure.reasons,
+			"win":func():
+				camp.threat_over(false)
+				return "Three blasts towards the road. It turns its head, then follows the sound away.",
+			"lose":func():
+				camp.threat_over(true)
+				noise += 1
+				return "It comes straight for the sound, straight for you. You make the door just in time."})
+	if gear.offer_any(["Hand saw","Pocketknife"]):
+		var fight := chance(40,[[has_trait("guard"),15,"Marcus fights with you"],[gear.has("Hand saw"),10,"the saw has reach"]])
+		add_choice({"label":"Fight it","hint":"Very risky.","pct":fight.pct,"reasons":fight.reasons,
+			"win":func():
+				camp.threat_over(false)
+				change_mood(-6)
+				return "It's over fast and it's ugly. You drag it into the ditch. Mood -6.",
+			"lose":func():
+				camp.threat_over(true)
+				if roll(30): wound = maxi(wound,1)
+				return "You lose your footing. It gets its teeth into your coat before you break away. Health -%d." % ev.hurt(12,20)})
+
 func rain_click(label: String) -> void:
 	if current_event != "regn" or not card.visible: return
 	var prefix := "Put the bucket" if label == "Bucket" else "Put the pot"
@@ -445,7 +602,7 @@ func pick(choice: Dictionary) -> void:
 	var pct: int = choice.get("pct",-1)
 	var success := pct < 0 or roll(pct)
 	var callback: Callable = choice.win if success else choice.get("lose",choice.win)
-	for c in card_choices.get_children():
+	for c in card_choices.get_children() + prepared_row.get_children():
 		if c is Button: c.disabled = true
 	sleep_pill.disabled = true
 	var roll_text := "" if pct < 0 else ("" if success else "Bad luck. ")
@@ -656,14 +813,14 @@ func night_walkers(warned: bool) -> void:
 			h.anims.tape_door()
 			return "You tape the latch and shove the crate against the door. It shudders, but holds. Mood -2.",
 		"lose":func(): return walkers_break_in()})
-	if gear.has("Rope") or gear.has("Paracord"):
+	if gear.offer_any(["Rope", "Paracord"]):
 		var tie := chance(68,[[reinforced_night == h.day,15,"the door is reinforced"],[has_trait("carpenter"),10,"Gus knows the knots"],[warned,5,"you had time"]])
 		add_choice({"label":"Tie the door shut","hint":"Rope around the handle and the seat frame","pct":tie.pct,"reasons":tie.reasons,
 			"win":func():
 				change_mood(-2)
 				return "You loop the rope around the handle and haul it tight. The door bucks against it all night, but holds. Mood -2.",
 			"lose":func(): return "The knot slips. " + walkers_break_in()})
-	if gear.has("Flare"):
+	if gear.offer("Flare"):
 		add_choice({"label":"Throw a flare","hint":"Bright and loud. Uses the flare.","pct":93,"reasons":["a last resort"],
 			"win":func():
 				gear.use_up("Flare")
@@ -675,12 +832,12 @@ func night_walkers(warned: bool) -> void:
 			"lose":func():
 				gear.use_up("Flare")
 				return "The flare fizzles in the wet. " + walkers_break_in()})
-	if gear.has("Whistle"):
+	if gear.offer("Whistle"):
 		var lure := chance(50,[[has_trait("scout"),10,"Jun times it"],[gear.has("Compass"),5,"you know which way the road runs"]])
 		add_choice({"label":"Lure them off with the whistle","hint":"From the roof hatch, then silence","pct":lure.pct,"reasons":lure.reasons,
 			"win":func(): return "Three long blasts towards the road, then you drop down and hold still. The footsteps follow the sound away.",
 			"lose":func(): return "They hear exactly where it came from. " + walkers_break_in()})
-	if gear.has("Hand saw") or h.owns("Tool roll") or gear.has("Pocketknife"):
+	if gear.offer_any(["Hand saw","Pocketknife"]) or h.owns("Tool roll"):
 		var fight := chance(35,[[has_trait("guard"),15,"Marcus fights with you"],[has_trait("carpenter"),5,"Gus swings a mean plank"],[gear.has("Hand saw"),10,"the saw has reach"],[warned,5,"you were ready"]])
 		add_choice({"label":"Fight at the door","hint":"Risky","pct":fight.pct,"reasons":fight.reasons,
 			"win":func():

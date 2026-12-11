@@ -69,6 +69,8 @@ const DECOR := [
 	["Water test strips","water_test_strips",Vector3(-1.29,0.7625,-4.0),0.22,"storage","cabin"],
 	["Tinder","waterproof_tinder",Vector3(-0.70,0.7625,-4.02),0.22,"storage","cabin"],
 	["Inhaler","inhaler",Vector3(1.84,1.02,2.82),0.14,"shelf_right",""],
+	# v35: the fishing rod leans between the open shelves and the stove.
+	["Fishing rod","fishing_rod",Vector3(1.0,0.0,-3.85),1.5,"storage","cabin"],
 	# Keys on a hook on the left wall by the cab.
 	["Keys","keyring",Vector3(-1.95,1.55,2.80),0.13,"cabin",""],
 	["Fuse box","fuse_box",Vector3(1.88,1.42,2.08),0.14,"shelf_right",""],
@@ -80,6 +82,7 @@ const DECOR := [
 ]
 const MIN_DECOR_SIZE := {"storage":0.2,"kitchen":0.14,"cabin":0.13,"shelf_left":0.14,"shelf_right":0.14}
 const DECOR_TEXT := {
+	"Fishing rod":"An old fibreglass rod with a reel. Take it down to the dock when you stop by a lake.",
 	"Enamel bowl":"A chipped enamel bowl. Soup tastes better from it.",
 	"Water tablets":"Purification tablets. Rainwater from the bucket is safer with these.",
 	"Water filter":"A squeeze filter for stream water. Kept with the kitchen things.",
@@ -478,6 +481,8 @@ func build_decor() -> void:
 	for entry in DECOR:
 		var label: String = entry[0]
 		var texture := load_picture(entry[1])
+		# v35: the rod is drawn in code until art/fishing_rod.png exists.
+		if texture == null and entry[1] == "fishing_rod": texture = preload("res://outdoor_stop.gd").rod_placeholder()
 		if texture == null: continue
 		art[label] = texture
 		# v33: small things were unreadable; every item gets a floor size for its view.

@@ -42,7 +42,7 @@ const SUPPLIES := {
 # Camper belongings you can bring: label -> [slots, height]
 const BELONGINGS := {
 	"Radio": [1,0.30], "Lantern": [1,0.32], "Tool roll": [1,0.24], "Cat": [2,0.29], "Dog": [2,0.62],
-	"Enamel mug": [1,0.16], "Cutting board": [1,0.40], "Pot": [1,0.30], "Bucket": [2,0.42],
+	"Enamel mug": [1,0.16], "Cutting board": [1,0.40], "Pot": [1,0.30], "Bucket": [2,0.42], "Fishing rod": [1,1.45],
 }
 # Small things are drawn a bit larger than life so they read at a glance.
 const MIN_SHOWN := 0.15
@@ -1548,6 +1548,8 @@ func build_items() -> void:
 	put("Solar charger","gshelf_1",0.3); put("Disposable camera","tv_unit",0,-0.25); put("Splint","ushelf_1",0,0.25)
 	put("Tourniquet","cistern",0,-0.25); put("Water test strips","plate_shelf_top",0.3); put("Tinder","bench_shelf",0,-0.3)
 	put("Inhaler","drawers",0,0.25)
+	# v35: the fishing rod leans in the garage corner by the tyres.
+	add_pickup("Fishing rod",Vector3(12.45,0,5.4))
 
 var glint_texture: Texture2D
 

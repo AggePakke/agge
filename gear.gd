@@ -65,6 +65,32 @@ func has(label: String) -> bool:
 	if label == "Bird charm": return s.charm
 	return h.owns(label) and uses.get(label,1) > 0
 
+# v35, "You are prepared": events ask for items through offer(). An owned item
+# marks the next choice as an item choice (shown as a tile with its picture);
+# a missing one is listed greyed out, so you learn what would have helped.
+var pending_item := ""
+var missing: Array = []
+
+func offer(label: String) -> bool:
+	if has(label):
+		pending_item = label
+		return true
+	if not label in missing:
+		missing.append(label)
+		if s.card != null and s.card.visible: s.refresh_prepared()
+	return false
+
+func offer_any(labels: Array) -> bool:
+	for label in labels:
+		if has(label):
+			pending_item = label
+			return true
+	return offer(labels[0])
+
+func reset_offers() -> void:
+	pending_item = ""
+	missing.clear()
+
 func use_up(label: String) -> void:
 	if not uses.has(label): return
 	uses[label] = maxi(0,uses[label]-1)

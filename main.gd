@@ -80,6 +80,7 @@ var peephole_picture: Control
 var stage
 var survival
 var ui
+var outdoor
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -109,6 +110,9 @@ func _ready() -> void:
 	anims.setup(self)
 	nightfx = preload("res://night_fx.gd").new()
 	nightfx.setup(self)
+	outdoor = preload("res://outdoor_stop.gd").new()
+	add_child(outdoor)
+	outdoor.setup(self)
 	interaction_visuals = preload("res://interaction_visuals.gd").new()
 	interaction_visuals.setup(self)
 	stage = preload("res://spatial_stage.gd").new()
@@ -611,7 +615,7 @@ func enter_detail(mode: String, at: Vector3, angles: Vector3) -> void:
 	camera.rotation_degrees = angles
 	camera.fov = 58
 	# Glide from the seat to the new view once the caller has set the final framing.
-	if mode not in ["fridge","peephole"]:
+	if mode not in ["fridge","peephole","camp"]:
 		var start := saved_camera_transform
 		var start_fov := saved_camera_fov
 		var glide := func():
@@ -678,7 +682,8 @@ func close_detail(instant: bool = false) -> void:
 	if detail_mode == "hatch" and stage != null:
 		create_tween().tween_property(stage.hatch,"rotation_degrees:x",hatch_rest,0.4)
 	if camera_tween != null and camera_tween.is_valid(): camera_tween.kill()
-	if instant or detail_mode in ["fridge","peephole"]:
+	if detail_mode == "camp" and outdoor != null: outdoor.on_close()
+	if instant or detail_mode in ["fridge","peephole","camp"]:
 		camera.transform = saved_camera_transform
 		camera.fov = 68
 	else:
@@ -1415,6 +1420,7 @@ func door_menu() -> void:
 	message.text = "The side door. Look first, or open it."
 	button("Look through the peephole",open_peephole,choices)
 	button("Open the door",open_door,choices)
+	outdoor.door_buttons()
 	button("Close",clear_choices,choices)
 
 func open_door() -> void:
@@ -1444,6 +1450,7 @@ func open_stop() -> void:
 		button("Service kiosk · food",func(): search_stop(0),choices)
 		button("Rain tank · water",func(): search_stop(1),choices)
 		button("Rescue cabinet · gear",func(): search_stop(2),choices)
+	# v35: the lake behind the stop is a place you walk to, not a menu.
 	var fish := button("Fish at the lake · 1 energy",func(): survival.jobs.fish_card(),choices)
 	fish.disabled = energy <= 0
 	var forest := button("Into the forest · all energy",func(): survival.jobs.forest_card(),choices)
@@ -1659,7 +1666,7 @@ func target_under_mouse() -> Dictionary:
 	return target_at_viewport_point(get_global_mouse_position() / size * Vector2(viewport.size))
 
 func target_at_viewport_point(mouse: Vector2) -> Dictionary:
-	if detail_mode not in ["","storage","stop","fridge","kitchen","shelf_left","shelf_right","passenger","rear"] or animation_busy or turning or health <= 0: return {}
+	if detail_mode not in ["","storage","stop","fridge","kitchen","shelf_left","shelf_right","passenger","rear","camp"] or animation_busy or turning or health <= 0: return {}
 	var origin := camera.project_ray_origin(mouse)
 	var end := origin + camera.project_ray_normal(mouse)*20
 	var query := PhysicsRayQueryParameters3D.create(origin,end)
@@ -1724,7 +1731,9 @@ func _process(delta: float) -> void:
 	var hit := target_under_mouse()
 	hover_label.text = str(hit.collider.get_meta("label")) if hit else ""
 	if ui != null: ui.process_hover()
-	if interaction_visuals != null: interaction_visuals.hover(hit.collider if hit else null)
+	if interaction_visuals != null:
+		interaction_visuals.hover(hit.collider if hit else null)
+		interaction_visuals.shimmer()
 
 # Turn the head a little toward the mouse near the screen edges, or with A/D and the arrow keys.
 func update_head(delta: float) -> void:
@@ -1777,8 +1786,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if event.keycode == KEY_F12: get_viewport().get_texture().get_image().save_png("res://camper_manual.png")
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if detail_mode == "camp" and outdoor.pull(): return
 		var hit := target_under_mouse()
 		if not hit: return
+		if hit.collider.has_meta("camp"):
+			outdoor.click(hit.collider)
+			return
 		var name_value := str(hit.collider.get_meta("label"))
 		match name_value:
 			"Bucket", "Pot":

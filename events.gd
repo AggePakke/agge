@@ -180,7 +180,7 @@ func cold() -> void:
 	choice({"label":"Wrap up in the blanket","cost":{"blankets":1},"win":func():
 		s.change_mood(-1)
 		return "The foil crackles every time you move, but you keep your warmth."})
-	if s.gear.has("Wool socks"):
+	if s.gear.offer("Wool socks"):
 		var socks = s.chance(82,[])
 		choice({"label":"Put on the wool socks","pct":socks.pct,"reasons":socks.reasons,
 			"win":func(): return "Dry, thick wool. It makes all the difference.",
@@ -215,7 +215,7 @@ func rats() -> void:
 			if s.roll(5): return "Crunch. Then silence. In the morning the cat proudly drops a rat, and a battery it found under the seat. Batteries +%d." % s.give("batteries",1)
 			return "The cat goes still, then pounces. The scratching stops. Mood +3.",
 			"lose":func(): return "The cat chases one into the wall. The other gets a portion of food. Food %d." % s.give("food",-1)})
-	if s.gear.has("Snare"):
+	if s.gear.offer("Snare"):
 		var snare = s.chance(65,[[s.has_trait("trapper"),20,"Walt sets it"]])
 		choice({"label":"Set the snare by the fridge","pct":snare.pct,"reasons":snare.reasons,
 			"win":func(): return "Snap. Ugh. But the food is safe.",
@@ -291,7 +291,7 @@ func voice(warned: bool) -> void:
 				if s.roll(30): s.wound = maxi(s.wound,1)
 				s.change_mood(-6)
 				return "It wasn't a person calling. They come out of the dark from both sides. You run. Health -%d, mood -6." % dmg})
-	if s.gear.has("Whistle"):
+	if s.gear.offer("Whistle"):
 		var whistle = s.chance(55,[])
 		choice({"label":"Blow the whistle from the hatch","pct":whistle.pct,"reasons":whistle.reasons,
 			"win":func():
@@ -306,7 +306,7 @@ func voice(warned: bool) -> void:
 
 func storm() -> void:
 	card("A storm","Wind slams into the side of the camper. Things clatter across the roof, and the whole cabin rocks on its springs.")
-	if s.gear.has("Rope") or s.gear.has("Paracord"):
+	if s.gear.offer_any(["Rope", "Paracord"]):
 		choice({"label":"Tie everything down","pct":85,"win":func(): return "You lash the bucket, the awning and the hatch. The storm howls, but nothing goes.",
 			"lose":func(): return "A gust rips the knot loose and the water can rolls away. Water %d." % s.give("water",-2)})
 	choice({"label":"Tape the roof hatch","cost":{"tape":1},"pct":80,"win":func(): return "Tape in a big X across the hatch. It rattles but stays.",
@@ -359,7 +359,7 @@ func deer() -> void:
 			s.change_mood(4)
 			return "A fawn steps out after it. For a while the world feels normal. Mood +10."
 		return "You watch until it fades into the trees. Mood +6."})
-	if s.gear.has("Rope") or s.gear.has("Snare"):
+	if s.gear.offer_any(["Rope", "Snare"]):
 		var catch_it = s.chance(20,[[s.has_trait("trapper"),15,"Walt has done this before"]])
 		choice({"label":"Try to catch it","pct":catch_it.pct,"reasons":catch_it.reasons,
 			"win":func(): return "Your noose catches a hind leg. Raw meat +%d. Cook it soon." % s.give("raw_meat",3),
@@ -415,7 +415,7 @@ func stars() -> void:
 			extra += " A shooting star crosses the whole sky. You make a wish."
 		s.change_mood(gain)
 		return "Cold air, and more stars than you've ever seen. Mood +%d.%s" % [gain,extra]})
-	if s.gear.has("Binoculars"):
+	if s.gear.offer("Binoculars"):
 		choice({"label":"Scan the horizon with the binoculars","win":func():
 			s.change_mood(5)
 			if s.roll(50):
@@ -425,12 +425,12 @@ func stars() -> void:
 
 func sleepless() -> void:
 	card("Sleepless","You can't sleep. Your thoughts go round and round: the house, the road, the people you didn't help.")
-	if s.gear.has("Notebook"):
+	if s.gear.offer("Notebook"):
 		choice({"label":"Write in the notebook","win":func():
 			s.change_mood(6)
 			s.log_lines.append("Day %d: couldn't sleep. Wrote instead." % h.day)
 			return "You write until your hand cramps. It helps to put it somewhere. Mood +6."})
-	if s.gear.has("Cassette player"):
+	if s.gear.offer("Cassette player"):
 		choice({"label":"Listen to the cassette","win":func(): return s.gear.play_music(true)})
 	choice({"label":"Take a pill to sleep","cost":{"medicine":1},"win":func():
 		s.change_mood(2)
@@ -463,7 +463,7 @@ func radio_voice() -> void:
 				s.noise += 2
 				return "Too many questions: how many, what supplies, which road. You stop answering. They know you're out here."
 			return "Static. Then nothing."})
-	if s.gear.has("Notebook") or s.gear.has("Road map"):
+	if s.gear.offer_any(["Notebook", "Road map"]):
 		var note = s.chance(70,[[s.has_trait("scholar"),20,"Ellis knows the grid"]])
 		choice({"label":"Write down the grid reference","pct":note.pct,"reasons":note.reasons,
 			"win":func():
@@ -715,7 +715,7 @@ func trade_buttons() -> void:
 			card("A trader","A handshake. %s +%d. \"Anything else?\"" % [s.ITEM_NAMES[deal[2]],got])
 			trade_buttons()
 			return null})
-	if s.gear.has("Pocket watch"):
+	if s.gear.offer("Pocket watch"):
 		choice({"label":"Trade the pocket watch","hint":"She loves old things","win":func():
 			s.gear.lose("Pocket watch")
 			card("A trader","She holds it to her ear and smiles. Food +%d, medicine +%d. \"Anything else?\"" % [s.give("food",3),s.give("medicine",1)])
@@ -778,7 +778,7 @@ func stream() -> void:
 
 func flat_tyre() -> void:
 	card("A flat tire","The camper leans to one side. The front left tire is flat, a nail in the tread.")
-	if s.gear.has("Patch kit"):
+	if s.gear.offer("Patch kit"):
 		var patch = s.chance(90,[[s.has_trait("mechanic"),8,"Tess does it"]])
 		choice({"label":"Use the patch kit","pct":patch.pct,"reasons":patch.reasons,
 			"win":func(): return "Plug, glue, pump. Good as new." + (" The pressure gauge says it's perfect." if s.gear.has("Pressure gauge") else ""),
@@ -798,10 +798,10 @@ func flat_tyre() -> void:
 
 func fallen_tree() -> void:
 	card("A fallen tree","A pine has come down across the road in the night, right in front of the bonnet.")
-	if s.gear.has("Hand saw"):
+	if s.gear.offer("Hand saw"):
 		choice({"label":"Saw through it","win":func():
 			return "An hour of sawing. The road is clear, and you have firewood for the stove. Firewood +%d." % s.give("wood",2)})
-	if s.gear.has("Rope") or s.gear.has("Paracord"):
+	if s.gear.offer_any(["Rope", "Paracord"]):
 		var pull = s.chance(70,[])
 		choice({"label":"Tow it with the camper","pct":pull.pct,"reasons":pull.reasons,
 			"win":func(): return "The rope creaks, the tree slides. You're through.",
@@ -825,7 +825,7 @@ func frost() -> void:
 			h.set_stove(true)
 			s.change_mood(8)
 			return "The stove crackles and the windows run with water. Mood +8, and it will be warm tonight."})
-	if s.gear.has("Wool socks"):
+	if s.gear.offer("Wool socks"):
 		choice({"label":"Put on the wool socks","win":func():
 			s.change_mood(3)
 			return "Warm feet, warm everything. Mood +3."})
@@ -863,7 +863,7 @@ func dog_find() -> void:
 
 # A camera flash: a one-shot scare used in several events.
 func flash_choice(base: int, what: String) -> void:
-	if not s.gear.has("Disposable camera"): return
+	if not s.gear.offer("Disposable camera"): return
 	choice({"label":"Fire the camera flash","hint":"%d shots left" % s.gear.uses["Disposable camera"],"pct":s.chance(base,[]).pct,
 		"win":func():
 			s.gear.use_up("Disposable camera")
@@ -906,7 +906,7 @@ func smoke() -> void:
 		"lose":func():
 			s.sick = maxi(s.sick,1)
 			return "The smoke gets thick in the cabin. Health -%d. Your chest is tight." % hurt(6,10)})
-	if s.gear.has("Binoculars"):
+	if s.gear.offer("Binoculars"):
 		choice({"label":"Look at the fire with the binoculars","pct":40,"win":func():
 			s.stop_bonus = 2
 			return "The barn is burning, but the house isn't. It looks lived-in, and now abandoned. Tomorrow's stop will be rich.",
@@ -961,11 +961,11 @@ func flicker() -> void:
 	card("The lights die","Every light in the camper flickers and goes out. The leisure battery is dead. It is very, very dark.")
 	if h.batteries > 0:
 		choice({"label":"Swap in fresh batteries","cost":{"batteries":1},"win":func(): return "Click. Light. You breathe again."})
-	if s.gear.has("Lightsticks"):
+	if s.gear.offer("Lightsticks"):
 		choice({"label":"Crack a lightstick","win":func():
 			s.gear.use_up("Lightsticks")
 			return "Green, silent light. Enough."})
-	if s.gear.has("Solar charger"):
+	if s.gear.offer("Solar charger"):
 		choice({"label":"Plug in the solar charger","hint":"Charged during the day","pct":70,"win":func(): return "A little stored daylight. Enough for a dim glow.",
 			"lose":func():
 				s.change_mood(-4)
@@ -985,7 +985,7 @@ func under() -> void:
 		s.noise += 1
 		s.change_mood(-4)
 		return "The wheels bump over something. You don't look. Mood -4."})
-	if s.gear.has("Flare"):
+	if s.gear.offer("Flare"):
 		choice({"label":"Roll a flare under the camper","pct":92,"win":func():
 			s.gear.use_up("Flare")
 			s.noise += 1
@@ -1039,7 +1039,7 @@ func roadblock() -> void:
 			h.spend_energy()
 			if s.roll(25): s.wound = maxi(s.wound,1)
 			return "One of the drivers is still in his seat. He isn't dead enough. Health -%d." % hurt(8,14)})
-	if s.gear.has("Jumper cables") or s.gear.has("Rope"):
+	if s.gear.offer_any(["Jumper cables", "Rope"]):
 		choice({"label":"Tow a car out of the way","pct":85,"win":func(): return "The hook bites, the camper strains, and the gap opens. Easy.",
 			"lose":func(): return "The bumper tears off. You go round the slow way. Energy -%d." % (1 if h.spend_energy() else 0)})
 	var around = s.chance(65,[[s.gear.has("Road map"),15,"the map shows a farm track"],[s.gear.has("Compass"),5,"the compass keeps you right"]])
@@ -1075,7 +1075,7 @@ func herd() -> void:
 		"lose":func():
 			s.energy_debt += 1
 			return "The wheels slip on what's under them. You get through, shaking. Health -%d, 1 less energy tomorrow." % hurt(4,8)})
-	if s.gear.has("Flare"):
+	if s.gear.offer("Flare"):
 		choice({"label":"Throw a flare to lead them off","pct":90,"win":func():
 			s.gear.use_up("Flare")
 			return "They turn, every one of them, and follow the red light into the field.",

@@ -10,10 +10,10 @@ func setup(host) -> void:
 	h = host
 	var shader = Shader.new()
 	shader.code = '''shader_type spatial;
-render_mode unshaded, cull_front, shadows_disabled;
-uniform vec4 glow_color : source_color = vec4(1.0, 0.88, 0.53, 1.0);
-void vertex() { VERTEX += NORMAL * 0.013; }
-void fragment() { ALBEDO = glow_color.rgb; }
+render_mode unshaded, cull_front, shadows_disabled, blend_add;
+uniform vec4 glow_color : source_color = vec4(0.62, 1.0, 0.55, 0.55);
+void vertex() { VERTEX += NORMAL * 0.018; }
+void fragment() { ALBEDO = glow_color.rgb * glow_color.a; }
 '''
 	outline_material = ShaderMaterial.new()
 	outline_material.shader = shader
@@ -52,13 +52,16 @@ func hover(area) -> void:
 		for mesh in contours[current]: mesh.visible = false
 	if is_instance_valid(highlighted_sprite):
 		highlighted_sprite.modulate = Color.WHITE
+		var old_halo = highlighted_sprite.get_node_or_null("HoverHalo")
+		if old_halo != null: old_halo.visible = false
 		highlighted_sprite = null
 	current = target
 	if current == null: return
 	for node in current.get_children():
 		if node is Sprite3D and node.visible:
 			highlighted_sprite = node
-			highlighted_sprite.modulate = Color(1.34,1.18,0.89)
+			highlighted_sprite.modulate = Color(1.12,1.42,1.08)
+			halo(highlighted_sprite).visible = true
 			return
 	if not contours.has(current):
 		var meshes: Array = []
@@ -92,9 +95,102 @@ func hover(area) -> void:
 							line.quaternion = Quaternion(Vector3.UP,delta.normalized())
 							var material = StandardMaterial3D.new()
 							material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-							material.albedo_color = Color("ffe49c")
+							material.albedo_color = Color("a8ff9a")
 							line.material_override = material
 							current.add_child(line)
 							meshes.append(line)
 		contours[current] = meshes
 	for mesh in contours[current]: mesh.visible = true
+
+# v35: a soft green glow around a hovered sprite (DSWTF-style): the sprite's
+# silhouette grown by two texels, drawn just behind it in translucent green.
+var outline_cache := {}
+
+func outline_texture(t: Texture2D, pad: int) -> Texture2D:
+	var key := "%d_%d" % [t.get_rid().get_id(),pad]
+	if outline_cache.has(key): return outline_cache[key]
+	var img := t.get_image()
+	if img == null: return null
+	if img.is_compressed(): img.decompress()
+	var w := img.get_width()+pad*2
+	var hh := img.get_height()+pad*2
+	var a := PackedByteArray()
+	a.resize(w*hh)
+	for y in img.get_height():
+		for x in img.get_width():
+			if img.get_pixel(x,y).a > 0.46: a[(y+pad)*w+x+pad] = 1
+	# Separable dilation: grow along rows, then along columns.
+	var b := PackedByteArray()
+	b.resize(w*hh)
+	for y in hh:
+		var row := y*w
+		var last := -100000
+		for x in w:
+			if a[row+x] == 1: last = x
+			if x-last <= pad: b[row+x] = 1
+		last = 100000
+		for x in range(w-1,-1,-1):
+			if a[row+x] == 1: last = x
+			if last-x <= pad: b[row+x] = 1
+	var out := Image.create(w,hh,false,Image.FORMAT_RGBA8)
+	for x in w:
+		var last := -100000
+		var hits := PackedByteArray()
+		hits.resize(hh)
+		for y in hh:
+			if b[y*w+x] == 1: last = y
+			if y-last <= pad: hits[y] = 1
+		last = 100000
+		for y in range(hh-1,-1,-1):
+			if b[y*w+x] == 1: last = y
+			if last-y <= pad or hits[y] == 1: out.set_pixel(x,y,Color.WHITE)
+	var tex := ImageTexture.create_from_image(out)
+	outline_cache[key] = tex
+	return tex
+
+func halo(sprite: Sprite3D) -> Sprite3D:
+	var existing = sprite.get_node_or_null("HoverHalo")
+	if existing != null: return existing
+	var g := Sprite3D.new()
+	g.name = "HoverHalo"
+	# About 1.5 cm of glow in the world, whatever the texture's resolution.
+	var pad := clampi(ceili(0.015/maxf(sprite.pixel_size,0.0001)),2,10)
+	var outline := outline_texture(sprite.texture,pad) if not sprite.region_enabled and sprite.hframes == 1 else null
+	if outline != null:
+		g.texture = outline
+		g.pixel_size = sprite.pixel_size
+	else:
+		g.texture = sprite.texture
+		g.pixel_size = sprite.pixel_size*1.15
+	g.offset = sprite.offset
+	g.billboard = sprite.billboard
+	g.position = Vector3(0,0,-0.006)
+	g.shaded = false
+	g.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	g.transparent = true
+	g.modulate = Color(0.55,1.0,0.5,0.7)
+	g.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sprite.add_child(g)
+	return g
+
+# Usable things glint now and then so the eye finds them.
+var tick_count := 0
+func shimmer() -> void:
+	tick_count += 1
+	if tick_count % 3 != 0: return
+	var t := Time.get_ticks_msec()*0.001
+	for i in h.interactables.size():
+		var area = h.interactables[i]
+		if not is_instance_valid(area) or not area.visible: continue
+		var sprite: Sprite3D = null
+		for c in area.get_children():
+			if c is Sprite3D:
+				sprite = c
+				break
+		if sprite == null or sprite == highlighted_sprite or sprite.texture == null: continue
+		if str(area.get_meta("label","")) in ["Passenger","Dog","Cat","Visitor"]: continue
+		if sprite.pixel_size*sprite.texture.get_height() > 0.8 or sprite.region_enabled: continue
+		var p := maxf(0.0,sin(t*0.9+i*2.39))
+		p = pow(p,12.0)
+		sprite.modulate = Color(1,1,1).lerp(Color(1.35,1.32,1.15),p)

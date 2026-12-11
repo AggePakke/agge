@@ -287,7 +287,7 @@ func repair_card() -> void:
 			wear = maxi(0,wear-8)
 			var dmg: int = s.ev.hurt(3,7)
 			return "A bolt shears and the wrench slips into the fan housing. You fix a little. Health -%d. %s" % [dmg,wear_word()]})
-	if s.gear.has("Patch kit"):
+	if s.gear.offer("Patch kit"):
 		job({"label":"Patch the tires too","energy":2,"pct":-1,
 			"win":func(_n):
 				wear = maxi(0,wear-45)

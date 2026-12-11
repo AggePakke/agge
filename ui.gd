@@ -4,6 +4,8 @@ extends RefCounted
 # the day; pixel fonts and stepped-corner pixel boxes for speech and choices.
 
 const PX := 3.0
+# v35: the needs icons are the most important thing on screen; drawn at 4x.
+const HUD_PX := 4.0
 const INK := Color("efe3c6")
 const DIM := Color("b3a68a")
 const GOLD := Color("e9c46a")
@@ -109,7 +111,11 @@ var sign_tex_hover: Texture2D
 
 func setup(host) -> void:
 	h = host
-	font = load("res://fonts/PixelifySans.ttf")
+	# v35: Pixelify's "fi" ligature drew as "A" (the fire -> "the Are"); ligatures off.
+	var plain := FontVariation.new()
+	plain.base_font = load("res://fonts/PixelifySans.ttf")
+	plain.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("liga"):0}
+	font = plain
 	font_bold = FontVariation.new()
 	font_bold.base_font = font
 	font_bold.variation_opentype = {"wght":650}
@@ -300,14 +306,14 @@ func set_peephole(on: bool) -> void:
 func icon(name: String, at: Vector2, level: float, tex_full: Texture2D = null, tex_empty: Texture2D = null) -> void:
 	var full: Texture2D = tex_full if tex_full != null else icons[name]
 	var empty: Texture2D = tex_empty if tex_empty != null else empty_icons[name]
-	var size := Vector2(16,16)*PX
-	hud.draw_texture_rect(empty,Rect2(at+Vector2(PX,PX),size),false,Color(0,0,0,0.55))
+	var size := Vector2(16,16)*HUD_PX
+	hud.draw_texture_rect(empty,Rect2(at+Vector2(HUD_PX,HUD_PX),size),false,Color(0,0,0,0.55))
 	hud.draw_texture_rect(empty,Rect2(at,size),false)
 	level = clampf(level,0,1)
 	if level <= 0: return
 	var rows := ceili(16.0*level)
 	var src := Rect2(0,16-rows,16,rows)
-	hud.draw_texture_rect_region(full,Rect2(at+Vector2(0,(16-rows)*PX),Vector2(16,rows)*PX),src)
+	hud.draw_texture_rect_region(full,Rect2(at+Vector2(0,(16-rows)*HUD_PX),Vector2(16,rows)*HUD_PX),src)
 
 func draw_hud() -> void:
 	if h.survival == null: return
@@ -315,18 +321,18 @@ func draw_hud() -> void:
 	var s = h.survival
 	var x := 14.0
 	var y := 12.0
-	var step := 16*PX + 6
+	var step := 16*HUD_PX + 8
 	icon("heart",Vector2(x,y),h.health/100.0)
-	tip_rects["Health %d/100 · %s. Rest heals you when fed and watered." % [h.health,s.health_word()]] = Rect2(Vector2(x,y),Vector2(48,48))
-	if h.health < 30: warn(Vector2(x+40,y+6))
+	tip_rects["Health %d/100 · %s. Rest heals you when fed and watered." % [h.health,s.health_word()]] = Rect2(Vector2(x,y),Vector2(64,64))
+	if h.health < 30: warn(Vector2(x+54,y+8))
 	x += step
 	icon("can",Vector2(x,y),s.satiety/100.0)
-	tip_rects["Hunger %d/100 · %s. %d portions in the fridge." % [s.satiety,s.need_word(s.satiety,"food"),h.food]] = Rect2(Vector2(x,y),Vector2(48,48))
-	if s.satiety < 25: warn(Vector2(x+40,y+6))
+	tip_rects["Hunger %d/100 · %s. %d portions in the fridge." % [s.satiety,s.need_word(s.satiety,"food"),h.food]] = Rect2(Vector2(x,y),Vector2(64,64))
+	if s.satiety < 25: warn(Vector2(x+54,y+8))
 	x += step
 	icon("drop",Vector2(x,y),s.hydration/100.0)
-	tip_rects["Thirst %d/100 · %s. %d/%d L in the jug." % [s.hydration,s.need_word(s.hydration,"water"),h.water,h.WATER_CAPACITY]] = Rect2(Vector2(x,y),Vector2(48,48))
-	if s.hydration < 25: warn(Vector2(x+40,y+6))
+	tip_rects["Thirst %d/100 · %s. %d/%d L in the jug." % [s.hydration,s.need_word(s.hydration,"water"),h.water,h.WATER_CAPACITY]] = Rect2(Vector2(x,y),Vector2(64,64))
+	if s.hydration < 25: warn(Vector2(x+54,y+8))
 	x += step
 	var mood: int = s.mood
 	var band := 0 if mood >= 66 else (1 if mood >= 40 else (2 if mood >= 20 else 3))
@@ -334,19 +340,19 @@ func draw_hud() -> void:
 		face_cache[band] = ImageTexture.create_from_image(face_image([80,50,30,10][band]))
 	var face: Texture2D = face_cache[band]
 	icon("face",Vector2(x,y),1.0,face,face)
-	tip_rects["Mood %d · %s" % [mood,s.mood_word()]] = Rect2(Vector2(x,y),Vector2(48,48))
+	tip_rects["Mood %d · %s" % [mood,s.mood_word()]] = Rect2(Vector2(x,y),Vector2(64,64))
 	x += step + 8
 	var bolts := maxi(3,h.energy)
 	for i in bolts:
-		icon("bolt",Vector2(x+i*34,y),1.0 if i < h.energy else 0.0)
-	tip_rects["Energy %d · each action costs 1 and makes you hungrier and thirstier. Sleep refills it." % h.energy] = Rect2(Vector2(x,y),Vector2(34*bolts+14,48))
+		icon("bolt",Vector2(x+i*44,y),1.0 if i < h.energy else 0.0)
+	tip_rects["Energy %d · each action costs 1 and makes you hungrier and thirstier. Sleep refills it." % h.energy] = Rect2(Vector2(x,y),Vector2(44*bolts+20,64))
 	# Day plaque, top right
-	var plaque := Rect2(Vector2(1160,14),Vector2(106,44))
+	var plaque := Rect2(Vector2(1144,14),Vector2(122,52))
 	if plaque_box == null: plaque_box = stepped_box(Color(0.09,0.07,0.05,0.82),Color("4b3624"))
 	hud.draw_style_box(plaque_box,plaque)
 	var label := "DAY %d" % h.day
-	hud.draw_string_outline(font_bold,plaque.position+Vector2(0,30),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,22,4,Color(0,0,0,0.8))
-	hud.draw_string(font_bold,plaque.position+Vector2(0,30),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,22,INK)
+	hud.draw_string_outline(font_bold,plaque.position+Vector2(0,35),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,26,4,Color(0,0,0,0.8))
+	hud.draw_string(font_bold,plaque.position+Vector2(0,35),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,26,INK)
 
 func warn(c: Vector2) -> void:
 	var r := Rect2(c-Vector2(6,6),Vector2(12,14))
