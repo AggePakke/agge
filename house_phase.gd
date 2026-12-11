@@ -6,11 +6,16 @@ extends Node
 
 const ORIGIN := Vector3(300,0,0)
 const LOOK_TIME := 15.0
-const PACK_TIME := 60.0
+const PACK_TIME := 100.0
 const HANDS := 3
 const EYE := 1.70
-const WALK := 3.0
-const RUN := 4.8
+const WALK := 3.9
+const RUN := 6.0
+const ZOMBIE_SPEED := 1.45
+const ZOMBIE_DELAY := 2.0
+const CELL := 0.25
+const GRID_MIN := Vector2(-5.0,-14.0)
+const GRID_MAX := Vector2(22.0,14.0)
 const WALL_H := 2.9
 const DOOR_H := 2.25
 
@@ -78,6 +83,16 @@ var font: Font
 var view_tex: Texture2D
 var rng := RandomNumberGenerator.new()
 var saved_env := {}
+var back_door: Node3D
+var back_block: StaticBody3D
+var zombie: Node3D
+var zparts := {}
+var zstate := "waiting"
+var zclock := 0.0
+var zpath: PackedVector2Array = PackedVector2Array()
+var zrepath := 0.0
+var zstep := 0.0
+var grid: AStarGrid2D
 
 func setup(host) -> void:
 	h = host
@@ -94,6 +109,8 @@ func setup(host) -> void:
 	build_garage()
 	build_exterior()
 	build_surroundings()
+	build_yard_props()
+	build_zombie()
 	build_items()
 	build_player()
 	build_overlay()
@@ -355,10 +372,10 @@ func build_house() -> void:
 	bx(Vector3(9.75,0.004,2.5),Vector3(4.5,0.01,5),mats.tile_floor)
 	bx(Vector3(6.0,0.004,7.0),Vector3(3.0,0.01,4),mats.tile_floor)
 	bx(Vector3(9.75,0.004,7.0),Vector3(4.5,0.01,4),mats.concrete)
-	bx(Vector3(6,WALL_H+0.05,4.5),Vector3(12.2,0.1,9.2),mats.ceiling)
+	bx(Vector3(6,WALL_H-0.02,4.5),Vector3(12.2,0.08,9.2),mats.ceiling)
 	# Outer walls: boards outside, the room finish inside.
 	wall_x(-0.04,0,12,[[5.45,6.55]],mats.outside,0.08)
-	wall_x(9.04,0,12,[],mats.outside,0.08)
+	wall_x(9.04,0,12,[[10.75,11.65]],mats.outside,0.08)
 	wall_z(-0.04,0,9,[],mats.outside,0.08)
 	wall_z(12.04,0,9,[[6.0,6.95]],mats.outside,0.08)
 	wall_x(0.03,0,4.5,[],mats.living,0.06)
@@ -367,7 +384,9 @@ func build_house() -> void:
 	jambs_x(0.0,[5.45,6.55],0.14)
 	wall_x(8.97,0,4.5,[],mats.bed,0.06)
 	wall_x(8.97,4.5,7.5,[],mats.bath,0.06)
-	wall_x(8.97,7.5,12,[],mats.utility,0.06)
+	wall_x(8.97,7.5,12,[[10.75,11.65]],mats.utility,0.06)
+	jambs_x(9.0,[10.75,11.65],0.14)
+	build_back_door()
 	wall_z(0.03,0,5,[],mats.living,0.06)
 	wall_z(0.03,5,9,[],mats.bed,0.06)
 	wall_z(11.97,0,5,[],mats.kitchen,0.06)
@@ -647,11 +666,6 @@ func build_utility() -> void:
 		cyl(Vector3(x,0.42,8.285),0.15,0.02,mats.glass,Vector3(90,0,0))
 		bx(Vector3(x,0.82,8.30),Vector3(0.6,0.1,0.02),mats.white)
 	surface("washer",Vector3(9.55,0.90,8.6),1.1,0.4)
-	# Low shelf on the east wall, north of the garage door.
-	metal_shelf(Vector3(11.65,0,8.25),1.2,[0.12,0.70,1.28])
-	surface("eshelf_1",Vector3(11.65,0.14,8.25),0.36,1.0)
-	surface("eshelf_2",Vector3(11.65,0.72,8.25),0.36,1.0)
-	surface("eshelf_3",Vector3(11.65,1.30,8.25),0.36,1.0)
 
 func metal_shelf(at: Vector3, length: float, levels: Array) -> void:
 	var top: float = levels[levels.size()-1]+0.1
@@ -720,7 +734,7 @@ func build_exterior() -> void:
 	bx(Vector3(6,0.12,-0.10),Vector3(12.2,0.24,0.04),mats.concrete)
 	bx(Vector3(6,0.12,9.10),Vector3(12.2,0.24,0.04),mats.concrete)
 	var ridge := 1.9
-	prism(Vector3(6,WALL_H+ridge*0.5,4.5),Vector3(9.16,ridge,12.16),mats.outside,90)
+	prism(Vector3(6,WALL_H+0.03+ridge*0.5,4.5),Vector3(9.16,ridge,12.16),mats.outside,90)
 	var slope := sqrt(4.8*4.8+ridge*ridge)
 	var angle := rad_to_deg(atan2(ridge,4.8))
 	for s in [-1,1]:
@@ -783,55 +797,116 @@ func build_exterior() -> void:
 	sign.position = zone_center+Vector3(0.9,2.3,-0.3)
 	root.add_child(sign)
 
-# The camper seen from outside: two-tone body, cab at the -x end, side door
-# facing the house and standing open, wheels in arches, a roof rack.
+# The camper seen from outside: a coachbuilt motorhome on a van chassis.
+# Cab and bonnet at the -x end, a luton bed over the cab, the entry door on
+# the side facing the house, standing open.
 func build_camper(c: Vector3) -> void:
-	var cream: Material = h.materials.cream
+	var cream: Material = m(tex.paint("e6dcc4"),2.0)
 	var band: Material = h.materials.blue
-	var L := 7.0
-	var W := 2.5
-	solid(c+Vector3(0,1.65,0),Vector3(L-0.5,2.5,W),cream)
-	bx(c+Vector3(0,1.65,0),Vector3(L,2.5,W-0.5),cream)
-	blocker(c+Vector3(0,1.65,0),Vector3(L,2.5,W-0.5))
-	for x in [-1,1]:
+	var stripe: Material = h.materials.red
+	var dark: Material = flat("23272a")
+	var chrome: Material = flat("b9bcb6")
+	var W := 2.3
+	var side := c.z+W*0.5
+	# Living box with rounded rear corners.
+	solid(c+Vector3(0.85,1.78,0),Vector3(5.1,2.46,W),cream)
+	for z in [-1,1]: cyl(c+Vector3(3.4,1.78,z*(W*0.5-0.18)),0.18,2.46,cream)
+	bx(c+Vector3(3.4,1.78,0),Vector3(0.36,2.46,W-0.36),cream)
+	bx(c+Vector3(0.95,3.03,0),Vector3(5.3,0.06,W-0.1),mats.white)
+	# Luton over the cab, its nose sloping down.
+	solid(c+Vector3(-2.15,2.62,0),Vector3(1.0,0.78,W),cream)
+	var nose := bx(c+Vector3(-2.72,2.55,0),Vector3(0.36,0.62,W-0.04),cream)
+	nose.rotation_degrees.z = 22
+	bx(c+Vector3(-2.80,2.62,0),Vector3(0.04,0.2,1.2),dark)
+	# Cab: doors, sloping windscreen, bonnet, grille, lights, bumper.
+	solid(c+Vector3(-2.35,1.45,0),Vector3(1.4,1.75,W-0.2),flat("e9e4d6"))
+	var screen := bx(c+Vector3(-3.06,1.88,0),Vector3(0.05,0.85,W-0.36),mats.glass)
+	screen.rotation_degrees.z = -18
+	var frame := bx(c+Vector3(-3.07,1.88,0),Vector3(0.04,0.93,W-0.26),dark)
+	frame.rotation_degrees.z = -18
+	solid(c+Vector3(-3.3,0.95,0),Vector3(0.7,0.75,W-0.3),flat("e9e4d6"))
+	var bonnet := bx(c+Vector3(-3.25,1.35,0),Vector3(0.75,0.06,W-0.32),flat("e9e4d6"))
+	bonnet.rotation_degrees.z = -8
+	bx(c+Vector3(-3.66,0.95,0),Vector3(0.03,0.32,1.0),dark)
+	for i in 4: bx(c+Vector3(-3.675,0.84+i*0.075,0),Vector3(0.02,0.02,0.94),chrome)
+	for z in [-0.82,0.82]:
+		bx(c+Vector3(-3.66,1.08,z),Vector3(0.04,0.16,0.34),flat("f3efd8"))
+		bx(c+Vector3(-3.66,0.88,z),Vector3(0.04,0.06,0.2),flat("d98a3a"))
+	bx(c+Vector3(-3.72,0.58,0),Vector3(0.16,0.2,W+0.04),dark)
+	bx(c+Vector3(-3.69,0.55,0.8),Vector3(0.06,0.12,0.36),flat("e2d9b0"))
+	for z in [-1,1]:
+		var cz: float = c.z+z*(W*0.5-0.08)
+		bx(Vector3(c.x-2.5,1.85,cz+z*0.02),Vector3(0.75,0.55,0.02),mats.glass)
+		bx(Vector3(c.x-2.5,1.2,cz+z*0.02),Vector3(0.9,0.02,0.02),dark)
+		bx(Vector3(c.x-2.06,1.45,cz+z*0.02),Vector3(0.02,1.3,0.02),dark)
+		bx(Vector3(c.x-2.35,1.33,cz+z*0.025),Vector3(0.14,0.03,0.03),chrome)
+		bx(Vector3(c.x-2.95,1.95,cz+z*0.2),Vector3(0.04,0.28,0.18),dark)
+		bx(Vector3(c.x-2.95,1.95,cz+z*0.11),Vector3(0.04,0.03,0.18),dark)
+	# Stripes along the side.
+	for z in [-1,1]:
+		var face: float = c.z+z*(W*0.5+0.008)
+		bx(Vector3(c.x+0.6,1.02,face),Vector3(5.5,0.16,0.012),band)
+		bx(Vector3(c.x+0.6,1.15,face),Vector3(5.5,0.05,0.012),stripe)
+		bx(Vector3(c.x+0.6,2.9,face),Vector3(5.5,0.06,0.012),band)
+	# Skirt, chassis, step and wheels in arches.
+	bx(c+Vector3(0.4,0.42,0),Vector3(6.4,0.18,W-0.1),dark)
+	for spec in [[-2.85,false],[2.05,true]]:
+		var wx: float = c.x+spec[0]
 		for z in [-1,1]:
-			cyl(c+Vector3(x*(L*0.5-0.25),1.65,z*(W*0.5-0.25)),0.25,2.5,cream)
-	bx(c+Vector3(0,0.75,W*0.5+0.01),Vector3(L-0.5,0.7,0.02),band)
-	bx(c+Vector3(0,1.16,W*0.5+0.012),Vector3(L-0.5,0.06,0.02),h.materials.red)
-	bx(c+Vector3(0,0.42,0),Vector3(L-0.2,0.2,W-0.1),mats.black)
-	bx(c+Vector3(0,2.93,0),Vector3(L-0.4,0.06,W-0.4),mats.white)
-	for z in [-0.9,0.9]: bx(c+Vector3(0.6,3.08,z),Vector3(4.6,0.04,0.04),mats.metal)
-	for x in [-1.6,0.6,2.8]: bx(c+Vector3(x,3.03,0),Vector3(0.04,0.1,1.84),mats.metal)
-	bx(c+Vector3(0.2,3.0,0),Vector3(0.7,0.12,0.7),mats.white)
-	var front := c.x-L*0.5-0.01
-	bx(Vector3(front,2.05,c.z),Vector3(0.02,0.9,W-0.4),mats.glass)
-	bx(Vector3(front-0.01,0.95,c.z),Vector3(0.03,0.35,1.0),mats.black)
-	for z in [-0.85,0.85]: cyl(Vector3(front-0.02,1.0,c.z+z),0.13,0.04,mats.white,Vector3(0,0,90))
-	bx(Vector3(front-0.08,0.55,c.z),Vector3(0.14,0.16,W),mats.metal)
-	var side := c.z+W*0.5+0.012
-	for x in [-2.85,1.4,2.7]:
-		bx(Vector3(c.x+x,2.0,side),Vector3(1.0,0.62,0.02),mats.black)
-		bx(Vector3(c.x+x,2.0,side+0.005),Vector3(0.9,0.52,0.02),mats.glass)
-	bx(Vector3(c.x-2.3,1.5,side),Vector3(0.03,1.8,0.02),mats.black)
+			var face: float = c.z+z*(W*0.5-0.02)
+			bx(Vector3(wx,0.72,face),Vector3(1.05,0.36,0.03),dark)
+			var tyre := cyl(Vector3(wx,0.40,c.z+z*(W*0.5-0.16)),0.40,0.28,mats.black,Vector3(90,0,0))
+			(tyre.mesh as CylinderMesh).radial_segments = 18
+			cyl(Vector3(wx,0.40,c.z+z*(W*0.5-0.01)),0.22,0.03,chrome,Vector3(90,0,0))
+			cyl(Vector3(wx,0.40,c.z+z*(W*0.5+0.005)),0.06,0.03,dark,Vector3(90,0,0))
+			if spec[1]: cyl(Vector3(wx,0.40,c.z+z*(W*0.5-0.38)),0.40,0.2,mats.black,Vector3(90,0,0))
+	# Windows on the house side and the far side, with frames and blinds.
+	for spec in [[-1.15,1.0,0.6],[1.55,1.2,0.62],[2.95,0.7,0.5]]:
+		for z in [-1,1]:
+			var face: float = c.z+z*(W*0.5+0.01)
+			bx(Vector3(c.x+spec[0],2.12,face),Vector3(spec[1]+0.1,spec[2]+0.1,0.02),dark)
+			bx(Vector3(c.x+spec[0],2.12,face+z*0.006),Vector3(spec[1],spec[2],0.02),mats.glass)
+			bx(Vector3(c.x+spec[0],2.12+spec[2]*0.3,face+z*0.008),Vector3(spec[1],spec[2]*0.35,0.012),flat("c9b98f"))
+	# Entry door, open, with a step and a light above it.
 	var door_x := c.x-0.7
-	bx(Vector3(door_x,1.4,side),Vector3(0.92,2.1,0.03),mats.black)
-	bx(Vector3(door_x,1.4,side-0.02),Vector3(0.86,2.0,0.02),h.materials.wood)
+	bx(Vector3(door_x,1.4,side+0.01),Vector3(0.84,2.0,0.03),dark)
+	bx(Vector3(door_x,1.4,side-0.04),Vector3(0.78,1.94,0.02),h.materials.wood)
 	var hinge := Node3D.new()
-	hinge.position = Vector3(door_x-0.46,0,side+0.02)
+	hinge.position = Vector3(door_x-0.42,0,side+0.03)
 	root.add_child(hinge)
-	bx(Vector3(0.03,1.4,0.45),Vector3(0.05,2.05,0.9),cream,hinge)
-	bx(Vector3(0.06,1.75,0.45),Vector3(0.02,0.45,0.55),mats.glass,hinge)
-	bx(Vector3(0.07,0.75,0.45),Vector3(0.02,0.5,0.9),band,hinge)
-	bx(Vector3(0.07,1.25,0.78),Vector3(0.03,0.04,0.14),mats.metal,hinge)
+	bx(Vector3(0.03,1.4,0.42),Vector3(0.05,1.94,0.84),cream,hinge)
+	bx(Vector3(0.06,1.85,0.42),Vector3(0.02,0.42,0.5),mats.glass,hinge)
+	bx(Vector3(0.06,1.02,0.42),Vector3(0.012,0.16,0.84),band,hinge)
+	bx(Vector3(0.07,1.3,0.74),Vector3(0.03,0.04,0.14),chrome,hinge)
 	hinge.rotation_degrees.y = -20
-	bx(Vector3(door_x,0.22,side+0.22),Vector3(0.9,0.06,0.4),mats.metal)
-	for x in [-2.3,2.1]:
-		bx(Vector3(c.x+x,0.62,side-0.005),Vector3(1.15,0.55,0.02),mats.black)
-		cyl(Vector3(c.x+x,0.42,c.z),0.42,W-0.1,mats.black,Vector3(90,0,0))
-		cyl(Vector3(c.x+x,0.42,side),0.2,0.04,mats.metal,Vector3(90,0,0))
-	var back := c.x+L*0.5+0.06
-	for z in [-0.25,0.25]: bx(Vector3(back,1.8,c.z+z),Vector3(0.04,2.2,0.04),mats.metal)
-	for i in 7: bx(Vector3(back,0.9+i*0.3,c.z),Vector3(0.04,0.03,0.5),mats.metal)
+	bx(Vector3(door_x,0.32,side+0.22),Vector3(0.8,0.05,0.36),mats.metal)
+	bx(Vector3(door_x,2.5,side+0.03),Vector3(0.22,0.07,0.06),flat("fff0c8"))
+	# Awning cassette, service hatches, gas locker, filler cap.
+	bx(Vector3(c.x+1.3,2.82,side+0.08),Vector3(4.0,0.14,0.12),mats.white)
+	bx(Vector3(c.x+1.3,2.76,side+0.14),Vector3(4.0,0.03,0.02),dark)
+	for spec in [[0.6,0.7,0.5,0.6],[2.45,1.45,0.6,0.45],[3.15,0.75,0.35,0.3]]:
+		bx(Vector3(c.x+spec[0],spec[1],side+0.012),Vector3(spec[2],spec[3],0.01),dark)
+		bx(Vector3(c.x+spec[0],spec[1],side+0.016),Vector3(spec[2]-0.05,spec[3]-0.05,0.01),cream)
+		bx(Vector3(c.x+spec[0]+spec[2]*0.3,spec[1],side+0.022),Vector3(0.05,0.03,0.01),dark)
+	cyl(Vector3(c.x-1.7,1.0,side+0.01),0.06,0.02,dark,Vector3(90,0,0))
+	# Rear: lights, bumper, ladder and a spare wheel cover.
+	var back := c.x+3.58
+	for z in [-0.95,0.95]:
+		bx(Vector3(back,1.1,c.z+z),Vector3(0.04,0.45,0.16),flat("a8302a"))
+		bx(Vector3(back,0.92,c.z+z),Vector3(0.045,0.1,0.16),flat("e0a35a"))
+	bx(Vector3(back+0.05,0.55,c.z),Vector3(0.12,0.18,W),dark)
+	bx(Vector3(back+0.02,1.6,c.z),Vector3(0.03,0.5,0.6),mats.glass)
+	for z in [-0.75,-0.35]: bx(Vector3(back+0.08,1.95,c.z+z),Vector3(0.04,2.0,0.04),chrome)
+	for i in 7: bx(Vector3(back+0.08,1.1+i*0.27,c.z-0.55),Vector3(0.04,0.03,0.4),chrome)
+	cyl(Vector3(back+0.1,1.2,c.z+0.55),0.34,0.14,flat("3a4f5a"),Vector3(0,0,90))
+	# Roof: vents, solar panel, rack, aerial.
+	bx(c+Vector3(1.6,3.1,0),Vector3(1.2,0.04,0.8),flat("1c2a3a"))
+	for i in 4: bx(c+Vector3(1.6,3.125,-0.3+i*0.2),Vector3(1.18,0.01,0.01),mats.metal)
+	for x in [-0.4,2.9]:
+		bx(c+Vector3(x,3.12,0),Vector3(0.5,0.12,0.5),mats.white)
+		bx(c+Vector3(x,3.19,0),Vector3(0.42,0.03,0.42),mats.glass)
+	cyl(c+Vector3(-1.8,3.25,0.6),0.012,0.5,mats.metal)
+	blocker(c+Vector3(-0.2,1.5,0),Vector3(7.5,3.0,W))
 
 # A neighbour's house: boards, roof, windows and a door. Not enterable.
 func neighbour(c: Vector3, size: Vector3, wall: Material, yaw: float) -> void:
@@ -988,6 +1063,237 @@ func build_surroundings() -> void:
 	daylight.omni_range = 18
 	root.add_child(daylight)
 
+# ---------------------------------------------------------------- back door, yard props
+
+func build_back_door() -> void:
+	back_door = Node3D.new()
+	back_door.position = Vector3(10.75,0,9.0)
+	root.add_child(back_door)
+	bx(Vector3(0.45,1.1,0),Vector3(0.9,2.2,0.05),mats.door,back_door)
+	for y in [0.6,1.55]: bx(Vector3(0.45,y,0),Vector3(0.62,0.7,0.06),mats.door,back_door)
+	bx(Vector3(0.80,1.0,-0.05),Vector3(0.12,0.04,0.04),mats.metal,back_door)
+	bx(Vector3(0.45,1.75,0.0),Vector3(0.3,0.25,0.07),mats.glass,back_door)
+	back_block = StaticBody3D.new()
+	back_block.collision_layer = 2
+	var bs := CollisionShape3D.new()
+	var bb := BoxShape3D.new()
+	bb.size = Vector3(0.9,2.2,0.2)
+	bs.shape = bb
+	back_block.position = Vector3(11.2,1.1,9.0)
+	back_block.add_child(bs)
+	root.add_child(back_block)
+	# Back step and a lamp outside, so the door reads from inside the house.
+	bx(Vector3(11.2,0.05,9.5),Vector3(1.2,0.1,0.8),mats.concrete)
+	var back_lamp := OmniLight3D.new()
+	back_lamp.position = Vector3(11.2,2.3,9.7)
+	back_lamp.light_color = Color("a8b8d8")
+	back_lamp.light_energy = 0.8
+	back_lamp.omni_range = 4.5
+	root.add_child(back_lamp)
+
+func open_back_door() -> void:
+	if back_block != null: back_block.queue_free()
+	var t := create_tween()
+	t.tween_property(back_door,"rotation_degrees:y",100.0,0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func build_yard_props() -> void:
+	# A pallet behind the garage, a bin by the camper, a crate at the shed.
+	for i in 5: bx(Vector3(19.2,0.13,1.1+i*0.2),Vector3(1.2,0.025,0.12),mats.wood)
+	for z in [1.1,1.5,1.9]: bx(Vector3(19.2,0.06,z),Vector3(1.2,0.1,0.1),mats.wood)
+	blocker(Vector3(19.2,0.08,1.5),Vector3(1.2,0.16,1.0))
+	surface("pallet",Vector3(19.2,0.145,1.5),1.0,0.8)
+	var bin := Vector3(10.4,0,-7.6)
+	solid(bin+Vector3(0,0.5,0),Vector3(0.6,1.0,0.7),mats.green)
+	bx(bin+Vector3(0,0.995,0),Vector3(0.52,0.01,0.62),mats.black)
+	var lid := bx(bin+Vector3(0.0,1.28,0.38),Vector3(0.62,0.04,0.66),mats.green)
+	lid.rotation_degrees.x = -70
+	for z in [-0.36,0.36]: cyl(bin+Vector3(-0.2,0.08,z),0.08,0.04,mats.black,Vector3(90,0,0))
+	surface("bin",bin+Vector3(0,0.98,0),0.4,0.5)
+	solid(Vector3(0.6,0.3,9.6),Vector3(0.7,0.6,0.6),mats.wood)
+	for y in [0.15,0.45]: bx(Vector3(0.6,y,9.29),Vector3(0.72,0.06,0.02),mats.trim)
+	surface("crate",Vector3(0.6,0.6,9.6),0.5,0.4)
+
+# ---------------------------------------------------------------- the zombie
+
+func capsule(parent: Node3D, at: Vector3, radius: float, length: float, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CapsuleMesh.new()
+	cm.radius = radius
+	cm.height = length
+	cm.radial_segments = 10
+	cm.rings = 4
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.position = at
+	parent.add_child(mi)
+	return mi
+
+func limb(parent: Node3D, pivot: Vector3, radius: float, length: float, mat: Material) -> Node3D:
+	var joint := Node3D.new()
+	joint.position = pivot
+	parent.add_child(joint)
+	capsule(joint,Vector3(0,-length*0.5,0),radius,length+radius,mat)
+	return joint
+
+func build_zombie() -> void:
+	var skin: Material = m(tex.paint("8a9a74"),3.0)
+	var shirt: Material = m(tex.weave("4d5a63"),4.0)
+	var pants: Material = m(tex.weave("4a3d30"),4.0)
+	var blood: Material = flat("5a1512")
+	var eye := StandardMaterial3D.new()
+	eye.albedo_color = Color("e8e2b0")
+	eye.emission_enabled = true
+	eye.emission = Color("d8d08a")
+	eye.emission_energy_multiplier = 0.6
+	zombie = Node3D.new()
+	zombie.position = Vector3(11.2,0,10.2)
+	zombie.visible = false
+	root.add_child(zombie)
+	var hips := Node3D.new()
+	hips.position = Vector3(0,0.95,0)
+	zombie.add_child(hips)
+	var torso := Node3D.new()
+	hips.add_child(torso)
+	capsule(torso,Vector3(0,0.32,0),0.2,0.62,shirt)
+	bx(Vector3(0.06,0.38,-0.19),Vector3(0.16,0.2,0.03),blood,torso)
+	bx(Vector3(-0.1,0.18,-0.2),Vector3(0.1,0.12,0.03),blood,torso)
+	capsule(torso,Vector3(0,0.62,0),0.06,0.16,skin)
+	var head := Node3D.new()
+	head.position = Vector3(0,0.74,0)
+	torso.add_child(head)
+	var skull := capsule(head,Vector3(0,0.07,0),0.115,0.27,skin)
+	skull.scale = Vector3(1.0,1.0,1.08)
+	bx(Vector3(0,-0.03,-0.04),Vector3(0.15,0.07,0.16),skin,head)
+	for x in [-0.045,0.045]:
+		bx(Vector3(x,0.1,-0.112),Vector3(0.05,0.035,0.012),flat("1a1512"),head)
+		bx(Vector3(x,0.1,-0.118),Vector3(0.022,0.018,0.012),eye,head)
+	bx(Vector3(0,0.05,-0.125),Vector3(0.03,0.05,0.03),skin,head)
+	bx(Vector3(0,-0.035,-0.118),Vector3(0.07,0.025,0.012),flat("2a0d0b"),head)
+	bx(Vector3(0.03,-0.07,-0.1),Vector3(0.05,0.03,0.04),blood,head)
+	for spot in [Vector3(-0.06,0.19,0.02),Vector3(0.05,0.2,0.04),Vector3(0.0,0.18,0.08),Vector3(-0.08,0.13,0.07),Vector3(0.09,0.14,0.05)]:
+		bx(spot,Vector3(0.07,0.04,0.08),flat("2c2622"),head)
+	for x in [-0.12,0.12]: bx(Vector3(x,0.07,0.0),Vector3(0.02,0.06,0.04),skin,head)
+	var arms := []
+	for x in [-0.27,0.27]: arms.append(limb(torso,Vector3(x,0.56,0),0.065,0.62,skin))
+	for arm in arms:
+		capsule(arm,Vector3(0,-0.12,0),0.08,0.26,shirt)
+		bx(Vector3(0,-0.7,-0.01),Vector3(0.08,0.12,0.04),skin,arm)
+		for f in [-0.025,0.0,0.025]: bx(Vector3(f,-0.79,-0.01),Vector3(0.018,0.07,0.018),skin,arm)
+	bx(Vector3(0,0.02,-0.16),Vector3(0.3,0.08,0.06),shirt,torso)
+	bx(Vector3(0.12,-0.02,-0.15),Vector3(0.08,0.1,0.05),shirt,torso)
+	var legs := []
+	for x in [-0.11,0.11]: legs.append(limb(hips,Vector3(x,0,0),0.09,0.86,pants))
+	for leg in legs: bx(Vector3(0,-0.9,-0.05),Vector3(0.12,0.08,0.24),flat("2a2420"),leg)
+	zparts = {"hips":hips,"torso":torso,"head":head,"arm_l":arms[0],"arm_r":arms[1],"leg_l":legs[0],"leg_r":legs[1]}
+
+func animate_zombie(delta: float, moving: bool) -> void:
+	zstep += delta*(5.2 if moving else 1.4)
+	var s := sin(zstep)
+	var hips: Node3D = zparts.hips
+	var torso: Node3D = zparts.torso
+	var head: Node3D = zparts.head
+	hips.position.y = 0.95+absf(s)*0.04
+	torso.rotation_degrees = Vector3(-14-4*absf(s),0,6*s)
+	head.rotation_degrees = Vector3(10+6*sin(zstep*0.5),14*sin(zstep*0.37),-12+5*s)
+	var leg_l: Node3D = zparts.leg_l
+	var leg_r: Node3D = zparts.leg_r
+	leg_l.rotation_degrees.x = (28*s) if moving else 0.0
+	leg_r.rotation_degrees.x = (-22*s) if moving else 0.0
+	var arm_l: Node3D = zparts.arm_l
+	var arm_r: Node3D = zparts.arm_r
+	arm_l.rotation_degrees = Vector3(-78+9*sin(zstep*0.9),0,6)
+	arm_r.rotation_degrees = Vector3(-70-9*sin(zstep*0.9+1.0),0,-8)
+
+func cell_of(p: Vector3) -> Vector2i:
+	return Vector2i(clampi(int((p.x-GRID_MIN.x)/CELL),0,grid.region.size.x-1),clampi(int((p.z-GRID_MIN.y)/CELL),0,grid.region.size.y-1))
+
+func cell_pos(c: Vector2i) -> Vector2:
+	return Vector2(GRID_MIN.x+(c.x+0.5)*CELL,GRID_MIN.y+(c.y+0.5)*CELL)
+
+# Mark every cell blocked by a wall or furniture, so the zombie walks around them.
+func build_grid() -> void:
+	grid = AStarGrid2D.new()
+	var size := Vector2i(int((GRID_MAX.x-GRID_MIN.x)/CELL),int((GRID_MAX.y-GRID_MIN.y)/CELL))
+	grid.region = Rect2i(Vector2i.ZERO,size)
+	grid.cell_size = Vector2.ONE
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	var space := root.get_world_3d().direct_space_state
+	var probe := BoxShape3D.new()
+	probe.size = Vector3(0.46,0.8,0.46)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = probe
+	q.collision_mask = 2
+	q.collide_with_areas = false
+	if back_block != null and is_instance_valid(back_block): q.exclude = [back_block.get_rid()]
+	for x in size.x:
+		for y in size.y:
+			var c := cell_pos(Vector2i(x,y))
+			q.transform = Transform3D(Basis.IDENTITY,root.global_position+Vector3(c.x,0.6,c.y))
+			if not space.intersect_shape(q,1).is_empty(): grid.set_point_solid(Vector2i(x,y),true)
+
+func release_zombie() -> void:
+	zombie.visible = true
+	zstate = "entering"
+	zclock = ZOMBIE_DELAY
+	if grid == null: build_grid()
+
+func update_zombie(delta: float) -> void:
+	if zombie == null or not zombie.visible: return
+	var moving := false
+	if zstate == "entering":
+		zclock -= delta
+		if zclock <= 0.0: zstate = "chasing"
+	elif zstate == "chasing" and phase == "pack":
+		var me := Vector2(zombie.position.x,zombie.position.z)
+		var target := Vector2(body.position.x,body.position.z)
+		zrepath -= delta
+		if zrepath <= 0.0:
+			zrepath = 0.35
+			var ids := grid.get_id_path(cell_of(zombie.position),cell_of(body.position),true)
+			zpath = PackedVector2Array()
+			for id in ids: zpath.append(cell_pos(id))
+			if zpath.size() > 0: zpath.remove_at(0)
+		var goal := target
+		if me.distance_to(target) > 1.2:
+			while zpath.size() > 0 and me.distance_to(zpath[0]) < 0.12: zpath.remove_at(0)
+			if zpath.size() > 0: goal = zpath[0]
+		var dir := goal-me
+		if dir.length() > 0.02:
+			var step := dir.normalized()*minf(ZOMBIE_SPEED*delta,dir.length())
+			zombie.position += Vector3(step.x,0,step.y)
+			var want := atan2(-dir.x,-dir.y)
+			zombie.rotation.y = lerp_angle(zombie.rotation.y,want,minf(1.0,delta*5.0))
+			moving = true
+		if me.distance_to(target) < 0.62: die()
+	animate_zombie(delta,moving)
+
+func die() -> void:
+	if phase != "pack": return
+	phase = "dead"
+	held.clear()
+	title_label.text = ""
+	prompt_label.text = ""
+	warn_label.text = ""
+	fade.color = Color(0.35,0.0,0.0,0.0)
+	var big := make_label("IT GOT YOU",64,Color("e23b30"))
+	big.position = Vector2(240,280)
+	big.size = Vector2(800,90)
+	var small := make_label("Starting over...",22,Color("e8d8c0"))
+	small.position = Vector2(240,370)
+	small.size = Vector2(800,40)
+	var t := create_tween()
+	t.tween_property(camera,"rotation_degrees:z",-28.0,0.5)
+	t.parallel().tween_property(fade,"color:a",0.75,0.5)
+	t.tween_interval(2.0)
+	t.tween_property(fade,"color",Color(0,0,0,1),0.6)
+	t.tween_callback(restart)
+
+func restart() -> void:
+	set_night(false)
+	if get_tree().current_scene == h:
+		get_tree().reload_current_scene()
+
 # ---------------------------------------------------------------- items
 
 func art_for(key: String) -> Texture2D:
@@ -1030,7 +1336,11 @@ func build_items() -> void:
 	add_pickup("Bucket",Vector3(8.6,0,5.6))
 	add_pickup("Water can",Vector3(11.0,0,5.6))
 	put("Dog food","ushelf_1",0,-0.25); put("Canned food","ushelf_2",0,0.25)
-	put("Tape","eshelf_2",0,0)
+	put("Tape","ushelf_3",0,-0.1)
+	# Outside, worth the risk: pallet behind the garage, the bin, the shed.
+	put("Batteries","pallet",-0.2,0); put("Sardines","pallet",0.25,0.1)
+	put("Field ration","bin",0,0)
+	put("Canned food","crate",0,0); add_pickup("Water can",Vector3(1.3,0,9.7))
 	# Garage: the tool roll.
 	put("Tool roll","workbench",0,-0.1)
 
@@ -1274,19 +1584,22 @@ func set_night(on: bool) -> void:
 		if h.stage != null: h.stage.set_sky(false)
 
 func _process(delta: float) -> void:
-	if phase == "off" or phase == "done": return
+	if phase == "off" or phase == "done" or phase == "dead": return
 	if phase in ["look","pack"]:
 		clock -= delta
 		if phase == "look" and clock <= 0.0:
 			phase = "pack"
 			clock = PACK_TIME
-			title_label.text = "Go. Carry what you can to the camper."
-			get_tree().create_timer(3.0).timeout.connect(clear_title.bind("Go."))
+			title_label.text = "The back door! Grab what you can and get to the camper."
+			open_back_door()
+			release_zombie()
+			get_tree().create_timer(3.5).timeout.connect(clear_title.bind("The back door"))
 		elif phase == "pack" and clock <= 0.0:
 			finish(false)
 			return
 	move(delta)
 	move_dog(delta)
+	update_zombie(delta)
 	update_focus()
 	pulse_items()
 	update_hud()
@@ -1404,7 +1717,7 @@ func update_hud() -> void:
 
 # Mouse look is read in _input so nothing in the UI can swallow it.
 func _input(event: InputEvent) -> void:
-	if phase in ["off","done","leaving"]: return
+	if phase in ["off","done","leaving","dead"]: return
 	if event is InputEventMouseMotion:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		look_yaw -= event.relative.x*0.16

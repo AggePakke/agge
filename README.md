@@ -176,3 +176,11 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 - Every item twinkles and pulses gently and is lit on its own, so you can tell what can be taken.
 - It is night outside: moonlight, dark windows, warm lamps inside, streetlights, porch and camper lights.
 - Camper: the table no longer pokes through the sofa, and the worktop overhangs the front end of the counter.
+
+## v29: the zombie
+
+- 15 seconds to look, then the back door in the utility room swings open and a zombie walks in. It is slow, but it follows you through the house and the yard (grid path-finding around walls and furniture). If it reaches you, you die at once and the opening starts over.
+- 100 seconds to pack, and you move faster (walk 3.9, run 6.0 m/s).
+- Things outside worth the risk: a pallet behind the garage, a bin next to the camper, a crate and a water can at the shed.
+- A new camper model: van cab with bonnet, sloping windscreen, grille and lights, luton over the cab, framed windows with blinds, stripes, awning, hatches, dual rear wheels, ladder, spare wheel, roof vents and solar panel.
+- The house ceiling no longer flickers (it shared a plane with the roof).
