@@ -297,3 +297,35 @@ static func asphalt(size: int = 32) -> Image:
 			elif n < 0.1: col = _c("2b2b2a")
 			img.set_pixel(x,y,col)
 	return img
+
+# Floor planks: long boards with staggered ends, grain and a few knots.
+static func planks(hex: String, size: int = 64) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c(hex)
+	var rows := 8
+	var bh := size/rows
+	for y in size:
+		var row := y/bh
+		var offset := int(_noise(row,3,121)*size)
+		var tone := (_noise(row,7,122)-0.5)*0.16
+		for x in size:
+			var xx := (x+offset) % size
+			var col := base.lightened(tone) if tone > 0 else base.darkened(-tone)
+			col = col.darkened(_noise(xx/3,y,123)*0.07)
+			if (y+xx/9) % 5 == 0: col = col.darkened(0.05)
+			if y % bh == 0: col = base.darkened(0.42)
+			elif xx == 0 or xx == size/2: col = base.darkened(0.35)
+			if _noise(xx/2,y/2,124) > 0.985: col = base.darkened(0.3)
+			img.set_pixel(x,y,col)
+	return img
+
+# Painted wood or metal: a flat colour with faint brush streaks and wear.
+static func paint(hex: String, size: int = 32) -> Image:
+	var img := Image.create(size,size,false,Image.FORMAT_RGB8)
+	var base := _c(hex)
+	for y in size:
+		for x in size:
+			var col := base.darkened(_noise(x,y/6,131)*0.05+_noise(x/5,y/5,132)*0.04)
+			if _noise(x,y,133) > 0.97: col = base.lightened(0.06)
+			img.set_pixel(x,y,col)
+	return img

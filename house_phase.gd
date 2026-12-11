@@ -6,7 +6,7 @@ extends Node
 
 const ORIGIN := Vector3(300,0,0)
 const LOOK_TIME := 15.0
-const PACK_TIME := 100.0
+const PACK_TIME := 45.0
 const HANDS := 3
 const EYE := 1.70
 const WALK := 3.0
@@ -34,7 +34,11 @@ const SUPPLIES := {
 # Camper belongings you can bring: label -> [slots, height]
 const BELONGINGS := {
 	"Radio": [1,0.30], "Lantern": [1,0.32], "Tool roll": [1,0.24], "Cat": [2,0.29],
+	"Enamel mug": [1,0.16], "Cutting board": [1,0.40], "Pot": [1,0.30], "Bucket": [2,0.42],
 }
+# Small things are drawn a bit larger than life so they read at a glance.
+const MIN_SHOWN := 0.15
+const GROW := 1.35
 
 var h
 var root: Node3D
@@ -68,6 +72,8 @@ var help_label: Label
 var slot_icons: Array = []
 var slot_panels: Array = []
 var fade: ColorRect
+var warn_label: Label
+var warn_tween: Tween
 var font: Font
 var view_tex: Texture2D
 var rng := RandomNumberGenerator.new()
@@ -103,7 +109,8 @@ func flat(hex: String) -> StandardMaterial3D:
 	return mat
 
 func build_materials() -> void:
-	mats.floor = h.materials.floor
+	mats.floor = m(tex.planks("8a5a36"),0.7)
+	mats.door = m(tex.paint("d3c9b3"),2.0)
 	mats.wood = h.materials.wood
 	mats.trim = h.materials.trim
 	mats.metal = h.materials.metal
@@ -133,8 +140,8 @@ func build_materials() -> void:
 	mats.duvet = m(tex.tiles("4f6a86","58748f","445d77"),2.0)
 	mats.towel = m(tex.weave("b85b4b"),4.0)
 	mats.rug = m(tex.weave("7a3b30"),2.0)
-	mats.white = flat("dcd6c8")
-	mats.enamel = flat("e8e4da")
+	mats.white = m(tex.paint("dcd6c8"),2.0)
+	mats.enamel = m(tex.paint("e8e4da"),2.0)
 	mats.cream = h.materials.cream
 	mats.blue = h.materials.blue
 	mats.red = h.materials.red
@@ -387,6 +394,11 @@ func build_house() -> void:
 	bx(Vector3(5.50,1.1,0.55),Vector3(0.05,2.2,1.0),mats.outside_c)
 	bx(Vector3(5.53,1.6,0.55),Vector3(0.02,0.5,0.6),mats.glass)
 	bx(Vector3(5.54,1.0,0.92),Vector3(0.05,0.05,0.14),mats.metal)
+	# Interior doors stand open against the wall.
+	door_leaf(Vector3(1.62,0,5.05),Vector3(0,0,1))
+	door_leaf(Vector3(5.52,0,5.05),Vector3(0,0,1))
+	door_leaf(Vector3(9.42,0,5.05),Vector3(0,0,1))
+	door_leaf(Vector3(12.05,0,6.02),Vector3(1,0,0))
 	build_hall()
 	build_living()
 	build_kitchen()
@@ -396,6 +408,14 @@ func build_house() -> void:
 	for spot in [[Vector3(2.25,2.55,2.5),"ead2ae",0.7],[Vector3(6,2.55,2.5),"ead2ae",0.55],[Vector3(9.75,2.55,2.5),"e8dcc4",0.7],[Vector3(2.25,2.55,7),"ead2ae",0.55],[Vector3(6,2.55,7),"dfe6e6",0.55],[Vector3(9.75,2.55,7),"dfe6e6",0.55]]:
 		lamp(spot[0],spot[1],spot[2])
 		cyl(spot[0]+Vector3(0,0.30,0),0.16,0.08,mats.white,Vector3.ZERO,0.10)
+
+# An open door leaf: hinge at the given point, the leaf runs along dir.
+func door_leaf(hinge: Vector3, dir: Vector3) -> void:
+	var across := Vector3(dir.z,0,dir.x)
+	var mid := hinge+dir*0.46+Vector3(0,1.08,0)
+	bx(mid,dir*0.9+Vector3(0,2.14,0)+across*0.04,mats.door)
+	for y in [0.55,1.55]: bx(mid+Vector3(0,y-1.08,0),dir*0.66+Vector3(0,0.66,0)+across*0.05,mats.door)
+	bx(hinge+dir*0.82+Vector3(0,1.0,0),dir*0.03+Vector3(0,0.03,0)+across*0.12,mats.metal)
 
 func build_hall() -> void:
 	# Runner, bench, coat hooks, mirror, shoe rack and a small chest.
@@ -712,7 +732,8 @@ func build_exterior() -> void:
 	for x in [-0.09,12.09]:
 		for z in [-0.09,9.09]: bx(Vector3(x,WALL_H*0.5,z),Vector3(0.12,WALL_H,0.12),mats.white)
 	# Porch with a roof, posts, lamp, house number and a step.
-	solid(Vector3(6,0.06,-0.8),Vector3(2.2,0.12,1.4),mats.wood)
+	# Low deck, no collision, so you can run straight out with your arms full.
+	bx(Vector3(6,0.03,-0.8),Vector3(2.2,0.06,1.4),mats.wood)
 	for x in [5.0,7.0]: bx(Vector3(x,1.25,-1.4),Vector3(0.1,2.3,0.1),mats.white)
 	var porch_roof := bx(Vector3(6,2.48,-0.75),Vector3(2.5,0.08,1.6),mats.roof)
 	porch_roof.rotation_degrees.x = -10
@@ -939,6 +960,13 @@ func build_surroundings() -> void:
 	if birch != null:
 		for spot in [Vector3(-2,0,-4),Vector3(19,0,1),Vector3(2,0,12)]:
 			sprite_at(birch,spot,5.5)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-38,152,0)
+	sun.light_color = Color("e9e2d2")
+	sun.light_energy = 0.75
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 40.0
+	root.add_child(sun)
 	var daylight := OmniLight3D.new()
 	daylight.position = Vector3(8,6,-6)
 	daylight.light_color = Color("d4dcdc")
@@ -973,6 +1001,8 @@ func build_items() -> void:
 	put("Peaches","plate_shelf",-0.3); put("Field ration","pantry_top",0,-0.2)
 	put("Matches","counter_mid",0.1,0.3); put("Enamel bowl","plate_shelf",0.3)
 	put("Storm lighter","counter_mid",-0.1,-0.3); put("Soap","counter_south",0.3,0.42)
+	add_pickup("Pot",Vector3(11.55,0.955,3.3)); put("Enamel mug","kitchen_table",-0.25,0.3)
+	put("Cutting board","counter_south",0.25,-0.05)
 	put("Canteen","plate_shelf_top",0.0); put("Water filter","fridge_top",0.0,0.0)
 	add_pickup("Water can",Vector3(8.0,0,0.5))
 	# Hall: maps and outdoor things.
@@ -996,6 +1026,7 @@ func build_items() -> void:
 	put("Water tablets","washer",-0.3,0); put("Lightsticks","eshelf_2",0,0)
 	put("Snare","eshelf_1",0,0.2); put("Canned food","ushelf_2",0,0.25)
 	put("Tape","eshelf_3",0,-0.2)
+	add_pickup("Bucket",Vector3(8.6,0,5.6))
 	# Garage: tools and camper parts.
 	put("Tool roll","workbench",0,-0.3); put("Fire steel","workbench",0,0.1)
 	put("Hand saw","workbench",0,0.4); put("Jumper cables","gshelf_1",-0.35)
@@ -1040,6 +1071,7 @@ func add_pickup(label: String, foot: Vector3) -> void:
 		push_warning("House item without art: " + label)
 		return
 	var height: float = info[2]
+	if height < 0.22: height = minf(maxf(height*GROW,MIN_SHOWN),0.24)
 	var area := Area3D.new()
 	area.collision_layer = 8
 	area.collision_mask = 0
@@ -1121,7 +1153,11 @@ func build_overlay() -> void:
 	stowed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	stowed_label.position = Vector2(950,660)
 	stowed_label.size = Vector2(300,30)
-	help_label = make_label("WASD move   Shift run   Mouse look   E take / load",14,Color(0.9,0.86,0.75,0.75))
+	warn_label = make_label("",36,Color("ff4b3e"))
+	warn_label.position = Vector2(340,392)
+	warn_label.size = Vector2(600,36)
+	warn_label.modulate.a = 0.0
+	help_label = make_label("WASD move   Shift run   Mouse look   E take / load   Q drop",14,Color(0.9,0.86,0.75,0.75))
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	help_label.position = Vector2(24,676)
 	help_label.size = Vector2(600,24)
@@ -1250,10 +1286,31 @@ func update_focus() -> void:
 	var hit := camera.get_world_3d().direct_space_state.intersect_ray(query)
 	var target: Area3D = null
 	if hit and hit.collider is Area3D and hit.collider in pickups: target = hit.collider
+	if target == null: target = nearest_in_view(from,hit.position if hit else to)
 	if target != focus:
 		if focus != null and is_instance_valid(focus): focus.get_meta("sprite").modulate = Color.WHITE
 		focus = target
 		if focus != null: focus.get_meta("sprite").modulate = Color(1.45,1.3,0.95)
+
+# Forgiving aim: the closest pickup near the centre of the view, not hidden by a wall.
+func nearest_in_view(from: Vector3, blocked_at: Vector3) -> Area3D:
+	var forward := -camera.global_transform.basis.z
+	var reach := minf(from.distance_to(blocked_at)+0.25,2.6)
+	var best: Area3D = null
+	var best_score := 1e9
+	for area in pickups:
+		if not is_instance_valid(area) or not area.visible: continue
+		var centre: Vector3 = area.global_position+Vector3(0,0.1,0)
+		var to_item := centre-from
+		var dist := to_item.length()
+		if dist > reach or dist < 0.05: continue
+		var angle := rad_to_deg(forward.angle_to(to_item/dist))
+		if angle > 9.0: continue
+		var score := angle+dist*1.5
+		if score < best_score:
+			best_score = score
+			best = area
+	return best
 
 func in_zone_point(p: Vector3) -> bool:
 	return absf(p.x-zone_center.x) < 1.4 and absf(p.z-zone_center.z) < 1.1
@@ -1283,9 +1340,10 @@ func update_hud() -> void:
 		if name_value == "Dog":
 			prompt = "The dog" if phase == "look" else ("[E] Call the dog" if dog_state == "home" else "")
 		elif phase == "look": prompt = name_value
-		elif slots_used() + int(focus.get_meta("slots")) > HANDS: prompt = name_value + "  (hands full)"
+		elif slots_used() + int(focus.get_meta("slots")) > HANDS: prompt = name_value + "  -  no space"
 		else: prompt = "[E] Take " + name_value.to_lower()
 	prompt_label.text = prompt
+	prompt_label.add_theme_color_override("font_color",Color("ff6a5a") if prompt.ends_with("no space") else Color("ffe08a"))
 	for i in HANDS:
 		slot_icons[i].texture = null
 		slot_icons[i].modulate = Color.WHITE
@@ -1314,6 +1372,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_E: interact()
+			KEY_Q: drop()
 			KEY_F:
 				if phase == "pack" and in_zone(): finish(true)
 			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -1345,12 +1404,39 @@ func interact() -> void:
 		return
 	var slots: int = focus.get_meta("slots")
 	if slots_used() + slots > HANDS:
-		title_label.text = "Your hands are full. Load the camper first."
+		warn("NO MORE SPACE" if slots_used() >= HANDS else "NOT ENOUGH SPACE  (needs %d slots)" % slots)
 		return
 	held.append([name_value,slots,focus.get_meta("texture")])
 	pickups.erase(focus)
 	focus.queue_free()
 	focus = null
+
+func warn(text_value: String) -> void:
+	warn_label.text = text_value
+	if warn_tween != null: warn_tween.kill()
+	warn_label.modulate.a = 1.0
+	warn_label.scale = Vector2(1.08,1.08)
+	warn_label.pivot_offset = warn_label.size*0.5
+	warn_tween = create_tween()
+	warn_tween.tween_property(warn_label,"scale",Vector2.ONE,0.12)
+	warn_tween.tween_interval(1.1)
+	warn_tween.tween_property(warn_label,"modulate:a",0.0,0.4)
+	for i in HANDS:
+		var style: StyleBoxFlat = slot_panels[i].get_theme_stylebox("panel")
+		style.border_color = Color("ff4b3e")
+	get_tree().create_timer(0.6).timeout.connect(func():
+		for i in HANDS:
+			var style: StyleBoxFlat = slot_panels[i].get_theme_stylebox("panel")
+			style.border_color = Color("cdb98a"))
+
+# Put the last thing you picked up back down in front of you.
+func drop() -> void:
+	if held.is_empty() or phase != "pack": return
+	var item: Array = held.pop_back()
+	var forward := -Basis(Vector3.UP,deg_to_rad(look_yaw)).z
+	var spot := body.position+forward*0.7
+	spot.y = 0.0
+	add_pickup(item[0],spot)
 
 func clear_title(prefix: String) -> void:
 	if phase == "pack" and title_label.text.begins_with(prefix): title_label.text = ""
@@ -1378,6 +1464,7 @@ func hand_over(lost: Array) -> void:
 		if SUPPLIES.has(label):
 			var info: Array = SUPPLIES[label]
 			totals[info[1]] = totals.get(info[1],0) + int(info[2])
+	if owned.has("Water can"): owned["Water jug"] = true
 	for id in totals: h.survival.give(id,totals[id])
 	h.apply_intro(owned)
 	phase = "done"

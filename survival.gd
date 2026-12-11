@@ -376,13 +376,20 @@ func dog_warning() -> bool:
 func night_rain() -> void:
 	h.play_rain()
 	var farmer := 1 if has_trait("farmer") else 0
-	show_card("Rain on the roof","Rain drums on the roof. Put something out and you can fill the jug. You can also click the bucket or the pot.")
-	var bucket := chance(80,[[has_trait("farmer"),10,"Henning knows where to put it"]])
-	add_choice({"label":"Put the bucket out","pct":bucket.pct,"reasons":bucket.reasons,
-		"win":func(): return await rain_collect("Bucket",4+farmer,false),
-		"lose":func(): return await rain_collect("Bucket",4+farmer,true)})
-	add_choice({"label":"Put the pot out","hint":"%d liter" % (2+farmer),
-		"win":func(): return await rain_collect("Pot",2+farmer,false)})
+	var has_bucket: bool = h.owns("Bucket")
+	var has_pot: bool = h.owns("Pot")
+	var body_text := "Rain drums on the roof."
+	if has_bucket or has_pot: body_text += " Put something out and you can catch water."
+	else: body_text += " You have nothing to catch it in."
+	show_card("Rain on the roof",body_text)
+	if has_bucket:
+		var bucket := chance(80,[[has_trait("farmer"),10,"Henning knows where to put it"]])
+		add_choice({"label":"Put the bucket out","pct":bucket.pct,"reasons":bucket.reasons,
+			"win":func(): return await rain_collect("Bucket",4+farmer,false),
+			"lose":func(): return await rain_collect("Bucket",4+farmer,true)})
+	if has_pot:
+		add_choice({"label":"Put the pot out","hint":"%d liter" % (2+farmer),
+			"win":func(): return await rain_collect("Pot",2+farmer,false)})
 	add_choice({"label":"Stay inside and sleep","sleep":true,"win":func():
 		change_mood(2)
 		return "You stay warm and listen to the rain. Mood +2."})

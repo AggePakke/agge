@@ -1656,9 +1656,15 @@ func target_at_viewport_point(mouse: Vector2) -> Dictionary:
 	return world.get_world_3d().direct_space_state.intersect_ray(query)
 
 # The house escape runs first when the game is started normally.
+# True when this thing is in the camper (the opening can leave things behind).
+func owns(label: String) -> bool:
+	for area in interactables:
+		if is_instance_valid(area) and area.get_meta("label","") == label: return area.visible
+	return false
+
 # After the house opening: only what was carried to the camper is in it.
 func apply_intro(owned: Dictionary) -> void:
-	var optional := ["Radio","Lantern","Tool roll","Flashlight","Dog","Cat"]
+	var optional := ["Radio","Lantern","Tool roll","Flashlight","Dog","Cat","Enamel mug","Cutting board","Pot","Bucket","Water jug"]
 	for entry in stage.DECOR:
 		if entry[0] != "Keys": optional.append(entry[0])
 	has_dog = owned.has("Dog")

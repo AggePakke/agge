@@ -157,3 +157,13 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 - The house is rebuilt: per-room wallpaper and tiles, door frames, skirting, windows with a view and curtains, sofa with cushions, bookshelf, kitchen with cabinets and fridge, bathroom with tub, bedroom with wardrobe, utility room with washer.
 - A garage on the east side with a workbench, pegboard, shelves, tyres and car parts.
 - Outside: pitched roof, chimney, porch, a fenced plot with a closed gate, hedges, a road with streetlights, an abandoned car, neighbouring houses and woods.
+
+## v27: polishing the opening
+
+- The porch no longer blocks the front door; you can run straight out with full hands.
+- 45 seconds to pack (after 15 seconds to look).
+- A red "NO MORE SPACE" warning and red slot borders when your hands are full. Q drops the last thing you picked up.
+- Forgiving aim: the nearest item close to the centre of view is selected, so small things are easy to grab.
+- Small items are drawn larger so they read at a glance.
+- The camper is truly empty: the water jug, pot, bucket, mug and cutting board now wait in the house too. Rain can only be caught if you brought the bucket or the pot.
+- Plank floors, painted cabinets and doors, open interior doors and sunlight with shadows outside.
