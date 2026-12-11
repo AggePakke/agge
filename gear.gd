@@ -77,7 +77,7 @@ func offer(label: String) -> bool:
 		return true
 	if not label in missing:
 		missing.append(label)
-		if s.card != null and s.card.visible: s.refresh_prepared()
+
 	return false
 
 func offer_any(labels: Array) -> bool:

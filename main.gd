@@ -1667,6 +1667,7 @@ func target_under_mouse() -> Dictionary:
 
 func target_at_viewport_point(mouse: Vector2) -> Dictionary:
 	if detail_mode not in ["","storage","stop","fridge","kitchen","shelf_left","shelf_right","passenger","rear","camp"] or animation_busy or turning or health <= 0: return {}
+	if detail_mode == "camp" and outdoor.busy(): return {}
 	var origin := camera.project_ray_origin(mouse)
 	var end := origin + camera.project_ray_normal(mouse)*20
 	var query := PhysicsRayQueryParameters3D.create(origin,end)
@@ -1675,10 +1676,10 @@ func target_at_viewport_point(mouse: Vector2) -> Dictionary:
 	var scene_name := detail_mode if not detail_mode.is_empty() else "cabin"
 	var exclusions: Array[RID] = []
 	for area in interactables:
-		var correct_view: bool = area.get_meta("view","cabin") == scene_name or area.get_meta("alternate_view","") == scene_name
+		var correct_view: bool = area.get_meta("view","cabin") == scene_name or area.get_meta("alternate_view","") == scene_name or (survival != null and survival.prepared.has(area))
 		if scene_name == "cabin" and area.get_meta("forward",false) != looking_forward:
 			correct_view = false
-		var usable: bool = not event_active or (survival.current_event == "regn" and area.get_meta("label","") in ["Bucket","Pot"])
+		var usable: bool = not event_active or (survival.current_event == "regn" and area.get_meta("label","") in ["Bucket","Pot"]) or survival.prepared.has(area)
 		if not correct_view or not usable or not area.is_visible_in_tree():
 			exclusions.append(area.get_rid())
 	query.exclude = exclusions
@@ -1729,7 +1730,7 @@ func _process(delta: float) -> void:
 	var show_hud: bool = stage == null or not stage.cinematic
 	if ui != null: ui.show_hud(show_hud and detail_mode != "peephole")
 	var hit := target_under_mouse()
-	hover_label.text = str(hit.collider.get_meta("label")) if hit else ""
+	hover_label.text = str(hit.collider.get_meta("prepared_label",hit.collider.get_meta("label"))) if hit else ""
 	if ui != null: ui.process_hover()
 	if interaction_visuals != null:
 		interaction_visuals.hover(hit.collider if hit else null)
@@ -1737,6 +1738,7 @@ func _process(delta: float) -> void:
 
 # Turn the head a little toward the mouse near the screen edges, or with A/D and the arrow keys.
 func update_head(delta: float) -> void:
+	if peeking: return
 	if detail_mode != "" or turning or animation_busy or (stage != null and stage.cinematic) or health <= 0: return
 	if camera_tween != null and camera_tween.is_running(): return
 	var target_yaw := head_key*34.0
@@ -1750,6 +1752,36 @@ func update_head(delta: float) -> void:
 	yaw = lerpf(yaw,target_yaw,clampf(delta*3.0,0,1))
 	pitch = lerpf(pitch,target_pitch,clampf(delta*3.0,0,1))
 	camera.rotation_degrees = Vector3(-6+pitch,yaw+(180 if looking_forward else 0),0)
+
+# v35b: during an event with prepared items, the view keys only move the head
+# closer (the card and its choices stay), so items on the shelves can be found.
+var peeking := false
+var peek_home: Transform3D
+const PEEKS := {
+	KEY_1: [Vector3(0.15,1.50,-0.55),Vector3(-0.35,1.0,-4.3),62.0],
+	KEY_2: [Vector3(-0.68,1.86,-0.72),Vector3(1.31,1.65,-0.93),58.0],
+	KEY_4: [Vector3(-0.55,1.62,1.85),Vector3(-1.70,1.12,1.85),56.0],
+	KEY_5: [Vector3(0.50,1.47,2.40),Vector3(1.90,1.44,2.40),64.0],
+}
+func peek(key: int) -> void:
+	if not PEEKS.has(key) or animation_busy: return
+	if not peeking:
+		peek_home = camera.transform
+		peeking = true
+	var p: Array = PEEKS[key]
+	var target := Transform3D(Basis(),p[0]).looking_at(p[1],Vector3.UP)
+	if camera_tween != null and camera_tween.is_valid(): camera_tween.kill()
+	camera_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	camera_tween.tween_property(camera,"transform",target,0.3)
+	camera_tween.tween_property(camera,"fov",p[2],0.3)
+
+func end_peek() -> void:
+	if not peeking: return
+	peeking = false
+	if camera_tween != null and camera_tween.is_valid(): camera_tween.kill()
+	camera_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	camera_tween.tween_property(camera,"transform",peek_home,0.28)
+	camera_tween.tween_property(camera,"fov",68.0,0.28)
 
 func open_view_key(key: int) -> void:
 	match key:
@@ -1770,8 +1802,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed: head_key = dir
 		elif head_key == dir: head_key = 0.0
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode <= KEY_8 and detail_mode == "" and not looking_forward:
-		open_view_key(event.keycode)
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and detail_mode not in ["","fridge"] and not animation_busy:
+		if event_active and not survival.prepared.is_empty(): peek(event.keycode)
+		else: open_view_key(event.keycode)
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and peeking:
+		end_peek()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and detail_mode not in ["","fridge"] and not animation_busy:
 		close_detail()
 		return
 	if event is InputEventKey and event.pressed:
@@ -1781,7 +1816,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_SPACE and not event.echo: turn_seat()
 		if event.keycode == KEY_L and not event.echo: use_flashlight()
 		if event.keycode == KEY_N and not animation_busy and not event_active: toggle_night()
-		if event.keycode == KEY_ESCAPE and not animation_busy:
+		if event.keycode == KEY_ESCAPE and peeking: end_peek()
+		elif event.keycode == KEY_ESCAPE and not animation_busy:
 			close_detail()
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if event.keycode == KEY_F12: get_viewport().get_texture().get_image().save_png("res://camper_manual.png")
@@ -1789,6 +1825,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if detail_mode == "camp" and outdoor.pull(): return
 		var hit := target_under_mouse()
 		if not hit: return
+		if survival.prepared.has(hit.collider):
+			survival.pick_prepared(hit.collider)
+			return
 		if hit.collider.has_meta("camp"):
 			outdoor.click(hit.collider)
 			return

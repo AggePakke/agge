@@ -79,6 +79,11 @@ var rod: Node3D
 var line: MeshInstance3D
 var bobber: Node3D
 var fishing := false
+var returning := false
+
+# No hover or clicks on camp spots while fishing or walking back.
+func busy() -> bool:
+	return fishing or returning
 var fish_clock := 0.0
 var bite_at := -1.0
 var bite_window := 0.0
@@ -715,6 +720,7 @@ func on_close() -> void:
 	if not active: return
 	active = false
 	end_fishing()
+	returning = false
 	lapping.stop()
 	crackle.stop()
 	if zgroan.playing: zgroan.stop()
@@ -1075,33 +1081,57 @@ func pull() -> bool:
 		bite_window = 0.0
 		bite_label.visible = false
 		var text_value: String = h.survival.jobs.catch(true)
-		show_catch(text_value)
+		h.message.text = text_value
+		h.clear_choices()
+		await show_catch(text_value)
 		finish_fishing(text_value)
 	elif fish_clock > 0.6:
 		h.message.text = "Too early. Wait for the bobber to go under."
 	return true
 
+# The catch: it comes up on the line, swinging, then you land it on the dock
+# boards and look down at it. Uses Agge's fish sprites.
 func show_catch(text_value: String) -> void:
 	var key := "fish_perch"
 	if "pike" in text_value: key = "fish_pike"
 	elif "trout" in text_value: key = "fish_trout"
+	var fwd := -camera.global_transform.basis.z
+	fwd.y = 0
+	fwd = fwd.normalized()
+	var hang := art("fish_on_line")
+	if hang != null:
+		var f: Sprite3D = hp.sprite_at(hang,Vector3.ZERO,0.55,root)
+		f.shaded = false
+		f.global_position = camera.global_position+fwd*1.25+Vector3(0.15,-0.05,0)
+		var tw := create_tween()
+		for i in 5: tw.tween_property(f,"rotation_degrees:z",10.0 if i % 2 else -10.0,0.18)
+		await tw.finished
+		f.queue_free()
+	if not active: return
+	rod.visible = false
+	line.visible = false
+	bobber.visible = false
 	var t := art(key)
-	var fish: Node3D
-	if t != null:
-		fish = hp.sprite_at(t,Vector3.ZERO,0.3)
-		(fish as Sprite3D).shaded = false
-	else:
-		fish = Node3D.new()
-		root.add_child(fish)
-		var c := "6f7a4a" if key != "fish_pike" else "5d6a48"
-		hp.bx(Vector3.ZERO,Vector3(0.07,0.32 if key == "fish_pike" else 0.22,0.06),hp.flat(c),fish)
-		hp.bx(Vector3(0,-0.15,0),Vector3(0.1,0.06,0.02),hp.flat("4e5634"),fish)
-		hp.bx(Vector3(0.01,0.08,0.03),Vector3(0.02,0.02,0.01),hp.flat("e8d27a"),fish)
-	fish.position = Vector3(3.3,DOCK_Y+1.35,DOCK_END+0.4)
-	var tw := create_tween()
-	for i in 6: tw.tween_property(fish,"rotation_degrees:z",18.0 if i % 2 else -18.0,0.12)
-	tw.tween_interval(1.4)
-	tw.tween_callback(fish.queue_free)
+	if t == null: return
+	var fish := Sprite3D.new()
+	fish.texture = t
+	var length: float = {"fish_perch":0.28,"fish_trout":0.42,"fish_pike":0.7}[key]
+	fish.pixel_size = length*1.7/t.get_width()
+	fish.rotation_degrees = Vector3(-90,camera.global_rotation_degrees.y,0)
+	fish.shaded = true
+	fish.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	fish.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	root.add_child(fish)
+	fish.global_position = camera.global_position+fwd*0.4+Vector3(0,-1.58,0)
+	var look := create_tween().set_trans(Tween.TRANS_SINE)
+	look.tween_property(camera,"rotation_degrees:x",-76.0,0.5)
+	# A couple of flops on the boards.
+	for i in 3:
+		look.tween_property(fish,"position:y",fish.position.y+0.04,0.08)
+		look.tween_property(fish,"position:y",fish.position.y,0.1)
+	look.tween_interval(1.4)
+	await look.finished
+	fish.queue_free()
 
 func finish_fishing(text_value: String) -> void:
 	h.message.text = text_value
@@ -1112,6 +1142,8 @@ func finish_fishing(text_value: String) -> void:
 	t.tween_interval(1.2)
 	t.tween_property(camera,"global_position",ORIGIN+EYE,0.9)
 	t.parallel().tween_property(camera,"rotation_degrees",Vector3(-9,180,0),0.9)
+	returning = true
+	t.finished.connect(func(): returning = false)
 	camp_buttons()
 
 func end_fishing() -> void:
@@ -1193,6 +1225,24 @@ func steam_puff() -> void:
 var ripple_mat: StandardMaterial3D
 
 func ripple(at: Vector3, size: float) -> void:
+	var sheet := art("water_ripples_sheet")
+	if sheet != null:
+		var r := Sprite3D.new()
+		r.texture = sheet
+		r.hframes = 4
+		r.pixel_size = size*1.3/(sheet.get_width()/4.0)
+		r.rotation_degrees.x = -90
+		r.shaded = false
+		r.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		r.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		r.transparent = true
+		r.position = Vector3(at.x,WATER_Y+0.02,at.z)
+		root.add_child(r)
+		var tw := create_tween()
+		for i in 4: tw.tween_callback(func(): r.frame = i).set_delay(0.0 if i == 0 else 0.3)
+		tw.tween_property(r,"modulate:a",0.0,0.4)
+		tw.tween_callback(r.queue_free)
+		return
 	if ripple_mat == null:
 		var img := Image.create(32,32,false,Image.FORMAT_RGBA8)
 		for y in 32:

@@ -154,7 +154,7 @@ func halo(sprite: Sprite3D) -> Sprite3D:
 	var g := Sprite3D.new()
 	g.name = "HoverHalo"
 	# About 1.5 cm of glow in the world, whatever the texture's resolution.
-	var pad := clampi(ceili(0.015/maxf(sprite.pixel_size,0.0001)),2,10)
+	var pad := clampi(ceili(0.025/maxf(sprite.pixel_size,0.0001)),3,16)
 	var outline := outline_texture(sprite.texture,pad) if not sprite.region_enabled and sprite.hframes == 1 else null
 	if outline != null:
 		g.texture = outline
@@ -168,7 +168,7 @@ func halo(sprite: Sprite3D) -> Sprite3D:
 	g.shaded = false
 	g.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	g.transparent = true
-	g.modulate = Color(0.55,1.0,0.5,0.7)
+	g.modulate = Color(0.55,1.0,0.5,0.55)
 	g.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sprite.add_child(g)
@@ -193,4 +193,6 @@ func shimmer() -> void:
 		if sprite.pixel_size*sprite.texture.get_height() > 0.8 or sprite.region_enabled: continue
 		var p := maxf(0.0,sin(t*0.9+i*2.39))
 		p = pow(p,12.0)
+		# In an event, the things you could use glint more often.
+		if h.survival != null and h.survival.prepared.has(area): p = pow(0.5+0.5*sin(t*3.0+i),3.0)*0.8
 		sprite.modulate = Color(1,1,1).lerp(Color(1.35,1.32,1.15),p)

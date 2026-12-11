@@ -56,6 +56,7 @@ func _initialize() -> void:
 	await shot("c07_bite",0.05)
 	o.pull()
 	await shot("c08_catch",0.4)
+	await shot("c08b_landed",1.4)
 	await create_timer(2.5).timeout
 	o.threat_limit = 0.0
 	o.noise(1.0)
@@ -95,5 +96,21 @@ func _initialize() -> void:
 	g.event_active = true
 	s.night_walkers(false)
 	await shot("c16_night_prepared",0.6)
+	assert(s.prepared.size() > 0)
+	var flare: Node3D = null
+	for a in s.prepared:
+		if a.get_meta("label") == "Flare": flare = a
+	g.peek(KEY_1)
+	await create_timer(0.5).timeout
+	await shot("c16b_night_peek_shelves",0.1)
+	g.set_process(false)
+	g.interaction_visuals.hover(flare)
+	g.hover_label.text = flare.get_meta("prepared_label")
+	g.hover_label.show()
+	g.hover_label.position = g.camera.unproject_position(flare.global_position)*2+Vector2(-40,36)
+	await shot("c17_night_hover_flare",0.4)
+	g.set_process(true)
+	await s.pick_prepared(flare)
+	await shot("c18_night_flare_result",0.6)
 	print("CAMP_OK ", g.message.text)
 	quit()

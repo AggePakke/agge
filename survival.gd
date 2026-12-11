@@ -418,14 +418,13 @@ func show_card(title: String, body: String) -> void:
 	card_title.text = title.to_upper()
 	card_body.text = body
 	gear.reset_offers()
-	for c in prepared_row.get_children():
-		prepared_row.remove_child(c)
-		c.queue_free()
+	clear_prepared()
 	refresh_prepared()
 	card.show()
 
 func hide_card() -> void:
 	card.hide()
+	clear_prepared()
 
 # A choice: {label, cost, pct (-1 = certain), reasons, win: Callable, lose: Callable, sleep: bool}
 func add_choice(choice: Dictionary) -> Button:
@@ -466,69 +465,49 @@ func item_texture(label: String) -> Texture2D:
 	if h.stage.art.has(label) and h.stage.art[label] != null: return h.stage.art[label]
 	return null
 
-# One owned item that fits this event: its picture, what it does, a soft green
-# glow when the mouse is over it.
+# v35b (Agge): no boxes. An owned item that fits the event stays where it is in
+# the camper; it glints, glows softly green under the mouse, and you click it
+# there (point, click and use). Where the camper can't be seen (driving, the
+# camp outside, a close-up) it falls back to an ordinary button.
+var prepared := {}   # area -> choice
+
 func add_item_tile(choice: Dictionary, text: String) -> Button:
+	var item: String = choice.item
+	var area: Node3D = gear.area_for(item)
+	var in_room: bool = area != null and area.is_visible_in_tree() and h.detail_mode == "" and not h.looking_forward
+	if not in_room:
+		choice.erase("item")
+		if not str(choice.label).to_lower().contains(item.to_lower()): choice.label = "%s (%s)" % [choice.label,item.to_lower()]
+		return add_choice(choice)
+	# A stand-in button that is never shown, so callers can still disable it.
 	var b := Button.new()
-	b.icon = item_texture(choice.item)
-	b.expand_icon = true
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	b.custom_minimum_size = Vector2(150,104)
-	b.text = text
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	b.add_theme_font_size_override("font_size",13)
-	b.add_theme_constant_override("icon_max_width",54)
-	b.add_theme_stylebox_override("normal",tile_style(Color("8a9a6a"),Color(0,0,0,0),Color(0.08,0.08,0.06,0.82)))
-	b.add_theme_stylebox_override("hover",tile_style(Color("a8ff9a"),Color(0.45,1.0,0.45,0.45),Color(0.10,0.14,0.09,0.9)))
-	b.add_theme_stylebox_override("pressed",tile_style(Color("d8ffc8"),Color(0.45,1.0,0.45,0.6),Color(0.12,0.18,0.1,0.95)))
-	b.add_theme_stylebox_override("disabled",tile_style(Color("555048"),Color(0,0,0,0),Color(0.06,0.06,0.05,0.7)))
-	b.add_theme_color_override("font_hover_color",Color("d8ffc8"))
 	b.disabled = not can_pay(choice.get("cost",{}))
-	var tips := ["Uses: " + str(choice.item)]
-	if choice.has("hint"): tips.append(choice.hint)
-	tips.append_array(choice.get("reasons",[]))
-	b.tooltip_text = "\n".join(tips)
-	b.pressed.connect(func(): pick(choice))
-	# A slow shimmer so the eye finds the things you can use.
-	var tw := b.create_tween().set_loops()
-	tw.tween_property(b,"self_modulate",Color(1.18,1.22,1.1),0.9).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(b,"self_modulate",Color.WHITE,0.9).set_trans(Tween.TRANS_SINE)
-	b.set_meta("owned",true)
-	prepared_row.add_child(b)
+	choice["_button"] = b
+	prepared[area] = choice
+	area.set_meta("prepared_label",text if not b.disabled else text + "  · missing")
 	live_choices.append(choice)
 	refresh_prepared()
 	return b
 
-# Items that would have helped here but aren't packed, greyed out after the owned ones.
+func pick_prepared(area: Node3D) -> void:
+	if not prepared.has(area): return
+	var choice: Dictionary = prepared[area]
+	var b: Button = choice.get("_button")
+	if b != null and b.disabled:
+		h.message.text = str(area.get_meta("prepared_label",""))
+		return
+	pick(choice)
+
+func clear_prepared() -> void:
+	h.end_peek()
+	for area in prepared:
+		if is_instance_valid(area): area.remove_meta("prepared_label")
+	prepared.clear()
+
 func refresh_prepared() -> void:
-	for c in prepared_row.get_children():
-		if not c.get_meta("owned",false):
-			prepared_row.remove_child(c)
-			c.queue_free()
-	var owned := 0
-	for c in prepared_row.get_children(): owned += 1
-	for label in gear.missing:
-		var b := Button.new()
-		b.icon = item_texture(label)
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.custom_minimum_size = Vector2(96,84)
-		b.text = label
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.add_theme_font_size_override("font_size",12)
-		b.add_theme_constant_override("icon_max_width",40)
-		b.add_theme_stylebox_override("disabled",tile_style(Color("3e3a34"),Color(0,0,0,0),Color(0.05,0.05,0.04,0.6)))
-		b.disabled = true
-		b.modulate = Color(0.55,0.55,0.55,0.75)
-		b.tooltip_text = "Not packed. %s would help here." % label
-		b.mouse_filter = Control.MOUSE_FILTER_PASS
-		prepared_row.add_child(b)
-	var any := prepared_row.get_child_count() > 0
-	prepared_title.visible = any
-	prepared_row.visible = any
-	prepared_title.text = "YOU ARE PREPARED" if owned > 0 else "NOTHING PACKED FOR THIS"
+	prepared_row.visible = false
+	prepared_title.visible = not prepared.is_empty()
+	prepared_title.text = "YOU ARE PREPARED  ·  look around the camper  [1] shelves  [2] kitchen"
 
 # v35: something walks out of the trees at the outdoor camp.
 func threat_card(camp) -> void:
@@ -542,7 +521,7 @@ func threat_card(camp) -> void:
 		camp.threat_over(true)
 		change_mood(-3)
 		return "You leave everything where it is and pull the door shut. It stands by the fire until dark. Mood -3."})
-	if gear.offer("Flare"):
+	if gear.has("Flare"):
 		add_choice({"label":"Light a flare","hint":"Uses the flare. Loud and bright.","pct":92,"reasons":["fire scares them"],
 			"win":func():
 				gear.use_up("Flare")
@@ -564,7 +543,7 @@ func threat_card(camp) -> void:
 				camp.threat_over(true)
 				if roll(25): wound = maxi(wound,1)
 				return "It doesn't stop. Its hand closes on your sleeve before you tear free. Health -%d." % ev.hurt(10,16)})
-	if gear.offer("Whistle"):
+	if gear.has("Whistle"):
 		var lure := chance(55,[])
 		add_choice({"label":"Lure it off with the whistle","hint":"Blow it from behind the camper, then hide.","pct":lure.pct,"reasons":lure.reasons,
 			"win":func():
@@ -574,7 +553,7 @@ func threat_card(camp) -> void:
 				camp.threat_over(true)
 				noise += 1
 				return "It comes straight for the sound, straight for you. You make the door just in time."})
-	if gear.offer_any(["Hand saw","Pocketknife"]):
+	if gear.has("Hand saw") or gear.has("Pocketknife"):
 		var fight := chance(40,[[has_trait("guard"),15,"Marcus fights with you"],[gear.has("Hand saw"),10,"the saw has reach"]])
 		add_choice({"label":"Fight it","hint":"Very risky.","pct":fight.pct,"reasons":fight.reasons,
 			"win":func():
@@ -602,8 +581,10 @@ func pick(choice: Dictionary) -> void:
 	var pct: int = choice.get("pct",-1)
 	var success := pct < 0 or roll(pct)
 	var callback: Callable = choice.win if success else choice.get("lose",choice.win)
-	for c in card_choices.get_children() + prepared_row.get_children():
+	for c in card_choices.get_children():
 		if c is Button: c.disabled = true
+	clear_prepared()
+	prepared_title.visible = false
 	sleep_pill.disabled = true
 	var roll_text := "" if pct < 0 else ("" if success else "Bad luck. ")
 	var result = await callback.call()
