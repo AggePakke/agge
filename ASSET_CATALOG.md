@@ -61,3 +61,14 @@ Full-body, static character sprites intended to layer over a background, includi
 - Preserve transparency and nearest-neighbor filtering for the pixel-art look.
 - Add a collision hotspot sized to the visible object when placing a clickable sprite in the 3D cabin.
 - Existing project sprites are also in `art/`; these 40 files are the new additions for v15.
+
+## Monsters (v36, from Agge)
+
+Static sprites used by the monster nights in `monsters.gd`. They are shown outside the rear window or as shadows on the left curtains.
+
+- `art/monster_deer.png`: infected buck with white eyes (rear window)
+- `art/monster_wolf.png`: infected wolf (curtain shadow, digging)
+- `art/monster_bear.png`: infected bear (curtain shadow, camper rocks)
+- `art/monster_antlered.png`: tall antlered thing with a deer skull (three-night chain)
+- `art/monster_pale_woman.png` and `art/monster_pale_woman_point.png`: translucent pale woman (rear window, returns later)
+- `art/monster_pointer.png`: dead man in flannel pointing (calls the horde)

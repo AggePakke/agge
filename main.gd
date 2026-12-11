@@ -1756,6 +1756,7 @@ func update_head(delta: float) -> void:
 # v35b: during an event with prepared items, the view keys only move the head
 # closer (the card and its choices stay), so items on the shelves can be found.
 var peeking := false
+var peek_returning := false
 var peek_home: Transform3D
 const PEEKS := {
 	KEY_1: [Vector3(0.15,1.50,-0.55),Vector3(-0.35,1.0,-4.3),62.0],
@@ -1765,23 +1766,30 @@ const PEEKS := {
 }
 func peek(key: int) -> void:
 	if not PEEKS.has(key) or animation_busy: return
+	peek_frame(PEEKS[key])
+
+func peek_frame(p: Array) -> void:
+	if detail_mode != "" or looking_forward: return
 	if not peeking:
-		peek_home = camera.transform
+		# If the head is still on its way back, keep the old home.
+		if not peek_returning: peek_home = camera.transform
 		peeking = true
-	var p: Array = PEEKS[key]
+	peek_returning = false
 	var target := Transform3D(Basis(),p[0]).looking_at(p[1],Vector3.UP)
 	if camera_tween != null and camera_tween.is_valid(): camera_tween.kill()
 	camera_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	camera_tween.tween_property(camera,"transform",target,0.3)
-	camera_tween.tween_property(camera,"fov",p[2],0.3)
+	camera_tween.tween_property(camera,"transform",target,0.45)
+	camera_tween.tween_property(camera,"fov",p[2],0.45)
 
 func end_peek() -> void:
 	if not peeking: return
 	peeking = false
+	peek_returning = true
 	if camera_tween != null and camera_tween.is_valid(): camera_tween.kill()
 	camera_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	camera_tween.tween_property(camera,"transform",peek_home,0.28)
 	camera_tween.tween_property(camera,"fov",68.0,0.28)
+	camera_tween.chain().tween_callback(func(): peek_returning = false)
 
 func open_view_key(key: int) -> void:
 	match key:

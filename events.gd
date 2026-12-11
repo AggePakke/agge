@@ -650,6 +650,7 @@ func abandoned_car() -> void:
 
 func morning() -> bool:
 	var day: int = h.day
+	if s.monsters.morning(): return true
 	if s.snare_set:
 		s.snare_set = false
 		snare_check()

@@ -258,9 +258,12 @@ func thud() -> void:
 	p.finished.connect(p.queue_free)
 
 func rattle(strength: float = 0.05) -> void:
+	# v36: shake the lens offset, not the position, so a shake never fights a
+	# camera move (and never leaves the head somewhere else).
 	var cam: Camera3D = h.camera
-	var base := cam.position
 	var t := tw()
 	for i in 6:
-		t.tween_property(cam,"position",base+Vector3(randf_range(-1,1),randf_range(-1,1),0)*strength,0.04)
-	t.tween_property(cam,"position",base,0.06)
+		t.tween_property(cam,"h_offset",randf_range(-1,1)*strength,0.04)
+		t.parallel().tween_property(cam,"v_offset",randf_range(-1,1)*strength,0.04)
+	t.tween_property(cam,"h_offset",0.0,0.06)
+	t.parallel().tween_property(cam,"v_offset",0.0,0.06)

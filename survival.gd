@@ -133,7 +133,11 @@ const EVENT_TITLES := {
 	"hagl":"Hail","mareridt":"A nightmare","koeleskab":"The fridge door at night","betro":"A confession",
 	"taage":"Fog","ugle":"Eyes in the dark","bil":"An abandoned car",
 	"tag":"Something on the roof","roeg":"Smoke","skud":"Gunshots","hund":"A dog barking",
-	"strom":"The lights die","under":"Something under the camper","tyv":"A hand at the window"
+	"strom":"The lights die","under":"Something under the camper","tyv":"A hand at the window",
+	"m_deer":"The deer that doesn't blink","m_wolf":"Digging at the door","m_bear":"The camper rocks",
+	"m_woman":"A pale woman at the glass","m_woman2":"She came back","m_stag1":"Antlers at the tree line",
+	"m_stag2":"It followed you","m_stag3":"It's here","m_pointer":"The one who points",
+	"m_child":"A child crying","m_freeze":"The water jug freezes","m_horde":"They came"
 }
 const RADIO_HINTS := {
 	"regn":"... showers over the Arrowhead tonight ... put something out for the water ...",
@@ -149,7 +153,12 @@ const RADIO_HINTS := {
 	"lys":"... vehicles moving at night ... not all of them are friendly ...",
 	"vildsvin":"... wild boar in the fields ... do not approach ...",
 	"taage":"... dense fog tonight ... visibility under ten meters ...",
-	"stjerner":"... clear skies, a cold and quiet night ..."
+	"stjerner":"... clear skies, a cold and quiet night ...",
+	"m_wolf":"... sick animals reported along the logging roads ... do not let them bite ...",
+	"m_bear":"... bears coming down to the camps ... keep food sealed ...",
+	"m_freeze":"... hard frost tonight, the coldest of the month ...",
+	"m_horde":"... a large group moving east along the highway ...",
+	"m_deer":"... deer acting strangely near the roads ... do not eat what you find ..."
 }
 
 var h
@@ -187,6 +196,7 @@ var prepared_title: Label
 var prepared_row: HFlowContainer
 # v31: night and morning events, gear and talk live in their own files.
 var ev
+var monsters
 var gear
 var result_title := ""
 var morning_active := false
@@ -226,6 +236,8 @@ func setup(host) -> void:
 	build_card()
 	ev = preload("res://events.gd").new()
 	ev.setup(self)
+	monsters = preload("res://monsters.gd").new()
+	monsters.setup(self)
 	gear = preload("res://gear.gd").new()
 	gear.setup(self)
 	jobs = preload("res://dayjobs.gd").new()
@@ -253,6 +265,7 @@ func give(id: String, n: int) -> int:
 	var before := amount(id)
 	var cap: int = {"food":12,"water":h.WATER_CAPACITY,"tape":3,"bandages":3,"batteries":3,"dog_food":3,"blankets":2,"medicine":3,"matches":4,"flashlight":3,"raw_meat":4,"wood":4}.get(id,99)
 	var after := clampi(before + n,0,cap)
+	if id == "raw_meat" and after < before and monsters != null: monsters.meat_removed(before-after)
 	match id:
 		"food": h.food = after
 		"water": h.water = after
@@ -621,6 +634,8 @@ func continue_night() -> void:
 func pick_tonight() -> String:
 	if not passenger.is_empty() and passenger.bitten and passenger.infection >= 2: return "forvandling"
 	if not passenger.is_empty() and passenger.trust < 35 and h.rng.randf() < (0.75 if has_weakness("temper") else 0.5): return "skaenderi"
+	var chained: String = monsters.forced()
+	if chained != "": return chained
 	var weights := {"regn":15,"laek":8,"vandrere":15,"dyr":9,"stille":9,"ulv":10,"kulde":8,
 		"lys":6,"raab":6,"storm":6,"vildsvin":6,"hjort":5,"vindue":8,"stjerner":5,"hare":6,"hagl":4,"taage":5,"ugle":5}
 	if h.food > 0: weights["rotter"] = 7
@@ -640,6 +655,7 @@ func pick_tonight() -> String:
 		if passenger.trust < 50: weights["koeleskab"] = 7
 		if passenger.trust >= 55 and not passenger.get("confessed",false): weights["betro"] = 8
 	if has_weakness("snorer"): weights["vandrere"] += 8
+	monsters.add_weights(weights)
 	for k in last_events:
 		if weights.has(k): weights[k] = maxi(1,weights[k]/3)
 	var total := 0
@@ -651,7 +667,7 @@ func pick_tonight() -> String:
 	return "stille"
 
 func start_night() -> void:
-	var event := tonight
+	var event: String = monsters.override(tonight)
 	var calm := ["regn","laek","stille","dyr","banken","stjerner","hjort","taage","ugle","hare","hund","strom"]
 	var drawn: bool = event in calm and noise > 0 and h.rng.randf() < noise*0.25
 	if drawn: event = "vandrere"
@@ -666,6 +682,9 @@ func start_night() -> void:
 	h.companion.set_meta("worried",true)
 	var warn := dog_warning()
 	h.nightfx.play(event)
+	if monsters.handles(event):
+		monsters.start(event,warn)
+		return
 	match event:
 		"regn": night_rain()
 		"laek": night_leak()
