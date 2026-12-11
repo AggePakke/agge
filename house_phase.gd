@@ -95,6 +95,7 @@ var zclock := 0.0
 var zpath: PackedVector2Array = PackedVector2Array()
 var zrepath := 0.0
 var zstep := 0.0
+var zvariant := 0
 var zreach := 0.0
 var zstumble := 0.0
 var znext_stumble := 5.0
@@ -435,9 +436,108 @@ func build_house() -> void:
 	build_bathroom()
 	build_bedroom()
 	build_utility()
+	build_details()
 	for spot in [[Vector3(2.25,2.55,2.5),"ead2ae",0.7],[Vector3(6,2.55,2.5),"ead2ae",0.55],[Vector3(9.75,2.55,2.5),"e8dcc4",0.7],[Vector3(2.25,2.55,7),"ead2ae",0.55],[Vector3(6,2.55,7),"dfe6e6",0.55],[Vector3(9.75,2.55,7),"dfe6e6",0.55]]:
 		lamp(spot[0],spot[1],spot[2])
 		cyl(spot[0]+Vector3(0,0.30,0),0.16,0.08,mats.white,Vector3.ZERO,0.10)
+
+# v32: smaller details so the rooms read as lived-in homes, not boxes.
+func build_details() -> void:
+	# Living room: cushions, a blanket over the arm, a wall clock, magazines.
+	for spec in [[Vector3(0.40,0.68,1.55),15.0,mats.red],[Vector3(0.40,0.68,3.2),-12.0,mats.cream],[Vector3(0.44,0.66,2.45),8.0,mats.blue]]:
+		var pillow := bx(spec[0],Vector3(0.12,0.30,0.30),spec[2])
+		pillow.rotation_degrees = Vector3(0,0,spec[1])
+	bx(Vector3(0.60,0.735,3.47),Vector3(0.72,0.03,0.22),mats.duvet)
+	bx(Vector3(0.60,0.56,3.585),Vector3(0.72,0.34,0.03),mats.duvet)
+	cyl(Vector3(0.075,1.95,3.75),0.17,0.04,mats.cream,Vector3(0,0,90))
+	cyl(Vector3(0.07,1.95,3.75),0.19,0.03,mats.trim,Vector3(0,0,90))
+	bx(Vector3(0.10,1.98,3.75),Vector3(0.01,0.09,0.015),mats.black)
+	bx(Vector3(0.10,1.95,3.79),Vector3(0.01,0.015,0.08),mats.black)
+	for i in 3: bx(Vector3(2.0+i*0.03,0.165+i*0.022,2.3-i*0.04),Vector3(0.3,0.02,0.22),mats.book[i])
+	# Armchair cushion and a reading lamp table beside it.
+	bx(Vector3(0.50,0.72,4.3),Vector3(0.1,0.28,0.3),mats.cream).rotation_degrees.z = 10
+	# Hall: shoes under the rack, an umbrella stand and a coat on the bench.
+	for pair in [[Vector3(7.18,0.035,3.55),mats.black],[Vector3(7.30,0.035,3.40),flat("6b4a2e")]]:
+		for d in [-0.06,0.06]: bx(pair[0]+Vector3(0,0,d),Vector3(0.26,0.07,0.09),pair[1])
+	cyl(Vector3(7.25,0.25,4.86),0.1,0.5,mats.metal,Vector3.ZERO,0.09)
+	for t in [[0.03,mats.blue],[-0.03,mats.black]]:
+		var u := cyl(Vector3(7.25+t[0],0.6,4.86),0.012,0.85,mats.black)
+		u.rotation_degrees.z = t[0]*200
+		cyl(Vector3(7.25+t[0]*2.6,1.02,4.86),0.03,0.06,t[1])
+	# Bathroom: shower rail and curtain, taps, a proper toilet seat and paper.
+	bx(Vector3(6.0,2.0,8.19),Vector3(2.7,0.03,0.03),mats.metal)
+	for i in 6: bx(Vector3(7.02+i*0.055,1.35,8.19+(0.02 if i%2 == 0 else -0.02)),Vector3(0.06,1.3,0.02),mats.duvet)
+	cyl(Vector3(7.2,0.80,8.86),0.025,0.12,mats.metal,Vector3(90,0,0))
+	cyl(Vector3(7.2,0.86,8.86),0.03,0.03,mats.metal)
+	cyl(Vector3(7.2,1.85,8.84),0.06,0.03,mats.metal,Vector3(80,0,0))
+	cyl(Vector3(7.2,1.35,8.9),0.012,1.0,mats.metal)
+	cyl(Vector3(4.95,0.43,6.75),0.17,0.025,mats.white,Vector3.ZERO,0.17)
+	cyl(Vector3(4.95,0.435,6.75),0.11,0.03,mats.glass,Vector3.ZERO,0.11)
+	bx(Vector3(4.79,0.66,6.75),Vector3(0.03,0.42,0.34),mats.white).rotation_degrees.z = -8
+	cyl(Vector3(4.66,0.72,7.15),0.055,0.1,mats.white,Vector3(90,0,0))
+	bx(Vector3(4.62,0.79,7.15),Vector3(0.04,0.01,0.14),mats.metal)
+	cyl(Vector3(7.38,0.97,6.55),0.012,0.12,mats.metal)
+	bx(Vector3(7.33,1.02,6.55),Vector3(0.1,0.015,0.015),mats.metal)
+	cyl(Vector3(7.4,0.94,6.80),0.03,0.09,mats.blue)
+	# Bedroom: folded blanket at the foot of the bed, slippers, a chair with clothes.
+	bx(Vector3(1.4,0.62,6.55),Vector3(1.5,0.06,0.3),mats.armchair)
+	for d in [-0.07,0.07]: bx(Vector3(1.05+d,0.025,6.15),Vector3(0.1,0.05,0.24),mats.towel)
+	var chair := Vector3(3.35,0,8.45)
+	bx(chair+Vector3(0,0.45,0),Vector3(0.42,0.04,0.42),mats.wood)
+	for sx in [-0.18,0.18]:
+		for sz in [-0.18,0.18]: bx(chair+Vector3(sx,0.22,sz),Vector3(0.04,0.44,0.04),mats.wood)
+	bx(chair+Vector3(0,0.78,0.2),Vector3(0.42,0.6,0.04),mats.wood)
+	bx(chair+Vector3(0,0.5,0.02),Vector3(0.44,0.06,0.36),mats.blue)
+	bx(chair+Vector3(0.02,0.95,0.23),Vector3(0.46,0.18,0.06),mats.armchair)
+	bx(chair+Vector3(0.02,0.7,0.26),Vector3(0.40,0.4,0.03),mats.armchair)
+	blocker(chair+Vector3(0,0.4,0),Vector3(0.44,0.8,0.44))
+	# Kitchen: a wall clock and a tea towel on the oven.
+	cyl(Vector3(9.75,2.0,0.07),0.15,0.04,mats.cream,Vector3(90,0,0))
+	cyl(Vector3(9.75,2.0,0.06),0.17,0.03,mats.red,Vector3(90,0,0))
+	bx(Vector3(9.75,2.03,0.10),Vector3(0.012,0.08,0.01),mats.black)
+	# Utility: a water heater, a laundry line with clothes, a mop and a broom.
+	cyl(Vector3(11.7,1.75,5.33),0.22,0.8,mats.white)
+	cyl(Vector3(11.7,1.3,5.33),0.02,0.2,mats.metal)
+	bx(Vector3(9.9,2.25,7.6),Vector3(3.2,0.012,0.012),mats.white)
+	for c in [[8.8,mats.blue,0.36],[9.3,mats.towel,0.3],[9.8,mats.white,0.4],[10.5,mats.green,0.32],[11.0,mats.duvet,0.28]]:
+		bx(Vector3(c[0],2.25-c[2]*0.5,7.6),Vector3(0.36,c[2],0.02),c[1])
+		for d in [-0.15,0.15]: bx(Vector3(c[0]+d,2.26,7.6),Vector3(0.02,0.04,0.025),mats.wood)
+	for t in [[Vector3(11.86,0.7,8.6),mats.wood,-6.0],[Vector3(11.80,0.7,8.78),mats.trim,5.0]]:
+		var stick := bx(t[0],Vector3(0.03,1.4,0.03),t[1])
+		stick.rotation_degrees.x = t[2]
+	bx(Vector3(11.80,0.06,8.86),Vector3(0.28,0.1,0.1),mats.blue)
+	# Garage: real tools on the pegboard, a bicycle, a lawnmower, paint tins.
+	for tool in [[1.45,2.3,0.30,mats.wood,0.12],[1.62,2.75,0.22,mats.red,0.0],[1.55,3.55,0.26,mats.blue,0.0],[1.50,3.85,0.28,mats.wood,0.1]]:
+		bx(Vector3(16.89,tool[0],tool[1]),Vector3(0.02,tool[2],0.03),tool[3])
+		if tool[4] > 0.0: bx(Vector3(16.89,tool[0]+tool[2]*0.5,tool[1]),Vector3(0.03,0.05,tool[4]),mats.metal)
+	bx(Vector3(16.89,1.88,3.15),Vector3(0.01,0.12,0.42),mats.metal)
+	bx(Vector3(16.89,1.86,2.88),Vector3(0.025,0.09,0.12),mats.wood)
+	for i in 4: bx(Vector3(16.89,1.38,2.95+i*0.07),Vector3(0.02,0.12,0.02),[mats.red,mats.blue,mats.green,mats.cream][i])
+	var bike := Vector3(12.28,0,1.45)
+	for dz in [-0.5,0.5]:
+		cyl(bike+Vector3(0,0.33,dz),0.33,0.03,mats.black,Vector3(0,0,90))
+		cyl(bike+Vector3(0,0.33,dz),0.27,0.035,mats.glass,Vector3(0,0,90))
+		cyl(bike+Vector3(0,0.33,dz),0.04,0.05,mats.metal,Vector3(0,0,90))
+	var bar := bx(bike+Vector3(0,0.58,0),Vector3(0.03,0.03,0.82),mats.red)
+	bar.rotation_degrees.x = 4
+	var down := bx(bike+Vector3(0,0.46,-0.05),Vector3(0.03,0.03,0.7),mats.red)
+	down.rotation_degrees.x = -32
+	bx(bike+Vector3(0,0.55,0.38),Vector3(0.03,0.5,0.03),mats.red)
+	bx(bike+Vector3(0,0.84,0.34),Vector3(0.08,0.04,0.2),mats.black)
+	bx(bike+Vector3(0,0.62,-0.42),Vector3(0.03,0.6,0.03),mats.metal)
+	bx(bike+Vector3(0,0.92,-0.42),Vector3(0.44,0.03,0.03),mats.metal)
+	blocker(bike+Vector3(0,0.45,0),Vector3(0.2,0.9,1.4))
+	var mower := Vector3(15.3,0,5.3)
+	bx(mower+Vector3(0,0.2,0),Vector3(0.48,0.16,0.56),mats.green)
+	cyl(mower+Vector3(0,0.32,0),0.1,0.1,mats.black)
+	for sx in [-0.24,0.24]:
+		for sz in [-0.22,0.22]: cyl(mower+Vector3(sx,0.09,sz),0.09,0.04,mats.black,Vector3(0,0,90))
+	for sx in [-0.18,0.18]:
+		var h_bar := bx(mower+Vector3(sx,0.55,-0.42),Vector3(0.025,0.75,0.025),mats.metal)
+		h_bar.rotation_degrees.x = -35
+	bx(mower+Vector3(0,0.86,-0.63),Vector3(0.4,0.03,0.03),mats.black)
+	blocker(mower+Vector3(0,0.25,-0.1),Vector3(0.52,0.5,0.8))
+	for i in 3: cyl(Vector3(12.9+i*0.2,0.12,6.7),0.085,0.24,[mats.metal,mats.red,mats.blue][i])
 
 # An open door leaf: hinge at the given point, the leaf runs along dir.
 func door_leaf(hinge: Vector3, dir: Vector3) -> void:
@@ -1160,9 +1260,11 @@ func segment(parent: Node3D, pivot: Vector3, size: Vector3, mat: Material) -> No
 	return joint
 
 func build_zombie() -> void:
-	var skin := blotched("6b7558","58483a","4e5843",11)
-	var shirt := blotched("4f5559","3c2a22","2a2d30",23)
-	var pants := blotched("3e3a33","2a2420","24211d",37)
+	# Three kinds of dead: a farm worker, a hospital patient and a hiker.
+	zvariant = rng.randi_range(0,2)
+	var skin := blotched(["6b7558","7a8270","66705a"][zvariant],"58483a","4e5843",11)
+	var shirt := blotched(["4f5559","9fb4bd","5a6a4a"][zvariant],"3c2a22","2a2d30",23)
+	var pants := blotched(["3e3a33","7a8270","2e3440"][zvariant],"2a2420","24211d",37)
 	var blood := flat("4a1210")
 	var bone := flat("cfc6a8")
 	var eye := StandardMaterial3D.new()
@@ -1189,7 +1291,11 @@ func build_zombie() -> void:
 	for y in [0.21,0.25,0.29]: bx(Vector3(-0.08,y,-0.114),Vector3(0.08,0.012,0.008),bone,torso)
 	bx(Vector3(0.09,0.4,-0.126),Vector3(0.14,0.16,0.01),blood,torso)
 	bx(Vector3(-0.13,0.5,-0.126),Vector3(0.06,0.05,0.01),blood,torso)
-	bx(Vector3(0,0.6,0.0),Vector3(0.1,0.1,0.1),skin,torso)
+	bx(Vector3(0,0.6,-0.01),Vector3(0.1,0.12,0.1),skin,torso)
+	# Sloped trapezius so the shoulders aren't a flat shelf.
+	for side in [-1.0,1.0]:
+		var trap := bx(Vector3(side*0.12,0.57,0.01),Vector3(0.16,0.07,0.2),shirt,torso)
+		trap.rotation_degrees.z = -side*22
 	var head := Node3D.new()
 	head.position = Vector3(0,0.64,-0.02)
 	torso.add_child(head)
@@ -1220,7 +1326,10 @@ func build_zombie() -> void:
 		bx(Vector3(0,-0.3,0),Vector3(0.09,0.06,0.09),skin,upper)
 		var fore := segment(upper,Vector3(0,-0.32,0),Vector3(0.08,0.28,0.08),skin)
 		bx(Vector3(0,-0.32,-0.01),Vector3(0.09,0.09,0.04),skin,fore)
-		for f in [-0.03,-0.01,0.01,0.03]: bx(Vector3(f,-0.4,-0.01),Vector3(0.014,0.08,0.014),skin,fore)
+		for f in [-0.03,-0.01,0.01,0.03]:
+			var finger := bx(Vector3(f,-0.41,-0.015),Vector3(0.014,0.1,0.014),skin,fore)
+			finger.rotation_degrees.x = -14
+		bx(Vector3(side*0.035,-0.37,-0.03),Vector3(0.014,0.06,0.014),skin,fore)
 		bx(Vector3(0,-0.12,-0.041),Vector3(0.05,0.07,0.004),blood,fore)
 		arms.append(upper)
 		forearms.append(fore)
@@ -1236,8 +1345,18 @@ func build_zombie() -> void:
 		shins.append(shin)
 	# v31 detail: an open work jacket over the shirt, a dropped shoulder,
 	# thin hair, a torn cheek, one missing ear, a belt and one bare foot.
-	var jacket := blotched("4a4334","2f2a20","2a261d",51)
-	for side in [-1.0,1.0]:
+	var jacket := blotched(["4a4334","9fb4bd","8a2a22"][zvariant],"2f2a20","2a261d",51)
+	if zvariant == 1:
+		# Hospital gown: open at the back, a wristband, bare legs.
+		bx(Vector3(0,-0.04,0.0),Vector3(0.42,0.2,0.26),shirt,hips)
+		bx(Vector3(0.0,-0.26,-0.02),Vector3(0.40,0.2,0.24),shirt,hips)
+		bx(Vector3(0,-0.32,0),Vector3(0.012,0.06,0.07),flat("e8e8e0"),forearms[0])
+	if zvariant == 2:
+		# Hiker: rucksack with a rolled mat, and a beanie.
+		bx(Vector3(0,0.36,0.2),Vector3(0.34,0.42,0.16),flat("3e4a2c"),torso)
+		cyl(Vector3(0,0.62,0.22),0.07,0.38,flat("6b5a3a"),Vector3(0,0,90))
+		bx(Vector3(0,0.25,0.02),Vector3(0.22,0.06,0.24),flat("8a2a22"),head)
+	for side in ([-1.0,1.0] if zvariant != 1 else []):
 		var panel := Node3D.new()
 		panel.position = Vector3(side*0.15,0.56,-0.11)
 		panel.rotation_degrees = Vector3(-6,side*-10,side*4)
@@ -1531,6 +1650,9 @@ func build_items() -> void:
 	put("Hand saw","workbench",0,0.35); put("Pocketknife","workbench",0,-0.42); put("Fire steel","drum",0,0)
 	put("Flare","gshelf_2",0.3); put("Jumper cables","gshelf_3",-0.3); put("Walkie-talkie","gshelf_3",0.3)
 	put("Patch kit","bench_shelf",0,0.3); put("Pressure gauge","gshelf_1",-0.3); put("Snare","tyres",0,0)
+	put("Solar charger","gshelf_1",0.3); put("Disposable camera","tv_unit",0,-0.25); put("Splint","ushelf_1",0,0.25)
+	put("Tourniquet","cistern",0,-0.25); put("Water test strips","plate_shelf_top",0.3); put("Tinder","bench_shelf",0,-0.3)
+	put("Inhaler","drawers",0,0.25)
 
 var glint_texture: Texture2D
 

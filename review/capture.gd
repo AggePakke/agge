@@ -102,6 +102,8 @@ func run_checks() -> void:
 	await create_timer(0.85).timeout
 	game.v4.drive()
 	await create_timer(3.6).timeout
+	if s.morning_active: s.continue_night()
+	await create_timer(0.3).timeout
 	assert(game.detail_mode == "stop")
 	await shot("08_stop")
 	game.search_stop(2)

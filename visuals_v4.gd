@@ -319,7 +319,7 @@ func drive() -> void:
 	h.animation_busy = false
 	h.stop_number += 1
 	h.searched_stop = false
-	h.open_stop()
+	if not h.survival.road_event(): h.open_stop()
 
 func sleep_in_seat() -> void:
 	if h.detail_mode != "": h.close_detail()

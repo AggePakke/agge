@@ -5,7 +5,7 @@ extends RefCounted
 
 var s
 var h
-var uses := {"Flare":1,"Lightsticks":3,"Rehydration salts":2,"Water tablets":4,"Storm lighter":6,"Sewing kit":4,"Antiseptic":3}
+var uses := {"Disposable camera":4,"Splint":1,"Tourniquet":1,"Water test strips":3,"Tinder":3,"Flare":1,"Lightsticks":3,"Rehydration salts":2,"Water tablets":4,"Storm lighter":6,"Sewing kit":4,"Antiseptic":3}
 
 const INFO := {
 	"Rope":"Yellow rope. Ties the door shut on bad nights, holds the bucket down in a storm, and tows fallen trees.",
@@ -43,6 +43,13 @@ const INFO := {
 	"Bird charm":"A carved wooden bird. Somehow, things go a little better with it. (All chances +5%)",
 	"Canteen":"A canteen. Fill it at streams for extra water.",
 	"Cutting board":"The cutting board. Meat prepared on it goes further when you cook it.",
+	"Solar charger":"A folding solar charger. Leave it in the windscreen: on a good day it charges a set of batteries.",
+	"Disposable camera":"A disposable camera. The flash scares wolves, boars and worse at night. Or keep a memory.",
+	"Splint":"A folding splint. One use: set a bad sprain or fracture properly (+15 health).",
+	"Tourniquet":"A tourniquet kit. Takes the worst out of one heavy injury, automatically.",
+	"Water test strips":"Water test strips. Tells you if stream water is safe to drink.",
+	"Tinder":"Waterproof tinder. With it the fire steel always lights, even when it's wet.",
+	"Inhaler":"An inhaler. Helps you breathe through smoke.",
 }
 
 func setup(survival) -> void:
@@ -82,14 +89,27 @@ func light_fire() -> bool:
 	if has("Storm lighter"):
 		use_up("Storm lighter")
 		return true
-	if has("Fire steel"): return s.roll(75)
+	if has("Fire steel"):
+		if has("Tinder"):
+			use_up("Tinder")
+			return true
+		return s.roll(75)
 	return false
 
 func fire_word() -> String:
 	if s.matches > 0: return "a match"
 	if has("Storm lighter"): return "the lighter (%d left)" % uses["Storm lighter"]
-	if has("Fire steel"): return "the fire steel (75%)"
+	if has("Fire steel"): return "the fire steel" + (" and tinder" if has("Tinder") else " (75%)")
 	return "nothing to light it with"
+
+func adopt_dog() -> void:
+	h.has_dog = true
+	s.dog_fed_day = h.day
+	var a := area_for("Dog")
+	if a != null:
+		a.visible = true
+		a.remove_meta("intro_hidden")
+	if h.v4.dog != null: h.v4.dog.visible = true
 
 func adopt_cat() -> void:
 	h.has_cat = true
@@ -221,6 +241,29 @@ func click(label: String) -> bool:
 		"Canteen":
 			h.show_water_choice()
 			return true
+		"Solar charger":
+			var b: Button = h.button("Charge batteries",func():
+				s.set_meta("solar_day",h.day)
+				if h.night or s.roll(40):
+					done("Clouds, or night. The little light never goes green.")
+				else:
+					done("A full day in the windscreen. Batteries +%d." % s.give("batteries",1)),h.choices)
+			b.disabled = s.get_meta("solar_day",-1) == h.day
+		"Disposable camera":
+			var b: Button = h.button("Take a picture  (%d left)" % uses["Disposable camera"],func():
+				use_up("Disposable camera")
+				s.change_mood(5)
+				var who: String = s.passenger.name if not s.passenger.is_empty() else ("the dog" if h.has_dog else "the empty road")
+				if not s.passenger.is_empty(): s.trust_change(4)
+				s.set_meta("photo_day",h.day)
+				done("Click. You take a picture of %s. Something to remember this by. Mood +5." % who),h.choices)
+			b.disabled = s.get_meta("photo_day",-1) == h.day
+		"Splint":
+			var b: Button = h.button("Use the splint · +15 health",func():
+				use_up("Splint")
+				h.health = mini(100,h.health+15)
+				done("You strap up the bad ankle properly. It holds. Health +15."),h.choices)
+			b.disabled = h.health >= 100
 	back()
 	return true
 

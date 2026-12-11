@@ -131,7 +131,9 @@ const EVENT_TITLES := {
 	"hjort":"A deer by the camper","vindue":"A face at the rear window","stjerner":"A clear sky",
 	"soevnloes":"Sleepless","radiostemme":"A voice on the radio","hare":"Something small under the camper",
 	"hagl":"Hail","mareridt":"A nightmare","koeleskab":"The fridge door at night","betro":"A confession",
-	"taage":"Fog","ugle":"Eyes in the dark","bil":"An abandoned car"
+	"taage":"Fog","ugle":"Eyes in the dark","bil":"An abandoned car",
+	"tag":"Something on the roof","roeg":"Smoke","skud":"Gunshots","hund":"A dog barking",
+	"strom":"The lights die","under":"Something under the camper","tyv":"A hand at the window"
 }
 const RADIO_HINTS := {
 	"regn":"... showers over central Jutland tonight ... put something out for the water ...",
@@ -212,6 +214,7 @@ var tea_day := -1
 var walkie_day := -1
 var wanderer_out := false
 var log_lines := []
+var after_card: Callable
 
 func setup(host) -> void:
 	h = host
@@ -467,6 +470,10 @@ func continue_night() -> void:
 	if morning_active:
 		morning_active = false
 		h.event_active = false
+		if after_card.is_valid():
+			var next := after_card
+			after_card = Callable()
+			next.call()
 	if was_event: h.complete_night()
 
 # ---------- Night ----------
@@ -480,6 +487,13 @@ func pick_tonight() -> String:
 	weights["soevnloes"] = 10 if mood < 40 else 4
 	if h.owns("Radio") or h.owns("Walkie-talkie"): weights["radiostemme"] = 6
 	if h.day >= 3: weights["bil"] = 4
+	weights["tag"] = 6
+	weights["roeg"] = 4
+	weights["skud"] = 5
+	weights["hund"] = 3 if h.has_dog else 6
+	weights["strom"] = 5
+	weights["under"] = 5
+	if h.food > 0: weights["tyv"] = 5
 	if passenger.is_empty() and visitor.is_empty(): weights["banken"] = 16
 	if not passenger.is_empty():
 		weights["mareridt"] = 7
@@ -498,7 +512,7 @@ func pick_tonight() -> String:
 
 func start_night() -> void:
 	var event := tonight
-	var calm := ["regn","laek","stille","dyr","banken","stjerner","hjort","taage","ugle","hare"]
+	var calm := ["regn","laek","stille","dyr","banken","stjerner","hjort","taage","ugle","hare","hund","strom"]
 	var drawn: bool = event in calm and noise > 0 and h.rng.randf() < noise*0.25
 	if drawn: event = "vandrere"
 	if event == "laek" and h.day == 1: event = "regn"
@@ -657,6 +671,20 @@ func night_walkers(warned: bool) -> void:
 			"lose":func():
 				gear.use_up("Flare")
 				return "The flare fizzles in the wet. " + walkers_break_in()})
+	if gear.has("Whistle"):
+		var lure := chance(50,[[has_trait("scout"),10,"Jun times it"],[gear.has("Compass"),5,"you know which way the road runs"]])
+		add_choice({"label":"Lure them off with the whistle","hint":"From the roof hatch, then silence","pct":lure.pct,"reasons":lure.reasons,
+			"win":func(): return "Three long blasts towards the road, then you drop down and hold still. The footsteps follow the sound away.",
+			"lose":func(): return "They hear exactly where it came from. " + walkers_break_in()})
+	if gear.has("Hand saw") or h.owns("Tool roll") or gear.has("Pocketknife"):
+		var fight := chance(35,[[has_trait("guard"),15,"Karsten fights with you"],[has_trait("carpenter"),5,"Ejnar swings a mean plank"],[gear.has("Hand saw"),10,"the saw has reach"],[warned,5,"you were ready"]])
+		add_choice({"label":"Fight at the door","hint":"Risky","pct":fight.pct,"reasons":fight.reasons,
+			"win":func():
+				change_mood(-5)
+				if roll(4): return "You hold the door. When it's over, one of them had a full rucksack: %s. Mood -5." % ev.random_loot(2)
+				return "You hold the doorway until there are no more of them. You don't sleep after that. Mood -5.",
+			"lose":func(): return walkers_break_in()})
+	ev.flash_choice(60,"The first one")
 	add_choice({"label":"Drive away","hint":"Costs 1 energy tomorrow","pct":-1,"win":func():
 		energy_debt += 1
 		change_mood(-4)
@@ -706,6 +734,7 @@ func night_animal(warned: bool) -> void:
 			"lose":func():
 				h.health = maxi(0,h.health-6)
 				return "It isn't scared. It rams the door, and the bucket flies into your shin as you back away. Health -6."})
+	ev.flash_choice(80,"The animal")
 	var ignore := chance(60,[[warned,15,"the dog keeps it away"]])
 	add_choice({"label":"Try to sleep","sleep":true,"pct":ignore.pct,"reasons":ignore.reasons,
 		"win":func(): return "After a while it goes quiet. Nothing seems to be missing.",
@@ -1641,6 +1670,17 @@ func morning_event() -> void:
 		h.event_active = false
 		return
 	result_title = card_title.text.capitalize()
+
+# While driving to the next stop: sometimes the road has something for you.
+func road_event() -> bool:
+	if game_over or h.health <= 0 or not roll(45): return false
+	result_title = ""
+	morning_active = true
+	h.event_active = true
+	after_card = h.open_stop
+	ev.road()
+	result_title = card_title.text
+	return true
 
 func end_run(reason: String) -> void:
 	game_over = true

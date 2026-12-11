@@ -61,6 +61,14 @@ const DECOR := [
 	["Compass","compass",Vector3(-1.74,1.395,2.16),0.07,"shelf_left",""],
 	["Whistle","rescue_whistle",Vector3(-1.62,0.895,2.36),0.07,"shelf_left",""],
 	["Bird charm","wooden_bird_charm",Vector3(-1.62,1.395,2.56),0.08,"shelf_left",""],
+	# v32: free spots on the middle boards of the rear shelves, between the stock.
+	["Solar charger","solar_charger",Vector3(-1.25,1.7125,-4.0),0.14,"storage","cabin"],
+	["Disposable camera","disposable_camera",Vector3(-0.74,1.7125,-4.02),0.09,"storage","cabin"],
+	["Splint","folded_splint",Vector3(-1.22,1.2125,-4.0),0.16,"storage","cabin"],
+	["Tourniquet","tourniquet_kit",Vector3(-0.70,1.2125,-4.02),0.12,"storage","cabin"],
+	["Water test strips","water_test_strips",Vector3(-1.28,0.7625,-4.0),0.1,"storage","cabin"],
+	["Tinder","waterproof_tinder",Vector3(-0.74,0.7625,-4.02),0.1,"storage","cabin"],
+	["Inhaler","inhaler",Vector3(1.86,1.82,2.42),0.09,"shelf_right",""],
 	# Keys on a hook on the left wall by the cab.
 	["Keys","keyring",Vector3(-1.95,1.55,2.80),0.13,"cabin",""],
 	["Fuse box","fuse_box",Vector3(1.88,1.42,2.08),0.14,"shelf_right",""],

@@ -185,6 +185,16 @@ Det er en visuel og interaktiv prototype. Mad/vand-tal er demonstrationsværdier
 - A new camper model: van cab with bonnet, sloping windscreen, grille and lights, luton over the cab, framed windows with blinds, stripes, awning, hatches, dual rear wheels, ladder, spare wheel, roof vents and solar panel.
 - The house ceiling no longer flickers (it shared a plane with the roof).
 
+## v32: on the road, more nights, more tools, livelier house
+
+- The new characters no longer have a dark outline: the edge pixels from the sheet background are stripped.
+- 10 road events while you drive to the next stop (roadblock, hitchhiker, a herd crossing, a crashed supply truck, a pharmacy detour, an orchard, a broken bridge, a lake for fishing, a burning farm, a stray dog you can adopt).
+- 7 more night events: something on the roof, smoke from a fire, gunshots, a dog barking (adopt it), the lights die, something under the camper, a hand at the window.
+- 7 new tools with real uses, also in the house: solar charger (batteries), disposable camera (a flash that scares wolves, boars and walkers, or a photo for mood), splint (+15 health), tourniquet kit (softens one heavy injury automatically), water test strips (safer stream water), waterproof tinder (the fire steel always lights), inhaler (smoke).
+- Items change the odds in specific events: the whistle lures walkers away, the hand saw or tool roll lets you fight at the door, the map and compass find routes, binoculars make searches safer, rope tows, and so on.
+- House details: cushions and a blanket on the sofa, a wall clock, shoes and umbrellas in the hall, a shower curtain, taps and a toilet seat in the bathroom, a chair with clothes in the bedroom, a laundry line, water heater, mop and broom in the utility room, real tools on the pegboard, a bicycle, a lawnmower and paint tins in the garage.
+- The zombie comes in three kinds (farm worker, hospital patient, hiker with a rucksack), with sloped shoulders and long, clawed fingers.
+
 ## v31: nights full of choices, four new passengers, everything has a use
 
 - 20 new night events, each with odds that are not 50/50 and a rare (<5%) twist: a wolf (throw food: about 76% it leaves, otherwise it bites; ~4% it brings you something back), cold snaps, rats, headlights on the road, a voice in the woods, storm, wild boar (you can try to hunt it), a deer, a face at the rear window, a clear sky, sleepless nights, a voice on the radio, something under the camper, hail, fog, an owl, an abandoned car, and passenger nights (nightmare, fridge thief, confession).
