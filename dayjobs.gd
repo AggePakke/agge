@@ -12,6 +12,7 @@ var s
 var h
 
 var wear := 10          # 0 = runs like new, 100 = won't start
+var fuel := 60          # v37: percent of a tank. Driving burns it; wrecks give it.
 var fished_today := 0
 var afternoon_day := -1
 var watch_day := -1
@@ -172,6 +173,19 @@ func forest_card() -> void:
 		"win":func(spent): return forest_win(spent),"lose":func(spent): return forest_lose(spent)})
 	back_choice("Stay near the camper")
 
+# v37: out of fuel and no wrecks worth siphoning: walk the road with a can.
+func fuel_walk_card() -> void:
+	open_card("Walk for fuel","The tank is dry. Somewhere down the road there must be a car with something in it. It's a long walk, and you'll be out in the open the whole way.\nIt takes the rest of the day.",back_to_stop())
+	var mods := [[h.energy >= 3,10,"a long day"],[h.has_dog and s.dog_hurt == 0,8,"the dog walks with you"],[h.health < 50,-10,"you're weak"],[s.danger_tier() >= 2,-10,"things move in daylight now"]]
+	var go: Dictionary = s.chance(60,mods)
+	job({"label":"Walk the road with the can","energy":-1,"pct":go.pct,"reasons":go.reasons,
+		"hint":"Uses all your energy.",
+		"win":func(spent): return "Four kilometers back, a pickup in the ditch with half a tank. You carry it back in three trips. Fuel +%d%%." % add_fuel(12+spent*6),
+		"lose":func(spent):
+			var dmg: int = s.ev.hurt(8,16)
+			return "Something follows you from the second farm. You drop the can and run. Health -%d. Fuel +%d%% from the little you kept." % [dmg,add_fuel(4)]})
+	back_choice("Stay with the camper")
+
 func forest_win(spent: int) -> String:
 	forest_day = h.day
 	var r: float = h.rng.randf()
@@ -303,15 +317,40 @@ func reinforce() -> void:
 	h.message.text = "You brace the door frame with a board from under the bench and tape over the gaps. The door holds better tonight."
 
 # Called after every drive: the road wears the camper down.
+# v37: fuel. One drive burns about a sixth of the tank, more if the engine is worn.
+func drive_cost() -> int:
+	return 14 + (6 if wear >= 50 else 0)
+
+func fuel_word() -> String:
+	if fuel <= 0: return "The tank is empty."
+	if fuel < 15: return "The fuel light is on."
+	if fuel < 35: return "Under a third of a tank."
+	if fuel < 65: return "About half a tank."
+	return "Most of a tank."
+
+func add_fuel(n: int) -> int:
+	var before := fuel
+	fuel = clampi(fuel+n,0,100)
+	h.update_fuel_gauge()
+	h.update_status()
+	return fuel-before
+
 func after_drive() -> void:
+	fuel = maxi(0,fuel - drive_cost() - h.rng.randi_range(0,4))
+	h.update_fuel_gauge()
+	if fuel < 15: pending_note = "The fuel light came on as you pulled in. Siphon from the wrecks before you go further."
 	wear = mini(100,wear + h.rng.randi_range(8,14))
-	if wear >= 70 and s.roll(wear-45):
+	if pending_note != "": pass
+	elif wear >= 70 and s.roll(wear-45):
 		var lost := spend(1)
 		wear = maxi(0,wear-10)
 		pending_note = "The engine coughs and dies on a hill. You get it going again, but it costs you%s. Work on the camper soon." % (" an hour of energy" if lost > 0 else " your nerves")
 	elif wear >= 50: pending_note = "The engine sounds rough. The tool roll could help."
 
 func can_drive() -> bool:
+	if fuel < 8:
+		h.message.text = "The engine turns over and dies. The tank is dry. Siphon fuel from the wrecks at a stop first."
+		return false
 	if wear >= 100:
 		h.message.text = "The camper won't start. Work on it with the tool roll first."
 		return false

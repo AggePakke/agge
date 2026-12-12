@@ -121,6 +121,7 @@ func _ready() -> void:
 	ui.setup(self)
 	survival = preload("res://survival.gd").new()
 	survival.setup(self)
+	update_fuel_gauge()
 	survival.gear.sync()
 	survival.jobs.build_box()
 	survival.set_seat()
@@ -227,6 +228,10 @@ func build_materials() -> void:
 	materials.ceiling = tex.material(tex.ceiling(),true,0.9)
 	materials.dash = tex.material(tex.vinyl(),true,2.0)
 	materials.dash_top = tex.material(tex.vinyl(32,"3a302a"),true,2.0)
+	var needle_mat := StandardMaterial3D.new()
+	needle_mat.albedo_color = Color("e0763a")
+	needle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	materials.fuel_needle = needle_mat
 
 func load_material_tiles() -> void:
 	const PATH := "res://art/materials.png"
@@ -937,6 +942,12 @@ func build_cab() -> void:
 	var instruments := sprite(INSTRUMENT_SVG,Vector3(0.13,1.37,4.62),0.0032)
 	instruments.rotation_degrees.y = 180
 	instruments.shaded = false
+	# v37: the fuel needle is a real part that moves with the tank.
+	fuel_needle = Node3D.new()
+	fuel_needle.position = Vector3(0.402,1.364,4.612)
+	world.add_child(fuel_needle)
+	box(Vector3(0,0.025,0),Vector3(0.006,0.05,0.004),"fuel_needle",fuel_needle)
+	update_fuel_gauge()
 	for x in [-0.8,0.83]:
 		var wiper := box(Vector3(x,1.42,5.27),Vector3(1.1,0.025,0.022),"black")
 		wiper.rotation_degrees.z = 9 if x<0 else -9
@@ -964,7 +975,13 @@ func build_cab() -> void:
 	box(Vector3(-0.8,1.05,2.80),Vector3(0.74,0.80,0.14),"fabric")
 	box(Vector3(-0.8,1.55,2.80),Vector3(0.36,0.20,0.12),"fabric")
 
-const INSTRUMENT_SVG := '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="64"><rect width="250" height="64" rx="6" fill="#141b1b"/><g fill="#1f2c2c" stroke="#8f988a" stroke-width="2"><circle cx="40" cy="34" r="22"/><circle cx="125" cy="34" r="28"/><circle cx="210" cy="34" r="22"/></g><g stroke="#d9cfa8" stroke-width="2"><path d="M101 34h6M143 34h6M125 10v6M108 17l4 4M142 17l-4 4M22 34h5M53 34h5M40 16v5M192 34h5M223 34h5M210 16v5"/></g><g stroke="#e0763a" stroke-width="3" stroke-linecap="round"><path d="M125 34L112 20M40 34L30 44M210 34L222 24"/></g><circle cx="125" cy="34" r="3" fill="#d9cfa8"/><rect x="111" y="46" width="28" height="7" fill="#0a0f0f" stroke="#566"/><text x="113" y="52" font-size="7" fill="#c9c08a" font-family="monospace">04721</text><text x="34" y="54" font-size="7" fill="#a9b09a" font-family="monospace">E  F</text><text x="204" y="54" font-size="7" fill="#a9b09a" font-family="monospace">C H</text><circle cx="78" cy="12" r="3" fill="#8a2a22"/><circle cx="88" cy="12" r="3" fill="#7a6a1e"/><circle cx="162" cy="12" r="3" fill="#2a6a3a"/><circle cx="172" cy="12" r="3" fill="#24466e"/></svg>'
+var fuel_needle: Node3D
+func update_fuel_gauge() -> void:
+	if fuel_needle == null or survival == null: return
+	var f: float = survival.jobs.fuel/100.0
+	fuel_needle.rotation_degrees.z = lerpf(-60.0,60.0,f)
+
+const INSTRUMENT_SVG := '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="64"><rect width="250" height="64" rx="6" fill="#141b1b"/><g fill="#1f2c2c" stroke="#8f988a" stroke-width="2"><circle cx="40" cy="34" r="22"/><circle cx="125" cy="34" r="28"/><circle cx="210" cy="34" r="22"/></g><g stroke="#d9cfa8" stroke-width="2"><path d="M101 34h6M143 34h6M125 10v6M108 17l4 4M142 17l-4 4M22 34h5M53 34h5M40 16v5M192 34h5M223 34h5M210 16v5"/></g><g stroke="#e0763a" stroke-width="3" stroke-linecap="round"><path d="M125 34L112 20M210 34L222 24"/></g><circle cx="125" cy="34" r="3" fill="#d9cfa8"/><rect x="111" y="46" width="28" height="7" fill="#0a0f0f" stroke="#566"/><text x="113" y="52" font-size="7" fill="#c9c08a" font-family="monospace">04721</text><text x="34" y="54" font-size="7" fill="#a9b09a" font-family="monospace">E  F</text><text x="204" y="54" font-size="7" fill="#a9b09a" font-family="monospace">C H</text><circle cx="78" cy="12" r="3" fill="#8a2a22"/><circle cx="88" cy="12" r="3" fill="#7a6a1e"/><circle cx="162" cy="12" r="3" fill="#2a6a3a"/><circle cx="172" cy="12" r="3" fill="#24466e"/></svg>'
 
 func build_mirror() -> void:
 	# Rounded mirror on a short stalk from the roof, angled toward the driver.
@@ -1257,7 +1274,7 @@ func button(text_value: String, action: Callable, parent: Node) -> Button:
 	var b := Button.new()
 	b.text = text_value
 	b.add_theme_font_size_override("font_size",17)
-	b.custom_minimum_size = Vector2(155,40)
+	b.custom_minimum_size = Vector2(110,40)
 	b.pressed.connect(action)
 	parent.add_child(b)
 	return b
@@ -1447,16 +1464,23 @@ func open_stop() -> void:
 	else:
 		var tip := "The tool roll is packed." if tools_packed else "The rescue cabinet door is stuck and the glass is broken."
 		message.text = "Search one place for 1 energy, or fish and explore. " + tip
-		button("Service kiosk · food",func(): search_stop(0),choices)
+		button("Kiosk · food",func(): search_stop(0),choices)
 		button("Rain tank · water",func(): search_stop(1),choices)
-		button("Rescue cabinet · gear",func(): search_stop(2),choices)
+		button("Cabinet · gear",func(): search_stop(2),choices)
+		button("Wrecks · fuel",func(): search_stop(3),choices)
+		message.text += " " + survival.jobs.fuel_word()
 	# v35: the lake behind the stop is a place you walk to, not a menu.
-	var fish := button("Fish at the lake · 1 energy",func(): survival.jobs.fish_card(),choices)
+	var fish := button("Fish",func(): survival.jobs.fish_card(),choices)
 	fish.disabled = energy <= 0
-	var forest := button("Into the forest · all energy",func(): survival.jobs.forest_card(),choices)
+	fish.tooltip_text = "1 energy"
+	if survival.jobs.fuel < 8:
+		var walk := button("Walk for fuel",func(): survival.jobs.fuel_walk_card(),choices)
+		walk.disabled = energy < 2
+		walk.tooltip_text = "All your energy (at least 2)"
+	var forest := button("Forest · all energy",func(): survival.jobs.forest_card(),choices)
 	forest.disabled = energy < 2 or survival.jobs.forest_day == day
 	forest.tooltip_text = "Needs at least 2 energy."
-	button("Back to the camper",close_detail,choices)
+	button("Back",close_detail,choices)
 	if survival.jobs.pending_note != "":
 		message.text = survival.jobs.pending_note + " " + message.text
 		survival.jobs.pending_note = ""

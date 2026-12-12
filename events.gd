@@ -642,6 +642,15 @@ func abandoned_car() -> void:
 		choice({"label":"Pull the battery","hint":"Batteries for the lantern and flashlight","pct":80,
 			"win":func(): return "You get the battery out and rig it to charge your cells. Batteries +%d." % s.give("batteries",2),
 			"lose":func(): return "The terminal sparks and your hand goes numb. Health -%d." % hurt(3,5)})
+	if kind != "":
+		var siphon = s.chance(60,[[dog_ok(),10,"the dog stands guard"]]+light_mods(kind))
+		choice({"label":"Siphon its tank","hint":"Fuel, if there's any left","pct":siphon.pct,"reasons":siphon.reasons,
+			"win":func():
+				spend_light(kind)
+				return "Half a can, maybe more. Fuel +%d%%." % s.jobs.add_fuel(h.rng.randi_range(10,22)),
+			"lose":func():
+				spend_light(kind)
+				return "The hose sucks air, then something grabs your ankle from under the car. Health -%d." % hurt(6,10)})
 	choice({"label":"Leave it blinking","sleep":true,"win":func():
 		s.change_mood(-2)
 		return "Orange, dark. Orange, dark. All night. Mood -2."})

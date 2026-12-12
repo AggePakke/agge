@@ -136,6 +136,7 @@ func run_checks() -> void:
 	# Night: rain with the bucket
 	s.tonight = "regn"
 	s.noise = 0
+	s.last_stop = -1   # v37: staying put can draw walkers; keep this night calm
 	game.next_day()
 	await create_timer(0.4).timeout
 	await shot("13_nat_regn")

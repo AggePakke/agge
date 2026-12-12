@@ -94,6 +94,25 @@ const BOLT := [
 	"................",
 ]
 
+const JERRY := [
+	"................",
+	"......ooooo.....",
+	"......o...o.oo..",
+	"....oooooooohho.",
+	"...oHHHHHHHhhdo.",
+	"...oHhhhhhhhhdo.",
+	"...oHhohhhhohdo.",
+	"...oHhhohhohhdo.",
+	"...oHhhhoohhhdo.",
+	"...oHhhhoohhhdo.",
+	"...oHhhohhohhdo.",
+	"...oHhohhhhohdo.",
+	"...oHhhhhhhhhdo.",
+	"...ohhhhhhhhddo.",
+	"....oooooooooo..",
+	"................",
+]
+
 var h
 var hud: Control
 var font: Font
@@ -120,7 +139,7 @@ func setup(host) -> void:
 	font_bold.base_font = font
 	font_bold.variation_opentype = {"wght":650}
 	mono = load("res://fonts/VT323.ttf")
-	for pair in [["heart",HEART],["can",CAN],["drop",DROP],["bolt",BOLT]]:
+	for pair in [["heart",HEART],["can",CAN],["drop",DROP],["bolt",BOLT],["jerry",JERRY]]:
 		var img := icon_image(pair[1])
 		icons[pair[0]] = ImageTexture.create_from_image(img)
 		empty_icons[pair[0]] = ImageTexture.create_from_image(faded(img))
@@ -346,6 +365,12 @@ func draw_hud() -> void:
 	for i in bolts:
 		icon("bolt",Vector2(x+i*44,y),1.0 if i < h.energy else 0.0)
 	tip_rects["Energy %d · each action costs 1 and makes you hungrier and thirstier. Sleep refills it." % h.energy] = Rect2(Vector2(x,y),Vector2(44*bolts+20,64))
+	# v37: fuel, same reading as the needle on the dashboard.
+	x += 44*bolts + 28
+	var fuel: int = s.jobs.fuel
+	icon("jerry",Vector2(x,y),fuel/100.0)
+	tip_rects["Fuel %d%% · %s A drive burns about %d%%. Siphon from wrecked cars at a stop." % [fuel,s.jobs.fuel_word(),s.jobs.drive_cost()+2]] = Rect2(Vector2(x,y),Vector2(64,64))
+	if fuel < 15: warn(Vector2(x+54,y+8))
 	# Day plaque, top right
 	var plaque := Rect2(Vector2(1144,14),Vector2(122,52))
 	if plaque_box == null: plaque_box = stepped_box(Color(0.09,0.07,0.05,0.82),Color("4b3624"))

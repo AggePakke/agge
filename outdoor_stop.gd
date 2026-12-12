@@ -685,6 +685,8 @@ func enter(fresh: bool = false) -> void:
 	update_fire_visual()
 	zstate = "hidden"
 	zombie.visible = false
+	beast_kind = ""
+	if beast != null: beast.visible = false
 	active = true
 	camera = h.camera
 	var e: Environment = h.env.environment
@@ -725,6 +727,7 @@ func on_close() -> void:
 	crackle.stop()
 	if zgroan.playing: zgroan.stop()
 	zombie.visible = false
+	if beast != null: beast.visible = false
 	zstate = "hidden"
 	root.visible = false
 	for area in spots: area.visible = false
@@ -1163,13 +1166,47 @@ func noise(amount: float) -> void:
 	threat += amount*(1.4 if fire_lit else 1.0)
 	if threat >= threat_limit and zstate == "hidden" and active: release_zombie.call_deferred()
 
+# v37: sometimes it isn't a person. Agge's sick wolf or bear comes instead,
+# more often as the days go on.
+var beast: Sprite3D
+var beast_kind := ""
+
+func actor() -> Node3D:
+	return beast if beast_kind != "" else zombie
+
+var force_beast := ""   # review scripts only
+
+func pick_beast() -> String:
+	var tier: int = h.survival.danger_tier()
+	var kind := "bear" if tier >= 1 and rng.randf() < 0.4 else "wolf"
+	if force_beast != "": kind = force_beast
+	elif rng.randf() > 0.25 + 0.12*tier: return ""
+	var tex := art("monster_" + kind)
+	if tex == null: return ""
+	if beast == null:
+		beast = Sprite3D.new()
+		beast.shaded = true
+		beast.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		beast.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		beast.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		root.add_child(beast)
+	beast.texture = tex
+	var height := 1.25 if kind == "bear" else 0.85
+	beast.pixel_size = height/tex.get_height()
+	beast.offset = Vector2(0,tex.get_height()*0.5)
+	return kind
+
 func release_zombie() -> void:
 	if not active or zstate != "hidden": return
 	if fishing: finish_fishing("You hear something behind you and get off the dock, fast.")
 	var side := -1.0 if rng.randf() < 0.5 else 1.0
-	zombie.position = Vector3(side*rng.randf_range(6,9),0,rng.randf_range(12,16))
+	beast_kind = pick_beast()
+	zombie.visible = false
+	if beast != null: beast.visible = false
+	var who := actor()
+	who.position = Vector3(side*rng.randf_range(6,9),0,rng.randf_range(12,16))
 	ztarget = Vector3(side*1.6,0,6.6)
-	zombie.visible = true
+	who.visible = true
 	zstate = "coming"
 	zclock = 0.0
 	zgroan.play()
@@ -1177,6 +1214,9 @@ func release_zombie() -> void:
 
 func update_zombie(delta: float) -> void:
 	if zstate == "hidden": return
+	if beast_kind != "":
+		update_beast(delta)
+		return
 	var goal := ztarget if zstate == "coming" else zombie.position+(zombie.position-ztarget).normalized()*3.0
 	var dir := Vector2(goal.x-zombie.position.x,goal.z-zombie.position.z)
 	var dist := dir.length()
@@ -1198,12 +1238,35 @@ func update_zombie(delta: float) -> void:
 		zombie.visible = false
 		zstate = "hidden"
 
+func update_beast(delta: float) -> void:
+	var goal := ztarget if zstate == "coming" else beast.position+(beast.position-ztarget).normalized()*3.0
+	var dir := Vector2(goal.x-beast.position.x,goal.z-beast.position.z)
+	var dist := dir.length()
+	if dist > 0.1:
+		var speed := (1.5 if beast_kind == "wolf" else 0.9)*(1.0 if zstate == "coming" else 1.6)
+		var step := dir.normalized()*minf(speed*delta,dist)
+		beast.position += Vector3(step.x,0,step.y)
+		# The art faces left (wolf) or right (bear); seen from the fire, +x is screen left.
+		var going_screen_left := step.x > 0.0
+		beast.flip_h = going_screen_left if beast_kind == "bear" else not going_screen_left
+		beast.position.y = absf(sin(Time.get_ticks_msec()*0.012))*0.03
+		zombie.position = beast.position   # the growl comes from where it is
+	zclock -= delta
+	if zclock <= 0.0 and zstate == "coming":
+		zclock = rng.randf_range(2.5,5.0)
+		zgroan.pitch_scale = rng.randf_range(0.55,0.7)
+		zgroan.play()
+	if zstate == "leaving" and Vector2(beast.position.x,beast.position.z).length() > 20.0:
+		beast.visible = false
+		zstate = "hidden"
+
 # The card's outcome: it backs off, or you're driven inside.
 func threat_over(driven_in: bool) -> void:
 	if driven_in:
 		closed_day = h.day
 		zstate = "hidden"
 		zombie.visible = false
+		if beast != null: beast.visible = false
 		if active: h.close_detail(true)
 	else:
 		zstate = "leaving"

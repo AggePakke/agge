@@ -197,6 +197,9 @@ var prepared_row: HFlowContainer
 # v31: night and morning events, gear and talk live in their own files.
 var ev
 var monsters
+var last_stop := -1      # v37: where we slept last night
+var stay_nights := 0     # nights in a row at the same stop
+var told_tier := 0
 var gear
 var result_title := ""
 var morning_active := false
@@ -528,7 +531,19 @@ func threat_card(camp) -> void:
 	morning_active = true
 	h.event_active = true
 	after_card = Callable()
-	show_card("Out of the trees","A figure steps out between the spruces and starts towards the fire. Slow, dragging one foot. It has seen you.")
+	match str(camp.beast_kind):
+		"wolf": show_card("Out of the trees","A wolf slinks out of the spruces, low and fast, straight for the fire. Its fur is falling out in patches and its eyes are white.")
+		"bear": show_card("Out of the trees","Branches snap. A bear pushes out of the trees and stands up to smell the fire. Its ribs show through its side. It drops to all fours and comes on.")
+		_: show_card("Out of the trees","A figure steps out between the spruces and starts towards the fire. Slow, dragging one foot. It has seen you.")
+	if camp.beast_kind != "" and raw_meat > 0:
+		add_choice({"label":"Throw it the raw meat","cost":{"raw_meat":raw_meat},"pct":85 if camp.beast_kind == "wolf" else 75,
+			"hint":"All of it. It wants the smell.",
+			"win":func():
+				camp.threat_over(false)
+				return "You hurl the meat as far as you can. It goes for it, and drags it off into the trees.",
+			"lose":func():
+				camp.threat_over(true)
+				return "It ignores the meat and comes for you. You make the door. Health -%d." % ev.hurt(8,14)})
 	result_title = "Out of the trees"
 	add_choice({"label":"Back inside, now","hint":"Safe. The camp is over for today.","win":func():
 		camp.threat_over(true)
@@ -631,6 +646,14 @@ func continue_night() -> void:
 
 # ---------- Night ----------
 
+# v37: the world gets worse. Every five days, nights are more dangerous and
+# the stops have less left on them.
+func danger_tier() -> int:
+	return clampi((h.day-1)/5,0,3)
+
+const CALM_EVENTS := ["stille","stjerner","hjort","ugle","hare","regn","taage","soevnloes","radiostemme","betro"]
+const HOSTILE_EVENTS := ["vandrere","ulv","tyv","tag","under","vildsvin","raab","vindue","skud","m_deer","m_wolf","m_bear","m_woman","m_stag1","m_pointer","m_child"]
+
 func pick_tonight() -> String:
 	if not passenger.is_empty() and passenger.bitten and passenger.infection >= 2: return "forvandling"
 	if not passenger.is_empty() and passenger.trust < 35 and h.rng.randf() < (0.75 if has_weakness("temper") else 0.5): return "skaenderi"
@@ -656,6 +679,10 @@ func pick_tonight() -> String:
 		if passenger.trust >= 55 and not passenger.get("confessed",false): weights["betro"] = 8
 	if has_weakness("snorer"): weights["vandrere"] += 8
 	monsters.add_weights(weights)
+	var tier := danger_tier()
+	for k in weights.keys():
+		if k in CALM_EVENTS: weights[k] = maxi(1,int(weights[k]*(1.0-0.2*tier)))
+		elif k in HOSTILE_EVENTS: weights[k] = int(weights[k]*(1.0+0.4*tier))
 	for k in last_events:
 		if weights.has(k): weights[k] = maxi(1,weights[k]/3)
 	var total := 0
@@ -667,9 +694,15 @@ func pick_tonight() -> String:
 	return "stille"
 
 func start_night() -> void:
+	# v37: staying at the same stop night after night draws them in.
+	if h.stop_number == last_stop: stay_nights += 1
+	else: stay_nights = 0
+	last_stop = h.stop_number
 	var event: String = monsters.override(tonight)
 	var calm := ["regn","laek","stille","dyr","banken","stjerner","hjort","taage","ugle","hare","hund","strom"]
-	var drawn: bool = event in calm and noise > 0 and h.rng.randf() < noise*0.25
+	var draw_chance: float = noise*0.25 + stay_nights*0.3
+	var drawn: bool = event in calm and draw_chance > 0 and h.rng.randf() < draw_chance
+	var found_here: bool = drawn and stay_nights > 0 and noise == 0
 	if drawn: event = "vandrere"
 	if event == "laek" and h.day == 1: event = "regn"
 	current_event = event
@@ -678,7 +711,7 @@ func start_night() -> void:
 	if last_events.size() > 2: last_events.resize(2)
 	h.event_active = true
 	if not h.night: h.toggle_night()
-	h.message.text = "Today's noise has drawn something in." if drawn else ""
+	h.message.text = ("They found you. You've stayed here too long." if found_here else "Today's noise has drawn something in.") if drawn else ""
 	h.companion.set_meta("worried",true)
 	var warn := dog_warning()
 	h.nightfx.play(event)
@@ -1106,6 +1139,12 @@ func overnight() -> String:
 		give("food",1)
 		lines.append("Walt caught a hare in his snare. Food +1.")
 	tonight = pick_tonight()
+	if stay_nights >= 1 and h.stop_number == last_stop:
+		lines.append("More tracks around the camper than yesterday. Staying here is getting dangerous.")
+	var tier := danger_tier()
+	if tier > told_tier:
+		told_tier = tier
+		lines.append(["","Fewer cars on the roads now, and more of them burned out. The nights are getting worse.","The stops are picked over. Things move in daylight now.","Hardly anything is left out there. Every night is a fight."][tier])
 	if passenger.is_empty() and visitor.is_empty() and roll(25):
 		visitor = new_visitor()
 		lines.append("Someone is waiting outside the door.")
@@ -1784,13 +1823,14 @@ func search(which: int) -> String:
 				lines.append("The dog sniffs out an extra portion.")
 			if has_trait("trapper"): n += 1
 			n += stop_bonus
+			n = maxi(0,n - danger_tier()/2)
 			var got := give("food",n)
 			lines.push_front("You put %d portions of food in the fridge." % got)
 			if roll(30): lines.append("Matches +%d." % give("matches",1))
 			if roll(12 + (15 if has_trait("pharmacist") else 0)): lines.append("A bottle of medicine behind the counter! Medicine +%d." % give("medicine",1))
 			noise_pct = 30
 		1:
-			var liters: int = h.rng.randi_range(3,5) + (2 if has_trait("scout") else 0) + (3 if gear.has("Water bladder") else 0) + stop_bonus*2
+			var liters: int = maxi(1,h.rng.randi_range(3,5) - danger_tier()) + (2 if has_trait("scout") else 0) + (3 if gear.has("Water bladder") else 0) + stop_bonus*2
 			var got := give("water",liters)
 			lines.append("You fill %d liters into the water jug." % got)
 			if roll(20) and (gear.has("Water filter") or gear.has("Gravity filter")):
@@ -1803,7 +1843,7 @@ func search(which: int) -> String:
 			var table := [["tape",70],["bandages",60],["batteries",40],["dog_food",35],["blankets",25],["medicine",20 + (25 if has_trait("pharmacist") else 0)]]
 			var found := []
 			for entry in table:
-				if roll(entry[1] + stop_bonus*15) and give(entry[0],1) > 0: found.append(ITEM_NAMES[entry[0]])
+				if roll(entry[1] + stop_bonus*15 - danger_tier()*10) and give(entry[0],1) > 0: found.append(ITEM_NAMES[entry[0]])
 			lines.append("Found: " + (", ".join(found) if not found.is_empty() else "nothing useful") + ".")
 			if h.tools_packed and h.tool_charges > 0:
 				h.tool_charges -= 1
@@ -1816,6 +1856,18 @@ func search(which: int) -> String:
 				h.health -= injury
 				lines.append("You cut yourself on the glass. Health -%d." % injury)
 			noise_pct = 45
+		3:
+			# v37: siphon fuel from the wrecks.
+			var amount: int = h.rng.randi_range(14,28) - danger_tier()*3 + (8 if gear.has("Jumper cables") or h.owns("Tool roll") else 0) + stop_bonus*8
+			if roll(18):
+				lines.append("The first car is dry. The second has a body in it. You leave.")
+				amount = amount/3
+			var got: int = jobs.add_fuel(amount)
+			lines.push_front("You siphon fuel from the wrecks: about %d%% of a tank. %s" % [got,jobs.fuel_word()])
+			if roll(25):
+				sick = maxi(sick,1)
+				lines.append("A mouthful of gasoline. Your stomach turns.")
+			noise_pct = 50
 	if stop_bonus > 0: lines.append("The tip paid off: there was more here than it looked.")
 	stop_bonus = 0
 	if has_weakness("loud"): noise_pct += 20
