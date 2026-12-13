@@ -149,7 +149,17 @@ func load_run() -> bool:
 static func records() -> Dictionary:
 	var cfg := ConfigFile.new()
 	cfg.load(RECORDS)
-	return {"best":cfg.get_value("runs","best",0),"runs":cfg.get_value("runs","count",0),"endings":cfg.get_value("runs","endings",[])}
+	return {"best":cfg.get_value("runs","best",0),"runs":cfg.get_value("runs","count",0),"endings":cfg.get_value("runs","endings",[]),"events":cfg.get_value("journal","events",[])}
+
+# v46: the journal remembers every kind of night you've lived through.
+static func note_event(id: String) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(RECORDS)
+	var seen: Array = cfg.get_value("journal","events",[])
+	if id in seen: return
+	seen.append(id)
+	cfg.set_value("journal","events",seen)
+	cfg.save(RECORDS)
 
 static func record_run(days: int, ending: String = "") -> bool:
 	var cfg := ConfigFile.new()

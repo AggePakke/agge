@@ -102,6 +102,7 @@ func build() -> void:
 	m.add_child(label("PAUSED",40,Color("ead28f")))
 	m.add_child(label("Still Here",18,Color("9b8b70")))
 	m.add_child(button("Resume",close))
+	m.add_child(button("Journal",func(): preload("res://journal.gd").open_for(h)))
 	m.add_child(button("Settings",show_page.bind("settings")))
 	m.add_child(button("Controls",show_page.bind("controls")))
 	m.add_child(button("Restart run",ask.bind("restart")))

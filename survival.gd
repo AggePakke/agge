@@ -713,6 +713,7 @@ func start_night() -> void:
 	if drawn: event = "vandrere"
 	if event == "laek" and h.day == 1: event = "regn"
 	current_event = event
+	preload("res://save_game.gd").note_event(event)
 	result_title = ""
 	last_events.push_front(event)
 	if last_events.size() > 2: last_events.resize(2)

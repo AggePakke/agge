@@ -60,6 +60,7 @@ func build() -> void:
 	for b in [
 		button("Continue  ·  Day %d" % int(info.day),continue_run) if not info.is_empty() else null,
 		button("New run",new_run),
+		button("Journal",func(): preload("res://journal.gd").open_for(h)),
 		button("Settings",func(): h.pause_menu.open_settings()),
 		button("Quit",func(): get_tree().quit()),
 	]:
