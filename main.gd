@@ -136,7 +136,7 @@ func _ready() -> void:
 	audio = AudioStreamPlayer.new()
 	add_child(audio)
 	update_status()
-	start_intro.call_deferred()
+	show_title.call_deferred()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if "--verify-v2" in OS.get_cmdline_user_args():
@@ -1763,6 +1763,39 @@ func apply_intro(owned: Dictionary) -> void:
 	if not has_cat and v4.cat != null: v4.cat.visible = false
 	if stage != null: stage.sync_stock()
 
+# v41: title screen first (Continue / New run). Try again and Restart skip it.
+var title
+var save_day := 0
+var saver
+
+func show_title() -> void:
+	if get_tree().current_scene != self: return
+	if "--skip-intro" in OS.get_cmdline_user_args(): return
+	var ts = preload("res://title_screen.gd")
+	if ts.skip_once:
+		ts.skip_once = false
+		start_intro(true)
+		return
+	title = ts.new()
+	title.setup(self)
+
+func load_run() -> bool:
+	if saver == null: saver = preload("res://save_game.gd").new(self)
+	if not saver.load_run(): return false
+	save_day = day
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	message.text = "Day %d. You wake in the camper. Everything is where you left it." % day
+	return true
+
+# Saves once a day, when the morning has settled and nothing is open.
+func autosave() -> void:
+	if save_day == day or event_active or animation_busy or turning or detail_mode != "" or peeking: return
+	if survival.morning_active or survival.game_over or v4.driving or health <= 0: return
+	if get_tree().current_scene != self and not has_meta("save_in_tests"): return
+	if saver == null: saver = preload("res://save_game.gd").new(self)
+	saver.save()
+	save_day = day
+
 func start_intro(force: bool = false) -> void:
 	if not force:
 		if get_tree().current_scene != self: return
@@ -1774,6 +1807,7 @@ func start_intro(force: bool = false) -> void:
 
 func _process(delta: float) -> void:
 	if intro_active: return
+	autosave()
 	if camera == null or not is_instance_valid(companion): return
 	ticks += delta
 	if v4 != null: v4.animate(delta)

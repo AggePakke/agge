@@ -13,6 +13,8 @@ var is_open := false
 var was_mouse := Input.MOUSE_MODE_VISIBLE
 var confirm_label: Label
 var confirm_action := ""
+var confirm_note: Label
+var settings_only := false   # opened from the title screen
 
 # Values the rest of the game reads.
 var volume := 0.8          # 0..1, master bus
@@ -130,7 +132,8 @@ func build() -> void:
 	var q := page("confirm")
 	confirm_label = label("",24)
 	q.add_child(confirm_label)
-	q.add_child(label("Progress in this run is lost.",18,Color("c98a6a")))
+	confirm_note = label("",18,Color("c98a6a"))
+	q.add_child(confirm_note)
 	q.add_child(button("Yes",do_confirm))
 	q.add_child(button("No",show_page.bind("main")))
 	dim.visible = false
@@ -141,6 +144,9 @@ func layout() -> void:
 	panel.position = (vp-panel.size)*0.5
 
 func show_page(name_value: String) -> void:
+	if settings_only and name_value == "main":
+		close()
+		return
 	for k in pages: pages[k].visible = k == name_value
 	panel.reset_size()
 	layout.call_deferred()
@@ -153,6 +159,7 @@ func show_page(name_value: String) -> void:
 func ask(action: String) -> void:
 	confirm_action = action
 	confirm_label.text = "Restart from the house?" if action == "restart" else "Quit Still Here?"
+	confirm_note.text = "This run is lost." if action == "restart" else "The run was saved this morning. Today starts over."
 	show_page("confirm")
 
 func do_confirm() -> void:
@@ -160,6 +167,9 @@ func do_confirm() -> void:
 		get_tree().quit()
 		return
 	close()
+	# v41: a restart throws the saved run away and goes straight to the house.
+	preload("res://save_game.gd").delete()
+	preload("res://title_screen.gd").skip_once = true
 	if h.house != null and is_instance_valid(h.house): h.house.set_night(false)
 	get_tree().reload_current_scene()
 
@@ -177,9 +187,15 @@ func open() -> void:
 func close() -> void:
 	if not is_open: return
 	is_open = false
+	settings_only = false
 	dim.visible = false
 	get_tree().paused = false
 	Input.mouse_mode = was_mouse
+
+func open_settings() -> void:
+	open()
+	settings_only = true
+	show_page("settings")
 
 func toggle() -> void:
 	if is_open: close()

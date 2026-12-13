@@ -1909,8 +1909,16 @@ func end_run(reason: String) -> void:
 	game_over = true
 	h.event_active = true
 	current_event = ""
-	show_card("The journey is over","%s\n\nYou lasted %d days." % [reason,h.day])
+	# v41: the run is over, so its save goes; the record stays.
+	var sg = preload("res://save_game.gd")
+	sg.delete()
+	var best_before: int = int(sg.records().best)
+	var beat: bool = sg.record_run(h.day)
+	var record := "A new record." if beat and best_before > 0 else ("Longest run: %d days." % maxi(best_before,h.day))
+	show_card("The journey is over","%s\n\nYou lasted %d days. %s" % [reason,h.day,record])
 	var b := Button.new()
 	b.text = "Try again"
-	b.pressed.connect(func(): h.get_tree().reload_current_scene())
+	b.pressed.connect(func():
+		preload("res://title_screen.gd").skip_once = true
+		h.get_tree().reload_current_scene())
 	card_choices.add_child(b)
