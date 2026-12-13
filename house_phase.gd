@@ -364,9 +364,10 @@ func lamp(at: Vector3, color: String, energy: float) -> void:
 	var l := OmniLight3D.new()
 	l.position = at
 	# v34: dimmer, yellower bulbs; some of them flicker (house_scare.gd).
-	l.light_color = Color(color).lerp(Color("d9c78e"),0.45)
-	l.light_energy = energy*1.2
-	l.omni_range = 5.5
+	l.light_color = Color(color).lerp(Color("b9b884"),0.7)
+	l.light_energy = energy*1.1
+	l.omni_range = 4.6
+	l.omni_attenuation = 1.6
 	l.shadow_enabled = true
 	root.add_child(l)
 	if scare != null: scare.add_light(l)
@@ -444,9 +445,12 @@ func build_house() -> void:
 	build_bedroom()
 	build_utility()
 	build_details()
-	for spot in [[Vector3(2.25,2.55,2.5),"ead2ae",0.7],[Vector3(6,2.55,2.5),"ead2ae",0.55],[Vector3(9.75,2.55,2.5),"e8dcc4",0.7],[Vector3(2.25,2.55,7),"ead2ae",0.55],[Vector3(6,2.55,7),"dfe6e6",0.55],[Vector3(9.75,2.55,7),"dfe6e6",0.55]]:
-		lamp(spot[0],spot[1],spot[2])
+	# v40: not every room is lit. The living room, bedroom and bathroom are dark;
+	# only the TV, the moon through the windows and a night light show them.
+	for spot in [[Vector3(2.25,2.55,2.5),"ead2ae",0.0],[Vector3(6,2.55,2.5),"ead2ae",0.32],[Vector3(9.75,2.55,2.5),"e8dcc4",0.34],[Vector3(2.25,2.55,7),"ead2ae",0.0],[Vector3(6,2.55,7),"dfe6e6",0.0],[Vector3(9.75,2.55,7),"dfe6e6",0.42]]:
+		if spot[2] > 0.0: lamp(spot[0],spot[1],spot[2])
 		cyl(spot[0]+Vector3(0,0.30,0),0.16,0.08,mats.white,Vector3.ZERO,0.10)
+	scare.build_mood()
 
 # v32: smaller details so the rooms read as lived-in homes, not boxes.
 func build_details() -> void:
@@ -1857,6 +1861,24 @@ func build_overlay() -> void:
 	layer.layer = 5
 	layer.visible = false
 	h.add_child(layer)
+	# v40: dark corners close in around the view.
+	var g := Gradient.new()
+	g.set_color(0,Color(0,0,0,0))
+	g.set_color(1,Color(0.01,0.0,0.02,0.82))
+	g.add_point(0.55,Color(0,0,0,0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5,0.5)
+	gt.fill_to = Vector2(1.08,0.5)
+	gt.width = 256
+	gt.height = 144
+	var vig := TextureRect.new()
+	vig.texture = gt
+	vig.stretch_mode = TextureRect.STRETCH_SCALE
+	vig.size = Vector2(1280,720)
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(vig)
 	timer_label = make_label("",34,Color("f2e6c4"))
 	timer_label.position = Vector2(540,16)
 	timer_label.size = Vector2(200,44)
@@ -1951,10 +1973,10 @@ func set_night(on: bool) -> void:
 	var e: Environment = h.env.environment
 	if on:
 		saved_env = {"amb":e.ambient_light_color,"amb_e":e.ambient_light_energy,"fog":e.fog_light_color,"fog_d":e.fog_density,"bg":e.background_color,"sun":h.sun.visible}
-		e.ambient_light_color = Color("4a5878")
-		e.ambient_light_energy = 0.3
-		e.fog_light_color = Color("141b28")
-		e.fog_density = 0.03
+		e.ambient_light_color = Color("3a4660")
+		e.ambient_light_energy = 0.16
+		e.fog_light_color = Color("0c1018")
+		e.fog_density = 0.05
 		e.background_color = Color("0d1320")
 		h.sun.visible = false
 		if h.stage != null: h.stage.set_sky(true)
@@ -2123,8 +2145,9 @@ func _input(event: InputEvent) -> void:
 	if phase in ["off","done","leaving","dead"]: return
 	if event is InputEventMouseMotion:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		look_yaw -= event.relative.x*0.16
-		look_pitch = clampf(look_pitch-event.relative.y*0.16,-75,75)
+		var sens: float = 0.16*(h.pause_menu.sensitivity if h.pause_menu != null else 1.0)
+		look_yaw -= event.relative.x*sens
+		look_pitch = clampf(look_pitch-event.relative.y*sens,-75,75)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -2135,7 +2158,9 @@ func _input(event: InputEvent) -> void:
 			KEY_Q: drop()
 			KEY_F:
 				if phase == "pack" and in_zone(): finish(true)
-			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			KEY_ESCAPE:
+				if h.pause_menu != null: h.pause_menu.open()
+				else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_viewport().set_input_as_handled()
 
 func interact() -> void:

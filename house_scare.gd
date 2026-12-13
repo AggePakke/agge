@@ -109,6 +109,70 @@ func bang_stream() -> AudioStreamWAV:
 
 # ---------- Lights ----------
 
+# v40: the dark rooms. A TV left on in the living room throws cold, jumpy
+# light; moonlight comes in through three windows and casts the frames on the
+# floor; a weak green night light glows low in the bathroom.
+var tv: OmniLight3D
+var tv_t := 0.0
+var tv_level := 1.0
+
+func moon(at: Vector3, normal: Vector3) -> void:
+	var sp := SpotLight3D.new()
+	sp.light_color = Color("7d93c4")
+	sp.light_energy = 2.2
+	sp.spot_range = 7.0
+	sp.spot_angle = 32.0
+	sp.spot_attenuation = 0.8
+	sp.shadow_enabled = true
+	hp.root.add_child(sp)
+	# Outside and above the window, shining down into the room.
+	sp.position = at - normal*2.2 + Vector3(0,1.6,0)
+	sp.look_at(at + normal*2.0 + Vector3(0,-1.5,0),Vector3.UP)
+
+func build_mood() -> void:
+	tv = OmniLight3D.new()
+	tv.light_color = Color("9fb6e0")
+	tv.light_energy = 0.8
+	tv.omni_range = 3.4
+	tv.omni_attenuation = 1.4
+	tv.shadow_enabled = true
+	tv.position = Vector3(3.6,0.85,3.6)
+	hp.root.add_child(tv)
+	# The screen itself glows.
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color("6f86b0")
+	glow.emission_enabled = true
+	glow.emission = Color("8ea4d0")
+	glow.emission_energy_multiplier = 1.4
+	hp.bx(Vector3(3.955,0.80,3.6),Vector3(0.012,0.32,0.44),glow)
+	tv.set_meta("screen",glow)
+	moon(Vector3(2.0,1.5,0.06),Vector3(0,0,1))
+	moon(Vector3(0.06,1.5,7.0),Vector3(1,0,0))
+	moon(Vector3(0.06,1.5,2.4),Vector3(1,0,0))
+	var night := OmniLight3D.new()
+	night.light_color = Color("7fd39a")
+	night.light_energy = 0.35
+	night.omni_range = 2.2
+	night.position = Vector3(7.3,0.35,5.3)
+	hp.root.add_child(night)
+	var nl := StandardMaterial3D.new()
+	nl.albedo_color = Color("9fe0b0")
+	nl.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hp.bx(Vector3(7.42,0.35,5.3),Vector3(0.03,0.06,0.04),nl)
+
+func update_tv(delta: float) -> void:
+	if tv == null: return
+	tv_t -= delta
+	if tv_t <= 0.0:
+		# Static jumps between levels, now and then a long dark beat.
+		tv_t = hp.rng.randf_range(0.05,0.18)
+		tv_level = hp.rng.randf_range(0.55,1.15) if hp.rng.randf() > 0.06 else 0.1
+		if tv_level < 0.2: tv_t = hp.rng.randf_range(0.3,0.8)
+	var f := tv_level*(0.94+0.06*sin(Time.get_ticks_msec()*0.09))
+	if blackout > 0.0: f *= 0.05
+	tv.light_energy = 0.8*f
+	(tv.get_meta("screen") as StandardMaterial3D).emission_energy_multiplier = 1.4*f
+
 func add_light(l: OmniLight3D) -> void:
 	lights.append([l,l.light_energy,false])
 
@@ -123,6 +187,7 @@ func pick_faulty() -> void:
 func update(delta: float, phase: String, clock: float) -> void:
 	if phase == "look": update_window(delta,clock)
 	update_lights(delta,phase)
+	update_tv(delta)
 
 # The real zombie stands at the window during the look phase, then walks to
 # the back door beside it when the time is up (house_phase.release_zombie).

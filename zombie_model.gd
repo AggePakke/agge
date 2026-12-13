@@ -405,5 +405,56 @@ func build(variant: int) -> Dictionary:
 	bx(Vector3(0,-0.44,-0.07),Vector3(0.11,0.04,0.2),skin,shins[1])
 	for toe in [-0.04,-0.015,0.01,0.035]: bx(Vector3(toe,-0.445,-0.175),Vector3(0.018,0.025,0.02),flat("3a3a2c"),shins[1])
 	bx(Vector3(0.03,-0.44,-0.04),Vector3(0.04,0.02,0.06),blood,shins[1])
+	# ----- v40: small things that read up close -----
+	# Neck bite: torn muscle and a dark crust running into the collar.
+	bx(Vector3(-0.045,0.655,-0.035),Vector3(0.035,0.05,0.04),flesh,torso)
+	bx(Vector3(-0.05,0.63,-0.045),Vector3(0.025,0.06,0.03),blood,torso)
+	bx(Vector3(-0.055,0.6,-0.11),Vector3(0.03,0.04,0.006),blood,torso)
+	# Bloodshot corners and one eye gone milkier than the other.
+	for side in [-1.0,1.0]:
+		bx(Vector3(side*0.062,0.122,-0.105),Vector3(0.008,0.008,0.004),flat("7a2a22"),head)
+	var milky := StandardMaterial3D.new()
+	milky.albedo_color = Color("e6e4d4")
+	milky.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bx(Vector3(-0.048,0.122,-0.1075),Vector3(0.008,0.008,0.003),milky,head)
+	# The right ear is torn: a notch and a dark edge.
+	bx(Vector3(0.111,0.14,0.0),Vector3(0.012,0.02,0.02),blood,head)
+	# Gums above the teeth, a missing tooth, a split lip.
+	bx(Vector3(0,0.042,-0.1045),Vector3(0.09,0.006,0.006),flat("6a3a34"),head)
+	bx(Vector3(-0.012,0.034,-0.106),Vector3(0.012,0.016,0.004),flat("1a0e0c"),head)
+	bx(Vector3(0.03,0.05,-0.11),Vector3(0.012,0.012,0.006),blood_fresh,head)
+	# Scratches across the forehead and a scalp wound.
+	for i in 3:
+		bx(Vector3(-0.04+i*0.025,0.2-i*0.008,-0.111),Vector3(0.006,0.03,0.004),flat("4a2a26"),head,Vector3(0,0,25))
+	bx(Vector3(0.05,0.255,-0.04),Vector3(0.04,0.008,0.03),blood,head)
+	# Dirty, bloody fingertips and a torn fingernail on each hand.
+	for fa in forearms:
+		bx(Vector3(0,-0.335,-0.03),Vector3(0.08,0.02,0.01),blood,fa)
+		bx(Vector3(0.01,-0.3,-0.028),Vector3(0.03,0.025,0.004),flat("3a2e20"),fa)
+	# Veins standing out on the forearms.
+	for fa in forearms:
+		for k in 2:
+			bx(Vector3(-0.02+k*0.03,-0.17,-0.0365),Vector3(0.006,0.09,0.004),flat("38443c"),fa,Vector3(0,0,8-16*k))
+	match variant:
+		0:
+			# Wedding ring, a pen in the shirt pocket, a missing button, an untied lace.
+			bx(Vector3(-0.01,-0.36,-0.022),Vector3(0.018,0.006,0.02),flat("c8a040"),forearms[0])
+			bx(Vector3(-0.12,0.49,-0.128),Vector3(0.008,0.05,0.008),flat("2a4a8a"),torso)
+			bx(Vector3(-0.12,0.515,-0.13),Vector3(0.01,0.008,0.01),flat("c8c0a8"),torso)
+			bx(Vector3(0,0.38,-0.113),Vector3(0.006,0.03,0.004),flat("d8cfb8"),torso)
+			bx(Vector3(0.04,-0.43,-0.12),Vector3(0.008,0.05,0.008),flat("8a7a5a"),shins[0],Vector3(20,0,30))
+		1:
+			# Taped IV cannula on the back of the hand, a torn ID wristband.
+			bx(Vector3(0,-0.29,-0.03),Vector3(0.03,0.02,0.006),flat("e0dcd0"),forearms[1])
+			bx(Vector3(0,-0.29,-0.034),Vector3(0.008,0.006,0.008),flat("4a8ac0"),forearms[1])
+			bx(Vector3(0.02,-0.25,-0.036),Vector3(0.04,0.006,0.004),flat("c0c8d0"),forearms[0])
+			# A dangling strip of gown at the back.
+			bx(Vector3(0.05,-0.02,0.11),Vector3(0.03,0.14,0.006),shirt,torso,Vector3(0,0,8))
+		_:
+			# Cracked watch, a carabiner on the strap, a bottle in the side pocket.
+			bx(Vector3(0,-0.25,0),Vector3(0.078,0.025,0.078),flat("1a1a1a"),forearms[0])
+			bx(Vector3(0,-0.25,-0.041),Vector3(0.03,0.025,0.004),flat("7a8a88"),forearms[0])
+			bx(Vector3(0.005,-0.25,-0.044),Vector3(0.025,0.003,0.002),flat("e0e8e8"),forearms[0],Vector3(0,0,35))
+			bx(Vector3(0.11,0.26,-0.13),Vector3(0.012,0.04,0.008),flat("b0b0a8"),torso)
 	return {"root":zombie,"hips":hips,"torso":torso,"head":head,"jaw":jaw,"arm_l":arms[0],"arm_r":arms[1],
 		"fore_l":forearms[0],"fore_r":forearms[1],"leg_l":legs[0],"leg_r":legs[1],"shin_l":shins[0],"shin_r":shins[1]}

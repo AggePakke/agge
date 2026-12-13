@@ -260,6 +260,7 @@ func thud() -> void:
 func rattle(strength: float = 0.05) -> void:
 	# v36: shake the lens offset, not the position, so a shake never fights a
 	# camera move (and never leaves the head somewhere else).
+	if h.pause_menu != null and not h.pause_menu.shake: return
 	var cam: Camera3D = h.camera
 	var t := tw()
 	for i in 6:

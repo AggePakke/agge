@@ -108,6 +108,11 @@ func run() -> void:
 	house.look_pitch = -8.0
 	await create_timer(0.3).timeout
 	await shot("z04_tre_slags")
+	# Up close on the middle one: face and hands.
+	place(origin + dir*1.15 + Vector3(0,0.02,0))
+	house.look_pitch = 4.0
+	await create_timer(0.3).timeout
+	await shot("z05_taet_paa")
 	print("RESULT sight=%s lost=%s search=%s heard=%s lunge=%s" % [saw,lost,searched,heard,str(lunged)])
 	if saw == "chasing" and lost != "chasing" and heard == "investigate" and lunged: print("ZOMBIE_OK")
 	quit(0)

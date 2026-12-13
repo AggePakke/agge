@@ -80,6 +80,7 @@ var peephole_picture: Control
 var stage
 var survival
 var ui
+var pause_menu
 var outdoor
 
 func _ready() -> void:
@@ -119,6 +120,8 @@ func _ready() -> void:
 	stage.setup(self)
 	ui = preload("res://ui.gd").new()
 	ui.setup(self)
+	pause_menu = preload("res://pause_menu.gd").new()
+	pause_menu.setup(self)
 	survival = preload("res://survival.gd").new()
 	survival.setup(self)
 	update_fuel_gauge()
@@ -1876,9 +1879,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_L and not event.echo: use_flashlight()
 		if event.keycode == KEY_N and not animation_busy and not event_active: toggle_night()
 		if event.keycode == KEY_ESCAPE and peeking: end_peek()
-		elif event.keycode == KEY_ESCAPE and not animation_busy:
+		elif event.keycode == KEY_ESCAPE and detail_mode != "" and not animation_busy:
 			close_detail()
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		elif event.keycode == KEY_ESCAPE and not event.echo:
+			# v40: Esc in the normal view opens the pause menu.
+			pause_menu.open()
 		if event.keycode == KEY_F12: get_viewport().get_texture().get_image().save_png("res://camper_manual.png")
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if detail_mode == "camp" and outdoor.pull(): return
