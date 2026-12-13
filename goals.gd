@@ -11,7 +11,7 @@ extends RefCounted
 # - An army convoy may pass on the highway after day 14. A flare can stop it.
 # Endings: death, ferry (with your passenger or alone), convoy, island.
 
-const GOAL := 22
+const GOAL := 12
 const FARE := {"food":4,"water":6}
 const ENDINGS := {
 	"death":"Dead on the road",

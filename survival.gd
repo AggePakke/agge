@@ -1941,14 +1941,14 @@ func search(which: int) -> String:
 				lines.append("The dog sniffs out an extra portion.")
 			if has_trait("trapper"): n += 1
 			n += stop_bonus
-			n = maxi(0,n - danger_tier()/2)
+			n = maxi(0,n - danger_tier()/3)
 			var got := give("food",n)
 			lines.push_front("You put %d portions of food in the fridge." % got)
 			if roll(30): lines.append("Matches +%d." % give("matches",1))
 			if roll(12 + (15 if has_trait("pharmacist") else 0)): lines.append("A bottle of medicine behind the counter! Medicine +%d." % give("medicine",1))
 			noise_pct = 30
 		1:
-			var liters: int = maxi(1,h.rng.randi_range(3,5) - danger_tier()) + (2 if has_trait("scout") else 0) + (3 if gear.has("Water bladder") else 0) + stop_bonus*2
+			var liters: int = maxi(1,h.rng.randi_range(3,5) - danger_tier()/2) + (2 if has_trait("scout") else 0) + (3 if gear.has("Water bladder") else 0) + stop_bonus*2
 			var got := give("water",liters)
 			lines.append("You fill %d liters into the water jug." % got)
 			if roll(20) and (gear.has("Water filter") or gear.has("Gravity filter")):
@@ -2023,8 +2023,11 @@ func road_event() -> bool:
 	result_title = card_title.text
 	return true
 
+var last_ending := ""
+
 func end_run(reason: String, ending: String = "death", title: String = "") -> void:
 	game_over = true
+	last_ending = ending
 	h.event_active = true
 	current_event = ""
 	hide_card()
