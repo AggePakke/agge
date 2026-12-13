@@ -248,15 +248,15 @@ func box_card() -> void:
 			if h.rng.randf() < 0.08:
 				s.charm = true
 				s.gear.sync()
-				return "Inside, wrapped in a sock: a small carved bird, and a photo of a family by a lake. You keep the bird."
-			return "The lid gives. Inside: %s." % s.ev.random_loot(3),
+				return "Inside, wrapped in a sock: a small carved bird, and a photo of a family by a lake. You keep the bird. " + s.goals.find_page("box")
+			return ("The lid gives. Inside: %s. " % s.ev.random_loot(3)) + s.goals.find_page("box"),
 		"lose":func(_n): return "The padlock holds and the screwdriver slips. Your knuckles bleed. Try again another day."})
 	if h.energy >= 2:
 		job({"label":"Take your time with it","energy":2,"pct":-1,
 			"win":func(_n):
 				locked_box = false
 				sync_box()
-				return "You work the hinge pins out one by one. Inside: %s." % s.ev.random_loot(3)})
+				return ("You work the hinge pins out one by one. Inside: %s. " % s.ev.random_loot(3)) + s.goals.find_page("box")})
 	back_choice("Leave it")
 
 # ---------- The camper itself (tool roll) ----------

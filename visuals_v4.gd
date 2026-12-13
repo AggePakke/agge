@@ -321,6 +321,7 @@ func drive() -> void:
 	h.stop_number += 1
 	h.searched_stop = false
 	h.survival.jobs.after_drive()
+	if h.survival.goals.on_drive(): return
 	if not h.survival.road_event(): h.open_stop()
 
 func sleep_in_seat() -> void:

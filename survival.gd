@@ -230,6 +230,7 @@ var walkie_day := -1
 var wanderer_out := false
 var log_lines := []
 var jobs
+var goals
 var after_card: Callable
 
 func setup(host) -> void:
@@ -243,6 +244,8 @@ func setup(host) -> void:
 	monsters.setup(self)
 	gear = preload("res://gear.gd").new()
 	gear.setup(self)
+	goals = preload("res://goals.gd").new()
+	goals.setup(self)
 	jobs = preload("res://dayjobs.gd").new()
 	jobs.setup(self)
 
@@ -1495,6 +1498,9 @@ func talk_story() -> void:
 		var key: String = ["story","story2","story3"][step]
 		p.story_step = step + 1
 		var note := after_talk(5,3)
+		if step == 2:
+			var page: String = goals.find_page("story")
+			if page != "": note += " " + page
 		say(str(p.get(key,p.story)),note)
 		if step == 2 and roll(30):
 			change_mood(4)
@@ -1702,7 +1708,10 @@ func listen_radio() -> void:
 	radio_day = h.day
 	h.anims.radio_tune()
 	change_mood(3)
-	if roll(65) and RADIO_HINTS.has(tonight):
+	var goal_line: String = goals.radio_line()
+	if goal_line != "":
+		h.message.text = "Radio: %s Mood +3." % goal_line
+	elif roll(65) and RADIO_HINTS.has(tonight):
 		h.message.text = "Radio: \"%s\" Mood +3." % RADIO_HINTS[tonight]
 	else:
 		h.message.text = "Radio: only static and a fragment of an old song. Mood +3."
@@ -1905,20 +1914,68 @@ func road_event() -> bool:
 	result_title = card_title.text
 	return true
 
-func end_run(reason: String) -> void:
+func end_run(reason: String, ending: String = "death", title: String = "") -> void:
 	game_over = true
 	h.event_active = true
 	current_event = ""
+	hide_card()
+	h.clear_choices()
 	# v41: the run is over, so its save goes; the record stays.
 	var sg = preload("res://save_game.gd")
 	sg.delete()
 	var best_before: int = int(sg.records().best)
-	var beat: bool = sg.record_run(h.day)
+	var beat: bool = sg.record_run(h.day,ending)
 	var record := "A new record." if beat and best_before > 0 else ("Longest run: %d days." % maxi(best_before,h.day))
-	show_card("The journey is over","%s\n\nYou lasted %d days. %s" % [reason,h.day,record])
-	var b := Button.new()
-	b.text = "Try again"
-	b.pressed.connect(func():
+	var found: int = (sg.records().endings as Array).size()
+	# v42: a full-screen ending, faded in over the last view.
+	var layer := CanvasLayer.new()
+	layer.layer = 45
+	h.add_child(layer)
+	var dark := ColorRect.new()
+	dark.color = Color(0.01,0.008,0.012,0.0)
+	dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dark.theme = h.ui.base_theme
+	layer.add_child(dark)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation",14)
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	col.modulate.a = 0.0
+	dark.add_child(col)
+	var mk := func(text_value: String, size: int, color: Color) -> Label:
+		var l := Label.new()
+		l.text = text_value
+		l.add_theme_font_override("font",h.ui.font)
+		l.add_theme_font_size_override("font_size",size)
+		l.add_theme_color_override("font_color",color)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(860,0)
+		l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(l)
+		return l
+	var dead := ending == "death"
+	mk.call("THE JOURNEY IS OVER" if dead else "ENDING",18,Color("9b8b70"))
+	mk.call(("Day %d" % h.day) if dead else title.to_upper(),56,Color("c9563f") if dead else Color("e6d6aa"))
+	mk.call(reason,22,Color("e8dcc0"))
+	mk.call("You lasted %d days. %s Endings found: %d of %d." % [h.day,record,found,goals.ENDINGS.size()],18,Color("a89878"))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation",16)
+	col.add_child(row)
+	var again := Button.new()
+	again.text = "Try again"
+	again.custom_minimum_size = Vector2(220,46)
+	again.pressed.connect(func():
 		preload("res://title_screen.gd").skip_once = true
 		h.get_tree().reload_current_scene())
-	card_choices.add_child(b)
+	row.add_child(again)
+	var to_title := Button.new()
+	to_title.text = "Title screen"
+	to_title.custom_minimum_size = Vector2(220,46)
+	to_title.pressed.connect(func(): h.get_tree().reload_current_scene())
+	row.add_child(to_title)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var t: Tween = h.create_tween()
+	t.tween_property(dark,"color:a",0.94,1.6)
+	t.tween_property(col,"modulate:a",1.0,1.0)

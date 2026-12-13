@@ -1,0 +1,159 @@
+extends RefCounted
+# Still Here v42: something to drive towards, and ways for a run to end
+# other than dying.
+#
+# - The radio (or, later, a hand-painted sign) tells you about a ferry at
+#   Sioux Narrows that still takes people across the lake. It is GOAL drives
+#   away. The ferrymen want food and water for the crossing.
+# - Three torn pages of a ranger's logbook can be found: in the locked box, in
+#   a passenger's last story, and once in a while when you search a stop.
+#   Together they show the way to Whitefish Island, past the ferry.
+# - An army convoy may pass on the highway after day 14. A flare can stop it.
+# Endings: death, ferry (with your passenger or alone), convoy, island.
+
+const GOAL := 22
+const FARE := {"food":4,"water":6}
+const ENDINGS := {
+	"death":"Dead on the road",
+	"ferry":"The ferry",
+	"ferry_alone":"The ferry, alone",
+	"convoy":"The convoy",
+	"island":"Whitefish Island",
+}
+const PAGES := {
+	"box":"a torn logbook page, folded small. A ranger's hand: \"Day 40. The dogs bark at the sick ones before we can see anything wrong. Moved the station to the island.\"",
+	"story":"a page they kept in their wallet: \"Whitefish Island. The fire tower. Boats leave from the old fish camp, north of the ferry.\"",
+	"search":"a logbook page under a seat, stained with coffee: a hand-drawn map of a shoreline, an island, and a tower marked with an X.",
+}
+
+var s
+var h
+var drives := 0
+var ferry_heard := false
+var sign_seen := false
+var pages: Array = []
+var convoy_seen := false
+var arrived_day := -1
+
+func setup(survival) -> void:
+	s = survival
+	h = survival.h
+
+func stops_left() -> int:
+	return maxi(0,GOAL-drives)
+
+func distance_line() -> String:
+	var left := stops_left()
+	if left <= 0: return "Sioux Narrows is just ahead."
+	if left <= 3: return "Sioux Narrows: %d more %s." % [left,"stop" if left == 1 else "stops"]
+	return "Sioux Narrows is about %d stops north." % left
+
+# ---------- Radio and signs ----------
+
+# Called from survival.listen_radio. Returns a line, or "" for the usual hints.
+func radio_line() -> String:
+	if not ferry_heard and h.day >= 2:
+		ferry_heard = true
+		return "A calm voice, the same words on a loop: \"... Sioux Narrows crossing. The ferry runs. Bring food and water for the crossing. North on 71. Sioux Narrows ...\" %s" % distance_line()
+	if ferry_heard and h.rng.randf() < 0.4:
+		return "The ferry broadcast again, weaker now. %s" % distance_line()
+	return ""
+
+# After each drive: arrival, the convoy, or a sign. True when a card opened.
+func on_drive() -> bool:
+	drives += 1
+	if not ferry_heard and not sign_seen and drives >= 8:
+		sign_seen = true
+		ferry_heard = true
+		s.jobs.pending_note = "A sheet of plywood nailed to a pole, red paint: FERRY RUNS. SIOUX NARROWS. FOOD + WATER FOR PASSAGE. " + distance_line()
+	elif ferry_heard and drives < GOAL and drives % 3 == 0 and s.jobs.pending_note == "":
+		s.jobs.pending_note = distance_line()
+	if drives >= GOAL:
+		arrival_card()
+		return true
+	if not convoy_seen and h.day >= 14 and s.roll(14):
+		convoy_card()
+		return true
+	return false
+
+# ---------- Pages ----------
+
+func find_page(id: String) -> String:
+	if id in pages: return ""
+	pages.append(id)
+	var text := "You also find %s" % PAGES[id]
+	if pages.size() == 3: text += " The three pages fit together. It's a way to the island, past the ferry."
+	else: text += " (%d of 3 pages)" % pages.size()
+	return text
+
+# ---------- Cards ----------
+
+func card(title: String, body: String) -> void:
+	h.clear_choices()
+	s.morning_active = true
+	h.event_active = true
+	s.after_card = h.open_stop
+	s.show_card(title,body)
+	s.result_title = title
+
+func passenger_name() -> String:
+	return str(s.passenger.get("name","")) if not s.passenger.is_empty() else ""
+
+func arrival_card() -> void:
+	arrived_day = h.day
+	var who := passenger_name()
+	var body := "The road ends at the water. A steel ferry sits at the dock with men in orange vests and rifles on the ramp. Behind them, the far shore is dark and quiet. One of them points at your camper: food and water for the crossing, %d cans and %d liters." % [FARE.food,FARE.water]
+	if who != "": body += " He looks at %s for a long time." % who
+	card("Sioux Narrows",body)
+	if pages.size() >= 3:
+		s.add_choice({"label":"Follow the ranger's map","hint":"North along the shore to the old fish camp, and a boat to the island.",
+			"win":func(): ending("island"); return null})
+	s.add_choice({"label":"Pay and board","cost":FARE,"hint":"They check everyone for bites.","win":board})
+	s.add_choice({"label":"Not yet","hint":"Gather more and come back. The ferry waits at the end of the road.",
+		"win":func():
+			drives = GOAL-1
+			return "You turn the camper around. The men on the ramp watch you go. Next time you drive, you'll be back here."})
+
+func board():
+	var p: Dictionary = s.passenger
+	if not p.is_empty() and p.get("bitten",false):
+		s.show_card("The ramp","They roll up %s's sleeves and find the bite you missed. The rifles come up. \"Not them. You can come.\"" % p.name)
+		s.add_choice({"label":"Go without them","win":func(): ending("ferry_alone"); return null})
+		s.add_choice({"label":"Stay with them","win":func():
+			drives = GOAL-1
+			s.trust_change(20)
+			return "You walk back to the camper with %s. Neither of you says anything for a long time." % p.name})
+		return null
+	ending("ferry")
+	return null
+
+func convoy_card() -> void:
+	convoy_seen = true
+	card("The convoy","Engines. Three green army trucks come down the highway towards you with their lights on, fast. They won't stop for a camper on the shoulder.")
+	s.gear.offer("Flare")
+	var flare: Dictionary = s.chance(75,[])
+	s.add_choice({"label":"Fire the flare across the road","pct":flare.pct,"reasons":flare.reasons,
+		"win":func(): ending("convoy"); return null,
+		"lose":func(): return "The flare skips off the asphalt and dies. The trucks swerve round it and are gone."})
+	s.add_choice({"label":"Stand in the road and wave","pct":20,
+		"win":func(): ending("convoy"); return null,
+		"lose":func():
+			s.damage(10)
+			return "The first truck doesn't slow. You throw yourself into the ditch. Health -10."})
+	s.add_choice({"label":"Let them pass","win":func(): return "You watch their taillights go. Maybe they weren't stopping for anyone."})
+
+# ---------- Endings ----------
+
+func ending(id: String) -> void:
+	var who := passenger_name()
+	var text := ""
+	match id:
+		"ferry":
+			text = "The ramp lifts behind you. The engine shudders, and the shore with the trees and the dark road slides away." + (" %s stands at the rail and doesn't look back." % who if who != "" else "") + (" The dog lies down on your feet." if h.has_dog else "") + " On the far side there are lights, and people, and soup."
+		"ferry_alone":
+			text = "You stand at the rail. On the dock, %s gets smaller and smaller and doesn't wave. You made it across. You'll think about that dock for the rest of your life." % who
+		"convoy":
+			text = "The lead truck brakes hard. A soldier with a tired face looks at your camper, at you, and opens the tailgate. \"Get in. Leave the van.\"" + (" They let the dog come." if h.has_dog else "") + " The camper gets smaller in the dust behind you."
+		"island":
+			text = "The fish camp is where the map says. So is the boat. You row until your hands bleed, and the fire tower rises out of the mist with smoke from its chimney." + (" %s takes the oars for the last stretch." % who if who != "" else "") + " Someone on the dock is waving. Nobody here has a rifle."
+	s.end_run(text,id,ENDINGS[id])

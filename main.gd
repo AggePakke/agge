@@ -1517,6 +1517,10 @@ func search_stop(which: int) -> void:
 		return
 	searched_stop = true
 	var result: String = survival.search(which)
+	# v42: a logbook page turns up now and then.
+	if day >= 6 and survival.roll(12):
+		var page: String = survival.goals.find_page("search")
+		if page != "": result += " " + page
 	update_status()
 	close_detail()
 	looking_forward = false
