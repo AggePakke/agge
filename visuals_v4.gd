@@ -337,8 +337,12 @@ func sleep_in_seat() -> void:
 	var tween = h.create_tween()
 	tween.tween_property(h.camera,"position",Vector3(0.1,1.47,2.84),0.8)
 	tween.parallel().tween_property(h.camera,"rotation_degrees",Vector3(-20,180,-7),0.8)
-	tween.tween_property(fade,"color:a",1.0,0.7)
 	await tween.finished
+	# v43: rarely, as your eyes close, something is at the windshield.
+	if h.night and h.sound.scare_ready(0.08): await windshield_face()
+	var close_eyes: Tween = h.create_tween()
+	close_eyes.tween_property(fade,"color:a",1.0,0.7)
+	await close_eyes.finished
 	sleep_caption.text = "THE NIGHT PASSES"
 	await h.get_tree().create_timer(0.7).timeout
 	h.day += 1
@@ -364,6 +368,35 @@ func sleep_in_seat() -> void:
 	else:
 		h.message.text = morning
 		h.survival.morning_event()
+
+func windshield_face() -> void:
+	await h.get_tree().create_timer(0.9).timeout
+	var tex: Texture2D = h.stage.load_picture("monster_pointer")
+	if tex == null: return
+	var sp := Sprite3D.new()
+	sp.texture = tex
+	var tall := 2.6
+	sp.pixel_size = tall/tex.get_height()
+	sp.shaded = false
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sp.modulate = Color(0.55,0.6,0.62)
+	# Only the upper body: the legs would show under the dashboard.
+	sp.region_enabled = true
+	sp.region_rect = Rect2(0,0,tex.get_width(),tex.get_height()*0.5)
+	var rest := 2.3-tall*0.25
+	sp.position = Vector3(0.1,rest-tall*0.6,4.98)
+	h.world.add_child(sp)
+	var t: Tween = h.create_tween()
+	t.tween_property(sp,"position:y",rest,0.08)
+	t.tween_callback(func():
+		h.sound.sting()
+		h.anims.rattle(0.05))
+	t.parallel().tween_property(h.camera,"rotation_degrees",Vector3(-4,180,0),0.12)
+	t.tween_interval(0.7)
+	t.tween_callback(sp.queue_free)
+	await t.finished
+	h.survival.change_mood(-5)
 
 func capture() -> void:
 	await h.get_tree().create_timer(2).timeout

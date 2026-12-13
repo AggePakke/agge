@@ -81,6 +81,7 @@ var stage
 var survival
 var ui
 var pause_menu
+var sound
 var outdoor
 
 func _ready() -> void:
@@ -122,6 +123,8 @@ func _ready() -> void:
 	ui.setup(self)
 	pause_menu = preload("res://pause_menu.gd").new()
 	pause_menu.setup(self)
+	sound = preload("res://soundscape.gd").new()
+	sound.setup(self)
 	survival = preload("res://survival.gd").new()
 	survival.setup(self)
 	update_fuel_gauge()
@@ -740,6 +743,7 @@ func open_peephole() -> void:
 	detail_overlay.material.set_shader_parameter("night",1.0 if night else 0.0)
 	ui.set_peephole(true)
 	survival.open_door_view()
+	if night and survival.current_event != "banken" and sound.scare_ready(0.3): jump_peephole()
 
 func open_rear_window() -> void:
 	if event_active or turning or animation_busy or health <= 0: return
@@ -748,6 +752,72 @@ func open_rear_window() -> void:
 	set_rear_curtains(true)
 	message.text = "You look out of the rear window."
 	button("Back [Esc]",close_detail,choices)
+	if night and sound.scare_ready(0.22): jump_rear()
+
+# ---------- v43: jumpscares ----------
+
+# A face comes up into the rear window, fast, while you're looking out.
+func jump_rear() -> void:
+	await get_tree().create_timer(rng.randf_range(1.0,2.4)).timeout
+	if detail_mode != "rear": return
+	var tex: Texture2D = stage.load_picture("monster_pale_woman")
+	if tex == null: return
+	var sp := Sprite3D.new()
+	sp.texture = tex
+	var tall := 1.7
+	sp.pixel_size = tall/tex.get_height()
+	sp.shaded = false
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sp.modulate = Color(0.48,0.54,0.56)
+	var rest := 2.32-tall*0.5
+	sp.position = Vector3(0.0,rest-tall,-4.62)
+	world.add_child(sp)
+	var t: Tween = create_tween()
+	t.tween_property(sp,"position:y",rest,0.07)
+	t.tween_callback(func():
+		sound.sting()
+		anims.rattle(0.05))
+	t.tween_interval(0.55)
+	t.tween_property(sp,"position:y",rest-tall,0.3).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(sp.queue_free)
+	message.text = "Something was pressed to the glass. Now there's only the dark."
+	survival.change_mood(-4)
+
+# The peephole: the porch is empty, then a face slams the lens.
+func jump_peephole() -> void:
+	await get_tree().create_timer(rng.randf_range(1.4,2.6)).timeout
+	if detail_mode != "peephole": return
+	var tex: Texture2D = stage.load_picture("monster_pale_woman")
+	if tex == null: return
+	var img := tex.get_image()
+	var face := img.get_region(Rect2i(0,0,img.get_width(),int(img.get_height()*0.28)))
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	var r := TextureRect.new()
+	r.texture = ImageTexture.create_from_image(face)
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.size = Vector2(1280,820)
+	r.position = Vector2(0,-40)
+	r.modulate = Color(0.5,0.95,0.86,0.0)
+	r.scale = Vector2(0.7,0.7)
+	r.pivot_offset = Vector2(640,410)
+	layer.add_child(r)
+	var t: Tween = create_tween()
+	t.tween_property(r,"modulate:a",1.0,0.05)
+	t.parallel().tween_property(r,"scale",Vector2(1.08,1.08),0.08)
+	t.tween_callback(func():
+		sound.sting()
+		anims.rattle(0.04)
+		play_door_rattle())
+	t.tween_interval(0.5)
+	t.tween_property(r,"modulate:a",0.0,0.18)
+	t.tween_callback(layer.queue_free)
+	message.text = "The porch is empty again. Your heart won't slow down."
+	survival.change_mood(-4)
 
 func build_rear_window_dressing() -> void:
 	var tex = load("res://textures.gd")

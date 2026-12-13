@@ -718,6 +718,7 @@ func start_night() -> void:
 	h.companion.set_meta("worried",true)
 	var warn := dog_warning()
 	h.nightfx.play(event)
+	if (event in HOSTILE_EVENTS or event in ["forvandling","m_horde","m_woman2","m_stag2","m_stag3"]) and h.sound != null: h.sound.drone()
 	if monsters.handles(event):
 		monsters.start(event,warn)
 		return

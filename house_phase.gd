@@ -1527,6 +1527,8 @@ func update_zombie(delta: float) -> void:
 			zknown = target
 			zsee_time = 0.0
 			if zstate != "chasing":
+				# v43: it has found you again.
+				if h.sound != null: h.sound.sting(-7.0)
 				zstate = "chasing"
 				zrepath = 0.0
 				if zgroan != null:
@@ -1632,6 +1634,7 @@ func die() -> void:
 	prompt_label.text = ""
 	warn_label.text = ""
 	fade.color = Color(0.35,0.0,0.0,0.0)
+	if h.sound != null: h.sound.sting(1.0)
 	var big := make_label("IT GOT YOU",64,Color("e23b30"))
 	big.position = Vector2(240,280)
 	big.size = Vector2(800,90)
