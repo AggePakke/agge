@@ -82,16 +82,19 @@ static func glow(size: int = 32) -> Image:
 
 # Glass with a light streak and dust, mostly transparent.
 static func glass(w: int = 48, hgt: int = 24) -> Image:
+	# v38: drawn at the same texel size as the rest of the cabin (about 6 mm),
+	# so the glints are fine diagonal lines, not big blocks.
 	var img := Image.create(w,hgt,false,Image.FORMAT_RGBA8)
+	var k := float(w)/48.0
 	for y in hgt:
 		for x in w:
-			var a := 0.10
+			var a := 0.08
 			var col := Color(0.78,0.86,0.88)
-			var streak := absi((x - y*2) - 10)
-			if streak < 2: a = 0.30
-			elif absi((x - y*2) - 16) < 1: a = 0.22
-			if y >= hgt-3: a += 0.10
-			if _noise(x,y,9) > 0.95: a += 0.18
+			var d := (float(x) - float(y)*2.0)/k
+			if absf(d - 10.0) < 1.0: a = 0.24
+			elif absf(d - 16.0) < 0.5: a = 0.16
+			if y >= hgt - int(2*k): a += 0.08
+			if _noise(x,y,9) > 0.985: a += 0.12
 			img.set_pixel(x,y,Color(col.r,col.g,col.b,a))
 	return img
 

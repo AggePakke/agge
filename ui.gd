@@ -96,20 +96,20 @@ const BOLT := [
 
 const JERRY := [
 	"................",
-	"......ooooo.....",
-	"......o...o.oo..",
-	"....oooooooohho.",
-	"...oHHHHHHHhhdo.",
-	"...oHhhhhhhhhdo.",
-	"...oHhohhhhohdo.",
-	"...oHhhohhohhdo.",
-	"...oHhhhoohhhdo.",
-	"...oHhhhoohhhdo.",
-	"...oHhhohhohhdo.",
-	"...oHhohhhhohdo.",
-	"...oHhhhhhhhhdo.",
-	"...ohhhhhhhhddo.",
-	"....oooooooooo..",
+	"...oooooo.......",
+	"...oSSSSo..ooo..",
+	"..oooooooooyyo..",
+	"..oHHHHHHHHhoo..",
+	"..oHhhhhhhhhdo..",
+	"..oHhHhhhhHhdo..",
+	"..oHhhHhhHhhdo..",
+	"..oHhhhHHhhhdo..",
+	"..oHhhhHHhhhdo..",
+	"..oHhhHhhHhhdo..",
+	"..oHhHhhhhHhdo..",
+	"..oHhhhhhhhhdo..",
+	"..ohdddddddddo..",
+	"...oooooooooo...",
 	"................",
 ]
 
@@ -169,8 +169,11 @@ func setup(host) -> void:
 	outline(m,6)
 	h.choices.position = Vector2(0,596)
 	h.choices.size = Vector2(1280,40)
-	h.choices.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.choices.add_theme_constant_override("separation",10)
+	h.choices.custom_minimum_size = Vector2(1280,0)
+	h.choices.alignment = FlowContainer.ALIGNMENT_CENTER
+	h.choices.add_theme_constant_override("h_separation",10)
+	h.choices.add_theme_constant_override("v_separation",8)
+	h.choices_base_y = 596.0
 	var tag: Label = h.hover_label
 	tag.add_theme_font_size_override("font_size",20)
 	tag.add_theme_color_override("font_color",Color("ffe6a8"))
@@ -316,6 +319,7 @@ func speech_box() -> StyleBoxTexture:
 func set_peephole(on: bool) -> void:
 	h.choices.theme = peephole_theme if on else null
 	h.choices.position = Vector2(0,588) if on else Vector2(0,596)
+	h.choices_base_y = 588.0 if on else 596.0
 	h.message.add_theme_color_override("font_color",TEAL if on else INK)
 	h.message.add_theme_font_override("font",mono if on else font)
 	h.message.add_theme_font_size_override("font_size",26 if on else 20)

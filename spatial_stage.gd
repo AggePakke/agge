@@ -81,6 +81,41 @@ const DECOR := [
 	["Camera","disposable_camera",Vector3(-1.80,0.895,2.35),0.1,"shelf_left",""],
 ]
 const MIN_DECOR_SIZE := {"storage":0.2,"kitchen":0.14,"cabin":0.13,"shelf_left":0.14,"shelf_right":0.14}
+
+# v38: every item has its real largest dimension (meters). The cabin is ~1.3x
+# real size, so it is scaled by CABIN_SCALE. Small things are lifted towards a
+# readable size for their view, but softly (55-100 % of the minimum), so the
+# order always holds: a key stays smaller than a compass, a compass smaller
+# than a flashlight, and nothing small ever matches the water jug.
+const CABIN_SCALE := 1.3
+const REAL_SIZE := {
+	"Matches":0.06,"Enamel bowl":0.16,"Canteen":0.22,"Water tablets":0.08,"Water filter":0.2,"Storm lighter":0.07,
+	"Soap":0.09,"Walkie-talkie":0.2,"Headlamp":0.12,"Antiseptic":0.15,"Notebook":0.15,"Pocket watch":0.07,
+	"Cassette player":0.2,"Wool socks":0.2,"Binoculars":0.15,"Road map":0.17,"Rope":0.28,"Snare":0.25,
+	"Water bladder":0.35,"Gravity filter":0.45,"Hand saw":0.32,"Fire steel":0.12,"First aid pouch":0.2,
+	"Map case":0.3,"Paracord":0.15,"Lightsticks":0.16,"Flare":0.25,"Pocketknife":0.1,"Sewing kit":0.12,
+	"Rehydration salts":0.12,"Compass":0.06,"Whistle":0.06,"Bird charm":0.07,"Solar charger":0.2,
+	"Disposable camera":0.12,"Splint":0.25,"Tourniquet":0.2,"Water test strips":0.1,"Tinder":0.1,
+	"Inhaler":0.1,"Keys":0.08,"Fuse box":0.12,"Patch kit":0.12,"Pressure gauge":0.13,
+	"Jumper cables":0.24,"Headlight bulb":0.08,"Camera":0.12,
+	"Tape":0.1,"First aid":0.25,"Flashlight":0.22,"Batteries":0.08,"Emergency blanket":0.15,"Medicine":0.1,"Dog food":0.42,
+}
+const MIN_SHOWN := {"storage":0.19,"kitchen":0.14,"cabin":0.13,"shelf_left":0.15,"shelf_right":0.15}
+
+func shown_size(label: String, view: String, fallback: float) -> float:
+	var real: float = REAL_SIZE.get(label,fallback)*CABIN_SCALE
+	var m: float = MIN_SHOWN.get(view,0.12)
+	if real >= m: return real
+	return m*(0.55 + 0.45*real/m)
+
+# Height and width for make_pickup so the largest side of the picture is `size`.
+func fit(label: String, size: float) -> Vector2:
+	var t: Texture2D = art.get(label)
+	if t == null: return Vector2(size,size)
+	var w := float(t.get_width())
+	var hh := float(t.get_height())
+	if w >= hh: return Vector2(size*hh/w,size)
+	return Vector2(size,size*w/hh)
 const DECOR_TEXT := {
 	"Fishing rod":"An old fibreglass rod with a reel. Take it down to the dock when you stop by a lake.",
 	"Enamel bowl":"A chipped enamel bowl. Soup tastes better from it.",
@@ -438,7 +473,8 @@ func build_stock() -> void:
 	labels.append("Dog food")
 	for index in labels.size():
 		var label: String = labels[index]
-		var item := make_pickup(h.world,label,positions[index],GEAR_SIZE.get(label,0.2),0.36,"storage")
+		var hw := fit(label,shown_size(label,"storage",GEAR_SIZE.get(label,0.2)))
+		var item := make_pickup(h.world,label,positions[index],hw.x,hw.y,"storage")
 		var counter := Label3D.new()
 		counter.name = "Count"
 		counter.position = Vector3(0.18,-0.075,0.12)
@@ -485,9 +521,10 @@ func build_decor() -> void:
 		if texture == null and entry[1] == "fishing_rod": texture = preload("res://outdoor_stop.gd").rod_placeholder()
 		if texture == null: continue
 		art[label] = texture
-		# v33: small things were unreadable; every item gets a floor size for its view.
-		var size: float = maxf(entry[3],MIN_DECOR_SIZE.get(entry[4],0.1))
-		var item := make_pickup(h.world,label,entry[2],size,size*3.0,entry[4])
+		# v38: real size, softly lifted to a readable minimum for its view.
+		var hw := Vector2(entry[3],entry[3]*3.0)
+		if REAL_SIZE.has(label): hw = fit(label,shown_size(label,entry[4],entry[3]))
+		var item := make_pickup(h.world,label,entry[2],hw.x,hw.y,entry[4])
 		if entry[5] != "": item.set_meta("alternate_view",entry[5])
 		if label == "Matches": h.set_meta("shelf_matches",item)
 

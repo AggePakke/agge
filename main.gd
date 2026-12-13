@@ -9,7 +9,7 @@ var env: WorldEnvironment
 var hover_label: Label
 var status: Label
 var message: Label
-var choices: HBoxContainer
+var choices: HFlowContainer
 var hud_title: Label
 var hud_controls: HBoxContainer
 var hud_hint: Label
@@ -232,6 +232,28 @@ func build_materials() -> void:
 	needle_mat.albedo_color = Color("e0763a")
 	needle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	materials.fuel_needle = needle_mat
+	tune_materials()
+
+# v38: one material list for the whole camper. Before, everything was fully
+# matte, so metal, glaze and varnish all looked like cardboard. Each surface
+# type now has its own sheen, the same everywhere it is used.
+const SURFACES := {
+	# name: [roughness, metallic, specular]
+	"metal":[0.42,0.55,0.6],"kitchen_tile":[0.28,0.0,0.65],"kitchen_grout":[0.9,0.0,0.3],
+	"counter":[0.5,0.0,0.55],"oak_edge":[0.62,0.0,0.5],"wood":[0.7,0.0,0.45],"floor":[0.72,0.0,0.45],
+	"wall":[0.8,0.0,0.4],"trim":[0.55,0.0,0.5],"black":[0.5,0.0,0.5],"glass":[0.08,0.0,0.8],
+	"water":[0.12,0.0,0.7],"dash":[0.68,0.0,0.45],"dash_top":[0.72,0.0,0.4],"cream":[0.45,0.0,0.55],
+	"fridge_liner":[0.35,0.0,0.6],"fabric":[1.0,0.0,0.15],"curtain":[1.0,0.0,0.15],
+	"curtain_dark":[1.0,0.0,0.15],"curtain_light":[1.0,0.0,0.15],"ceiling":[0.85,0.0,0.35],
+}
+func tune_materials() -> void:
+	for name_value in SURFACES:
+		var m = materials.get(name_value)
+		if not (m is StandardMaterial3D): continue
+		var v: Array = SURFACES[name_value]
+		m.roughness = v[0]
+		m.metallic = v[1]
+		m.metallic_specular = v[2]
 
 func load_material_tiles() -> void:
 	const PATH := "res://art/materials.png"
@@ -731,7 +753,7 @@ func build_rear_window_dressing() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1.18,0.62)
 	glass.mesh = quad
-	var gm: StandardMaterial3D = tex.material(tex.glass(),false)
+	var gm: StandardMaterial3D = tex.material(tex.glass(192,100),false)
 	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -975,6 +997,7 @@ func build_cab() -> void:
 	box(Vector3(-0.8,1.05,2.80),Vector3(0.74,0.80,0.14),"fabric")
 	box(Vector3(-0.8,1.55,2.80),Vector3(0.36,0.20,0.12),"fabric")
 
+var choices_base_y := 596.0
 var fuel_needle: Node3D
 func update_fuel_gauge() -> void:
 	if fuel_needle == null or survival == null: return
@@ -1016,7 +1039,7 @@ func build_side_window() -> void:
 		out.rotation_degrees.y = -90
 		world.add_child(out)
 	var tex = load("res://textures.gd")
-	var gm: StandardMaterial3D = tex.material(tex.glass(48,24),false)
+	var gm: StandardMaterial3D = tex.material(tex.glass(160,80),false)
 	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	gm.albedo_color = Color(1,1,1,0.18)
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1083,7 +1106,7 @@ func build_cab_details() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(3.70,1.05)
 	glass.mesh = quad
-	var gm: StandardMaterial3D = tex.material(tex.glass(96,28),false)
+	var gm: StandardMaterial3D = tex.material(tex.glass(384,112),false)
 	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	gm.albedo_color = Color(1,1,1,0.28)
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1285,7 +1308,8 @@ func build_ui() -> void:
 	hud_hint = label_at("Space · turn seat     Right mouse · look     K · kitchen     L · flashlight",Vector2(26,682),16,Color("ded4b6"))
 	hover_label = label_at("",Vector2(26,607),22,Color("ffe2a1"))
 	message = label_at("The camper is quiet.",Vector2(26,638),17,Color("f1eadb"))
-	choices = HBoxContainer.new()
+	# v38: wraps onto a second row (growing upwards) instead of running off screen.
+	choices = HFlowContainer.new()
 	choices.position = Vector2(26,550)
 	choices.add_theme_constant_override("separation",10)
 	add_child(choices)
@@ -1313,10 +1337,10 @@ func update_status() -> void:
 
 func toggle_night() -> void:
 	night = not night
-	sun.light_energy = 0.13 if night else 0.85
-	lamp.light_energy = 0.32 if night else 0.85
+	sun.light_energy = 0.09 if night else 0.85
+	lamp.light_energy = 0.24 if night else 0.85
 	if stage != null and stage.cap_lamp != null: stage.cap_lamp.light_energy = 0.22 if night else 0.66
-	env.environment.ambient_light_energy = 0.16 if night else 0.56
+	env.environment.ambient_light_energy = 0.11 if night else 0.56
 	env.environment.ambient_light_color = Color("7384a3") if night else Color("b8bcc1")
 	env.environment.background_color = Color("172431") if night else Color("73878d")
 	env.environment.fog_light_color = env.environment.background_color
@@ -1759,6 +1783,9 @@ func _process(delta: float) -> void:
 	if interaction_visuals != null:
 		interaction_visuals.hover(hit.collider if hit else null)
 		interaction_visuals.shimmer()
+	if choices != null:
+		choices.reset_size()
+		choices.position.y = choices_base_y - maxf(0.0,choices.size.y-40.0)
 
 # Turn the head a little toward the mouse near the screen edges, or with A/D and the arrow keys.
 func update_head(delta: float) -> void:
