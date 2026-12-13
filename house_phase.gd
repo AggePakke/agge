@@ -1758,6 +1758,34 @@ func add_glint(area: Area3D, height: float) -> void:
 	area.set_meta("glint",g)
 	area.set_meta("phase",rng.randf()*TAU)
 
+# How much lamp light reaches an item, from 0.55 (dark room) to 0.94.
+func measure_light(area: Area3D) -> void:
+	var total := 0.0
+	var best: Light3D = null
+	var best_c := 0.0
+	var all: Array = []
+	for e in scare.lights: all.append([e[0],e[1]])
+	if scare.tv != null: all.append([scare.tv,0.8])
+	var best_base := 1.0
+	for pair in all:
+		var o: OmniLight3D = pair[0]
+		if not is_instance_valid(o): continue
+		var d := o.global_position.distance_to(area.global_position+Vector3(0,0.2,0))
+		var c: float = pair[1]*pow(clampf(1.0-d/o.omni_range,0.0,1.0),1.4)
+		# Walls between the bulb and the item block it.
+		if c > 0.0:
+			var q := PhysicsRayQueryParameters3D.create(o.global_position,area.global_position+Vector3(0,0.15,0),2)
+			if not root.get_world_3d().direct_space_state.intersect_ray(q).is_empty(): c *= 0.15
+		total += c
+		if c > best_c:
+			best_c = c
+			best = o
+			best_base = pair[1]
+	area.set_meta("lit",clampf(0.55+total*1.0,0.55,0.94))
+	if best != null:
+		area.set_meta("lamp",best)
+		area.set_meta("lamp_e",best_base)
+
 func pulse_items() -> void:
 	var t := Time.get_ticks_msec()*0.001
 	for area in pickups:
@@ -1766,14 +1794,25 @@ func pulse_items() -> void:
 		var w := 0.5+0.5*sin(t*3.2+p)
 		if area.has_meta("glint"):
 			var g: Sprite3D = area.get_meta("glint")
-			g.modulate.a = 0.35+0.65*w
+			g.modulate.a = 0.22+0.5*w
 			var sc := 0.75+0.45*w
 			g.scale = Vector3(sc,sc,sc)
 			g.visible = area != focus
 		if area != focus:
 			var sprite: Sprite3D = area.get_meta("sprite")
-			var lift := 0.86+0.2*w
-			sprite.modulate = Color(lift,lift*0.97,lift*0.9)
+			# v40b: items follow the room's light, so they stop glowing in the
+			# dark. Dark rooms leave them dim and a little blue; a flickering
+			# or dead bulb takes them with it. Only a faint pulse remains.
+			if not area.has_meta("lit"): measure_light(area)
+			var lit: float = area.get_meta("lit")
+			var lamp = area.get_meta("lamp",null)
+			if lamp != null and is_instance_valid(lamp):
+				var base_e: float = area.get_meta("lamp_e",1.0)
+				var ratio := clampf((lamp as Light3D).light_energy/maxf(base_e,0.01),0.0,1.2)
+				lit *= 0.72+0.28*ratio
+			var lift := lit*(0.94+0.08*w)
+			var tint := Color(0.78,0.84,1.0).lerp(Color(1.0,0.97,0.9),clampf((lit-0.55)/0.35,0.0,1.0))
+			sprite.modulate = Color(lift*tint.r,lift*tint.g,lift*tint.b)
 
 func item_info(label: String) -> Array:
 	# Returns [texture key, slots, height].
