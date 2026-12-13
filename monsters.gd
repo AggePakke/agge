@@ -380,8 +380,8 @@ func woman_again() -> void:
 	at_window("monster_pale_woman_point",1.8,3.0,true,0.18,0.55)
 	sound("wail",-8.0)
 	var who := "at you"
-	var suspicious: bool = not s.passenger.is_empty() and s.passenger.get("bitten",false)
-	if not s.passenger.is_empty(): who = "past you, at %s" % s.passenger.name
+	var suspicious: bool = not s.passenger.is_empty() and not s.away() and s.passenger.get("bitten",false)
+	if not s.passenger.is_empty() and not s.away(): who = "past you, at %s" % s.passenger.name
 	card("She came back","The pale woman is back at the glass. This time she doesn't speak. She points %s, and keeps pointing." % who)
 	choice({"label":"Look where she points","win":func():
 		if suspicious:

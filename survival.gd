@@ -321,10 +321,14 @@ func mood_word() -> String:
 	return "Hopeless"
 
 func has_trait(id: String) -> bool:
-	return not passenger.is_empty() and passenger.trait == id
+	return not passenger.is_empty() and passenger.trait == id and not away()
 
 func has_weakness(id: String) -> bool:
-	return not passenger.is_empty() and passenger.weak == id
+	return not passenger.is_empty() and passenger.weak == id and not away()
+
+# v44: the passenger is out on an expedition.
+func away() -> bool:
+	return not passenger.is_empty() and int(passenger.get("away",0)) > 0
 
 func dog_ready() -> bool:
 	return dog_fed_day == h.day or dog_fed_day == h.day - 1
@@ -658,8 +662,8 @@ const CALM_EVENTS := ["stille","stjerner","hjort","ugle","hare","regn","taage","
 const HOSTILE_EVENTS := ["vandrere","ulv","tyv","tag","under","vildsvin","raab","vindue","skud","m_deer","m_wolf","m_bear","m_woman","m_stag1","m_pointer","m_child"]
 
 func pick_tonight() -> String:
-	if not passenger.is_empty() and passenger.bitten and passenger.infection >= 2: return "forvandling"
-	if not passenger.is_empty() and passenger.trust < 35 and h.rng.randf() < (0.75 if has_weakness("temper") else 0.5): return "skaenderi"
+	if not passenger.is_empty() and not away() and passenger.bitten and passenger.infection >= 2: return "forvandling"
+	if not passenger.is_empty() and not away() and passenger.trust < 35 and h.rng.randf() < (0.75 if has_weakness("temper") else 0.5): return "skaenderi"
 	var chained: String = monsters.forced()
 	if chained != "": return chained
 	var weights := {"regn":15,"laek":8,"vandrere":15,"dyr":9,"stille":9,"ulv":10,"kulde":8,
@@ -1160,6 +1164,11 @@ func overnight() -> String:
 
 func overnight_passenger(lines: Array) -> void:
 	var p := passenger
+	if away():
+		p.away = int(p.away) - 1
+		if p.away <= 0: expedition_return(lines)
+		else: lines.append("No sign of %s yet." % p.name)
+		return
 	var portions := 2 if has_weakness("hungry") else 1
 	var drink := 2 if has_weakness("frail") else 1
 	if h.food >= portions:
@@ -1228,6 +1237,10 @@ func new_visitor() -> Dictionary:
 		for i in ROSTER.size(): pool.append(i)
 	var index: int = pool[h.rng.randi_range(0,pool.size()-1)]
 	seen.append(index)
+	return person(index)
+
+# v44: one person from the roster, ready to be a visitor or a passenger.
+func person(index: int) -> Dictionary:
 	var v: Dictionary = ROSTER[index].duplicate()
 	v.bitten = h.rng.randf() < 0.3
 	v.asked_who = false
@@ -1369,7 +1382,7 @@ func set_seat() -> void:
 	var area: Node3D
 	for a in h.interactables:
 		if a.get_meta("label","") == "Passenger": area = a
-	if passenger.is_empty():
+	if passenger.is_empty() or away():
 		h.companion.visible = false
 		if area != null: area.visible = false
 		return
@@ -1398,6 +1411,98 @@ func set_seat() -> void:
 	h.companion.visible = true
 	if area != null: area.visible = true
 
+# ---------- v44: expeditions ----------
+# A passenger can go out for 1-3 days with food and water for the trip.
+# Longer trips find more and risk more: injury, a hidden bite, or never
+# coming back. If you drive on while they're out, they have to find you.
+const TRIPS := [
+	{"days":1,"where":"the houses down the road","label":"One day · the houses nearby","risk":6,"bite":4},
+	{"days":2,"where":"the town","label":"Two days · the town","risk":14,"bite":9},
+	{"days":3,"where":"the clinic","label":"Three days · the clinic","risk":24,"bite":15},
+]
+
+func expedition_card() -> void:
+	var p := passenger
+	h.clear_choices()
+	morning_active = true
+	h.event_active = true
+	show_card("Send %s out" % p.name,"%s could search further than you can in a day. They'll need food and water for the trip. The longer they're gone, the more they bring, and the more can go wrong. If you drive on, they'll have to find you." % p.name)
+	result_title = "Send %s out" % p.name
+	for trip in TRIPS:
+		var d: int = trip.days
+		var risk := trip_risk(trip)
+		add_choice({"label":trip.label,"cost":{"food":d,"water":d},
+			"hint":"Back in %d %s. %s" % [d,"day" if d == 1 else "days",["Low risk.","Some risk.","Real risk."][d-1]],
+			"reasons":["%s %s" % ["helps:" if risk < trip.risk else "hurts:",p.trait_text]] if p.trait in ["scout","guard"] else [],
+			"win":func():
+				p.away = d
+				p.away_trip = TRIPS.find(trip)
+				p.away_stop = h.stop_number
+				set_seat()
+				return "%s packs a bag, checks the knife twice and goes. \"%s. Don't leave without me.\"" % [p.name,"Tomorrow morning" if d == 1 else "%d days" % d]})
+	add_choice({"label":"Not now","win":func():
+		continue_night()
+		return null})
+
+func trip_risk(trip: Dictionary) -> int:
+	var r: int = trip.risk
+	if passenger.get("trait","") in ["scout","guard"]: r -= 6
+	r -= int(passenger.get("trust",50))/20
+	return maxi(2,r)
+
+func expedition_return(lines: Array) -> void:
+	var p := passenger
+	var trip: Dictionary = TRIPS[int(p.get("away_trip",0))]
+	p.erase("away")
+	var moved: bool = h.stop_number != int(p.get("away_stop",h.stop_number))
+	if moved and not roll(80 if p.trait == "scout" else 55):
+		lines.append("%s never found the camper again. You moved on, and they went back to an empty road." % p.name)
+		remove_passenger()
+		change_mood(-10)
+		return
+	if roll(trip_risk(trip)):
+		lines.append("%s never came back from %s." % [p.name,trip.where])
+		remove_passenger()
+		change_mood(-12)
+		return
+	var got := []
+	var d: int = trip.days
+	var food: int = h.rng.randi_range(1,2)+d-1 + (1 if p.trait == "trapper" else 0)
+	var water: int = h.rng.randi_range(1,3)+d-1 + (2 if p.trait == "scout" else 0)
+	give("food",food)
+	give("water",water)
+	got.append("%d food" % food)
+	got.append("%d L water" % water)
+	if d >= 2:
+		for id in ["batteries","tape"]:
+			if roll(60):
+				give(id,1)
+				got.append(ITEM_NAMES.get(id,id))
+	if d == 3:
+		var meds := 1 + (1 if p.trait == "pharmacist" else 0)
+		give("medicine",meds)
+		got.append("%d medicine" % meds)
+		if roll(50):
+			give("bandages",1)
+			got.append("bandages")
+	var line := "%s is back from %s with %s." % [p.name,trip.where,", ".join(got)]
+	if moved: line += " They followed your tire tracks for miles."
+	if d == 3 and roll(25):
+		var page: String = goals.find_page("search")
+		if page != "": line += " " + page
+	if roll(trip.bite):
+		p.bitten = true
+		p.infection = 0
+		line += " There's a tear in their sleeve and they keep that arm close."
+	elif roll(15):
+		line += " There's a tear in their sleeve. Snagged on a fence, they say."
+	if roll(10*d):
+		line += " They're limping and need to sleep."
+		trust_change(-2)
+	else:
+		p.trust = clampi(int(p.trust)+8,0,100)
+	lines.append(line)
+
 func remove_passenger() -> void:
 	passenger = {}
 	set_seat()
@@ -1416,6 +1521,9 @@ func passenger_menu() -> void:
 	var help: Button = h.button(str(p.get("help_text","Ask for help")),func(): ask_help(),h.choices)
 	help.disabled = help_day == h.day or p.trust < 40
 	help.tooltip_text = "Needs trust 40. Once a day." if p.trust < 40 else "Once a day."
+	var send: Button = h.button("Send out to search",func(): expedition_card(),h.choices)
+	send.disabled = p.trust < 50
+	send.tooltip_text = "Needs trust 50. One to three days away." if p.trust < 50 else "One to three days away."
 	var afternoon: Button = h.button("Spend the afternoon together · 1 energy",func(): jobs.afternoon(),h.choices)
 	afternoon.disabled = jobs.afternoon_day == h.day or h.energy <= 0
 	h.button("Check for bites · 1 energy",func(): inspect_passenger(),h.choices)

@@ -63,10 +63,10 @@ func hurt(lo: int, hi: int) -> int:
 	return dmg
 
 func pname() -> String:
-	return s.passenger.name if not s.passenger.is_empty() else ""
+	return s.passenger.name if not s.passenger.is_empty() and not s.away() else ""
 
 func has_p() -> bool:
-	return not s.passenger.is_empty()
+	return not s.passenger.is_empty() and not s.away()
 
 func dog_ok() -> bool:
 	return h.has_dog and s.dog_hurt == 0

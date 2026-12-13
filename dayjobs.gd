@@ -128,7 +128,7 @@ func fish_card() -> void:
 	back_choice("Leave the lake")
 
 func pname_or(fallback: String) -> String:
-	return s.passenger.name if not s.passenger.is_empty() else fallback
+	return s.passenger.name if not s.passenger.is_empty() and not s.away() else fallback
 
 func catch(baited: bool) -> String:
 	fished_today += 1

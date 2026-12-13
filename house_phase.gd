@@ -125,6 +125,7 @@ func setup(host) -> void:
 	build_yard_props()
 	build_zombie()
 	build_items()
+	build_survivor()
 	scare.pick_faulty()
 	build_player()
 	build_overlay()
@@ -1808,7 +1809,7 @@ func pulse_items() -> void:
 			# or dead bulb takes them with it. Only a faint pulse remains.
 			if not area.has_meta("lit"): measure_light(area)
 			var lit: float = area.get_meta("lit")
-			var lamp = area.get_meta("lamp",null)
+			var lamp = area.get_meta("lamp") if area.has_meta("lamp") else null
 			if lamp != null and is_instance_valid(lamp):
 				var base_e: float = area.get_meta("lamp_e",1.0)
 				var ratio := clampf((lamp as Light3D).light_energy/maxf(base_e,0.01),0.0,1.2)
@@ -2047,6 +2048,7 @@ func _process(delta: float) -> void:
 			return
 	move(delta)
 	move_dog(delta)
+	move_survivor(delta)
 	update_zombie(delta)
 	scare.update(delta,phase,clock)
 	update_focus()
@@ -2070,6 +2072,77 @@ func move(delta: float) -> void:
 	if dir.length() > 0.01: bob += delta*speed*2.6
 	camera.global_position = body.global_position+Vector3(0,EYE+sin(bob)*0.022,0)
 	camera.rotation_degrees = Vector3(look_pitch,look_yaw,0)
+
+# ---------------------------------------------------------------- survivor
+# v44: like the crewmate in DSWTF, someone is hiding in the garage. Ask them
+# to come and they follow you (no hands needed) to the camper, where they
+# become your first passenger. If the zombie reaches them, they're gone.
+var survivor: Area3D
+var survivor_state := "hiding"
+var survivor_person := {}
+var survivor_called := false
+
+func build_survivor() -> void:
+	if h.survival == null: return
+	var index := rng.randi_range(0,h.survival.ROSTER.size()-1)
+	survivor_person = h.survival.person(index)
+	survivor_person.bitten = rng.randf() < 0.2
+	survivor_person.trust = 45
+	var tex: Texture2D = h.survival.visitor_texture(survivor_person)
+	if tex == null: return
+	survivor = Area3D.new()
+	survivor.collision_layer = 8
+	survivor.collision_mask = 0
+	survivor.position = Vector3(16.1,0,5.9)
+	survivor.set_meta("label","Survivor")
+	survivor.set_meta("slots",0)
+	survivor.set_meta("texture",tex)
+	root.add_child(survivor)
+	var s := sprite_at(tex,Vector3.ZERO,1.68,survivor)
+	s.shaded = false
+	s.name = "Sprite"
+	survivor.set_meta("sprite",s)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.6,1.7,0.6)
+	shape.shape = box
+	shape.position = Vector3(0,0.85,0)
+	survivor.add_child(shape)
+	pickups.append(survivor)
+
+func call_survivor() -> void:
+	survivor_state = "following"
+	pickups.erase(survivor)
+	focus = null
+	title_label.text = "%s: \"Okay. Okay. I'm right behind you.\"" % survivor_person.name
+	get_tree().create_timer(2.5).timeout.connect(clear_title.bind(survivor_person.name))
+
+func move_survivor(delta: float) -> void:
+	if survivor == null or not is_instance_valid(survivor): return
+	if survivor_state == "hiding":
+		if not survivor_called and body.position.distance_to(survivor.position) < 4.5:
+			survivor_called = true
+			title_label.text = "A whisper from the corner: \"Is someone there? Please. Take me with you.\""
+			get_tree().create_timer(3.0).timeout.connect(clear_title.bind("A whisper"))
+		return
+	if survivor_state != "following": return
+	var target := body.position+Basis(Vector3.UP,deg_to_rad(look_yaw)).z*1.3
+	target.y = 0
+	var d := survivor.position.distance_to(target)
+	if d > 0.3: survivor.position = survivor.position.move_toward(target,minf(d*2.2,RUN*1.02)*delta)
+	if zombie != null and zombie.visible and phase == "pack" and zombie.position.distance_to(survivor.position) < 0.75:
+		survivor_state = "taken"
+		survivor.visible = false
+		if h.sound != null: h.sound.sting(-2.0)
+		title_label.text = "Behind you, %s screams. Then nothing." % survivor_person.name
+		get_tree().create_timer(3.0).timeout.connect(clear_title.bind("Behind you"))
+		return
+	if in_zone_point(survivor.position) and in_zone():
+		survivor_state = "loaded"
+		survivor.visible = false
+		stowed.append("Survivor")
+		title_label.text = "%s climbs into the passenger seat." % survivor_person.name
+		get_tree().create_timer(2.0).timeout.connect(clear_title.bind(survivor_person.name))
 
 func move_dog(delta: float) -> void:
 	if dog == null or dog_state != "following": return
@@ -2163,7 +2236,8 @@ func update_hud() -> void:
 		else: prompt = "[F] Drive away now"
 	elif focus != null:
 		var name_value: String = focus.get_meta("label")
-		if phase == "look": prompt = name_value
+		if name_value == "Survivor": prompt = survivor_person.name if phase == "look" else "[E] \"Come with me.\""
+		elif phase == "look": prompt = name_value
 		elif slots_used() + int(focus.get_meta("slots")) > HANDS: prompt = name_value + "  -  no space"
 		else: prompt = "[E] Take " + ("the " if name_value in ["Dog","Cat","Radio"] else "") + name_value.to_lower()
 	prompt_label.text = prompt
@@ -2220,6 +2294,9 @@ func interact() -> void:
 		return
 	if focus == null: return
 	var name_value: String = focus.get_meta("label")
+	if name_value == "Survivor":
+		call_survivor()
+		return
 	var slots: int = focus.get_meta("slots")
 	if slots_used() + slots > HANDS:
 		warn("NO MORE SPACE" if slots_used() >= HANDS else "NOT ENOUGH SPACE  (needs %d slots)" % slots)
@@ -2287,6 +2364,9 @@ func hand_over(lost: Array) -> void:
 	if owned.has("Water can"): owned["Water jug"] = true
 	for id in totals: h.survival.give(id,totals[id])
 	h.apply_intro(owned)
+	if owned.has("Survivor") and not survivor_person.is_empty():
+		h.survival.passenger = survivor_person
+		h.survival.set_seat()
 	phase = "done"
 	root.visible = false
 	root.process_mode = Node.PROCESS_MODE_DISABLED
@@ -2299,8 +2379,10 @@ func hand_over(lost: Array) -> void:
 	hidden_ui.clear()
 	h.intro_active = false
 	h.update_status()
-	var summary := "Day 1. You got %d %s into the camper." % [stowed.size(),"thing" if stowed.size() == 1 else "things"]
-	if stowed.is_empty(): summary = "Day 1. You got away with nothing but the camper."
+	var things := stowed.filter(func(x): return x != "Survivor").size()
+	var summary := "Day 1. You got %d %s into the camper." % [things,"thing" if things == 1 else "things"]
+	if things == 0: summary = "Day 1. You got away with nothing but the camper."
 	if not lost.is_empty(): summary += " You dropped %s on the way." % ", ".join(lost).to_lower()
 	if owned.has("Dog"): summary += " The dog is watching the door."
+	if owned.has("Survivor"): summary += " %s sits in the passenger seat, shaking." % survivor_person.name
 	h.message.text = summary + " Someone is standing outside."
