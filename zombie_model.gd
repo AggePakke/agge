@@ -19,6 +19,31 @@ func bx(at: Vector3, size: Vector3, mat: Material, parent: Node3D, rot: Vector3 
 	b.rotation_degrees = rot
 	return b
 
+# Ragged cloth edge: uneven strips hanging below a hem, front and back.
+# The edge sits at y (in the parent's space); strips are 1.5-2.5 cm wide.
+func tatters(parent: Node3D, y: float, width: float, depth: float, mat: Material, seed_value: int, longest: float = 0.07) -> void:
+	rng.seed = seed_value
+	for face in [-1.0,1.0]:
+		var x := -width*0.5+0.012
+		while x < width*0.5-0.01:
+			var w := rng.randf_range(0.015,0.032)
+			var hgt := rng.randf_range(0.006,longest) if rng.randf() < 0.7 else 0.0
+			if hgt > 0.0:
+				bx(Vector3(x+w*0.5,y-hgt*0.5,face*(depth*0.5-0.004)),Vector3(w,hgt,0.012),mat,parent,Vector3(face*rng.randf_range(-8,8),0,rng.randf_range(-6,6)))
+			x += w
+	for side in [-1.0,1.0]:
+		var hgt2 := rng.randf_range(0.01,longest*0.8)
+		bx(Vector3(side*(width*0.5-0.004),y-hgt2*0.5,0),Vector3(0.012,hgt2,depth*0.7),mat,parent)
+
+# Ring of uneven strips around a sleeve or trouser end (a square tube).
+func frayed_cuff(parent: Node3D, at: Vector3, size: float, mat: Material, seed_value: int) -> void:
+	rng.seed = seed_value
+	for i in 8:
+		var hgt := rng.randf_range(0.008,0.05)
+		var a := i*PI*0.25
+		var off := Vector3(cos(a),0,sin(a))*size*0.5
+		bx(at+off+Vector3(0,-hgt*0.5,0),Vector3(0.02,hgt,0.02),mat,parent,Vector3(0,rad_to_deg(a),rng.randf_range(-10,10)))
+
 func flat(hex: String) -> StandardMaterial3D:
 	return hp.flat(hex)
 
@@ -149,7 +174,8 @@ func build(variant: int) -> Dictionary:
 	var teeth := flat("b8ae86")
 	var hair := flat(["2b2520","8a8478","3a2a20"][variant])
 	var eye := StandardMaterial3D.new()
-	eye.albedo_color = Color("b9b48c")
+	# v39: milky eyes that catch the light a little in the dark.
+	eye.albedo_color = Color("d2cca0")
 	eye.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var shirt: Material
 	var sleeve: Material
@@ -226,6 +252,14 @@ func build(variant: int) -> Dictionary:
 	bx(Vector3(0.03,0.52,-0.126),Vector3(0.07,0.1,0.006),blood,torso)
 	bx(Vector3(0.05,0.42,-0.121),Vector3(0.04,0.1,0.006),blood,torso)
 	bx(Vector3(0.16,0.2,-0.07),Vector3(0.006,0.12,0.1),blood,torso)
+	# v39: the shirt hangs untucked and torn; a strip of it has come loose.
+	tatters(torso,0.02,0.32,0.2,shirt,seed_base+40,0.09 if variant == 1 else 0.07)
+	var flap := seg(torso,Vector3(-0.1,0.06,-0.104))
+	flap.rotation_degrees = Vector3(-14,0,-9)
+	bx(Vector3(0,-0.08,0),Vector3(0.05,0.16,0.01),shirt,flap)
+	# A ragged hole in the back with dried blood around it.
+	bx(Vector3(0.07,0.3,0.112),Vector3(0.1,0.09,0.006),blood,torso)
+	bx(Vector3(0.07,0.3,0.116),Vector3(0.06,0.05,0.006),flesh,torso)
 	# An open jacket over the shirt (worker): lapels and hanging fronts.
 	if jacket != null and variant == 0:
 		for side in [-1.0,1.0]:
@@ -235,6 +269,7 @@ func build(variant: int) -> Dictionary:
 			bx(Vector3(side*0.025,-0.04,-0.006),Vector3(0.07,0.12,0.02),jacket,panel,Vector3(0,0,side*-18))
 			bx(Vector3(0,-0.38,-0.014),Vector3(0.1,0.09,0.008),jacket,panel)
 			bx(Vector3(side*0.02,-0.54,0.004),Vector3(0.05,0.07,0.02),jacket,panel)
+			tatters(panel,-0.51,0.14,0.024,jacket,seed_base+50+int(side),0.05)
 		bx(Vector3(0,0.36,0.125),Vector3(0.45,0.5,0.03),jacket,torso)
 		bx(Vector3(0,0.62,0.05),Vector3(0.28,0.07,0.18),jacket,torso)
 	# ----- Head -----
@@ -310,6 +345,8 @@ func build(variant: int) -> Dictionary:
 			bx(Vector3(0,-0.25,0),Vector3(0.085,0.14,0.085),skin,upper)
 			cuff_h = 0.0
 		if cuff_h > 0.0: bx(Vector3(0,-0.29,0),Vector3(0.115,cuff_h,0.115),sleeve,upper)
+		if variant == 0 and side > 0: frayed_cuff(upper,Vector3(0,-0.315,0),0.11,sleeve,seed_base+60)
+		if variant == 1: frayed_cuff(upper,Vector3(0,-0.18,0),0.1,shirt,seed_base+61)
 		bx(Vector3(0,-0.31,0.03),Vector3(0.07,0.05,0.05),skin,upper)
 		var fore := seg(upper,Vector3(0,-0.32,0))
 		bx(Vector3(0,-0.07,0),Vector3(0.085,0.14,0.085),sleeve if variant == 2 else skin,fore)
@@ -349,6 +386,10 @@ func build(variant: int) -> Dictionary:
 		bx(Vector3(0,-0.18,0),Vector3(0.12,0.36,0.13),leg_mat,shin)
 		if variant != 1:
 			for sx in [-0.04,0.0,0.045]: bx(Vector3(sx,-0.37,-0.064),Vector3(0.03,0.05,0.012),leg_mat,shin)
+			# Dried mud splashed up the trouser legs.
+			for k in 4:
+				bx(Vector3(rng.randf_range(-0.05,0.05),-0.3+rng.randf_range(-0.04,0.06),-0.066),Vector3(0.03,0.025,0.004),flat("3a2e20"),shin)
+			if side > 0: frayed_cuff(shin,Vector3(0,-0.34,0),0.125,leg_mat,seed_base+70)
 		legs.append(thigh)
 		shins.append(shin)
 	# Left: a worn boot with a sole, laces and a toe cap. Right: bare.

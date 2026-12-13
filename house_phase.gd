@@ -1286,6 +1286,13 @@ func build_zombie() -> void:
 	zgroan.volume_db = -4.0
 	zgroan.position = Vector3(0,1.6,0)
 	zombie.add_child(zgroan)
+	zscrape = AudioStreamPlayer3D.new()
+	zscrape.stream = scrape_stream()
+	zscrape.unit_size = 2.5
+	zscrape.max_distance = 16.0
+	zscrape.volume_db = -8.0
+	zscrape.position = Vector3(0.1,0.05,0)
+	zombie.add_child(zscrape)
 
 # A low, wet groan built from a wobbling sawtooth and noise (no audio files).
 func groan_stream() -> AudioStreamWAV:
@@ -1314,43 +1321,95 @@ func groan_stream() -> AudioStreamWAV:
 	return wav
 
 var anim_hold := 0.0
+var ztwitch := 0.0          # > 0 while the head jerks to one side
+var ztwitch_dir := 1.0
+var znext_twitch := 3.0
+var zlast_s := 0.0
+var zscrape: AudioStreamPlayer3D
 
-# Stiff, dragging walk: the right leg limps, one arm reaches, the other hangs.
-# Poses update at 12 fps so the motion is choppy like the rest of the pixel look.
+# A foot dragged over floorboards: a soft thud, then a long dry scrape.
+func scrape_stream() -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate*0.7)
+	var data := PackedByteArray()
+	data.resize(n*2)
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 377
+	var lp := 0.0
+	var hp_prev := 0.0
+	for i in n:
+		var t := float(i)/rate
+		var thud := sin(t*TAU*62.0)*exp(-t*28.0)*0.9
+		var raw := noise.randf_range(-1.0,1.0)
+		lp += (raw-lp)*0.35
+		var hiss := (lp-hp_prev)*0.5
+		hp_prev = lp
+		var scrape_env := clampf((t-0.06)*12.0,0.0,1.0)*clampf((0.7-t)*3.0,0.0,1.0)*(0.7+0.3*sin(t*90.0))
+		var v := clampf(thud + (lp*0.35+hiss)*scrape_env*0.55,-1.0,1.0)
+		data.encode_s16(i*2,int(v*26000))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = data
+	return wav
+
+# v39: a stiff walk where the left leg steps and the right one is dragged
+# behind with its foot turned in, the hip hitching up to pull it along.
+# Now and then the head jerks sideways. Poses update at 12 fps so the
+# motion stays choppy like the rest of the pixel look.
 func animate_zombie(delta: float, moving: bool) -> void:
-	zstep += delta*(3.6 if moving else 1.0)
+	zstep += delta*(3.2 if moving else 1.0)
+	var s := sin(zstep)
+	# One scrape per stride, heard through walls: you can follow it by ear.
+	if moving and zlast_s < 0.0 and s >= 0.0 and zscrape != null:
+		zscrape.pitch_scale = rng.randf_range(0.85,1.1)
+		zscrape.play()
+	zlast_s = s
+	znext_twitch -= delta
+	if znext_twitch <= 0.0:
+		ztwitch = 0.18
+		ztwitch_dir = -1.0 if rng.randf() < 0.5 else 1.0
+		znext_twitch = rng.randf_range(2.5,6.0)
+	ztwitch = maxf(0.0,ztwitch-delta)
 	anim_hold -= delta
 	if anim_hold > 0.0: return
 	anim_hold = 1.0/12.0
-	var s := sin(zstep)
 	var c := cos(zstep)
 	var w := 1.0 if moving else 0.0
+	# Left leg forward on s>0; the dragged right leg makes the body hitch.
+	var hitch := maxf(0.0,-s)
 	var hips: Node3D = zparts.hips
-	hips.position.y = 0.92-absf(s)*0.035*w
-	hips.rotation_degrees = Vector3(0,8*s*w,4*s*w)
+	hips.position.y = 0.92-absf(s)*0.03*w-0.02*hitch*w
+	hips.rotation_degrees = Vector3(0,10*s*w,(3+7*hitch)*w+2)
 	var torso: Node3D = zparts.torso
-	torso.rotation_degrees = Vector3(-22-3*absf(s)*w,0,-5*s*w-4)
+	torso.rotation_degrees = Vector3(-22-3*absf(s)*w,-6*s*w,-5*s*w-6-4*hitch*w)
 	var head: Node3D = zparts.head
 	head.rotation_degrees = Vector3(18+4*sin(zstep*0.6),10*sin(zstep*0.31),-16+6*s)
 	var jaw: Node3D = zparts.jaw
-	jaw.rotation_degrees.x = -8-12*absf(sin(zstep*0.8))
+	# The jaw hangs loose and swings with each step.
+	jaw.rotation_degrees.x = -10-10*absf(sin(zstep*0.8))-6*hitch*w
 	head.rotation_degrees.y += clampf(zlook,-40.0,40.0)
+	if ztwitch > 0.0:
+		head.rotation_degrees.z += 28.0*ztwitch_dir
+		head.rotation_degrees.x -= 12.0
 	if zstumble > 0.0:
 		torso.rotation_degrees.x = -40
 		head.rotation_degrees.x = 34
 		hips.position.y = 0.86
-	(zparts.leg_l as Node3D).rotation_degrees.x = -30*s*w
-	(zparts.shin_l as Node3D).rotation_degrees.x = -maxf(0.0,40*s)*w-4
-	(zparts.leg_r as Node3D).rotation_degrees = Vector3(18*s*w,0,4)
-	(zparts.shin_r as Node3D).rotation_degrees.x = -maxf(0.0,-15*s)*w-10
+	(zparts.leg_l as Node3D).rotation_degrees.x = -34*s*w
+	(zparts.shin_l as Node3D).rotation_degrees.x = -maxf(0.0,45*s)*w-4
+	# Right leg: trails behind, turned in, knee locked; slides forward a little.
+	(zparts.leg_r as Node3D).rotation_degrees = Vector3(14+12*s*w,-14,6)
+	(zparts.shin_r as Node3D).rotation_degrees = Vector3(-18-6*hitch*w,0,-8)
 	# Left arm reaches forward, right arm hangs and swings.
-	# Close to you, both arms come up and grab.
+	# Close to you, both arms come up and grab, out of step with each other.
 	var r := zreach
-	(zparts.arm_l as Node3D).rotation_degrees = Vector3(lerpf(70+8*c,88+5*s,r),0,lerpf(-6.0,4.0,r))
-	(zparts.fore_l as Node3D).rotation_degrees.x = lerpf(18+6*s,6+10*absf(c),r)
-	(zparts.arm_r as Node3D).rotation_degrees = Vector3(lerpf(14+16*s*w,82-6*c,r),0,lerpf(10.0,-4.0,r))
-	(zparts.fore_r as Node3D).rotation_degrees.x = lerpf(25+10*c*w,10+10*absf(s),r)
-	if r > 0.5: jaw.rotation_degrees.x = -10-22*absf(sin(zstep*2.4))
+	(zparts.arm_l as Node3D).rotation_degrees = Vector3(lerpf(70+8*c,92+7*s,r),0,lerpf(-6.0,4.0,r))
+	(zparts.fore_l as Node3D).rotation_degrees.x = lerpf(18+6*s,4+14*absf(c),r)
+	(zparts.arm_r as Node3D).rotation_degrees = Vector3(lerpf(14+16*s*w,76-10*sin(zstep*1.7),r),0,lerpf(10.0,-4.0,r))
+	(zparts.fore_r as Node3D).rotation_degrees.x = lerpf(25+10*c*w,14+12*absf(sin(zstep*1.3)),r)
+	if r > 0.5: jaw.rotation_degrees.x = -12-24*absf(sin(zstep*2.4))
 
 func cell_of(p: Vector3) -> Vector2i:
 	return Vector2i(clampi(int((p.x-GRID_MIN.x)/CELL),0,grid.region.size.x-1),clampi(int((p.z-GRID_MIN.y)/CELL),0,grid.region.size.y-1))
@@ -1389,6 +1448,59 @@ func release_zombie() -> void:
 	zclock = ZOMBIE_DELAY
 	if grid == null: build_grid()
 
+# v39: it hunts with its senses instead of always knowing where you are.
+#   sees you   - in front of it (about 75 degrees each side), nothing in between,
+#                closer than 13 m (9 m at night); or anything right next to it
+#   hears you  - running (Shift) carries 8 m, through walls; picking up or
+#                dropping things carries 5 m
+#   chasing    - paths straight to you, a bit faster; lunges when close
+#   investigate- walks to where it last saw or heard you
+#   search     - looks around there, then wanders nearby rooms
+var zknown := Vector2.ZERO      # last place it saw or heard you
+var zsee_time := 0.0            # seconds since it last saw you
+var zsearch := 0.0
+var zlunge := 0.0               # > 0 while lunging
+var zrecover := 0.0             # > 0 while catching itself after a lunge
+var zheard := 0.0               # a sound just reached it (for the head turn)
+var znoise_at := Vector2.ZERO
+var znoise_r := 0.0
+
+# The house calls this for anything loud the player does.
+func make_noise(radius: float) -> void:
+	if body == null: return
+	znoise_at = Vector2(body.position.x,body.position.z)
+	znoise_r = maxf(znoise_r,radius)
+
+func zombie_sees(me: Vector2, target: Vector2) -> bool:
+	var dist := me.distance_to(target)
+	if dist < 1.6: return true
+	var reach := 9.0 if night_on() else 13.0
+	if dist > reach: return false
+	var face_dir := Vector2(-sin(zombie.rotation.y),-cos(zombie.rotation.y))
+	if absf(rad_to_deg(face_dir.angle_to(target-me))) > 75.0: return false
+	var space := root.get_world_3d().direct_space_state
+	var from := zombie.global_position+Vector3(0,1.55,0)
+	var to := body.global_position+Vector3(0,1.3,0)
+	var q := PhysicsRayQueryParameters3D.create(from,to,2)
+	if back_block != null and is_instance_valid(back_block): q.exclude = [back_block.get_rid()]
+	return space.intersect_ray(q).is_empty()
+
+func night_on() -> bool:
+	return not saved_env.is_empty()
+
+func path_to(goal: Vector2) -> void:
+	var ids := grid.get_id_path(cell_of(zombie.position),cell_of(Vector3(goal.x,0,goal.y)),true)
+	zpath = PackedVector2Array()
+	for id in ids: zpath.append(cell_pos(id))
+	if zpath.size() > 0: zpath.remove_at(0)
+
+func random_spot_near(c: Vector2, r: float) -> Vector2:
+	for i in 12:
+		var p := c + Vector2(rng.randf_range(-r,r),rng.randf_range(-r,r))
+		var cell := cell_of(Vector3(p.x,0,p.y))
+		if grid.is_in_boundsv(cell) and not grid.is_point_solid(cell): return cell_pos(cell)
+	return c
+
 func update_zombie(delta: float) -> void:
 	if zombie == null or not zombie.visible: return
 	var moving := false
@@ -1397,54 +1509,119 @@ func update_zombie(delta: float) -> void:
 		zlook = 25.0*sin(zclock*7.0)*(1.0 if fmod(zclock,0.6) < 0.3 else 0.0)
 		if zclock <= 0.0:
 			zstate = "chasing"
+			zknown = Vector2(body.position.x,body.position.z)
 			if zgroan != null: zgroan.play()
-	elif zstate == "chasing" and phase == "pack":
+	elif zstate in ["chasing","investigate","search"] and phase == "pack":
 		if grid == null: build_grid()
 		var me := Vector2(zombie.position.x,zombie.position.z)
 		var target := Vector2(body.position.x,body.position.z)
+		var dist := me.distance_to(target)
+		# Senses
+		if Input.is_key_pressed(KEY_SHIFT) and body.velocity.length() > 0.5: make_noise(8.0)
+		var sees := zombie_sees(me,target)
+		if sees:
+			zknown = target
+			zsee_time = 0.0
+			if zstate != "chasing":
+				zstate = "chasing"
+				zrepath = 0.0
+				if zgroan != null:
+					zgroan.pitch_scale = rng.randf_range(0.9,1.1)
+					zgroan.play()
+		else:
+			zsee_time += delta
+		if znoise_r > 0.0:
+			if me.distance_to(znoise_at) <= znoise_r and not sees:
+				zknown = znoise_at
+				zheard = 0.6
+				if zstate == "search" or (zstate == "chasing" and zsee_time > 1.5):
+					zstate = "investigate"
+					zrepath = 0.0
+			znoise_r = 0.0
+		if zstate == "chasing" and zsee_time > 1.5:
+			zstate = "investigate"
+			zrepath = 0.0
+		# Where to walk
 		zrepath -= delta
+		var goal_point := zknown
+		if zstate == "search": goal_point = zpath[zpath.size()-1] if zpath.size() > 0 else me
 		if zrepath <= 0.0:
-			zrepath = 0.35
-			var ids := grid.get_id_path(cell_of(zombie.position),cell_of(body.position),true)
-			zpath = PackedVector2Array()
-			for id in ids: zpath.append(cell_pos(id))
-			if zpath.size() > 0: zpath.remove_at(0)
-		var goal := target
-		if me.distance_to(target) > 1.2:
+			zrepath = 0.35 if zstate == "chasing" else 0.8
+			if zstate == "search":
+				if zpath.size() == 0: path_to(random_spot_near(zknown,5.0))
+			else:
+				path_to(goal_point)
+		var goal := goal_point
+		if not (zstate == "chasing" and dist < 1.2):
 			while zpath.size() > 0 and me.distance_to(zpath[0]) < 0.12: zpath.remove_at(0)
 			if zpath.size() > 0: goal = zpath[0]
-		var dist := me.distance_to(target)
-		zreach = move_toward(zreach,1.0 if dist < 2.6 else 0.0,delta*2.5)
-		# Head turns towards you; it groans more often the closer it gets.
-		var to_player := target-me
+		if zstate == "investigate" and me.distance_to(zknown) < 0.5:
+			zstate = "search"
+			zsearch = rng.randf_range(6.0,10.0)
+			zpath = PackedVector2Array()
+			zclock = 1.6   # stands and listens first
+		if zstate == "search":
+			zsearch -= delta
+			if zsearch <= 0.0:
+				# Gives up on this spot; drifts towards where it thinks you went.
+				zknown = target.lerp(zknown,0.5)
+				zstate = "investigate"
+				zrepath = 0.0
+		zreach = move_toward(zreach,1.0 if zstate == "chasing" and dist < 2.6 else 0.0,delta*2.5)
+		# Head: towards you when it sees you, sweeping when it searches.
 		var face_dir := Vector2(-sin(zombie.rotation.y),-cos(zombie.rotation.y))
-		zlook = rad_to_deg(face_dir.angle_to(to_player))
+		if sees: zlook = rad_to_deg(face_dir.angle_to(target-me))
+		elif zstate == "search": zlook = 40.0*sin(Time.get_ticks_msec()*0.0021)
+		else: zlook = move_toward(zlook,0.0,delta*60.0)
+		zheard = maxf(0.0,zheard-delta)
 		znext_groan -= delta
 		if znext_groan <= 0.0 and zgroan != null:
 			zgroan.pitch_scale = rng.randf_range(0.78,1.08)
 			zgroan.play()
 			znext_groan = rng.randf_range(2.0,4.5) if dist < 6.0 else rng.randf_range(4.5,8.0)
-		# Now and then it stumbles; up close it lunges.
+		# Stumbles now and then; when it sees you close it lunges, then has to
+		# catch itself, which is your moment to get away.
 		znext_stumble -= delta
 		if znext_stumble <= 0.0:
 			zstumble = 0.55
 			znext_stumble = rng.randf_range(5.0,10.0)
 		zstumble = maxf(0.0,zstumble-delta)
+		if zlunge <= 0.0 and zrecover <= 0.0 and sees and dist < 1.9 and dist > 0.7:
+			zlunge = 0.45
+			if zgroan != null:
+				zgroan.pitch_scale = 1.2
+				zgroan.play()
 		var speed := ZOMBIE_SPEED
-		if zstumble > 0.0: speed *= 0.3
-		elif dist < 2.2: speed *= 1.3
+		match zstate:
+			"chasing": speed *= 1.35
+			"investigate": speed *= 1.0
+			"search": speed *= 0.55
+		if zlunge > 0.0:
+			zlunge -= delta
+			speed = 3.2
+			zreach = 1.0
+			if zlunge <= 0.0: zrecover = 0.9
+		elif zrecover > 0.0:
+			zrecover -= delta
+			speed *= 0.15
+		elif zstumble > 0.0: speed *= 0.3
+		if zstate == "search" and zclock > 0.0:
+			zclock -= delta
+			speed = 0.0
 		var dir := goal-me
-		if dir.length() > 0.02:
+		if dir.length() > 0.02 and speed > 0.0:
 			var step := dir.normalized()*minf(speed*delta,dir.length())
 			zombie.position += Vector3(step.x,0,step.y)
 			var want := atan2(-dir.x,-dir.y)
 			zombie.rotation.y = lerp_angle(zombie.rotation.y,want,minf(1.0,delta*5.0))
 			moving = true
-		if me.distance_to(target) < 0.62: die()
+		if dist < (0.75 if zlunge > 0.0 else 0.62): die()
 	animate_zombie(delta,moving)
 
+var immortal := false   # review scripts only
+
 func die() -> void:
-	if phase != "pack": return
+	if phase != "pack" or immortal: return
 	phase = "dead"
 	held.clear()
 	title_label.text = ""
@@ -1981,6 +2158,7 @@ func interact() -> void:
 		warn("NO MORE SPACE" if slots_used() >= HANDS else "NOT ENOUGH SPACE  (needs %d slots)" % slots)
 		return
 	held.append([name_value,slots,focus.get_meta("texture")])
+	make_noise(5.0)
 	pickups.erase(focus)
 	focus.queue_free()
 	focus = null
@@ -2005,6 +2183,7 @@ func warn(text_value: String) -> void:
 
 # Put the last thing you picked up back down in front of you.
 func drop() -> void:
+	make_noise(5.0)
 	if held.is_empty() or phase != "pack": return
 	var item: Array = held.pop_back()
 	var forward := -Basis(Vector3.UP,deg_to_rad(look_yaw)).z
