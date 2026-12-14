@@ -46,7 +46,7 @@ func build() -> void:
 	outer.add_theme_constant_override("separation",10)
 	paper.add_child(outer)
 	outer.add_child(label("JOURNAL",34,Color("ead28f"),HORIZONTAL_ALIGNMENT_CENTER))
-	outer.add_child(label("Longest run: %d days   ·   Runs: %d" % [int(rec.best),int(rec.runs)],18,Color("a89878"),HORIZONTAL_ALIGNMENT_CENTER))
+	outer.add_child(label("Runs: %d" % int(rec.runs),18,Color("a89878"),HORIZONTAL_ALIGNMENT_CENTER))
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation",36)
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL

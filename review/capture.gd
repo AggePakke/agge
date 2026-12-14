@@ -133,6 +133,14 @@ func run_checks() -> void:
 	await wake_up()
 	assert(game.day == 2)
 	await shot("12_morgen")
+	# v49: the night is in the diary, in first person.
+	assert(s.diary.size() == 1 and s.diary_unread)
+	print("DIARY ", s.diary[0])
+	game.ui.open_diary()
+	await create_timer(0.3).timeout
+	await shot("12b_dagbog")
+	game.get_node("Diary").close()
+	await process_frame
 
 	# Night: rain with the bucket
 	s.tonight = "regn"

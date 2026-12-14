@@ -1880,6 +1880,7 @@ func start_intro(force: bool = false) -> void:
 	house.begin()
 
 func _process(delta: float) -> void:
+	if ui != null and survival != null: ui.pulse_diary()
 	if intro_active: return
 	autosave()
 	if camera == null or not is_instance_valid(companion): return
@@ -1985,6 +1986,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			else: open_kitchen()
 		if event.keycode == KEY_SPACE and not event.echo: turn_seat()
 		if event.keycode == KEY_L and not event.echo: use_flashlight()
+		if event.keycode == KEY_J and not event.echo: ui.open_diary()
 		if event.keycode == KEY_N and not animation_busy and not event_active: toggle_night()
 		if event.keycode == KEY_ESCAPE and peeking: end_peek()
 		elif event.keycode == KEY_ESCAPE and detail_mode != "" and not animation_busy:

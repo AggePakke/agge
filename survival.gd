@@ -238,6 +238,12 @@ var event_bias := {}
 var peace_weight := 0
 var visitor_rate := 20
 var day_rate := 50
+# v49: the diary. Each morning gets a first-person page about the night.
+var diary := []
+var diary_unread := false
+var night_snap := {}
+var night_choice := {}
+var night_event := ""
 var last_day_events := []
 
 func setup(host) -> void:
@@ -628,6 +634,8 @@ func pick(choice: Dictionary) -> void:
 		if pct < 0: pct = int(ITEM_RELIABILITY.get(item,88))
 		pct = mini(pct,95)
 	var success := pct < 0 or roll(pct)
+	if night_event != "" and night_choice.is_empty():
+		night_choice = {"label":str(choice.label),"ok":success,"rolled":pct >= 0,"item":item}
 	var callback: Callable = choice.win if success else choice.get("lose",choice.win)
 	if not success and not choice.has("lose"):
 		callback = func(): return item_failed(item)
@@ -763,6 +771,9 @@ func start_night() -> void:
 	if drawn: event = "vandrere"
 	if event == "laek" and h.day == 1: event = "regn"
 	current_event = event
+	night_event = event
+	night_choice = {}
+	night_snap = snapshot()
 	preload("res://save_game.gd").note_event(event)
 	result_title = ""
 	last_events.push_front(event)
@@ -1222,6 +1233,7 @@ func overnight() -> String:
 	var status_line := "Morning. %s, %s." % [need_word(satiety,"food"),need_word(hydration,"water").to_lower()]
 	if not passenger.is_empty(): status_line += " %s ate from the fridge." % passenger.name
 	lines.push_front(status_line)
+	write_diary()
 	return " ".join(lines)
 
 func overnight_passenger(lines: Array) -> void:
@@ -2059,6 +2071,27 @@ func search(which: int) -> String:
 		lines.append("Someone saw you and follows you back to the camper.")
 	h.update_status()
 	return " ".join(lines)
+
+const SNAP_IDS := ["food","water","batteries","tape","bandages","medicine","matches","raw_meat","dog_food","blankets","wood"]
+
+func snapshot() -> Dictionary:
+	var snap := {"health":h.health,"mood":mood,"fuel":jobs.fuel,"passenger":str(passenger.get("name","")),"dog":h.has_dog}
+	for id in SNAP_IDS: snap[id] = amount(id)
+	var owned := []
+	for entry in h.stage.DECOR:
+		if gear.has(entry[0]): owned.append(entry[0])
+	snap["gear"] = owned
+	return snap
+
+func write_diary() -> void:
+	if night_event == "" or night_snap.is_empty(): return
+	var now := snapshot()
+	var page: Dictionary = preload("res://diary.gd").compose(self,night_event,night_choice,night_snap,now)
+	diary.append(page)
+	if diary.size() > 60: diary.pop_front()
+	diary_unread = true
+	night_event = ""
+	night_snap = {}
 
 # After waking up: maybe something happens in the camper.
 func morning_event() -> void:

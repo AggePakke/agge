@@ -159,6 +159,7 @@ func setup(host) -> void:
 	hud.draw.connect(func(): draw_hud())
 	h.add_child(hud)
 	build_sign()
+	build_diary_button()
 	var m: Label = h.message
 	m.position = Vector2(190,650)
 	m.size = Vector2(860,50)
@@ -340,6 +341,7 @@ func icon(name: String, at: Vector2, level: float, tex_full: Texture2D = null, t
 
 func draw_hud() -> void:
 	if h.survival == null: return
+	pulse_diary()
 	tip_rects.clear()
 	var s = h.survival
 	var x := 14.0
@@ -391,6 +393,56 @@ func warn(c: Vector2) -> void:
 	hud.draw_rect(Rect2(c+Vector2(-1.5,4),Vector2(3,3)),Color.WHITE)
 
 # ---------- Wooden sign ----------
+
+# v49: a small book by the day plaque opens the diary. It glows when the
+# night has left a new page.
+const BOOK := [
+	"................",
+	"................",
+	"..oooooooooooo..",
+	".orrrrrrrrrrrRo.",
+	".orRRRRRRRRRRro.",
+	".orRttttttttRro.",
+	".orRtnnnnnntRro.",
+	".orRttttttttRro.",
+	".orRtnnnnnttRro.",
+	".orRttttttttRro.",
+	".orRtnnnnnntRro.",
+	".orRttttttttRro.",
+	".orRRRRRRRRRRro.",
+	".orrrrrrrrrrrro.",
+	"..oooooooooooo..",
+	"................",
+]
+var diary_button: TextureButton
+
+func build_diary_button() -> void:
+	diary_button = TextureButton.new()
+	diary_button.texture_normal = ImageTexture.create_from_image(icon_image(BOOK))
+	diary_button.ignore_texture_size = true
+	diary_button.stretch_mode = TextureButton.STRETCH_SCALE
+	diary_button.position = Vector2(1080,12)
+	diary_button.size = Vector2(56,56)
+	diary_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	diary_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	diary_button.tooltip_text = "Diary (J)"
+	diary_button.pressed.connect(func(): open_diary())
+	h.add_child(diary_button)
+
+func open_diary() -> void:
+	if h.intro_active or h.survival == null: return
+	if h.has_node("Diary"): return
+	var d = preload("res://diary.gd").new()
+	d.name = "Diary"
+	d.open(h)
+
+func pulse_diary() -> void:
+	if diary_button == null or h.survival == null: return
+	diary_button.visible = not h.intro_active
+	if h.survival.diary_unread:
+		var w := 0.5 + 0.5*sin(Time.get_ticks_msec()/260.0)
+		diary_button.modulate = Color(1.0,1.0,1.0).lerp(Color(1.6,1.45,0.9),w)
+	else: diary_button.modulate = Color(0.85,0.85,0.85)
 
 func build_sign() -> void:
 	sign = Control.new()
