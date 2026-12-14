@@ -12,23 +12,118 @@ func setup(host) -> void:
 	h = host
 
 func play(event: String) -> void:
+	var snd = h.sound
 	match event:
-		"vandrere": shadows_pass(3,"passenger_older_man",1.75)
+		"vandrere":
+			shadows_pass(3,"passenger_older_man",1.75)
+			sound_at(0.3,"steps",-8.0)
+			later(3.0,func(): h.play_door_rattle())
+			sound_at(3.0,"scrape",-8.0)
 		"tyv":
 			shadows_pass(1,"passenger_beanie",1.75)
+			sound_at(1.6,"glass",-8.0)
 			later(2.5,func(): h.play_door_rattle())
-		"ulv": shadows_pass(1,"hund",0.85,1.4)
-		"dyr", "vildsvin": shadows_pass(1,"hund",0.7,0.9)
-		"hjort": shadows_pass(1,"hund",1.1,2.2)
-		"vindue": rear_face()
-		"tag": thumps("roof",5)
-		"under": thumps("floor",4)
-		"lys", "bil": headlights()
+		"ulv":
+			shadows_pass(1,"hund",0.85,1.4)
+			sound_at(0.2,"howl",-10.0)
+			sound_at(2.6,"growl",-6.0)
+		"dyr":
+			shadows_pass(1,"hund",0.7,0.9)
+			sound_at(0.6,"scrape",-10.0)
+			sound_at(1.8,"thump",-8.0)
+			later(1.8,func(): h.anims.rattle(0.015))
+		"vildsvin":
+			shadows_pass(1,"hund",0.7,0.9)
+			sound_at(0.4,"growl",-6.0,1.6)
+			later(2.0,func():
+				h.anims.rattle(0.04)
+				h.anims.thud())
+		"hjort":
+			shadows_pass(1,"hund",1.1,2.2)
+			sound_at(0.3,"steps",-16.0,1.3)
+		"vindue":
+			rear_face()
+			sound_at(1.9,"glass",-6.0)
+		"tag":
+			thumps("roof",5)
+			sound_at(0.2,"scrape",-8.0,0.7)
+		"under":
+			thumps("floor",4)
+			sound_at(0.6,"scrape",-8.0,0.6)
+		"lys", "bil":
+			headlights()
+			sound_at(0.1,"engine",-6.0)
 		"strom": power_cut()
-		"skud": gunshots()
-		"storm", "hagl": storm()
-		"banken": later(0.4,func(): h.anims.rattle(0.03))
-		"raab": later(1.0,func(): shadows_pass(1,"passenger_asha",1.7,1.0))
+		"skud":
+			gunshots()
+			sound_at(0.4,"shot",-6.0)
+			sound_at(1.4,"shot",-9.0,0.9)
+		"storm", "hagl":
+			storm()
+			sound_at(0.8,"thunder",-4.0)
+			if event == "hagl": sound_at(0.2,"glass",-6.0,1.3)
+		"regn": sound_at(0.4,"drip",-12.0)
+		"laek": leak()
+		"banken":
+			later(0.4,func(): h.anims.rattle(0.03))
+			sound_at(0.3,"knock",-4.0)
+		"raab":
+			later(1.0,func(): shadows_pass(1,"passenger_asha",1.7,1.0))
+			sound_at(0.3,"shriek",-20.0,0.6)
+		"kulde", "m_freeze": frost()
+		"rotter", "hare":
+			sound_at(0.3,"squeak",-8.0,1.0 if event == "rotter" else 0.8)
+			thumps("floor",2)
+		"taage": fog()
+		"ugle":
+			eyes(Color("e8e070"),1.2)
+			sound_at(0.6,"howl",-22.0,2.2)
+		"m_deer", "m_stag1", "m_stag2", "m_stag3":
+			eyes(Color("f2f2e8"),1.6 if event == "m_deer" else 2.1)
+			sound_at(0.4,"steps",-12.0,0.8)
+		"soevnloes":
+			later(0.3,func(): h.anims.heartbeat())
+		"radiostemme":
+			later(0.3,func(): h.anims.radio_tune())
+			sound_at(0.3,"bell",-8.0)
+		"mareridt": sound_at(0.3,"shriek",-18.0,1.4)
+		"roeg": smoke()
+		"hund": for i in 3: sound_at(0.4+i*0.55,"growl",-10.0,2.4)
+		"stjerner": moonlight()
+		"m_wolf":
+			sound_at(0.3,"growl",-4.0)
+			sound_at(1.2,"scrape",-6.0)
+			later(1.4,func(): h.play_door_rattle())
+		"m_bear":
+			sound_at(0.2,"growl",-2.0,0.6)
+			for i in 3: later(0.8+i*0.9,func():
+				h.anims.rattle(0.07)
+				h.anims.thud())
+		"m_woman", "m_woman2":
+			rear_face()
+			sound_at(1.9,"glass",-6.0)
+			sound_at(0.4,"breath",-10.0)
+		"m_child": sound_at(0.4,"shriek",-20.0,1.7)
+		"m_pointer": shadows_pass(1,"passenger_older_man",1.9,0.5)
+		"m_horde":
+			shadows_pass(6,"passenger_older_man",1.75,1.1)
+			sound_at(0.3,"steps",-4.0)
+			for i in 4: later(1.5+i*0.7,func(): h.play_door_rattle())
+			sound_at(1.5,"knock",-2.0,0.8)
+		"forvandling": sound_at(0.4,"growl",-12.0,0.8)
+		"r_door", "r_final": sound_at(0.3,"knock",-4.0)
+		"f_rustle": sound_at(0.3,"scrape",-12.0,1.4)
+
+# How long the night plays before anything is written on the screen.
+func lead_time(event: String) -> float:
+	match event:
+		"fred", "stille": return 0.6
+		"vandrere", "m_horde", "vindue", "m_woman", "m_woman2", "storm", "hagl", "lys", "bil", "tag", "under": return 3.2
+	return 2.2
+
+func sound_at(t: float, kind: String, db: float, pitch := 1.0) -> void:
+	if h.sound == null: return
+	later(t,func(): h.sound.play_fx(kind,db,pitch))
 
 func later(t: float, f: Callable) -> void:
 	# v54: never call back into a game that was restarted (or freed) meanwhile.
@@ -238,3 +333,220 @@ func storm() -> void:
 
 func close_rear() -> void:
 	if h.detail_mode != "rear": h.set_rear_curtains(false)
+
+# ---------- v65: sleep, wake and the rest of the night ----------
+
+var screen: CanvasLayer
+var under: CanvasLayer     # frost, fog, smoke: over the view but under the HUD and text
+var black: ColorRect
+var overlays: Array = []
+
+func ensure_screen() -> void:
+	if screen != null and is_instance_valid(screen): return
+	screen = CanvasLayer.new()
+	screen.layer = 5
+	h.add_child(screen)
+	under = CanvasLayer.new()
+	under.layer = -1
+	h.add_child(under)
+	black = ColorRect.new()
+	black.color = Color(0,0,0,0)
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(black)
+
+# You lie down: the screen closes like eyes.
+func fall_asleep() -> void:
+	ensure_screen()
+	var t := tw()
+	t.tween_property(black,"color:a",1.0,1.1).set_trans(Tween.TRANS_SINE)
+	t.tween_interval(1.3)
+	await t.finished
+
+# Something wakes you: two heavy blinks, then the dark camper.
+func wake() -> void:
+	ensure_screen()
+	black.color.a = 1.0
+	if h.sound != null: h.sound.play_fx("yawn",-16.0)
+	var t := tw()
+	t.tween_property(black,"color:a",0.45,0.5)
+	t.tween_property(black,"color:a",0.95,0.25)
+	t.tween_interval(0.25)
+	t.tween_property(black,"color:a",0.0,1.0).set_trans(Tween.TRANS_SINE)
+
+func overlay(color: Color) -> ColorRect:
+	ensure_screen()
+	var r := ColorRect.new()
+	r.color = color
+	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	under.add_child(r)
+	overlays.append(r)
+	return r
+
+# Frost creeping in from the edges of the view; your breath shows.
+var frost_tex: Texture2D
+func frost() -> void:
+	if frost_tex == null:
+		var img := Image.create(160,90,false,Image.FORMAT_RGBA8)
+		var r := RandomNumberGenerator.new()
+		r.seed = 65
+		var cells := {}
+		for y in 90:
+			for x in 160:
+				var key := Vector2i(x/2,y/2)
+				if not cells.has(key): cells[key] = r.randf_range(-1.0,1.0)
+				var d := minf(minf(x,159-x)/160.0,minf(y,89-y)/90.0*0.9)
+				var a := (0.12 - d)/0.12 + float(cells[key])*0.35 + r.randf_range(-0.1,0.1)
+				var q := 0.0
+				if a > 0.9: q = 0.7
+				elif a > 0.6: q = 0.45
+				elif a > 0.4: q = 0.2
+				img.set_pixel(x,y,Color(0.84,0.92,1.0,q))
+		frost_tex = ImageTexture.create_from_image(img)
+	ensure_screen()
+	var tr := TextureRect.new()
+	tr.texture = frost_tex
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.modulate.a = 0.0
+	under.add_child(tr)
+	overlays.append(tr)
+	tw().tween_property(tr,"modulate:a",1.0,3.0)
+	for i in 3: later(0.8+i*1.6,breath_puff)
+	if h.sound != null: h.sound.play_fx("breath",-14.0,0.8)
+
+func breath_puff() -> void:
+	var cam: Camera3D = h.camera
+	var p := CPUParticles3D.new()
+	p.position = cam.global_position - cam.global_transform.basis.z*0.55 + Vector3(0,-0.24,0)
+	p.amount = 14
+	p.one_shot = true
+	p.explosiveness = 0.4
+	p.lifetime = 1.4
+	p.direction = -cam.global_transform.basis.z
+	p.spread = 18.0
+	p.initial_velocity_min = 0.12
+	p.initial_velocity_max = 0.25
+	p.gravity = Vector3(0,0.05,0)
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.022,0.022)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.9,0.94,1.0,0.16)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mesh.material = m
+	p.mesh = mesh
+	h.world.add_child(p)
+	p.emitting = true
+	later(2.0,p.queue_free)
+
+func fog() -> void:
+	var r := overlay(Color(0.7,0.74,0.76,0.0))
+	var t := tw()
+	t.tween_property(r,"color:a",0.32,3.0)
+	t.tween_property(r,"color:a",0.22,2.5).set_trans(Tween.TRANS_SINE)
+
+func smoke() -> void:
+	var r := overlay(Color(0.32,0.3,0.28,0.0))
+	tw().tween_property(r,"color:a",0.3,3.5)
+	sound_at(1.4,"breath",-12.0,1.4)
+
+func moonlight() -> void:
+	var l := DirectionalLight3D.new()
+	l.rotation_degrees = Vector3(-35,-60,0)
+	l.light_color = Color("9fb4e8")
+	l.light_energy = 0.0
+	h.world.add_child(l)
+	overlays.append(l)
+	tw().tween_property(l,"light_energy",0.35,2.0)
+
+# Water dripping from the roof hatch onto the floor.
+func leak() -> void:
+	var p := CPUParticles3D.new()
+	p.position = Vector3(0.0,2.7,0.4)
+	var hatch: Node3D = h.stage.hatch
+	if hatch != null: p.position = hatch.global_position + Vector3(0,-0.05,0)
+	p.amount = 6
+	p.lifetime = 0.9
+	p.direction = Vector3.DOWN
+	p.spread = 3.0
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 0.4
+	p.gravity = Vector3(0,-6,0)
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.012,0.03,0.012)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.7,0.82,0.95,0.7)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.material = m
+	p.mesh = mesh
+	h.world.add_child(p)
+	p.emitting = true
+	overlays.append(p)
+	h.play_rain()
+	for i in 4: sound_at(0.3+i*0.8,"drip",-8.0)
+
+# Two eyes outside the rear window, catching the light, blinking once.
+func eyes(color: Color, height: float) -> void:
+	h.set_rear_curtains(true)
+	var root := Node3D.new()
+	root.position = Vector3(randf_range(-0.6,0.8),height,-7.5)
+	h.world.add_child(root)
+	for side in [-1,1]:
+		var q := MeshInstance3D.new()
+		var mesh := QuadMesh.new()
+		mesh.size = Vector2(0.05,0.035)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.emission_enabled = true
+		m.emission = color
+		mesh.material = m
+		q.mesh = mesh
+		q.position = Vector3(side*0.07,0,0)
+		root.add_child(q)
+	root.scale = Vector3(1,0.01,1)
+	var t := tw()
+	t.tween_interval(0.6)
+	t.tween_property(root,"scale:y",1.0,0.15)
+	t.tween_interval(1.6)
+	t.tween_property(root,"scale:y",0.05,0.08)
+	t.tween_property(root,"scale:y",1.0,0.08)
+	t.tween_interval(1.8)
+	t.tween_property(root,"scale:y",0.01,0.2)
+	t.tween_callback(root.queue_free)
+	t.tween_callback(close_rear)
+
+# How it ended, shown instead of told.
+func outcome(ok: bool, hostile: bool, hurt: bool) -> void:
+	if hurt or (hostile and not ok):
+		var r := overlay(Color(0.55,0.0,0.0,0.0))
+		var t := tw()
+		t.tween_property(r,"color:a",0.45,0.06)
+		t.tween_property(r,"color:a",0.0,0.7)
+		t.tween_callback(func():
+			overlays.erase(r)
+			r.queue_free())
+		h.anims.rattle(0.06)
+		h.anims.thud()
+		if h.sound != null: h.sound.play_fx("thump",-2.0)
+		later(0.5,func(): h.anims.heartbeat())
+	elif hostile:
+		# It goes away: steps fading off down the road.
+		if h.sound != null: h.sound.play_fx("steps",-16.0,0.85)
+
+func clear() -> void:
+	for o in overlays:
+		if is_instance_valid(o):
+			if o is CPUParticles3D or o is Light3D: o.queue_free()
+			else:
+				var t := tw()
+				t.tween_property(o,"modulate:a",0.0,0.8)
+				t.tween_callback(o.queue_free)
+	overlays.clear()

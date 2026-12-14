@@ -20,6 +20,7 @@ var one: AudioStreamPlayer      # creaks
 var hit: AudioStreamPlayer      # stings and drones
 var bang: AudioStreamPlayer     # v54: the slam on the glass, on top of the sting
 var breath: AudioStreamPlayer   # v54: breathing on the other side
+var fx: Array = []              # v65: night sounds that can overlap
 var hush := 0.0                 # v54: seconds of near-silence before a scare
 var cache := {}
 var next_creak := 12.0
@@ -38,6 +39,7 @@ func setup(host) -> void:
 	hit = player(-3.0)
 	bang = player(0.0)
 	breath = player(-12.0)
+	for i in 3: fx.append(player(-6.0))
 	wind.stream = get_sound("wind")
 	heart.stream = get_sound("heart")
 	wind.play()
@@ -121,6 +123,19 @@ func sfx(kind: String, volume := -4.0) -> void:
 	one.volume_db = volume
 	one.play()
 
+# v65: a night sound on its own channel, so several can overlap
+# (knocking while the dog growls, a whistle over the rain).
+func play_fx(kind: String, volume := -6.0, pitch := 1.0) -> void:
+	var p: AudioStreamPlayer = fx[0]
+	for q in fx:
+		if not q.playing:
+			p = q
+			break
+	p.stream = get_sound(kind)
+	p.pitch_scale = pitch*rng.randf_range(0.95,1.05)
+	p.volume_db = volume
+	p.play()
+
 func cue(kind: String) -> void:
 	one.stream = get_sound(kind)
 	one.pitch_scale = rng.randf_range(0.9,1.1)
@@ -171,7 +186,9 @@ static func recorded(kind: String) -> AudioStream:
 	return null
 
 func make(kind: String) -> AudioStreamWAV:
-	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2,"steps":3.0,"scrape":2.2,"chop":1.8,"splash":1.6,"pour":1.4,"strike":0.9,"tear":0.7}[kind]
+	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2,"steps":3.0,"scrape":2.2,"chop":1.8,"splash":1.6,"pour":1.4,"strike":0.9,"tear":0.7,
+		"knock":1.5,"growl":2.0,"howl":2.6,"thunder":3.0,"whistle":1.2,"hiss":2.2,"shutter":0.35,"glass":1.0,
+		"engine":3.4,"shot":1.4,"snore":2.4,"squeak":1.2,"yawn":2.0,"drip":1.6,"thump":0.6,"bell":2.0}[kind]
 	var n := int(RATE*length)
 	var data := PackedByteArray()
 	data.resize(n*2)
@@ -292,6 +309,82 @@ func make(kind: String) -> AudioStreamWAV:
 				# Cloth or a wrapper torn.
 				lp += (r.randf_range(-1,1)-lp)*0.8
 				v = lp*(0.6+0.4*sin(t*180.0))*sin(PI*clampf(t/0.7,0.0,1.0))
+			# v65 (Agge): nights you hear instead of read.
+			"knock":
+				# Three knocks on the door, knuckles on thin metal.
+				var k := fmod(t,0.32)
+				var on := 1.0 if t < 0.96 else 0.0
+				v = (sin(TAU*(160.0-40.0*k)*k)*exp(-k*38.0)*1.3 + r.randf_range(-1,1)*exp(-k*90.0)*0.5)*on
+			"growl":
+				var f := 70.0 + 12.0*sin(t*9.0) + 6.0*sin(t*31.0)
+				ph[0] = fmod(ph[0]+f/RATE,1.0)
+				lp += (r.randf_range(-1,1)-lp)*0.15
+				var rasp := 0.6+0.4*sin(t*TAU*24.0)
+				v = ((ph[0]*2.0-1.0)*0.6 + lp*1.4)*rasp*sin(PI*clampf(t/2.0,0.0,1.0))
+			"howl":
+				var f := 380.0 + 260.0*sin(PI*clampf(t/2.4,0.0,1.0)) - 120.0*maxf(0.0,t-1.8)
+				ph[0] = fmod(ph[0]+(f+6.0*sin(t*30.0))/RATE,1.0)
+				ph[1] = fmod(ph[1]+f*2.0/RATE,1.0)
+				v = (sin(ph[0]*TAU)*0.5 + sin(ph[1]*TAU)*0.12)*sin(PI*clampf(t/2.6,0.0,1.0))*0.7
+			"thunder":
+				lp += (r.randf_range(-1,1)-lp)*0.04
+				lp2 += (lp-lp2)*0.08
+				var crack := r.randf_range(-1,1)*exp(-t*14.0)*0.7
+				v = crack + lp2*14.0*exp(-t*0.9)*(0.7+0.3*sin(t*7.0))
+			"whistle":
+				# Three sharp blasts.
+				var k := fmod(t,0.4)
+				var on := 1.0 if k < 0.3 else 0.0
+				ph[0] = fmod(ph[0]+(2900.0+120.0*sin(t*TAU*28.0))/RATE,1.0)
+				v = sin(ph[0]*TAU)*0.35*on*sin(PI*clampf(k/0.3,0.0,1.0))
+			"hiss":
+				# A flare catching and burning.
+				lp += (r.randf_range(-1,1)-lp)*0.85
+				v = lp*(0.5+0.5*exp(-t*6.0))*minf(1.0,(2.2-t)*2.0)*0.8 + r.randf_range(-1,1)*exp(-t*20.0)*0.6
+			"shutter":
+				lp += (r.randf_range(-1,1)-lp)*0.9
+				v = lp*(exp(-t*80.0) + exp(-maxf(0.0,t-0.12)*80.0)*(1.0 if t > 0.12 else 0.0))*1.2
+			"glass":
+				# Fingernails tapping on the window.
+				var k := fmod(t,0.22)
+				v = sin(TAU*2400.0*k)*exp(-k*60.0)*0.5*(1.0 if t < 0.88 else 0.0)
+			"engine":
+				# A car passing on the road, rising and falling.
+				var near := exp(-pow((t-1.6)/0.9,2.0))
+				ph[0] = fmod(ph[0]+(38.0+14.0*near)/RATE,1.0)
+				lp += (r.randf_range(-1,1)-lp)*0.08
+				v = ((ph[0]*2.0-1.0)*0.5 + lp*1.2)*near*0.9
+			"shot":
+				lp += (r.randf_range(-1,1)-lp)*0.5
+				lp2 += (lp-lp2)*0.05
+				v = r.randf_range(-1,1)*exp(-t*30.0)*1.2 + lp2*6.0*exp(-t*2.5)
+			"snore":
+				var cyc := fmod(t,2.4)
+				lp += (r.randf_range(-1,1)-lp)*0.1
+				ph[0] = fmod(ph[0]+60.0/RATE,1.0)
+				v = (lp*1.5 + (ph[0]*2.0-1.0)*0.2)*sin(PI*clampf(cyc/1.4,0.0,1.0))*0.6
+			"squeak":
+				# Rats under the floor.
+				for j in 3:
+					var d: float = t - 0.15 - j*0.33
+					if d >= 0.0 and d < 0.12: v += sin(TAU*(3200.0+2000.0*d)*d)*0.25*sin(PI*d/0.12)
+				lp += (r.randf_range(-1,1)-lp)*0.5
+				v += lp*0.15*(1.0 if fmod(t*9.0,1.0) < 0.3 else 0.0)
+			"yawn":
+				# You, waking: a breath in and out.
+				lp += (r.randf_range(-1,1)-lp)*0.05
+				lp2 += (lp-lp2)*0.2
+				v = lp2*4.0*sin(PI*clampf(t/2.0,0.0,1.0))
+			"drip":
+				var k := fmod(t,0.4)
+				v = sin(TAU*(900.0+1400.0*k)*k)*exp(-k*40.0)*0.4
+			"thump":
+				v = sin(TAU*(55.0-25.0*t)*t)*exp(-t*9.0)*1.5 + r.randf_range(-1,1)*exp(-t*50.0)*0.4
+			"bell":
+				# The radio, for the item animation: a carrier whine under static.
+				lp += (r.randf_range(-1,1)-lp)*0.7
+				ph[0] = fmod(ph[0]+(1000.0+300.0*sin(t*3.0))/RATE,1.0)
+				v = (lp*0.4 + sin(ph[0]*TAU)*0.1)*sin(PI*clampf(t/2.0,0.0,1.0))
 			"breath":
 				# v54: two slow, wet breaths against the outside of the wall.
 				var cyc := fmod(t,1.6)

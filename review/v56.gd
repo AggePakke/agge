@@ -48,7 +48,7 @@ func _initialize() -> void:
 	await shot("e03_lyd_foer_syn",0.8)
 	print("CUE ", g.message.text, " card visible=", s.card.visible)
 	assert(not s.card.visible)
-	await create_timer(4.6).timeout
+	await create_timer(10.5).timeout
 	assert(s.card.visible)
 	s.hide_card()
 	g.complete_night()

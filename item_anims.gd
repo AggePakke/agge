@@ -268,3 +268,156 @@ func rattle(strength: float = 0.05) -> void:
 		t.parallel().tween_property(cam,"v_offset",randf_range(-1,1)*strength,0.04)
 	t.tween_property(cam,"h_offset",0.0,0.06)
 	t.parallel().tween_property(cam,"v_offset",0.0,0.06)
+
+# ---------- v65: using an item ----------
+# The thing comes up off its shelf toward you, does its job (a flare burns
+# red, the camera flashes, a whistle shrieks), then goes back where it lives.
+# The camper layout never changes: only the item you use moves, and only
+# for a moment.
+
+func item_sprite(item: String) -> Sprite3D:
+	var area: Node3D = h.survival.gear.area_for(item)
+	if area == null: return null
+	for c in area.get_children():
+		if c is Sprite3D: return c
+	return null
+
+func use_item(item: String) -> void:
+	if item in ["Bucket","Pot"]: return  # they have their own walk out into the rain
+	var spr := item_sprite(item)
+	var cam: Camera3D = h.camera
+	h.animation_busy = true
+	var home := Transform3D()
+	var was_top := false
+	if spr != null:
+		home = spr.transform
+		was_top = spr.top_level
+		var start := spr.global_transform
+		spr.top_level = true
+		spr.global_transform = start
+		var b := cam.global_transform.basis
+		var target := cam.global_position - b.z*0.95 - b.y*0.2 + b.x*0.18
+		var t := tw()
+		t.tween_property(spr,"global_position",target,0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		await t.finished
+	var at: Vector3 = spr.global_position if spr != null else cam.global_position - cam.global_transform.basis.z*0.6
+	await item_effect(item,spr,at)
+	if spr != null and is_instance_valid(spr):
+		var back: Transform3D = (spr.get_parent() as Node3D).global_transform * home
+		var t2 := tw()
+		t2.tween_property(spr,"global_position",back.origin,0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await t2.finished
+		spr.top_level = was_top
+		spr.transform = home
+	h.animation_busy = false
+
+func wait(sec: float) -> void:
+	await h.get_tree().create_timer(sec).timeout
+
+func fx(kind: String, db := -4.0, pitch := 1.0) -> void:
+	if h.sound != null: h.sound.play_fx(kind,db,pitch)
+
+func screen_flash(color: Color, peak: float, time: float) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 6
+	h.add_child(layer)
+	var r := ColorRect.new()
+	r.color = Color(color.r,color.g,color.b,peak)
+	r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(r)
+	var t := tw()
+	t.tween_property(r,"color:a",0.0,time)
+	t.tween_callback(layer.queue_free)
+
+func item_effect(item: String, spr: Sprite3D, at: Vector3) -> void:
+	match item:
+		"Flare":
+			fx("hiss",-2.0)
+			sparks(at,"ff5030",40)
+			flame_light(at,"ff3a22",7.0,2.4)
+			screen_flash(Color(0.9,0.15,0.05),0.35,1.2)
+			await wait(1.4)
+		"Disposable camera":
+			fx("shutter",0.0)
+			await wait(0.15)
+			screen_flash(Color.WHITE,1.0,0.55)
+			await wait(0.7)
+		"Flashlight", "Headlamp":
+			if h.flashlight != null: flashlight_on()
+			fx("shutter",-14.0,0.6)
+			await wait(1.3)
+		"Lantern":
+			flame_light(at,"ffcf7a",3.0,1.6)
+			await wait(1.0)
+		"Lightsticks":
+			fx("shutter",-16.0,0.4)
+			flame_light(at,"58ff7a",3.0,2.5)
+			await wait(1.0)
+		"Whistle":
+			fx("whistle",-3.0)
+			if spr != null: shake_node(spr,0.01,6)
+			await wait(1.3)
+		"Radio", "Walkie-talkie", "Cassette player":
+			fx("bell",-4.0)
+			if item == "Radio": radio_tune()
+			else: flame_light(at,"ffcf7a",1.0,1.2)
+			await wait(1.4)
+		"Crowbar", "Hatchet", "Pocketknife", "Hand saw", "Baseball bat":
+			if spr != null:
+				var t := tw()
+				t.tween_property(spr,"rotation_degrees:z",spr.rotation_degrees.z+65.0,0.09)
+				t.tween_property(spr,"rotation_degrees:z",spr.rotation_degrees.z,0.25)
+				t.tween_property(spr,"rotation_degrees:z",spr.rotation_degrees.z+65.0,0.09)
+				t.tween_property(spr,"rotation_degrees:z",spr.rotation_degrees.z,0.25)
+			await wait(0.1)
+			thud()
+			rattle(0.05)
+			await wait(0.35)
+			thud()
+			rattle(0.04)
+			await wait(0.4)
+		"Matches", "Lighter", "Fire steel":
+			fx("strike",-4.0)
+			if item == "Fire steel": sparks(at,"ffd27a",28)
+			else: sparks(at,"ffb24a",8)
+			flame_light(at,"ffae5a",2.4,1.0)
+			await wait(1.0)
+		"Rope", "Paracord", "Tape", "Duct tape":
+			fx("tear",-4.0)
+			if spr != null: shake_node(spr,0.02,4)
+			await wait(0.8)
+		"Binoculars":
+			screen_flash(Color(0,0,0),0.6,0.8)
+			await wait(0.9)
+		_:
+			sparks(at,"fff4c8",10)
+			await wait(0.6)
+
+func shake_node(n: Node3D, amount: float, times: int) -> void:
+	var base := n.position
+	var t := tw()
+	for i in times:
+		t.tween_property(n,"position",base+Vector3(randf_range(-amount,amount),randf_range(-amount,amount),0),0.04)
+	t.tween_property(n,"position",base,0.04)
+
+# Food (or meat for the animal) goes out the door: it opens a crack, a
+# creak, a soft thump outside, and it shuts again.
+func throw_out() -> void:
+	h.animation_busy = true
+	var hinge: Node3D = h.get_meta("side_door") if h.has_meta("side_door") else null
+	if h.sound != null: h.sound.sfx("creak",-6.0)
+	if hinge != null:
+		var rest := hinge.rotation_degrees
+		var t := tw()
+		t.tween_property(hinge,"rotation_degrees",rest+Vector3(0,24,0),0.35).set_trans(Tween.TRANS_SINE)
+		t.tween_interval(0.45)
+		t.tween_callback(func(): fx("thump",-12.0,1.4))
+		t.tween_property(hinge,"rotation_degrees",rest,0.2)
+		t.tween_callback(func():
+			thud()
+			rattle(0.02))
+		await t.finished
+	else:
+		await wait(0.8)
+	h.animation_busy = false

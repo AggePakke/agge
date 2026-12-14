@@ -24,8 +24,11 @@ func resolve(g) -> void:
 	for step in 14:
 		if s.game_over or not s.card.visible: return
 		var options := []
+		# v65: at night only what you can click (prepared items) or going
+		# back to sleep; the hidden choices are not there for the bot either.
 		for c in s.live_choices:
-			if s.can_pay(c.get("cost",{})) and not c.get("sleep",false): options.append(c)
+			if c.get("_hidden",false): continue
+			if s.can_pay(c.get("cost",{})): options.append(c)
 		if options.is_empty():
 			s.continue_night()
 			await process_frame
@@ -36,6 +39,7 @@ func resolve(g) -> void:
 			var pct: int = c.get("pct",-1)
 			var sc := float(pct) if pct >= 0 else 60.0
 			if c.has("item"): sc += 25.0
+			if c.get("sleep",false) or c.get("_night_sleep",false): sc = 35.0
 			var label := str(c.label).to_lower()
 			if label.begins_with("not now") or label.begins_with("leave it") or label.begins_with("let them"): sc -= 10.0
 			if policy == "random": sc = randf()*100.0

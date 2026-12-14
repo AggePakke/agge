@@ -607,8 +607,95 @@ func show_card(title: String, body: String) -> void:
 	if card_pic != null: card_pic.hide()
 	gear.reset_offers()
 	clear_prepared()
+	night_unprepared = false
+	night_hidden.clear()
+	# v65 (Agge): a night is like Don't Sleep with the Fishes. It just
+	# happens; you see it and hear it. No text says what it is, what you could
+	# do or what it will cost. Under the title: YOU ARE PREPARED (click the
+	# thing you'd use, where it is) or YOU ARE NOT PREPARED, and you go back
+	# to sleep and take what comes.
+	if dswtf():
+		night_body = words(body)
+		card_body.text = ""
+		if not night_final_queued:
+			night_final_queued = true
+			finalize_night.call_deferred()
 	refresh_prepared()
 	card.show()
+
+var night_phase := ""          # "choose" while a night is happening, "result" after
+var night_body := ""
+var night_hidden: Array = []
+var night_unprepared := false
+var night_final_queued := false
+var night_short := false
+# Nights about people (who knocks, who you ride with) still talk: those are
+# choices about a person, not about what you are holding.
+const TALK_NIGHTS := ["banken","skaenderi","forvandling","betro","koeleskab"]
+func talk_night(e: String) -> bool:
+	return e in TALK_NIGHTS or e.begins_with("p_") or e.begins_with("r_") or e.begins_with("f_")
+
+func dswtf() -> bool:
+	return night_phase == "choose" and current_event != "" and not talk_night(current_event) and not outdoors()
+
+const PASSIVE := ["stay","sleep","wait","ignore","keep","let ","lie","leave","go back","do nothing","hold","pull the","cover","hide","not now","just","turn over","stay put","pretend","close","shut","listen","sit","bury","go dark","put out","quiet"]
+func finalize_night() -> void:
+	night_final_queued = false
+	if not dswtf() or not card.visible: return
+	var fallback: Dictionary = {}
+	if not sleep_pill.visible:
+		var free := []
+		for c in night_hidden:
+			if can_pay(c.get("cost",{})) and not c.has("item"): free.append(c)
+		for c in free:
+			var l := str(c.label).to_lower()
+			for w in PASSIVE:
+				if l.begins_with(w):
+					fallback = c
+					break
+			if not fallback.is_empty(): break
+		if fallback.is_empty():
+			for c in free:
+				if c.get("cost",{}).is_empty() and int(c.get("pct",-1)) < 0:
+					fallback = c
+					break
+		if fallback.is_empty() and not free.is_empty(): fallback = free[0]
+		if fallback.is_empty():
+			fallback = {"label":"Sleep","win":func(): return "You lie still until it's over."}
+			live_choices.append(fallback)
+		fallback["_night_sleep"] = true
+		fallback.erase("_hidden")
+		sleep_pill.show()
+		sleep_pill.disabled = false
+		sleep_pill.pressed.connect(func(): pick(fallback))
+	sleep_pill.text = "Go back to sleep"
+	var calm: bool = current_event in CALM_EVENTS or current_event == "fred"
+	night_unprepared = prepared.is_empty() and not (calm and night_hidden.is_empty())
+	refresh_prepared()
+
+# First sentence only, on screen. The whole thing goes in the diary.
+func first_sentence(text: String) -> String:
+	var best := -1
+	for mark in [". ","! ","? ",".\" ","!\" ","?\" "]:
+		var i := text.find(mark)
+		if i >= 0 and (best < 0 or i < best): best = i + mark.length() - 1
+	return text if best < 0 else text.substr(0,best).strip_edges()
+
+# The night's result told in the diary's own voice.
+const I_VERBS := ["can","could","have","had","are","were","will","would","need","hear","see","know","make","run","pull","get","lose","find","try","feel","don't","didn't","wake","sleep","wait","keep","open","take","throw","put","hold","leave","stay","go","catch","think","lie","sit","swing","hurl","grab","drag","slam","fall","manage","barely","just","still","only","never","press","shove","jam","push","hit","fight","kick","duck","close","shut","listen","watch","stand","wrap","clean"]
+static func diary_voice(text: String) -> String:
+	var out := text.replace("You're","I'm").replace("you're","I'm").replace("You've","I've").replace("you've","I've")
+	out = out.replace("Yourself","Myself").replace("yourself","myself").replace("Your ","My ").replace(" your "," my ")
+	var words_a := out.split(" ")
+	for i in words_a.size():
+		var w: String = words_a[i]
+		var bare := w.rstrip(".,!?;:")
+		var tail := w.substr(bare.length())
+		if bare == "You": words_a[i] = "I" + tail
+		elif bare == "you":
+			var nxt: String = words_a[i+1].to_lower().rstrip(".,!?;:") if i+1 < words_a.size() else ""
+			words_a[i] = ("I" if tail == "" and (nxt in I_VERBS or nxt.ends_with("ed")) else "me") + tail
+	return " ".join(words_a)
 
 # v62: show one of the art/ sprites above the text, if it exists.
 func card_picture(key: String) -> void:
@@ -635,7 +722,18 @@ func add_choice(choice: Dictionary) -> Button:
 	# their shelf, bottles on the table, bandages in the first aid kit.
 	if not choice.get("sleep",false) and not choice.get("no_home",false):
 		var home := resource_home(cost)
-		if home != null: return register_prepared(home,choice,text)
+		if home != null:
+			for name in ["Walkie-talkie","Radio","Flashlight","Lantern","Headlamp"]:
+				var a: Node3D = gear.area_for(name)
+				if text.containsn(name) and a != null and a.visible: home = a
+		if home != null and (not dswtf() or can_pay(cost)): return register_prepared(home,choice,text)
+	if dswtf() and not choice.get("sleep",false):
+		# v65: at night you don't get a list. What you could have done stays
+		# unsaid; going back to sleep picks the passive one of these.
+		choice["_hidden"] = true
+		night_hidden.append(choice)
+		live_choices.append(choice)
+		return Button.new()
 	var b := Button.new()
 	if choice.get("sleep",false):
 		b = sleep_pill
@@ -681,6 +779,7 @@ func add_item_tile(choice: Dictionary, text: String) -> Button:
 	# and you go and click it, from whatever view you're in. Only outside at
 	# the camp, where the camper can't be seen, is it a button.
 	var in_room: bool = area != null and area.visible and not outdoors()
+	if in_room and dswtf() and not can_pay(choice.get("cost",{})): in_room = false
 	if not in_room:
 		choice.erase("item")
 		if not str(choice.label).to_lower().contains(item.to_lower()): choice.label = "%s (%s)" % [choice.label,item.to_lower()]
@@ -690,7 +789,8 @@ func add_item_tile(choice: Dictionary, text: String) -> Button:
 func outdoors() -> bool:
 	return h.detail_mode == "camp" or (h.get("outdoor") != null and h.outdoor.active)
 
-const HOMES := {"food":"Fridge","raw_meat":"Fridge","matches":"Matches","bottle":"Bottles","bandages":"First aid","dog_food":"Dog food"}
+const HOMES := {"food":"Fridge","raw_meat":"Fridge","matches":"Matches","bottle":"Bottles","bandages":"First aid","dog_food":"Dog food",
+	"tape":"Tape","batteries":"Batteries","medicine":"Medicine"}
 func resource_home(cost: Dictionary) -> Node3D:
 	if cost.size() != 1 or outdoors() or card == null or not card.visible: return null
 	var id: String = cost.keys()[0]
@@ -745,8 +845,13 @@ func clear_prepared() -> void:
 
 func refresh_prepared() -> void:
 	prepared_row.visible = false
-	prepared_title.visible = not prepared.is_empty()
-	prepared_title.text = "YOU ARE PREPARED  ·  look around the camper  [1] shelves  [2] kitchen"
+	prepared_title.visible = not prepared.is_empty() or night_unprepared
+	if prepared.is_empty():
+		prepared_title.text = "YOU ARE NOT PREPARED"
+		prepared_title.add_theme_color_override("font_color",Color("c98b7a"))
+	else:
+		prepared_title.text = "YOU ARE PREPARED  ·  look around the camper  [1] shelves  [2] kitchen"
+		prepared_title.remove_theme_color_override("font_color")
 
 # v35: something walks out of the trees at the outdoor camp.
 func threat_card(camp) -> void:
@@ -859,8 +964,9 @@ func pick(choice: Dictionary) -> void:
 		if pct < 0: pct = int(ITEM_RELIABILITY.get(item,88))
 		pct = mini(pct,95)
 	var success := pct < 0 or roll(pct)
+	var at_night := dswtf()
 	if night_event != "" and night_choice.is_empty():
-		night_choice = {"label":str(choice.label),"ok":success,"rolled":pct >= 0,"item":item}
+		night_choice = {"label":"Sleep" if choice.get("_night_sleep",false) else str(choice.label),"ok":success,"rolled":pct >= 0,"item":item}
 	var callback: Callable = choice.win if success else choice.get("lose",choice.win)
 	if not success and not choice.has("lose"):
 		callback = func(): return item_failed(item)
@@ -869,9 +975,22 @@ func pick(choice: Dictionary) -> void:
 	clear_prepared()
 	prepared_title.visible = false
 	sleep_pill.disabled = true
-	var roll_text := "" if pct < 0 else ("" if success else "Bad luck. ")
+	# v65 (Agge): using something is something you see. The thing comes up
+	# off its shelf and does its job; food goes out the door.
+	if at_night and h.anims != null:
+		if item != "": await h.anims.use_item(item)
+		elif cost.has("food") or cost.has("raw_meat") or cost.has("dog_food"): await h.anims.throw_out()
+		elif cost.has("matches"): await h.anims.use_item("Matches")
+	var roll_text := "" if pct < 0 or at_night else ("" if success else "Bad luck. ")
 	var result = await callback.call()
 	if result == null: return
+	night_short = false
+	if at_night and night_phase == "choose":
+		night_phase = "result"
+		night_short = true
+		night_choice["text"] = str(result)
+		var hostile: bool = current_event in HOSTILE_EVENTS or current_event.begins_with("m_") or current_event in ZOMBIE_EVENTS
+		if h.nightfx != null: h.nightfx.outcome(success,hostile,h.health < int(night_snap.get("health",h.health)))
 	if night_event != "" and pct >= 0 and not success: bad_night = true
 	if fight_note != "":
 		result = str(result) + " " + fight_note
@@ -909,6 +1028,7 @@ func item_failed(item: String) -> String:
 
 func show_result(text: String) -> void:
 	var title: String = result_title if result_title != "" else EVENT_TITLES.get(current_event,"The night")
+	if night_short: text = first_sentence(words(text))
 	show_card(title,text)
 	sleep_pill.text = "Sleep" if current_event != "" else "Continue"
 	sleep_pill.show()
@@ -916,6 +1036,10 @@ func show_result(text: String) -> void:
 
 func continue_night() -> void:
 	hide_card()
+	night_phase = ""
+	night_short = false
+	night_unprepared = false
+	if h.nightfx != null: h.nightfx.clear()
 	var was_event := current_event != ""
 	current_event = ""
 	result_title = ""
@@ -1110,8 +1234,13 @@ func start_night() -> void:
 	last_events.push_front(event)
 	if last_events.size() > 2: last_events.resize(2)
 	h.event_active = true
+	# v65 (Agge): you lie down, the screen goes dark, and you wake to it.
+	if not no_cues and h.nightfx != null: await h.nightfx.fall_asleep()
 	if not h.night: h.toggle_night()
-	h.message.text = ("They found you. You've stayed here too long." if found_here else "Today's noise has drawn something in.") if drawn else ""
+	h.message.text = ""
+	night_notes.clear()
+	if drawn: night_notes.append("They found me. I stayed in one place too long." if found_here else "All that noise yesterday drew something in.")
+	if not no_cues and h.nightfx != null: h.nightfx.wake()
 	h.companion.set_meta("worried",true)
 	var warn := dog_warning()
 	# v56: you hear it before you see it.
@@ -1119,10 +1248,14 @@ func start_night() -> void:
 	if not cue.is_empty() and not no_cues:
 		h.sound.silence(cue_wait + 1.0)
 		h.sound.cue(cue[0])
-		h.message.text = (h.message.text + " " if h.message.text != "" else "") + str(cue[1])
-		if warn and h.has_dog: h.message.text += " The dog's head comes up."
+		if talk_night(event): h.message.text = str(cue[1])
 		await h.get_tree().create_timer(cue_wait).timeout
+	if warn and h.has_dog and h.anims != null:
+		h.anims.dog_hop()
+		if h.sound != null: h.sound.play_fx("growl",-10.0,1.3)
+	night_phase = "choose"
 	h.nightfx.play(event)
+	if not no_cues and not talk_night(event): await h.get_tree().create_timer(h.nightfx.lead_time(event)).timeout
 	if (event in HOSTILE_EVENTS or event in ["forvandling","m_horde","m_woman2","m_stag2","m_stag3"]) and h.sound != null: h.sound.drone()
 	if monsters.handles(event):
 		monsters.start(event,warn)
@@ -1192,19 +1325,19 @@ func night_rain() -> void:
 	var bowl := 1 if gear.has("Enamel bowl") else 0
 	if has_bucket and has_pot:
 		var both := chance(72,[[has_trait("farmer"),10,"Earl knows where to put it"],[tied,12,"you can tie them down"]])
-		add_choice({"label":"Put everything out","hint":"%d liters if nothing tips over" % (6+bonus+bowl),"pct":both.pct,"reasons":both.reasons,
+		add_choice({"label":"Put everything out","item":"Bucket","hint":"%d liters if nothing tips over" % (6+bonus+bowl),"pct":both.pct,"reasons":both.reasons,
 			"win":func(): return await rain_collect("Bucket",6+bonus+bowl,false),
 			"lose":func(): return await rain_collect("Bucket",6+bonus,true)})
 	if has_bucket:
 		var bucket := chance(80,[[has_trait("farmer"),10,"Earl knows where to put it"],[tied,12,"the bucket is tied down"]])
-		add_choice({"label":"Put the bucket out","pct":bucket.pct,"reasons":bucket.reasons,
+		add_choice({"label":"Put the bucket out","item":"Bucket","pct":bucket.pct,"reasons":bucket.reasons,
 			"win":func(): return await rain_collect("Bucket",4+bonus,false),
 			"lose":func(): return await rain_collect("Bucket",4+bonus,true)})
 	if has_pot:
-		add_choice({"label":"Put the pot out","hint":"%d liter" % (2+bonus),
+		add_choice({"label":"Put the pot out","item":"Pot","hint":"%d liter" % (2+bonus),
 			"win":func(): return await rain_collect("Pot",2+bonus,false)})
 	if not has_bucket and not has_pot and (bowl > 0 or h.owns("Enamel mug")):
-		add_choice({"label":"Hold the mug out of the window","hint":"1 liter, slowly","win":func():
+		add_choice({"label":"Hold the mug out of the window","item":"Enamel mug","hint":"1 liter, slowly","win":func():
 			var got := give("water",1)
 			return "Your arm goes numb, but you fill the mug again and again. Water +%d." % got})
 	add_choice({"label":"Stay inside and sleep","sleep":true,"win":func():
@@ -1604,6 +1737,7 @@ func morning_energy(lines: Array) -> int:
 	if sick > 0: lines.append("You're sick. Big jobs take longer today.")
 	return day_len - late
 
+var night_notes: Array = []     # v65: what the night meant, for the diary
 var morning_notes: Array = []   # v63: first-person morning lines for the diary page
 
 func overnight() -> String:
@@ -2805,6 +2939,12 @@ func write_diary() -> void:
 	if night_event == "" or night_snap.is_empty(): return
 	var now := snapshot()
 	var page: Dictionary = preload("res://diary.gd").compose(self,night_event,night_choice,night_snap,now)
+	# v65: the screen only showed a line; the page has the whole night.
+	var extra := []
+	if night_choice.has("text"): extra.append(diary_voice(words(str(night_choice.text))))
+	extra += night_notes
+	if not extra.is_empty():
+		page.text = str(page.text) + "\n\n" + " ".join(extra)
 	if not morning_notes.is_empty(): page.text = str(page.text) + "\n\nThis morning: " + " ".join(morning_notes)
 	diary.append(page)
 	if diary.size() > 60: diary.pop_front()
