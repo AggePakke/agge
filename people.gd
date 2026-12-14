@@ -211,6 +211,10 @@ func card(title: String, body: String) -> void:
 	s.show_card(title,body)
 
 func start(event: String, warned: bool) -> void:
+	# The passenger nights need someone aboard; if they've gone, it's a quiet night.
+	if event != "p_mother" and (s.passenger.is_empty() or s.away() or not s.passenger.has("trait")):
+		s.night_quiet()
+		return
 	match event:
 		"p_mother": mother()
 		"p_hoard": hoard()
@@ -219,7 +223,7 @@ func start(event: String, warned: bool) -> void:
 		_: s.night_quiet()
 
 func mother() -> void:
-	card(TITLES.p_mother,"A woman at the door with a boy of maybe six on her hip. He's burning up; you can see it from here. \"Not me. Just him. Take him to the next town, there's a clinic. Please. I can walk.\" There's no room for both, and you know what the next town might look like.")
+	card(TITLES.p_mother,"A woman at the door with a boy on her hip, burning up with fever. \"Not me. Just him. Please. I can walk.\" There's no room for both.")
 	s.add_choice({"label":"Give the boy your medicine","cost":{"medicine":1},"hint":"It might be enough. It might be your last.","win":func():
 		s.change_mood(8)
 		s.remember("the boy at the door, and the pills you gave him",6)
