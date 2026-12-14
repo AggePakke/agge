@@ -368,6 +368,7 @@ func sleep_in_seat() -> void:
 		h.survival.end_run("The night took the last of your strength. " + morning)
 	else:
 		h.message.text = morning
+		h.ui.morning_chips()
 		h.survival.morning_event()
 
 func windshield_face() -> void:

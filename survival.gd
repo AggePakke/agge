@@ -885,6 +885,8 @@ func start_night() -> void:
 		"watch":watch_night == h.day,"dog_fed":dog_ready(),"dog":h.has_dog and dog_hurt == 0,"stay":stay_nights,"noise":noise}
 	preload("res://save_game.gd").note_event(event)
 	result_title = ""
+	if event in HOSTILE_EVENTS or event.begins_with("m_"): run_stats.bad_nights = int(run_stats.bad_nights) + 1
+	elif event in CALM_EVENTS: run_stats.quiet_nights = int(run_stats.quiet_nights) + 1
 	night_history.push_front(event)
 	if night_history.size() > 8: night_history.resize(8)
 	last_events.push_front(event)
@@ -1478,7 +1480,11 @@ func trust_change(delta: int) -> void:
 
 # ---------- Visitors and passenger ----------
 
+# v57: what this run was, for the last screen. Numbers live only there.
+var run_stats := {"met":0,"rode":[],"lost":0,"bad_nights":0,"quiet_nights":0}
+
 func new_visitor() -> Dictionary:
+	run_stats.met = int(run_stats.met) + 1
 	var pool := []
 	for i in ROSTER.size():
 		if i not in seen: pool.append(i)
@@ -1645,6 +1651,7 @@ func look_closer() -> void:
 func invite() -> void:
 	if not passenger.is_empty(): return
 	passenger = visitor.duplicate()
+	if not str(passenger.name) in run_stats.rode: run_stats.rode.append(str(passenger.name))
 	passenger.trust = 50 if not visitor.clue else 40
 	passenger.infection = 0
 	visitor = {}
@@ -2535,6 +2542,11 @@ func death_chain() -> String:
 	if not recent.is_empty(): parts.append("The last nights: " + "; ".join(recent) + ".")
 	return " ".join(parts)
 
+func run_summary() -> String:
+	var rode: Array = run_stats.rode
+	var who := "Nobody rode with you." if rode.is_empty() else ("Rode with you: %s." % ", ".join(rode))
+	return "Strangers at the door: %d.  %s  Bad nights: %d.  Quiet ones: %d." % [int(run_stats.met),who,int(run_stats.bad_nights),int(run_stats.quiet_nights)]
+
 func end_run(reason: String, ending: String = "death", title: String = "") -> void:
 	game_over = true
 	last_ending = ending
@@ -2584,6 +2596,7 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 	if dead:
 		var chain := death_chain()
 		if chain != "": mk.call(chain,17,Color("b8a888"))
+	mk.call(run_summary(),17,Color("b8a888"))
 	mk.call("You lasted %d days. %s Endings found: %d of %d." % [h.day,record,found,goals.ENDINGS.size()],18,Color("a89878"))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

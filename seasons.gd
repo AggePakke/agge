@@ -20,6 +20,7 @@ func setup(survival) -> void:
 
 # Called from overnight(), before the morning text is built.
 func morning(lines: Array) -> void:
+	roll_weather(lines)
 	if winter:
 		# Without a fire the cold gets into you.
 		if s.stove_day != h.day - 1 and s.roll(55):
@@ -50,7 +51,7 @@ func first_snow_card() -> bool:
 
 # Extra hunger and thirst every night in winter.
 func night_hunger() -> int:
-	return 6 if winter else 0
+	return (6 if winter else 0) + (3 if weather == "heat" else 0)
 
 func cold_weight(w: Dictionary) -> void:
 	if not winter: return
@@ -59,9 +60,30 @@ func cold_weight(w: Dictionary) -> void:
 	for k in ["regn","laek","hagl"]:
 		if w.has(k): w[k] = int(w[k]/3)
 
+# v57: the day's weather, told in a sentence, nudging the day's odds.
+var weather := "clear"
+const WEATHER_TEXT := {
+	"fog":["Fog this morning, thick enough to lose the hood in. Things out there won't see you either.","A white fog sits on the road. Sounds come from nowhere."],
+	"heat":["It's hot already at dawn. Everything will be thirstier today, you too.","No wind, no cloud, a white sun. A thirsty day."],
+	"wind":["A hard wind from behind, carrying every sound and smell down the road.","The wind is up. The camper creaks on its springs."],
+	"drizzle":["A thin drizzle. You set the pot out and get a little water. Water +1.","Grey drizzle all morning. A little runs off the roof into the pot. Water +1."]}
+
+func roll_weather(lines: Array) -> void:
+	var r: float = h.rng.randf()
+	if r < 0.55: weather = "clear"
+	elif r < 0.70: weather = "fog"
+	elif r < 0.80: weather = "heat" if not winter else "clear"
+	elif r < 0.92: weather = "wind"
+	else: weather = "drizzle" if not winter else "fog"
+	if weather == "clear": return
+	var t: Array = WEATHER_TEXT[weather]
+	lines.append(t[h.rng.randi() % t.size()])
+	if weather == "drizzle": s.give("water",1)
+
 # For odds: hunting, fishing, foraging and water.
 func mods() -> Array:
-	return [[winter,-12,"winter: everything is frozen or hiding"]]
+	return [[winter,-12,"winter: everything is frozen or hiding"],[weather == "fog",6,"the fog hides you"],
+		[weather == "heat",-6,"the heat wears you down"],[weather == "wind",-5,"the wind carries your scent"]]
 
 func water_scale() -> float:
 	return 0.6 if winter else 1.0

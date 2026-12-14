@@ -2070,7 +2070,7 @@ func _process(delta: float) -> void:
 	var show_hud: bool = stage == null or not stage.cinematic
 	if ui != null: ui.show_hud(show_hud and detail_mode != "peephole")
 	var hit := target_under_mouse()
-	hover_label.text = str(hit.collider.get_meta("prepared_label",hit.collider.get_meta("label"))) if hit else ""
+	hover_label.text = hover_text(hit.collider) if hit else ""
 	if ui != null: ui.process_hover()
 	if interaction_visuals != null:
 		interaction_visuals.hover(hit.collider if hit else null)
@@ -2078,6 +2078,20 @@ func _process(delta: float) -> void:
 	if choices != null:
 		choices.reset_size()
 		choices.position.y = choices_base_y - maxf(0.0,choices.size.y-40.0)
+
+# v57: every camper object says in one line what it's for.
+const TIPS := {"Fridge":"food lives here","Water jug":"the water tank, refill it from rain and streams","Bottles":"full ones travel, empty ones wait for the tank",
+	"Bucket":"catches rain under the hatch","Pot":"cook here","Kitchen":"cook, eat, and the kitchen shelves","Door":"open, or check who's there",
+	"Peephole":"see who's outside first","Rear window":"the road you came from","Rear-view mirror":"what's behind you",
+	"Windshield":"the road ahead: drive on","Wood stove":"heat, hot food, melted snow","Rear supply shelves":"first aid, tools, batteries",
+	"Storage shelf":"general supplies","Left shelf":"supplies","Right shelf":"supplies","Roof hatch":"air, and leaks when it rains",
+	"Passenger":"talk, trade, send them out","Dog":"warns you at night, needs feeding","Cat":"company, and the odd catch"}
+
+func hover_text(area: Node) -> String:
+	if area.has_meta("prepared_label"): return str(area.get_meta("prepared_label"))
+	var label := str(area.get_meta("label",""))
+	if detail_mode == "" and TIPS.has(label): return "%s  ·  %s" % [label,TIPS[label]]
+	return label
 
 # Turn the head a little toward the mouse near the screen edges, or with A/D and the arrow keys.
 func update_head(delta: float) -> void:

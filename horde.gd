@@ -30,17 +30,27 @@ func morning(lines: Array) -> void:
 		if cooldown <= 0 and h.day >= 5 and s.roll(rate + s.danger_tier()*3):
 			active = true
 			dist = 4
-			lines.append("Something is wrong at the end of the road behind you. Look out of the rear window.")
+			lines.append(pick(START))
 		return
 	# A night closer, most nights.
 	if h.rng.randf() < 0.55: dist -= 1
 	if h.rng.randf() < 0.06: dist -= 1
 	dist = maxi(dist,0)
-	match dist:
-		3: lines.append("The shapes on the road behind you are closer than yesterday.")
-		2: lines.append("You can see them clearly from the rear window now. They're coming.")
-		1: lines.append("They're right behind the camper. If you stay another night, they'll be here.")
-		0: lines.append("They're at the camper. Hands on the walls. Drive, now.")
+	if dist <= 3: lines.append(pick(NEAR[dist]))
+
+# v57: the same news, told different ways, so it doesn't become wallpaper.
+const START := ["Something is wrong at the end of the road behind you. Look out of the rear window.",
+	"The birds went quiet behind you at dawn. Look out of the rear window.",
+	"There's a dark smudge on the road you came in on. Look out of the rear window.",
+	"A smell on the wind from behind, sweet and wrong. Look out of the rear window."]
+const NEAR := {
+	3:["The shapes on the road behind you are closer than yesterday.","You can count them now, if you wanted to. You don't.","The smudge behind you has legs."],
+	2:["You can see them clearly from the rear window now. They're coming.","From the rear window you can see clothes, colors. They were people.","They don't hurry. They don't stop either."],
+	1:["They're right behind the camper. If you stay another night, they'll be here.","You can hear them from inside now, a low sound like a crowd far away.","Close enough to smell. Another night here and they'll be on you."],
+	0:["They're at the camper. Hands on the walls. Drive, now.","The camper rocks. Hands, everywhere. Drive.","Fingers at the rear window. Drive, now."]}
+
+func pick(a: Array) -> String:
+	return a[h.rng.randi() % a.size()]
 
 # After every drive, from goals.on_drive().
 func on_drive() -> void:
@@ -49,7 +59,7 @@ func on_drive() -> void:
 	if dist >= 6:
 		active = false
 		cooldown = h.rng.randi_range(6,14)
-		s.jobs.pending_note = "The road behind you is empty. You've lost them, for now."
+		s.jobs.pending_note = pick(["The road behind you is empty. You've lost them, for now.","Nothing in the mirror for miles. For now.","You watch the rear window a long time. Nothing. You lost them."])
 
 # From pick_tonight: the horde reaches you.
 func arrives_tonight() -> bool:

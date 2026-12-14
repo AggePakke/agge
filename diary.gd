@@ -58,6 +58,10 @@ const GOOD := ["It worked, this time.","Luck was with me.","It went better than 
 const BAD := ["It went wrong.","Bad luck. Or a bad idea.","I should have known better.","That was a mistake."]
 const NOT_VERBS := ["Lights","Silent","Engine","Flare","Not","Barricade"]
 
+const HINTS := ["Note to self: food in the fridge, water in the tank on top of it. Count them every morning. They don't count themselves.",
+	"Note to self: I only have so much in me each day. The stones on the table say how much. Driving keeps them behind me.",
+	"Note to self: listen before I open that door. If the dog hears something, believe the dog."]
+
 static func compose(s, event: String, choice: Dictionary, before: Dictionary, now: Dictionary) -> Dictionary:
 	var rng: RandomNumberGenerator = s.h.rng
 	var lines := []
@@ -90,6 +94,9 @@ static func compose(s, event: String, choice: Dictionary, before: Dictionary, no
 		if not g in now.gear: lost.append(g)
 	for g in now.gear:
 		if not g in before.gear: found.append(g)
+	# v57: the first days teach, in my own words, what matters.
+	var d0: int = int(before.get("day",s.h.day))
+	if d0 >= 1 and d0 <= 3: lines.append(HINTS[d0-1])
 	return {"day":int(before.get("day",s.h.day)),"title":str(s.EVENT_TITLES.get(event,"The night")),"text":" ".join(lines),"delta":delta,"lost":lost,"found":found}
 
 # ---------- The page ----------

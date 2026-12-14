@@ -138,9 +138,30 @@ func scare_ready(chance: float) -> bool:
 
 # ---------- Synthesis ----------
 
-func get_sound(kind: String) -> AudioStreamWAV:
-	if not cache.has(kind): cache[kind] = make(kind)
+# v57: a real recording wins. Drop sounds/<kind>.ogg (or .wav/.mp3) into the
+# project and it replaces the made-up one, no code needed. The list of names
+# is in sounds/README.txt.
+const LOOPS := ["wind","crickets","birds","heart"]
+
+func get_sound(kind: String) -> AudioStream:
+	if not cache.has(kind):
+		var real: AudioStream = recorded(kind)
+		cache[kind] = real if real != null else make(kind)
 	return cache[kind]
+
+static func recorded(kind: String) -> AudioStream:
+	for ext in ["ogg","wav","mp3"]:
+		var path := "res://sounds/%s.%s" % [kind,ext]
+		if not ResourceLoader.exists(path): continue
+		var st: AudioStream = load(path)
+		if st == null: continue
+		if kind in LOOPS:
+			if st is AudioStreamOggVorbis or st is AudioStreamMP3: st.loop = true
+			elif st is AudioStreamWAV and st.loop_mode == AudioStreamWAV.LOOP_DISABLED:
+				st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				st.loop_end = int(st.get_length()*st.mix_rate)
+		return st
+	return null
 
 func make(kind: String) -> AudioStreamWAV:
 	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2,"steps":3.0,"scrape":2.2}[kind]

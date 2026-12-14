@@ -504,3 +504,45 @@ func show_hud(visible: bool) -> void:
 	var free: bool = h.detail_mode.is_empty() and not h.event_active and not h.animation_busy
 	sign.visible = visible and free
 	if visible and sign.visible: sign.queue_redraw()
+
+# v57: the morning, at a glance: what the night gave and took, as icons.
+var morning_row: HBoxContainer
+func morning_chips() -> void:
+	if h.survival == null or h.survival.diary.is_empty(): return
+	var page: Dictionary = h.survival.diary.back()
+	if int(page.get("day",0)) != h.day - 1: return
+	if morning_row != null and is_instance_valid(morning_row): morning_row.get_parent().queue_free() if morning_row.get_parent() != h else morning_row.queue_free()
+	var d = preload("res://diary.gd").new()
+	d.h = h
+	morning_row = HBoxContainer.new()
+	morning_row.add_theme_constant_override("separation",18)
+	morning_row.position = Vector2(26,552)
+	morning_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var delta: Dictionary = page.get("delta",{})
+	for k in delta:
+		morning_row.add_child(d.chip(k,int(delta[k]),font))
+	for g in page.get("lost",[]): morning_row.add_child(d.chip_item(str(g),-1,font))
+	for g in page.get("found",[]): morning_row.add_child(d.chip_item(str(g),1,font))
+	d.free()
+	if morning_row.get_child_count() == 0:
+		morning_row.queue_free()
+		return
+	# A dark strip behind it, so red and green read on the wood.
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04,0.035,0.03,0.78)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	panel.add_theme_stylebox_override("panel",sb)
+	panel.position = Vector2(20,548)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	morning_row.position = Vector2.ZERO
+	panel.add_child(morning_row)
+	h.add_child(panel)
+	var t: Tween = h.create_tween()
+	t.tween_interval(14.0)
+	t.tween_property(panel,"modulate:a",0.0,1.5)
+	t.tween_callback(panel.queue_free)
