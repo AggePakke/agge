@@ -214,7 +214,7 @@ var run_salt := 0   # v58: decides which stops have water
 # Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
 var satiety := 70
 var hydration := 75
-const NIGHT_HUNGER := 26
+const NIGHT_HUNGER := 29
 const NIGHT_THIRST := 32
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
@@ -548,7 +548,39 @@ func moon_icon() -> Texture2D:
 # "Health -7, mood -8." becomes "Health -7." and "Mood +6." disappears.
 var mood_rx: RegEx
 var mood_rx2: RegEx
+var num_rx: RegEx
+# v63 (Agge): no numbers for the body either. "Health -6" becomes words.
+func health_words(sign_s: String, n: int) -> String:
+	if sign_s == "+":
+		if n <= 5: return "You feel a little better"
+		if n <= 14: return "You feel better"
+		return "You feel much better"
+	if n <= 4: return "It hurts a little"
+	if n <= 9: return "You're hurt"
+	if n <= 19: return "You're badly hurt"
+	return "You're very badly hurt"
+
 func words(text: String) -> String:
+	if num_rx == null:
+		num_rx = RegEx.new()
+		num_rx.compile("(?i)(^|[.,!?]\\s*|\\s+and\\s+|\\s+)(health|trust|hunger|thirst) ([+-])(\\d+)")
+	var m := num_rx.search(text)
+	var guard := 0
+	while m != null and guard < 12:
+		guard += 1
+		var lead := m.get_string(1)
+		var stat := m.get_string(2).to_lower()
+		var rep := ""
+		if stat == "health":
+			var w := health_words(m.get_string(3),int(m.get_string(4)))
+			if m.get_start() == 0: rep = w
+			elif lead.strip_edges() == "" or lead.strip_edges() in [",","and"]: rep = ". " + w
+			else: rep = lead + w
+		else:
+			rep = lead if lead.strip_edges() in [".","!","?"] else ""
+		text = text.substr(0,m.get_start()) + rep + text.substr(m.get_end())
+		m = num_rx.search(text)
+	text = text.replace(". .",".").replace("..",".").replace(" .",".").replace(",.",".")
 	if not text.containsn("mood"): return text
 	if mood_rx == null:
 		mood_rx = RegEx.new()
@@ -752,7 +784,7 @@ func threat_card(camp) -> void:
 				noise += 1
 				return "It comes straight for the sound, straight for you. You make the door just in time."})
 	if gear.has("Hand saw") or gear.has("Pocketknife"):
-		var fight := chance(40,[[has_trait("guard"),15,"Marcus fights with you"],[gear.has("Hand saw"),10,"the saw has reach"]])
+		var fight := chance(40,[[has_trait("guard"),15,"Marcus fights with you"],[gear.has("Hand saw"),5,"the saw has reach"]])
 		add_choice({"label":"Fight it","hint":"Very risky.","pct":fight.pct,"reasons":fight.reasons,
 			"win":func():
 				camp.threat_over(false)
@@ -827,7 +859,7 @@ func item_failed(item: String) -> String:
 		"Nothing. The %s just isn't enough tonight." % item.to_lower()]
 	var hostile: bool = current_event in HOSTILE_EVENTS or current_event.begins_with("m_")
 	if hostile:
-		var hurt: int = ev.hurt(4,9)
+		var hurt: int = ev.hurt(3,7)
 		return lines[h.rng.randi() % lines.size()] + " It costs you. Health -%d." % hurt
 	change_mood(-2)
 	return lines[h.rng.randi() % lines.size()] + " Mood -2."
@@ -884,7 +916,7 @@ func weapon() -> String:
 
 func zombie_fight(dmg: int) -> int:
 	var w := weapon()
-	var bite_pct: int = {"Crowbar":0,"Hatchet":1,"Pocketknife":2}.get(w,4)
+	var bite_pct: int = {"Crowbar":1,"Hatchet":1,"Pocketknife":2}.get(w,4)
 	dmg = maxi(2,int(dmg*float({"Crowbar":0.4,"Hatchet":0.5,"Pocketknife":0.6}.get(w,0.75))))
 	var lines := []
 	match w:
@@ -1231,7 +1263,7 @@ func night_walkers(warned: bool) -> void:
 			"win":func(): return "Three long blasts towards the road, then you drop down and hold still. The footsteps follow the sound away.",
 			"lose":func(): return "They hear exactly where it came from. " + walkers_break_in()})
 	if gear.offer_any(["Hand saw","Pocketknife"]) or h.owns("Tool roll"):
-		var fight := chance(35,[[has_trait("guard"),15,"Marcus fights with you"],[has_trait("carpenter"),5,"Gus swings a mean plank"],[gear.has("Hand saw"),10,"the saw has reach"],[warned,5,"you were ready"]])
+		var fight := chance(35,[[has_trait("guard"),15,"Marcus fights with you"],[has_trait("carpenter"),5,"Gus swings a mean plank"],[gear.has("Hand saw"),5,"the saw has reach"],[warned,5,"you were ready"]])
 		add_choice({"label":"Fight at the door","hint":"Risky","pct":fight.pct,"reasons":fight.reasons,
 			"win":func():
 				change_mood(-5)
@@ -1427,6 +1459,10 @@ func overnight_warmth(lines: Array) -> void:
 	if night_event in ["kulde","m_freeze"]: target -= 18
 	elif night_event in ["regn","laek","storm","hagl"]: target -= 8
 	target -= 4*int(scars.marks.get("crack",0))
+	# v63: insulation keeps some warmth in every night, not just on the cold ones.
+	if up != null and up.has("insulation"):
+		target += 12
+		why.append("insulation")
 	if stove_day == h.day:
 		target += 30
 		why.append("stove")
@@ -1514,13 +1550,22 @@ func morning_energy(lines: Array) -> int:
 	late = mini(late,day_len-2)
 	slept_late = late
 	if late > 0:
-		lines.append("You sleep until %s: %s." % [DAY_PARTS[late].to_lower(),", ".join(why)])
+		# v63: the morning line stays short; the reasons go in the diary.
+		lines.append("You sleep until %s." % DAY_PARTS[late].to_lower())
+		var mine := {"hunger kept waking you":"Hunger kept waking me.","your head pounds from thirst":"My head pounds from thirst.",
+			"the cold was in your bones":"The cold got into my bones.","your injuries ache":"Everything aches.","the night kept you awake":"The night kept me awake."}
+		var said := []
+		for w in why: said.append(mine.get(w,""))
+		morning_notes.append("I slept late. " + " ".join(said))
 	if day_len < 6: lines.append("Winter: the light goes early.")
 	if sick > 0: lines.append("You're sick. Big jobs take longer today.")
 	return day_len - late
 
+var morning_notes: Array = []   # v63: first-person morning lines for the diary page
+
 func overnight() -> String:
 	var lines := []
+	morning_notes.clear()
 	var harm := 0
 	var heal := 0
 	satiety = maxi(0,satiety-NIGHT_HUNGER-seasons.night_hunger())
@@ -1589,7 +1634,7 @@ func overnight() -> String:
 	if heal > harm and h.health < 100:
 		var healed: int = mini(heal-harm,100-h.health)
 		h.health += healed
-		lines.append("Rest heals you. Health +%d." % healed)
+		morning_notes.append("Fed, watered, warm enough. I mended a little in the night.")
 	elif harm > heal:
 		h.health = maxi(0,h.health-(harm-heal))
 	h.energy = morning_energy(lines)
@@ -1608,7 +1653,8 @@ func overnight() -> String:
 	var tier := danger_tier()
 	if tier > told_tier:
 		told_tier = tier
-		lines.append(["","Fewer cars on the roads now, and more of them burned out. The nights are getting worse.","The stops are picked over. Things move in daylight now.","Hardly anything is left out there. Every night is a fight."][tier])
+		morning_notes.append(["","Fewer cars on the roads now, and more of them burned out. The nights are getting worse.","The stops are picked over. Things move in daylight now.","Hardly anything is left out there. Every night is a fight."][tier])
+		lines.append("The world feels worse this morning.")
 	horde.morning(lines)
 	rival.morning(lines)
 	up.morning(lines,night_event)
@@ -2560,6 +2606,9 @@ func stove_menu() -> void:
 	if h.detail_mode == "stove": h.button("Back [Esc]",h.close_detail,h.choices)
 	else: h.button("Close",h.clear_choices,h.choices)
 
+func sfx(kind: String, volume := -4.0) -> void:
+	if h.sound != null and h.sound.has_method("sfx"): h.sound.sfx(kind,volume)
+
 func light_stove() -> void:
 	if not gear.light_fire():
 		h.clear_choices()
@@ -2568,6 +2617,7 @@ func light_stove() -> void:
 		if h.detail_mode == "stove": h.button("Back [Esc]",h.close_detail,h.choices)
 		return
 	stove_day = h.day
+	sfx("strike")
 	h.anims.strike_flame(gear.last_fire,"stove")
 	var gain := 8
 	if wood > 0:
@@ -2712,6 +2762,7 @@ func write_diary() -> void:
 	if night_event == "" or night_snap.is_empty(): return
 	var now := snapshot()
 	var page: Dictionary = preload("res://diary.gd").compose(self,night_event,night_choice,night_snap,now)
+	if not morning_notes.is_empty(): page.text = str(page.text) + "\n\nThis morning: " + " ".join(morning_notes)
 	diary.append(page)
 	if diary.size() > 60: diary.pop_front()
 	diary_unread = true

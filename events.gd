@@ -128,6 +128,7 @@ func wolf(warned: bool) -> void:
 	var body := "A grey shape circles the camper in the moonlight. A wolf, thin and alone. It stops by the door and sniffs at the gap."
 	if warned: body = "The dog's hackles rise. " + body
 	card("A wolf in the clearing",body)
+	s.card_picture("wildlife_wolf")
 	var throw_food = s.chance(76,[[s.has_trait("butcher"),8,"Frank throws it far"],[warned,4,"you saw it coming"]])
 	choice({"label":"Throw out food","cost":{"food":1},"pct":throw_food.pct,"reasons":throw_food.reasons,
 		"hint":"Most wolves take the food and go.",
@@ -175,12 +176,9 @@ func wolf_attack() -> String:
 
 func cold() -> void:
 	if s.up.has("insulation"):
-		card("The cold comes in","Frost on the outside of the windows. Inside, the insulated walls hold the warmth.")
-		choice({"label":"Sleep","sleep":true,"win":func():
-			s.change_mood(2)
-			return "Warm for once. Mood +2."})
-		return
-	card("The cold comes in","Frost creeps across the inside of the windows. Your breath clouds. It's going to be a long, cold night.")
+		card("The cold comes in","Frost on the outside of the windows. The insulated walls hold some of the warmth, but not all of it. It's still going to be a cold night.")
+	else:
+		card("The cold comes in","Frost creeps across the inside of the windows. Your breath clouds. It's going to be a long, cold night.")
 	if s.gear.can_light():
 		var with_wood: bool = s.wood > 0
 		choice({"label":"Light the stove" + (" with firewood" if with_wood else ""),"hint":"Uses a match (or the lighter, or the fire steel)",

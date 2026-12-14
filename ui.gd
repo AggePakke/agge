@@ -142,6 +142,7 @@ var tip_rects := {}
 var peephole_theme: Theme
 var base_theme: Theme
 var icons := {}
+var sky_icons := {}
 var empty_icons := {}
 var sign_tex: Texture2D
 var sign_tex_hover: Texture2D
@@ -159,6 +160,12 @@ func setup(host) -> void:
 	mono = load("res://fonts/VT323.ttf")
 	for pair in [["heart",HEART],["can",CAN],["drop",DROP],["bolt",BOLT],["jerry",JERRY],["therm",THERM]]:
 		var img := icon_image(pair[1])
+		# v63 (Agge): finer 32x32 icons from art/hud_<name>.png when present
+		# (Codex can replace those files with the same names).
+		var path := "res://art/hud_%s.png" % pair[0]
+		if ResourceLoader.exists(path):
+			img = (load(path) as Texture2D).get_image()
+			img.convert(Image.FORMAT_RGBA8)
 		icons[pair[0]] = ImageTexture.create_from_image(img)
 		empty_icons[pair[0]] = ImageTexture.create_from_image(faded(img))
 	sign_tex = ImageTexture.create_from_image(sign_image(false))
@@ -348,14 +355,16 @@ func set_peephole(on: bool) -> void:
 func icon(name: String, at: Vector2, level: float, tex_full: Texture2D = null, tex_empty: Texture2D = null) -> void:
 	var full: Texture2D = tex_full if tex_full != null else icons[name]
 	var empty: Texture2D = tex_empty if tex_empty != null else empty_icons[name]
-	var size := Vector2(16,16)*HUD_PX
-	hud.draw_texture_rect(empty,Rect2(at+Vector2(HUD_PX,HUD_PX),size),false,Color(0,0,0,0.55))
+	var n := float(full.get_height())
+	var px := 64.0/n
+	var size := Vector2(64,64)
+	hud.draw_texture_rect(empty,Rect2(at+Vector2(4,4),size),false,Color(0,0,0,0.55))
 	hud.draw_texture_rect(empty,Rect2(at,size),false)
 	level = clampf(level,0,1)
 	if level <= 0: return
-	var rows := ceili(16.0*level)
-	var src := Rect2(0,16-rows,16,rows)
-	hud.draw_texture_rect_region(full,Rect2(at+Vector2(0,(16-rows)*HUD_PX),Vector2(16,rows)*HUD_PX),src)
+	var rows := ceili(n*level)
+	var src := Rect2(0,n-rows,n,rows)
+	hud.draw_texture_rect_region(full,Rect2(at+Vector2(0,(n-rows)*px),Vector2(n,rows)*px),src)
 
 func draw_hud() -> void:
 	if h.survival == null: return
@@ -405,33 +414,60 @@ func draw_hud() -> void:
 	hud.draw_string(font_bold,plaque.position+Vector2(0,35),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,26,INK)
 
 func draw_daylight(at: Vector2, w: float) -> void:
+	# v63 (Agge): a real sky arc in chunky pixels, Dawn to Dusk in the colours
+	# of the day; used parts go dark, slept-away parts grey, winter dark navy.
+	# The sun (or the moon at night) sits on the part you're in.
 	var s = h.survival
-	var cx := at.x + w*0.5
-	var cy := at.y + 56.0
-	var rx := w*0.5 - 14.0
-	var ry := 40.0
 	var now: int = s.day_len - h.energy
-	# Faint horizon line under the arc.
-	hud.draw_rect(Rect2(Vector2(at.x+4,cy+12),Vector2(w-8,3)),Color(0,0,0,0.45))
-	for i in 6:
-		var a := deg_to_rad(168.0 - i*31.2)
-		var c := Vector2(cx + rx*cos(a), cy - ry*sin(a))
-		var col: Color = PAL["y"]
-		if i >= s.day_len: col = Color("26354a")          # winter dark
-		elif i < s.slept_late: col = Color("4a4658")      # slept through it
-		elif i < now: col = Color("3a2c22")               # used
-		var r := Rect2(c-Vector2(10,10),Vector2(20,20))
-		hud.draw_rect(Rect2(r.position+Vector2(3,3),r.size),Color(0,0,0,0.5))
-		hud.draw_rect(r.grow(2),PAL["o"])
-		hud.draw_rect(r,col)
-		if i == now and h.energy > 0 and not h.night:
-			# The sun: a bigger warm block with short rays.
-			var sun := Rect2(c-Vector2(14,14),Vector2(28,28))
-			for d in [Vector2(0,-20),Vector2(0,20),Vector2(-20,0),Vector2(20,0)]:
-				hud.draw_rect(Rect2(c+d-Vector2(3,3),Vector2(6,6)),Color("f0c45a"))
-			hud.draw_rect(sun.grow(2),PAL["o"])
-			hud.draw_rect(sun,Color("f0c45a"))
-			hud.draw_rect(Rect2(sun.position+Vector2(4,4),Vector2(8,8)),Color("fbe7a8"))
+	var cell := 4.0
+	var cx := at.x + w*0.5
+	var cy := at.y + 60.0
+	var rx := w*0.5 - 6.0
+	var ry := 52.0
+	var sky := [Color("c98a74"),Color("e6bf72"),Color("f3dc8c"),Color("e9b55e"),Color("d0794a"),Color("8a5e86")]
+	var cols := int(w/cell)
+	var rows := int(64.0/cell)
+	var shadow := []
+	for j in rows:
+		for i in cols:
+			var p := Vector2(at.x + i*cell + cell*0.5, at.y + j*cell + cell*0.5)
+			if p.y > cy: continue
+			var nx := (p.x-cx)/rx
+			var ny := (cy-p.y)/ry
+			var r := sqrt(nx*nx+ny*ny)
+			var a := rad_to_deg(atan2(ny,nx))   # 180 (left) .. 0 (right)
+			var rect := Rect2(Vector2(at.x+i*cell,at.y+j*cell),Vector2(cell,cell))
+			if r > 1.0 or r < 0.58:
+				if (r <= 1.09 and r > 1.0) or (r >= 0.5 and r < 0.58): hud.draw_rect(rect,PAL["o"])
+				continue
+			var part := clampi(int((180.0-a)/30.0),0,5)
+			var edge := fmod(180.0-a,30.0)
+			if (edge < 3.6 or edge > 26.4) and part > 0 and part < 6 and (180.0-a) > 3.0 and (180.0-a) < 177.0:
+				hud.draw_rect(rect,PAL["o"])
+				continue
+			var col: Color = sky[part]
+			if part >= s.day_len: col = Color("26354a")
+			elif part < s.slept_late: col = Color("4a4658") if (i+j) % 3 else Color("3c3848")
+			elif part < now: col = (sky[part] as Color).darkened(0.72)
+			if r > 0.9 and col == sky[part]: col = col.lightened(0.18)
+			elif r < 0.68 and col == sky[part]: col = col.darkened(0.12)
+			hud.draw_rect(rect,col)
+	# Horizon.
+	hud.draw_rect(Rect2(Vector2(at.x,cy),Vector2(w,4)),PAL["o"])
+	# Sun or moon on the current part.
+	var key := "hud_moon" if (h.night or h.energy <= 0) else "hud_sun"
+	if not sky_icons.has(key):
+		var path := "res://art/%s.png" % key
+		if not ResourceLoader.exists(path): return
+		var img: Image = (load(path) as Texture2D).get_image()
+		sky_icons[key] = ImageTexture.create_from_image(img)
+	var tex: Texture2D = sky_icons[key]
+	var part_now := clampi(now if key == "hud_sun" else 5,0,5)
+	var ang := deg_to_rad(180.0 - (part_now*30.0 + 15.0))
+	var c := Vector2(cx + rx*0.79*cos(ang), cy - ry*0.79*sin(ang))
+	var sz := Vector2(40,40)
+	hud.draw_texture_rect(tex,Rect2(c-sz*0.5+Vector2(3,3),sz),false,Color(0,0,0,0.45))
+	hud.draw_texture_rect(tex,Rect2(c-sz*0.5,sz),false)
 
 # v57: a red exclamation mark on the icon's right edge.
 func warn(c: Vector2) -> void:

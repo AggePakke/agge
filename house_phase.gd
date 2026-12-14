@@ -1804,7 +1804,7 @@ func build_items() -> void:
 	put("Wool socks","hall_shoes",0,0.25)
 	put("Enamel bowl","plate_shelf",0.25); put("Water tablets","plate_shelf_top",-0.1); put("Storm lighter","counter_mid",0,-0.25)
 	put("Enamel mug","kitchen_table",0.2,0.25); put("Road map","kitchen_table",-0.2,0.3); put("Cutting board","counter_south",0,0.38)
-	put("Soap","sink_edge",0,-0.25); put("Sewing kit","basket",0,0); put("Rehydration salts","mirror_cabinet",0,0.35)
+	put("Soap","sink_edge",0,-0.25); put("Sewing kit","basket",0,0); put("Rehydration salts","mirror_cabinet",0,0.35); put("Closure strips","mirror_cabinet",0,-0.35)
 	put("Pocket watch","nightstand_e",0,0); put("Lightsticks","drawers",0,-0.25)
 	put("Rope","ushelf_4",0,0.1); put("Paracord","ushelf_2",0,-0.3); put("Water filter","ushelf_3",0,0.3)
 	put("Gravity filter","washer",-0.3,0); put("Water bladder","washer",0.3,0)

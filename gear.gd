@@ -5,7 +5,7 @@ extends RefCounted
 
 var s
 var h
-var uses := {"Disposable camera":4,"Splint":1,"Tourniquet":1,"Water test strips":3,"Tinder":3,"Flare":1,"Lightsticks":3,"Rehydration salts":2,"Water tablets":4,"Storm lighter":6,"Sewing kit":4,"Antiseptic":3,"Patch kit":3}
+var uses := {"Disposable camera":4,"Splint":1,"Tourniquet":1,"Water test strips":3,"Tinder":3,"Flare":1,"Lightsticks":3,"Rehydration salts":2,"Water tablets":4,"Storm lighter":6,"Sewing kit":4,"Closure strips":3,"Compression bandage":1,"Antiseptic":3,"Patch kit":3}
 
 const INFO := {
 	"Rope":"Yellow rope. Ties the door shut on bad nights, holds the bucket down in a storm, and tows fallen trees.",
@@ -21,6 +21,8 @@ const INFO := {
 	"Water bladder":"A folding water bladder. You bring back more from tanks and streams.",
 	"Fire steel":"A fire steel. Lights the stove and the pot without matches, if your hands are steady.",
 	"Storm lighter":"A storm lighter. Lights anything, a few more times.",
+	"Closure strips":"Wound closure strips. Pull a cut shut without a needle. A few left.",
+	"Compression bandage":"A compression bandage. One good dressing for a bad wound.",
 	"Hatchet":"A hatchet. Splits firewood without wearing you out, until the handle gives.",
 	"Crowbar":"A crowbar. Pries open a locked box in one go, or it is the thing you swing when something gets in.",
 	"Hand saw":"A folding saw. Cut firewood for the stove, clear fallen trees, and defend the rear window.",
@@ -295,20 +297,23 @@ func click(label: String) -> bool:
 		"Hand saw":
 			var b: Button = h.button("Cut firewood · 1 daylight",func():
 				if not h.spend_energy(): return
-				done(("You saw dead branches into stove lengths. Firewood +%d. " % s.give("wood",2)) + wear("Hand saw")),h.choices)
+				s.sfx("chop")
+				done(("Firewood +%d. " % s.give("wood",2)) + wear("Hand saw")),h.choices)
 			b.disabled = s.wood >= 4 or h.energy <= 0
 			if s.wood >= 4: b.tooltip_text = "The wood box is full."
 		# v60 (Agge): the hatchet makes firewood free, until it breaks.
 		"Hatchet":
 			var b: Button = h.button("Split firewood",func():
-				done(("A few clean swings and the wood box is fuller. Firewood +%d. " % s.give("wood",2)) + wear("Hatchet")),h.choices)
+				s.sfx("chop")
+				done(("Firewood +%d. " % s.give("wood",2)) + wear("Hatchet")),h.choices)
 			b.disabled = s.wood >= 4 or s.get_meta("chop_day",-1) == h.day
 			b.pressed.connect(func(): s.set_meta("chop_day",h.day))
 			if s.wood >= 4: b.tooltip_text = "The wood box is full."
 		"Pocketknife":
 			var b: Button = h.button("Whittle kindling · 1 daylight",func():
 				if not h.spend_energy(): return
-				done(("Slow work with a small blade. Firewood +%d. " % s.give("wood",1)) + wear("Pocketknife")),h.choices)
+				s.sfx("chop",-10.0)
+				done(("Firewood +%d. " % s.give("wood",1)) + wear("Pocketknife")),h.choices)
 			b.disabled = s.wood >= 4 or h.energy <= 0
 		"Wool socks":
 			var b: Button = h.button("Put on dry socks",func():
@@ -342,6 +347,23 @@ func click(label: String) -> bool:
 				s.change_mood(2)
 				done("You patch the elbow of your coat. It's warmer. Mood +2."),h.choices)
 			m.disabled = s.get_meta("mend_day",-1) == h.day
+		# v63: Codex' medical sprites as two small, honest helpers.
+		"Closure strips":
+			var b: Button = h.button("Close the cut with strips  (%d left)" % uses["Closure strips"],func():
+				use_up("Closure strips")
+				if s.roll(80):
+					s.wound = 0
+					done("Three strips, pulled tight. It holds.")
+				else:
+					done("The strips won't stick to wet skin. The wound is still open."),h.choices)
+			b.disabled = s.wound == 0
+		"Compression bandage":
+			var b: Button = h.button("Wrap it tight",func():
+				use_up("Compression bandage")
+				s.wound = 0
+				h.health = mini(100,h.health+10)
+				done("You wrap it hard. The throbbing eases. You feel a little better."),h.choices)
+			b.disabled = s.wound == 0 and h.health >= 90
 		"Antiseptic":
 			var b: Button = h.button("Clean the wound  (%d left)" % uses["Antiseptic"],func():
 				use_up("Antiseptic")

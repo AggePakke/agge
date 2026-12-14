@@ -115,7 +115,7 @@ func steam(at: Vector3, seconds: float) -> void:
 	p.mesh = mesh
 	h.world.add_child(p)
 	p.emitting = true
-	h.get_tree().create_timer(seconds).timeout.connect(func(): p.emitting = false)
+	h.get_tree().create_timer(seconds).timeout.connect(func(): if is_instance_valid(p): p.emitting = false)
 	h.get_tree().create_timer(seconds+2.0).timeout.connect(p.queue_free)
 
 func pot_steam() -> void:

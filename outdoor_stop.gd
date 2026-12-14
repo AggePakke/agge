@@ -36,6 +36,7 @@ var rng := RandomNumberGenerator.new()
 var root: Node3D
 var kind_roots := {}
 var kind := "lake"
+var wildlife: Array = []
 var built := false
 var active := false
 var camera: Camera3D
@@ -160,6 +161,13 @@ func build() -> void:
 		hp.root = r
 		call("build_" + k)
 	hp.root = root
+	# v63: now and then an animal stands far off at the edge of the clearing.
+	# Static, never close; it's just there, and then you're gone.
+	for pair in [["wildlife_fox",0.6],["wildlife_moose",2.1],["wildlife_crow",0.3]]:
+		var w := plant(pair[0],Vector3(0,0,0),pair[1])
+		if w != null:
+			w.visible = false
+			wildlife.append(w)
 	build_zombie()
 	build_rod()
 	root.add_child(line)
@@ -732,6 +740,14 @@ func enter(fresh: bool = false) -> void:
 	h.clear_choices()
 	kind = kind_for_stop()
 	for k in kind_roots: kind_roots[k].visible = k == kind
+	for w in wildlife: w.visible = false
+	if not wildlife.is_empty() and rng.randf() < 0.3:
+		var w: Sprite3D = wildlife[rng.randi_range(0,wildlife.size()-1)]
+		var far := 15.0 if w.texture.resource_path.contains("moose") else 7.5
+		var foot := Vector3(rng.randf_range(-7,7),0,far+rng.randf_range(-1,1.2))
+		w.position = Vector3(foot.x,w.position.y,foot.z)
+		w.flip_h = rng.randf() < 0.5
+		w.visible = true
 	for area in spots:
 		var k: String = area.get_meta("kind","")
 		area.visible = k == "" or k == kind

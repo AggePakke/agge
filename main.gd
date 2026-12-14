@@ -809,11 +809,15 @@ func jump_peephole() -> void:
 	var made: Array = kit.peephole_texture()
 	var vp: SubViewport = made[0]
 	await RenderingServer.frame_post_draw
+	# v63: half the time it is Codex' painted face instead of the 3D head.
+	var painted: Texture2D = null
+	if ResourceLoader.exists("res://art/scare_face_peephole.png") and rng.randf() < 0.5:
+		painted = load("res://art/scare_face_peephole.png")
 	var layer := CanvasLayer.new()
 	layer.layer = 30
 	add_child(layer)
 	var r := TextureRect.new()
-	r.texture = vp.get_texture()
+	r.texture = painted if painted != null else vp.get_texture()
 	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -959,7 +963,7 @@ func build_stove() -> void:
 		pile.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		pile.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		pile.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		pile.position = Vector3(1.12,0.11,-3.72)
+		pile.position = Vector3(0.36,0.2,-1.0)   # v63: on the floor by the counter, where you can see it from the seat
 		world.add_child(pile)
 		set_meta("wood_pile",pile)
 		sync_wood()
@@ -1388,7 +1392,8 @@ func sync_wood() -> void:
 	if not ResourceLoader.exists(path): return
 	pile.visible = n > 0
 	pile.texture = load(path)
-	pile.pixel_size = 0.26/pile.texture.get_width()
+	pile.pixel_size = 0.42/pile.texture.get_width()
+	pile.position.y = 0.06 + pile.texture.get_height()*pile.pixel_size*0.5
 
 func sync_bottles() -> void:
 	if survival == null or stage == null or world == null: return
@@ -1799,6 +1804,7 @@ func use_bandage() -> void:
 	if bandages <= 0 or (health == 100 and survival.wound == 0):
 		return
 	bandages -= 1
+	survival.sfx("tear")
 	anims.heal()
 	var heal: int = survival.bandage_heal()
 	health = mini(100,health + heal)
@@ -2115,8 +2121,33 @@ const TIPS := {"Fridge":"food lives here","Water jug":"the water tank, refill it
 func hover_text(area: Node) -> String:
 	if area.has_meta("prepared_label"): return str(area.get_meta("prepared_label"))
 	var label := str(area.get_meta("label",""))
-	if detail_mode == "" and TIPS.has(label): return "%s  ·  %s" % [label,TIPS[label]]
+	var how := amount_word(label)
+	if how != "": label = "%s (%s)" % [label,how]
+	if detail_mode == "" and TIPS.has(str(area.get_meta("label",""))): return "%s  ·  %s" % [label,TIPS[str(area.get_meta("label",""))]]
 	return label
+
+# v63 (Agge, list E): containers say how full they are, in words, on hover.
+func amount_word(label: String) -> String:
+	if survival == null: return ""
+	var pair: Array = []
+	match label:
+		"Fridge": pair = ["food",survival.food_cap()]
+		"Water jug": pair = ["water",WATER_CAPACITY]
+		"Bottles": pair = ["bottle",survival.bottle_cap()]
+		"Wood stove": pair = ["wood",4]
+		"First aid": pair = ["bandages",3]
+		"Dog": pair = ["dog_food",3]
+	if pair.is_empty(): return ""
+	var n: int = survival.amount(pair[0])
+	var cap: int = maxi(1,int(pair[1]))
+	var word := "empty"
+	if n >= cap: word = "full"
+	elif n*10 >= cap*6: word = "plenty"
+	elif n*10 >= cap*3: word = "some left"
+	elif n > 0: word = "almost empty"
+	if label == "Wood stove": return "no firewood" if n == 0 else ("firewood: " + word)
+	if label == "Dog": return "no dog food" if n == 0 else ("dog food: " + word)
+	return word
 
 # Turn the head a little toward the mouse near the screen edges, or with A/D and the arrow keys.
 func update_head(delta: float) -> void:

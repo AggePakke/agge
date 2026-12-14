@@ -10,7 +10,7 @@ const LIST := {
 	"rain":{"name":"Rain catcher on the roof","cost":{"scrap":2,"tape":1},"text":"A tarp funnel into the tank. Rainy nights fill it by themselves."},
 	"rack":{"name":"Roof rack","cost":{"scrap":2},"text":"Room for four more cans of food and two more bottles."},
 	"engine":{"name":"Tune the engine","cost":{"scrap":2},"text":"Less fuel per drive, and the engine wears slower."},
-	"insulation":{"name":"Insulate the walls","cost":{"scrap":1,"blankets":1},"text":"Foil and foam behind the panels. Cold nights hurt less, sleep is better."},
+	"insulation":{"name":"Insulate the walls","cost":{"scrap":1,"blankets":1},"text":"Foil and foam behind the panels. A little warmer every night, and the cold ones bite less."},
 	"solar":{"name":"Solar panel on the roof","cost":{"scrap":2},"needs":"Solar charger","text":"Wire the solar charger to the roof. Now and then it charges a set of batteries."},
 }
 

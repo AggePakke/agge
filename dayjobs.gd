@@ -214,7 +214,8 @@ func drink_raw(sick: bool) -> String:
 func fetched(v: Array, n: int, slipped: bool = false) -> Variant:
 	water_day = h.day
 	var frozen: bool = s.seasons.winter
-	var where: String = "You chop a hole in the ice and fill %s with slush." % v[1] if frozen else "You carry %s down to the water and back." % v[1]
+	s.sfx("chop" if frozen else "splash")
+	var where: String = ("Slush in %s." % v[1]) if frozen else (v[1].substr(0,1).to_upper() + v[1].substr(1) + ", full.")
 	if slipped: where += " The bank gives way under you and half of it goes back in."
 	treat_card(where,n)
 	return null
@@ -249,6 +250,7 @@ func treat_card(where: String, n: int) -> void:
 
 func pour(n: int, how: String, drink: bool = false, sick: bool = false) -> String:
 	var lines := []
+	s.sfx("pour")
 	if how == "boil" and s.stove_day != h.day:
 		if s.gear.light_fire():
 			s.stove_day = h.day
@@ -423,7 +425,7 @@ func forest_lose(spent: int, dog: bool = false) -> String:
 
 # Gives a piece of gear the camper doesn't have yet. Returns its label, or "".
 func find_gear() -> String:
-	var pool := ["Compass","Whistle","Paracord","Rope","Lightsticks","Flare","Tinder","Water tablets","Fire steel","Headlamp","Binoculars","Sewing kit","Antiseptic","Pocketknife","Snare","Hand saw"]
+	var pool := ["Compass","Whistle","Paracord","Rope","Lightsticks","Flare","Tinder","Water tablets","Fire steel","Headlamp","Binoculars","Sewing kit","Antiseptic","Closure strips","Compression bandage","Pocketknife","Snare","Hand saw"]
 	pool.shuffle()
 	for label in pool:
 		if s.gear.has(label): continue
@@ -438,7 +440,7 @@ func find_gear() -> String:
 
 func box_card() -> void:
 	open_card("The locked box","A steel box with a rusty padlock. It rattles when you tip it.")
-	var mods := [[s.gear.has("Hand saw"),12,"the saw takes the hasp"],[s.gear.has("Pocketknife"),6,"the knife for leverage"],[s.has_trait("mechanic"),12,"%s knows locks" % pname_or("someone")]]
+	var mods := [[s.gear.has("Pocketknife"),6,"the knife for leverage"],[s.has_trait("mechanic"),12,"%s knows locks" % pname_or("someone")]]
 	var pry: Dictionary = s.chance(62,mods)
 	# v60 (Agge): the crowbar opens it in one go, for free, and bends doing it.
 	if s.gear.offer("Crowbar"):

@@ -61,9 +61,9 @@ const NOT_VERBS := ["Lights","Silent","Engine","Flare","Not","Barricade"]
 # v60 (Agge): the first days of the diary teach, in my own words.
 const HINTS := [
 	["Note to self: food in the fridge, water in the tank on top of it. Count them every morning. They don't count themselves.",
-		"Water won't come to me. When we stop, I open the door and look. A lake, a creek. Then the bucket or the pot, and boil it if I can."],
-	["Note to self: I only have so much in me each day. The stones say how much. Going to bed hungry, thirsty or cold costs me one tomorrow. So does a bad night.",
-		"Hauling water, boiling it, talking someone round: it all takes it out of me. Drinking and eating don't."],
+		"Water won't come to me. When we stop, I step outside and look. A lake, a creek. Then the bucket or the pot, and boil it if I can."],
+	["Note to self: the days are short. The sun up top shows how much light is left. Go to bed hungry, thirsty or cold, or have a bad night, and I sleep away the morning.",
+		"Hauling water, boiling it, talking someone round: it all takes light. Drinking and eating don't."],
 	["Note to self: listen before I open that door. If the dog hears something, believe the dog.",
 		"The tools wear. The filter, the rod, the saw. When one cracks, it hasn't got long."],
 	["Note to self: the dead can be fought off, if I have something in my hand. A scratch I can clean. A bite I can't.",

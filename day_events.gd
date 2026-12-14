@@ -38,6 +38,7 @@ func start(id: String) -> void:
 
 func crows() -> void:
 	ev.card("Crows","A cloud of crows lifts off something in the ditch, then settles again. A backpack strap sticks out of the grass.")
+	s.card_picture("wildlife_crow")
 	var look = s.chance(60,[[ev.dog_ok(),15,"the dog goes first"]])
 	ev.choice({"label":"Go and look","pct":look.pct,"reasons":look.reasons,
 		"win":func(): return "A hiker, long dead. The crows left the pack alone: %s." % ev.random_loot(2),
@@ -87,7 +88,7 @@ func power_lines() -> void:
 
 func roadkill() -> void:
 	ev.card("Roadkill","A deer lies on the shoulder. Hit by a car, and not long ago. The meat is still good, if you're quick.")
-	var cut = s.chance(55,[[s.gear.has("Pocketknife"),15,"the pocketknife"],[s.gear.has("Hand saw"),10,"the hand saw"],[s.has_trait("butcher"),20,"Frank knows how"]])
+	var cut = s.chance(55,[[s.gear.has("Pocketknife"),15,"the pocketknife"],[s.gear.has("Hand saw"),5,"the hand saw"],[s.has_trait("butcher"),20,"Frank knows how"]])
 	ev.choice({"label":"Butcher it","hint":"Raw meat must be cooked","pct":cut.pct,"reasons":cut.reasons,
 		"win":func(): return "Two good cuts, wrapped in a shirt. Raw meat +%d." % s.give("raw_meat",2),
 		"lose":func():
@@ -97,7 +98,7 @@ func roadkill() -> void:
 
 func cache() -> void:
 	ev.card("A locked box","A steel box is bolted to the wall of a ranger's shed. EMERGENCY, it says, in faded letters. Someone padlocked it.")
-	var pry = s.chance(30,[[h.owns("Tool roll"),45,"the tool roll"],[s.gear.has("Hand saw"),25,"the hand saw"],[s.gear.has("Pocketknife"),10,"the pocketknife"]])
+	var pry = s.chance(30,[[h.owns("Tool roll"),45,"the tool roll"],[s.gear.has("Crowbar"),25,"the crowbar"],[s.gear.has("Pocketknife"),10,"the pocketknife"]])
 	ev.choice({"label":"Break it open","hint":"Takes 1 daylight","pct":pry.pct,"reasons":pry.reasons,
 		"win":func():
 			h.spend_energy()
@@ -146,7 +147,7 @@ func rain_barrel() -> void:
 
 func trapped() -> void:
 	ev.card("A voice in a wreck","A pickup on its roof in the ditch. Someone inside is calling for help, weak and hoarse.")
-	var free = s.chance(45,[[s.gear.has("Hand saw"),20,"the hand saw"],[s.gear.has("Jumper cables") or s.gear.has("Rope"),15,"you can pull the door"],[ev.has_p(),10,"%s helps" % ev.pname()]])
+	var free = s.chance(45,[[s.gear.has("Hand saw"),10,"the hand saw"],[s.gear.has("Jumper cables") or s.gear.has("Rope"),15,"you can pull the door"],[ev.has_p(),10,"%s helps" % ev.pname()]])
 	ev.choice({"label":"Get them out","hint":"Takes 1 daylight","pct":free.pct,"reasons":free.reasons,
 		"win":func():
 			h.spend_energy()
@@ -173,7 +174,7 @@ func gas_can() -> void:
 
 func church_bell() -> void:
 	ev.card("A bell","Somewhere across the fields, a church bell rings. Three times. Then nothing.")
-	var go = s.chance(40,[[s.gear.has("Binoculars"),20,"you scout first with the binoculars"]])
+	var go = s.chance(40,[[s.gear.has("Binoculars"),12,"you scout first with the binoculars"]])
 	ev.choice({"label":"Go and see","hint":"Takes 1 daylight","pct":go.pct,"reasons":go.reasons,
 		"win":func():
 			h.spend_energy()

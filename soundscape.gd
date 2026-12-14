@@ -114,6 +114,13 @@ func shriek(volume := -2.0) -> void:
 	t.tween_interval(1.3)
 	t.tween_callback(func(): one.volume_db = -14.0)
 
+# v63: a one-shot for a routine action (chop, splash, pour, strike, tear).
+func sfx(kind: String, volume := -4.0) -> void:
+	one.stream = get_sound(kind)
+	one.pitch_scale = rng.randf_range(0.93,1.07)
+	one.volume_db = volume
+	one.play()
+
 func cue(kind: String) -> void:
 	one.stream = get_sound(kind)
 	one.pitch_scale = rng.randf_range(0.9,1.1)
@@ -164,7 +171,7 @@ static func recorded(kind: String) -> AudioStream:
 	return null
 
 func make(kind: String) -> AudioStreamWAV:
-	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2,"steps":3.0,"scrape":2.2}[kind]
+	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2,"steps":3.0,"scrape":2.2,"chop":1.8,"splash":1.6,"pour":1.4,"strike":0.9,"tear":0.7}[kind]
 	var n := int(RATE*length)
 	var data := PackedByteArray()
 	data.resize(n*2)
@@ -260,6 +267,31 @@ func make(kind: String) -> AudioStreamWAV:
 				lp += (r.randf_range(-1,1)-lp)*0.25
 				var grit := 1.0 if fmod(t*37.0,1.0) < 0.6 else 0.3
 				v = ((ph[0]*2.0-1.0)*0.25 + lp*0.9)*grit*sin(PI*clampf(t/2.2,0.0,1.0))*0.9
+			# v63 (Agge, "sound instead of text"): small sounds for the routine
+			# things, so the line under the view can be shorter.
+			"chop":
+				# Three hatchet blows into wood: a knock and a short split.
+				var k := fmod(t,0.6)
+				lp += (r.randf_range(-1,1)-lp)*0.5
+				v = sin(TAU*(180.0-120.0*k)*k)*exp(-k*30.0)*1.2 + lp*exp(-k*45.0)*0.9 + r.randf_range(-1,1)*exp(-maxf(0.0,k-0.05)*60.0)*0.25*(1.0 if k > 0.05 else 0.0)
+			"splash":
+				# A vessel pushed under the surface and lifted out.
+				lp += (r.randf_range(-1,1)-lp)*0.22
+				var gl := sin(TAU*(300.0+200.0*sin(t*23.0))*t)*0.12
+				v = (lp*1.6+gl)*exp(-pow((t-0.25)/0.18,2.0)) + lp*0.6*exp(-pow((t-0.95)/0.3,2.0))
+			"pour":
+				# Water poured into a tank: a steady gurgle that fades.
+				lp += (r.randf_range(-1,1)-lp)*0.3
+				var bub := sin(TAU*(220.0+80.0*sin(t*31.0))*t)*0.15
+				v = (lp*0.9+bub)*sin(PI*clampf(t/1.4,0.0,1.0))
+			"strike":
+				# A match struck and catching.
+				lp += (r.randf_range(-1,1)-lp)*0.7
+				v = lp*exp(-t*25.0)*1.3 + lp*0.25*exp(-maxf(0.0,t-0.12)*4.0)*(1.0 if t > 0.12 else 0.0)
+			"tear":
+				# Cloth or a wrapper torn.
+				lp += (r.randf_range(-1,1)-lp)*0.8
+				v = lp*(0.6+0.4*sin(t*180.0))*sin(PI*clampf(t/0.7,0.0,1.0))
 			"breath":
 				# v54: two slow, wet breaths against the outside of the wall.
 				var cyc := fmod(t,1.6)

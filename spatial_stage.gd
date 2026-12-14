@@ -80,6 +80,8 @@ const DECOR := [
 	["Headlight bulb","headlight_bulb",Vector3(1.86,1.82,2.74),0.14,"shelf_right",""],
 	["Camera","disposable_camera",Vector3(-1.80,0.895,2.35),0.1,"shelf_left",""],
 	# v60: the hatchet on the bottom board, the crowbar beside the camera.
+	["Closure strips","wound_closure_strips",Vector3(-1.0,0.7625,-4.02),0.1,"storage","cabin"],
+	["Compression bandage","compression_bandage",Vector3(-1.62,1.2125,-4.0),0.12,"storage","cabin"],
 	["Hatchet","hatchet",Vector3(-0.45,0.1325,-4.0),0.22,"storage","cabin"],
 	["Crowbar","crowbar",Vector3(-1.30,1.7125,-4.02),0.3,"storage","cabin"],
 ]
@@ -100,7 +102,7 @@ const REAL_SIZE := {
 	"Rehydration salts":0.12,"Compass":0.06,"Whistle":0.06,"Bird charm":0.07,"Solar charger":0.2,
 	"Disposable camera":0.12,"Splint":0.25,"Tourniquet":0.2,"Water test strips":0.1,"Tinder":0.1,
 	"Inhaler":0.1,"Keys":0.08,"Fuse box":0.12,"Patch kit":0.12,"Pressure gauge":0.13,
-	"Jumper cables":0.24,"Headlight bulb":0.08,"Camera":0.12,"Hatchet":0.35,"Crowbar":0.6,
+	"Jumper cables":0.24,"Headlight bulb":0.08,"Camera":0.12,"Hatchet":0.35,"Crowbar":0.6,"Closure strips":0.1,"Compression bandage":0.12,
 	"Tape":0.1,"First aid":0.25,"Flashlight":0.22,"Batteries":0.08,"Emergency blanket":0.15,"Medicine":0.1,"Dog food":0.42,
 }
 const MIN_SHOWN := {"storage":0.19,"kitchen":0.14,"cabin":0.13,"shelf_left":0.15,"shelf_right":0.15}
@@ -148,6 +150,8 @@ const DECOR_TEXT := {
 	"Gravity filter":"A gravity water filter. Hang it up and let it drip.",
 	"Hand saw":"A folding hand saw for firewood and branches.",
 	"Hatchet":"A short hatchet. Splits firewood fast.",
+	"Closure strips":"Wound closure strips.",
+	"Compression bandage":"A compression bandage.",
 	"Crowbar":"A heavy crowbar. Opens one stubborn lock, or keeps something away from you.",
 	"Fire steel":"A fire steel. Sparks even when the matches are wet.",
 	"First aid pouch":"A spare first aid pouch, mostly empty.",
