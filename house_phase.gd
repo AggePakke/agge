@@ -2454,6 +2454,8 @@ func hand_over(lost: Array) -> void:
 	if owned.has("Water can"): owned["Water jug"] = true
 	for id in totals: h.survival.give(id,totals[id])
 	h.apply_intro(owned)
+	# v57: then Cal's voicemail.
+	h.survival.story.prologue.call_deferred()
 	if owned.has("Survivor") and not survivor_person.is_empty():
 		h.survival.passenger = survivor_person
 		h.survival.set_seat()

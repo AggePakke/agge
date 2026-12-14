@@ -72,6 +72,8 @@ func distance_line() -> String:
 
 # Called from survival.listen_radio. Returns a line, or "" for the usual hints.
 func radio_line() -> String:
+	var cal: String = s.story.radio_line()
+	if cal != "": return cal
 	if not ferry_heard and h.day >= 2:
 		ferry_heard = true
 		return "A calm voice, the same words on a loop: \"... Sioux Narrows crossing. The ferry runs. Bring food and water for the crossing. North on 71. Sioux Narrows ...\" %s" % distance_line()
@@ -85,6 +87,9 @@ func radio_line() -> String:
 func on_drive() -> bool:
 	drives += 1
 	s.horde.on_drive()
+	s.rival.on_drive()
+	var stranger: String = s.rival.maybe_stranger()
+	if stranger != "" and s.jobs.pending_note == "": s.jobs.pending_note = stranger
 	s.lift_drive()
 	if not ferry_heard and not sign_seen and drives >= 8:
 		sign_seen = true
@@ -95,6 +100,7 @@ func on_drive() -> bool:
 	if drives >= goal_drives():
 		arrival_card()
 		return true
+	if s.story.on_drive(): return true
 	if not convoy_seen and h.day >= 14 and s.roll(14):
 		convoy_card()
 		return true
@@ -229,4 +235,5 @@ func ending(id: String) -> void:
 			text = "The lead truck brakes hard. A soldier with a tired face looks at your camper, at you, and opens the tailgate. \"Get in. Leave the van.\"" + (" They let the dog come." if h.has_dog else "") + " The camper gets smaller in the dust behind you."
 		"island":
 			text = "The fish camp is where the map says. So is the boat. You row until your hands bleed, and the fire tower rises out of the mist with smoke from its chimney." + (" %s takes the oars for the last stretch." % who if who != "" else "") + " Someone on the dock is waving. Nobody here has a rifle."
+	text += s.story.ending_line(id)
 	s.end_run(text,id,ENDINGS[id])

@@ -140,7 +140,7 @@ const EVENT_TITLES := {
 	"m_child":"A child crying","m_freeze":"The water jug freezes","m_horde":"They came",
 	"f_rustle":"Something on the step","f_crate":"A crate in the trees","f_stranger":"A voice outside",
 	"f_roadkill":"Something hit on the road","f_cat":"The cat brought something","f_barrel":"A full rain barrel",
-	"f_farm":"A light in a farmhouse"
+	"f_farm":"A light in a farmhouse","r_door":"Someone you know at the door","r_final":"They came back"
 }
 const RADIO_HINTS := {
 	"regn":"... showers over the Arrowhead tonight ... put something out for the water ...",
@@ -238,6 +238,9 @@ var horde
 var fortune   # v55: risk and reward nights
 var seasons   # v56: winter
 var evening   # v56: before you sleep
+var story     # v57: Cal
+var scars     # v57: marks the nights leave on the camper
+var rival     # v57: the one who keeps coming back
 var after_card: Callable
 # v47: every run gets its own mix of nights. Some events lean common, some
 # rare, some never come at all, and some runs are quieter than others.
@@ -287,6 +290,12 @@ func setup(host) -> void:
 	seasons.setup(self)
 	evening = preload("res://evening.gd").new()
 	evening.setup(self)
+	story = preload("res://story.gd").new()
+	story.setup(self)
+	scars = preload("res://scars.gd").new()
+	scars.setup(self)
+	rival = preload("res://rival.gd").new()
+	rival.setup(self)
 
 # ---------- Item pipeline ----------
 
@@ -688,6 +697,13 @@ func pick(choice: Dictionary) -> void:
 	var roll_text := "" if pct < 0 else ("" if success else "Bad luck. ")
 	var result = await callback.call()
 	if result == null: return
+	# v57: say what tipped it, so the consequence is visible.
+	if pct >= 0 and item == "":
+		var want := "helps: " if success else "hurts: "
+		for r in choice.get("reasons",[]):
+			if str(r).begins_with(want):
+				result = str(result) + (" (It helped that %s.)" if success else " (It didn't help that %s.)") % str(r).trim_prefix(want)
+				break
 	h.update_status()
 	if h.health <= 0:
 		end_run(str(result))
@@ -784,8 +800,9 @@ func pick_tonight() -> String:
 	monsters.add_weights(weights)
 	fortune.add_weights(weights)
 	seasons.cold_weight(weights)
+	rival.add_weights(weights)
 	for k in weights.keys():
-		if k in ["fred","banken","forvandling","skaenderi","f_rustle"]: continue
+		if k in ["fred","banken","forvandling","skaenderi","f_rustle","r_door","r_final"]: continue
 		weights[k] = int(round(weights[k]*bias_for(k)))
 	var tier := danger_tier()
 	for k in weights.keys():
@@ -819,6 +836,8 @@ func start_night() -> void:
 	night_event = event
 	night_choice = {}
 	night_snap = snapshot()
+	night_cond = {"lit":h.stage.lantern_light.visible and not painted,"braced":reinforced_night == h.day,
+		"watch":watch_night == h.day,"dog_fed":dog_ready(),"dog":h.has_dog and dog_hurt == 0,"stay":stay_nights,"noise":noise}
 	preload("res://save_game.gd").note_event(event)
 	result_title = ""
 	last_events.push_front(event)
@@ -844,6 +863,9 @@ func start_night() -> void:
 	if fortune.handles(event):
 		fortune.start(event,warn)
 		return
+	if rival.handles(event):
+		rival.start_event(event,warn)
+		return
 	match event:
 		"regn": night_rain()
 		"laek": night_leak()
@@ -867,7 +889,7 @@ func night_cue(event: String) -> Array:
 			return ["scrape",["Something drags along the underside of the camper.","The roof creaks, once, then again, further along.","The whole camper leans, very slightly, toward the door side."][h.rng.randi()%3]]
 		"ulv","m_wolf","vildsvin","dyr":
 			return ["scrape",["Claws on the step. Then breathing, low and wet.","Something circles the camper, close to the wall."][h.rng.randi()%2]]
-		"vandrere","tyv","m_horde","banken","f_rustle","vindue","m_woman","m_child","m_pointer","forvandling":
+		"vandrere","tyv","m_horde","banken","f_rustle","vindue","m_woman","m_child","m_pointer","forvandling","r_door","r_final":
 			return ["steps",["Gravel crunches outside. Slow steps.","Footsteps on the road. They stop. They start again, closer.","Someone is walking around the camper."][h.rng.randi()%3]]
 	if event in HOSTILE_EVENTS: return ["steps","Something moves out there."]
 	return []
@@ -1300,6 +1322,7 @@ func overnight() -> String:
 		told_tier = tier
 		lines.append(["","Fewer cars on the roads now, and more of them burned out. The nights are getting worse.","The stops are picked over. Things move in daylight now.","Hardly anything is left out there. Every night is a fight."][tier])
 	horde.morning(lines)
+	rival.morning(lines)
 	up.morning(lines,night_event)
 	if passenger.is_empty() and visitor.is_empty() and h.day >= 2 and roll(visitor_rate):
 		visitor = new_visitor()
@@ -1308,6 +1331,11 @@ func overnight() -> String:
 	var status_line := "Morning. %s, %s." % [need_word(satiety,"food"),need_word(hydration,"water").to_lower()]
 	if not passenger.is_empty(): status_line += " %s ate from the fridge." % passenger.name
 	lines.push_front(status_line)
+	because_lines(lines)
+	if night_event != "": scars.after_night(night_event,int(night_snap.get("health",h.health)) - h.health)
+	if h.food == 0 and int(night_snap.get("food",1)) > 0: note_turn(h.day,"the fridge ran empty")
+	if h.water == 0 and bottles_full == 0: note_turn(h.day,"the last of the water was gone")
+	if wound > 0 and int(night_snap.get("health",0)) > 0 and not turns.any(func(t): return "wound" in t.text and h.day - int(t.day) < 8): note_turn(h.day,"a wound that wasn't cleaned")
 	write_diary()
 	return " ".join(lines)
 
@@ -1374,6 +1402,7 @@ func overnight_passenger(lines: Array) -> void:
 					stolen = " and took the %s" % ITEM_NAMES[id]
 					break
 		lines.append("%s left during the night%s." % [p.name,stolen])
+		rival.on_left(p)
 		remove_passenger()
 		change_mood(-6)
 	elif p.trust < 25:
@@ -1590,6 +1619,7 @@ func refuse() -> void:
 	if roll(15):
 		give("food",1)
 		text += " Later you find a tin left by the door. Food +1."
+	rival.on_refused(visitor)
 	visitor = {}
 	finish_door(text)
 
@@ -2121,6 +2151,7 @@ func inspect_passenger() -> void:
 
 func ask_to_leave() -> void:
 	var name: String = passenger.name
+	rival.on_thrown_out(passenger)
 	remove_passenger()
 	change_mood(-5)
 	h.clear_choices()
@@ -2281,6 +2312,7 @@ func search(which: int) -> String:
 			# v56: in the first days the shelves aren't picked clean yet.
 			if h.day <= 10 and roll(45): n += 1
 			n = maxi(0,n - danger_tier()/3)
+			if rival.stop_looted(): n = maxi(0,n-2)
 			var got := give("food",n)
 			lines.push_front("You put %d portions of food in the fridge." % got)
 			if roll(30): lines.append("Matches +%d." % give("matches",1))
@@ -2386,8 +2418,41 @@ func road_event() -> bool:
 
 var last_ending := ""
 
+# v57: turning points, for the death report and the morning lines.
+var night_cond := {}
+var turns: Array = []
+func note_turn(day: int, text: String) -> void:
+	for t in turns:
+		if t.text == text and h.day - int(t.day) < 6: return
+	turns.append({"day":day,"text":text})
+	if turns.size() > 20: turns.pop_front()
+
+# The morning after a bad night: why it went the way it did.
+func because_lines(lines: Array) -> void:
+	if night_cond.is_empty() or night_snap.is_empty(): return
+	var ev_id: String = night_event
+	var hostile: bool = ev_id in HOSTILE_EVENTS or (ev_id.begins_with("m_") and ev_id != "m_freeze")
+	var lost_hp: int = int(night_snap.get("health",h.health)) - h.health
+	var out := []
+	if hostile:
+		if night_cond.lit: out.append("The lantern burned all night. Light carries.")
+		if int(night_cond.stay) >= 2: out.append("You've been parked here too long. They learn where you are.")
+		if int(night_cond.noise) >= 2: out.append("Yesterday was loud. Something followed the noise.")
+		if night_cond.dog and not night_cond.dog_fed: out.append("The dog was hungry and slept through the start of it.")
+		if night_cond.braced and lost_hp <= 0: out.append("The braced door held.")
+		if night_cond.watch and lost_hp <= 0: out.append("Someone was awake when it mattered.")
+	if lost_hp >= 12:
+		note_turn(h.day-1,"the night of %s" % str(EVENT_TITLES.get(ev_id,"the dark")).to_lower() + (", with the lantern on" if night_cond.lit else ""))
+	out.shuffle()
+	if not out.is_empty(): lines.append(out[0])
+
 func death_chain() -> String:
 	var parts := []
+	# Where it started: the earliest turning point in the last two weeks.
+	for t in turns:
+		if h.day - int(t.day) <= 14:
+			parts.append("It started on day %d: %s." % [int(t.day),t.text])
+			break
 	if satiety < 25: parts.append("You hadn't eaten properly for days.")
 	if hydration < 25: parts.append("You were badly dehydrated.")
 	if sick > 0: parts.append("You were sick.")
