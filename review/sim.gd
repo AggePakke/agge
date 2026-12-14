@@ -89,11 +89,11 @@ func play_run(i: int) -> Dictionary:
 		var need := 0 if g.food < 4 else (1 if g.water < 6 else (3 if jobs.fuel < 35 else 0))
 		do_search(g, need)
 		# v58: lake water at every stop, boiled if it can light a fire.
-		if g.energy > 0 and g.water < 12 and jobs.water_day != g.day:
+		if g.energy > 0 and g.water < 12 and jobs.water_day != g.day and g.outdoor.has_water():
 			g.spend_energy()
 			jobs.lake_water(s.gear.can_light(),s.seasons.winter)
 		# Spare energy: a second stop is not allowed, so fish (food) once.
-		if g.energy > 0 and g.food < 6:
+		if g.energy > 0 and g.food < 6 and g.outdoor.kind_for_stop() == "lake":
 			g.spend_energy()
 			if randf() < 0.42: s.give("food",1)
 		if g.health < 60 and g.bandages > 0:
@@ -108,7 +108,7 @@ func play_run(i: int) -> Dictionary:
 		r.min_water = mini(r.min_water, g.water)
 		if not s.passenger.is_empty(): r.passenger_days += 1
 		# v58: the evening card offers a last drive when the horde is here.
-		if s.horde.active and s.horde.dist <= 0 and jobs.fuel >= 8 and randf() < 0.8:
+		if s.horde.active and s.horde.dist <= 0 and jobs.fuel >= 8 and randf() < 0.55:
 			jobs.after_drive()
 			s.horde.on_drive()
 			g.stop_number += 1
@@ -129,6 +129,9 @@ func play_run(i: int) -> Dictionary:
 		s.morning_event()
 	r.day = g.day
 	r.drives = s.goals.drives
+	r.hyd = s.hydration
+	r.sat = s.satiety
+	r.warm = s.warmth
 	if s.game_over:
 		var t: String = s.card_title.text
 		r.end = s.last_ending
@@ -161,5 +164,23 @@ func run_all() -> void:
 		causes[c] = causes.get(c,0)+1
 	print("SIM median_day=%d p25=%d p75=%d alive_at_%d=%d/%d" % [days[days.size()/2], days[days.size()/4], days[days.size()*3/4], max_days, alive, runs])
 	print("SIM causes ", causes)
+	# v58: death groups, so the balance can aim for an even spread.
+	var groups := {"thirst":0.0,"hunger":0.0,"horde":0.0,"cold":0.0,"attack":0.0,"ending/alive":0.0}
+	for x in stats:
+		if x.end != "death":
+			groups["ending/alive"] += 1
+			continue
+		var c: String = str(x.cause)
+		var t: bool = int(x.get("hyd",50)) == 0
+		var f: bool = int(x.get("sat",50)) == 0
+		if t and f:
+			groups.thirst += 0.5
+			groups.hunger += 0.5
+		elif t: groups.thirst += 1
+		elif f: groups.hunger += 1
+		elif c.contains("m_horde"): groups.horde += 1
+		elif c.contains("kulde") or c.contains("m_freeze") or int(x.get("warm",50)) < 15: groups.cold += 1
+		else: groups.attack += 1
+	print("SIM groups ", groups)
 	sg.delete()
 	quit(0)

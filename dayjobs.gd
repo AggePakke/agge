@@ -109,6 +109,11 @@ func back_to_stop() -> Callable:
 # ---------- Fishing (stop) ----------
 
 func fish_card() -> void:
+	if h.outdoor.kind_for_stop() == "mountains":
+		open_card("The creek","Cold water over stones, coming down from the hills. You can't see what's upstream.",back_to_stop())
+		lake_water_jobs()
+		back_choice("Leave the creek")
+		return
 	var tries := "" if fished_today == 0 else " The fish have gone quiet where you already tried."
 	open_card("The lake","Grey water behind the reeds. Something rises now and then.%s" % tries,back_to_stop())
 	var tired := fished_today*8
@@ -147,7 +152,7 @@ func lake_water_jobs() -> void:
 
 func lake_water(boil: bool, frozen: bool) -> String:
 	water_day = h.day
-	var n: int = s.rng_int(1,2) if frozen else s.rng_int(2,4)
+	var n: int = s.rng_int(1,3) if frozen else s.rng_int(3,5)
 	if boil and s.stove_day != h.day:
 		if not s.gear.light_fire(): boil = false
 	var got: int = s.give("water",n)
@@ -228,10 +233,10 @@ func fuel_walk_card() -> void:
 	var go: Dictionary = s.chance(60,mods)
 	job({"label":"Walk the road with the can","energy":-1,"pct":go.pct,"reasons":go.reasons,
 		"hint":"Uses all your energy.",
-		"win":func(spent): return "Four kilometers back, a pickup in the ditch with half a tank. You carry it back in three trips. Fuel +%d%%." % add_fuel(12+spent*6),
+		"win":func(spent): return "A few kilometers up the road, a pickup in the ditch with half a tank. You carry it back in three trips. %s" % fuel_after(12+spent*6),
 		"lose":func(spent):
 			var dmg: int = s.ev.hurt(8,16)
-			return "Something follows you from the second farm. You drop the can and run. Health -%d. Fuel +%d%% from the little you kept." % [dmg,add_fuel(4)]})
+			return "Something follows you from the second farm. You drop the can and run. Health -%d. You keep a splash of fuel." % [dmg] if add_fuel(4) >= 0 else ""})
 	back_choice("Stay with the camper")
 
 func forest_win(spent: int, target: String = "anything", dog: bool = false) -> String:
@@ -408,6 +413,10 @@ func drives_word() -> String:
 	if n == 1: return "Enough for one more drive."
 	if n <= 3: return "Enough for a few more drives."
 	return "A drive uses about an eighth of the tank."
+
+func fuel_after(n: int) -> String:
+	add_fuel(n)
+	return fuel_word()
 
 func fuel_word() -> String:
 	if fuel <= 0: return "The tank is empty."

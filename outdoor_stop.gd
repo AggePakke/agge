@@ -636,8 +636,20 @@ func build_overlay() -> void:
 
 # ---------------------------------------------------------------- door menu
 
+# v58 (Agge): not every stop has water. Which kind a stop is depends on the
+# run and the stop, so it's random but the same if you look twice.
+var force_kind := ""   # tests only
 func kind_for_stop() -> String:
-	return KINDS[posmod(h.stop_number,KINDS.size())]
+	if force_kind != "": return force_kind
+	var salt: int = int(h.survival.run_salt) if h.survival != null else 0
+	var r: int = posmod(hash("%d:%d" % [salt,h.stop_number]),100)
+	if r < 25: return "lake"
+	if r < 45: return "mountains"
+	if r < 72: return "house"
+	return "woods"
+
+func has_water() -> bool:
+	return kind_for_stop() in ["lake","mountains"]
 
 func camp_ready() -> bool:
 	return camp_day == h.day and camp_stop == h.stop_number
@@ -813,8 +825,8 @@ func fire_menu() -> void:
 	if sit.disabled: sit.tooltip_text = "You've already rested by the fire today."
 	if h.owns("Pot"):
 		var boil: Button = h.button("Boil water in the pot · 1 energy",boil_water,h.choices)
-		boil.disabled = h.energy <= 0 or h.water >= h.WATER_CAPACITY or not (kind in ["lake","mountains"])
-		boil.tooltip_text = "Fetch and boil 5 liters of clean water." if kind in ["lake","mountains"] else "No water here to boil."
+		boil.disabled = h.energy <= 0 or h.water >= h.WATER_CAPACITY or not (kind in ["lake","mountains"]) or h.survival.jobs.water_day == h.day
+		boil.tooltip_text = ("You've carried all the water you can today." if h.survival.jobs.water_day == h.day else "Fetch and boil a few liters of clean water.") if kind in ["lake","mountains"] else "No water here to boil."
 
 func light_fire() -> void:
 	var g = h.survival.gear
@@ -857,8 +869,9 @@ func sit_by_fire() -> void:
 	camp_buttons()
 
 func boil_water() -> void:
-	if not h.spend_energy(): return
-	var got: int = h.survival.give("water",5)
+	if h.survival.jobs.water_day == h.day or not h.spend_energy(): return
+	h.survival.jobs.water_day = h.day
+	var got: int = h.survival.give("water",h.survival.rng_int(2,4))
 	steam_puff()
 	splash.play()
 	noise(0.6)
@@ -883,13 +896,15 @@ func water_menu(label: String) -> void:
 		h.message.text += " You have nothing to carry water in."
 		return
 	var b: Button = h.button("Fill %s · 1 energy" % v[0],func(): fill(label,v,clean),h.choices)
-	b.disabled = h.energy <= 0 or h.water >= h.WATER_CAPACITY
+	b.disabled = h.energy <= 0 or h.water >= h.WATER_CAPACITY or h.survival.jobs.water_day == h.day
+	if h.survival.jobs.water_day == h.day: b.tooltip_text = "You've carried all the water you can today."
 
 func fill(label: String, v: Array, clean: bool) -> void:
-	if not h.spend_energy(): return
+	if h.survival.jobs.water_day == h.day or not h.spend_energy(): return
+	h.survival.jobs.water_day = h.day
 	splash.play()
 	ripple(Vector3(-1.6 if label != "Creek" else 1.2,0,(SHORE_Z if label != "Creek" else 10.2)+0.8),1.4)
-	var got: int = h.survival.give("water",v[1])
+	var got: int = h.survival.give("water",mini(int(v[1]),h.survival.rng_int(2,4)))
 	var text_value := "You fill %s. Water +%d." % [v[0],got]
 	var g = h.survival.gear
 	if clean:

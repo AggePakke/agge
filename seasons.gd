@@ -16,7 +16,7 @@ var melt_day := -1
 func setup(survival) -> void:
 	s = survival
 	h = survival.h
-	winter_day = h.rng.randi_range(24,36)
+	winter_day = h.rng.randi_range(18,30)
 
 # Called from overnight(), before the morning text is built.
 func morning(lines: Array) -> void:

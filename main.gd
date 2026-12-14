@@ -1733,9 +1733,14 @@ func open_stop() -> void:
 		button("Wrecks · fuel",func(): search_stop(3),choices)
 		message.text += " " + survival.jobs.fuel_word()
 	# v35: the lake behind the stop is a place you walk to, not a menu.
-	var fish := button("Lake · fish, water",func(): survival.jobs.fish_card(),choices)
-	fish.disabled = energy <= 0
-	fish.tooltip_text = "1 energy each"
+	# v58: only some stops have a lake or a creek.
+	var wk: String = outdoor.kind_for_stop()
+	if wk in ["lake","mountains"]:
+		var fish := button("Lake · fish, water" if wk == "lake" else "Creek · water",func(): survival.jobs.fish_card(),choices)
+		fish.disabled = energy <= 0
+		fish.tooltip_text = "1 energy each"
+	else:
+		message.text += " No lake or creek here."
 	if survival.jobs.fuel < 8:
 		var walk := button("Walk for fuel",func(): survival.jobs.fuel_walk_card(),choices)
 		walk.disabled = energy < 2

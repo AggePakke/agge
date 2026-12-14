@@ -659,7 +659,7 @@ func abandoned_car() -> void:
 		choice({"label":"Siphon its tank","hint":"Fuel, if there's any left","pct":siphon.pct,"reasons":siphon.reasons,
 			"win":func():
 				spend_light(kind)
-				return "Half a can, maybe more. Fuel +%d%%." % s.jobs.add_fuel(h.rng.randi_range(10,22)),
+				return "Half a can, maybe more. %s" % ("" if s.jobs.add_fuel(h.rng.randi_range(10,22)) < 0 else s.jobs.fuel_word()),
 			"lose":func():
 				spend_light(kind)
 				return "The hose sucks air, then something grabs your ankle from under the car. Health -%d." % hurt(6,10)})

@@ -40,7 +40,7 @@ func show() -> void:
 	s.jobs.open_card("Before you sleep"," ".join(lines),func(): h.next_day())
 	# v58 (sim): the horde never comes without a last chance to leave.
 	if coming and s.jobs.fuel >= 8 and s.jobs.wear < 100:
-		var go = s.chance(80,[[s.jobs.wear >= 60,-15,"the engine is tired"],[h.has_dog and s.dog_ready(),5,"the dog heard them early"]])
+		var go = s.chance(55,[[s.jobs.wear >= 60,-15,"the engine is tired"],[h.has_dog and s.dog_ready(),5,"the dog heard them early"]])
 		s.add_choice({"label":"Drive off into the dark","pct":go.pct,"reasons":go.reasons,"hint":"No headlights for the first mile.","win":func():
 			s.jobs.after_drive()
 			s.horde.on_drive()

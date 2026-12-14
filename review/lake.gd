@@ -19,6 +19,7 @@ func _initialize() -> void:
 	root.add_child(g)
 	await create_timer(0.8).timeout
 	o = g.outdoor
+	o.force_kind = "lake"
 	var s = g.survival
 	s.give("raw_meat",2)
 	s.give("matches",2)
@@ -71,6 +72,7 @@ func _initialize() -> void:
 	if g.detail_mode == "camp": g.close_detail(true)
 	for k in [1,2,3]:
 		g.stop_number = k
+		o.force_kind = o.KINDS[k % o.KINDS.size()]
 		o.closed_day = -1
 		o.camp_day = -1
 		g.energy = 4

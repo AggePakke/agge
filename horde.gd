@@ -33,7 +33,7 @@ func morning(lines: Array) -> void:
 			lines.append(pick(START))
 		return
 	# A night closer, most nights.
-	if h.rng.randf() < 0.55: dist -= 1
+	if h.rng.randf() < 0.65: dist -= 1
 	if h.rng.randf() < 0.06: dist -= 1
 	dist = maxi(dist,0)
 	if dist <= 3: lines.append(pick(NEAR[dist]))

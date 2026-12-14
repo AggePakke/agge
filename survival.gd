@@ -210,10 +210,11 @@ var energy_debt := 0
 # exists underneath, but it is only ever told in words.
 var warmth := 75
 var starving_nights := 0
+var run_salt := 0   # v58: decides which stops have water
 # Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
 var satiety := 70
 var hydration := 75
-const NIGHT_HUNGER := 18
+const NIGHT_HUNGER := 14
 const NIGHT_THIRST := 26
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
@@ -330,6 +331,7 @@ func setup(host) -> void:
 	scars.setup(self)
 	rival = preload("res://rival.gd").new()
 	rival.setup(self)
+	run_salt = h.rng.randi()
 	people = preload("res://people.gd").new()
 	people.setup(self)
 
@@ -1328,7 +1330,7 @@ func overnight_warmth(lines: Array) -> void:
 	var target := 68
 	var why := []
 	if seasons.winter:
-		target -= 42
+		target -= 48
 		why.append("winter")
 	match seasons.weather:
 		"wind": target -= 8
@@ -1348,12 +1350,13 @@ func overnight_warmth(lines: Array) -> void:
 	var before := warmth
 	warmth = clampi(int(round(warmth*0.4 + target*0.6)),0,100)
 	if warmth < 15:
-		h.health = maxi(1,h.health-6)
+		h.health = maxi(0,h.health-10)
 		change_mood(-5)
-		lines.append("You couldn't stop shivering all night. Health -6. Get the stove going.")
+		lines.append("You couldn't stop shivering all night. Health -10. Get the stove going.")
 	elif warmth < 35:
+		h.health = maxi(0,h.health-3)
 		change_mood(-2)
-		lines.append("A cold night. You wake stiff and slow.")
+		lines.append("A cold night. You wake stiff and slow. Health -3.")
 	elif warmth > 85:
 		hydration = maxi(0,hydration-8)
 		lines.append("A hot, sticky night. You sweated through it, and you're thirstier for it.")
@@ -2510,7 +2513,7 @@ func search(which: int) -> String:
 	match which:
 		0:
 			var r: float = h.rng.randf()
-			var n := 1 if r < 0.2 else (2 if r < 0.7 else 3)
+			var n := 1 if r < 0.15 else (2 if r < 0.55 else (3 if r < 0.9 else 4))
 			if h.dog_search_bonus:
 				n += 1
 				h.dog_search_bonus = false
@@ -2518,7 +2521,7 @@ func search(which: int) -> String:
 			if has_trait("trapper"): n += 1
 			n += stop_bonus
 			# v56: in the first days the shelves aren't picked clean yet.
-			if h.day <= 10 and roll(25): n += 1
+			if h.day <= 10 and roll(35): n += 1
 			n = maxi(0,n - danger_tier()/3)
 			if rival.stop_looted(): n = maxi(0,n-2)
 			var got := give("food",n)
@@ -2561,7 +2564,7 @@ func search(which: int) -> String:
 				lines.append("The first car is dry. The second has a body in it. You leave.")
 				amount = amount/3
 			var got: int = jobs.add_fuel(amount)
-			lines.push_front("You siphon fuel from the wrecks: about %d%% of a tank. %s" % [got,jobs.fuel_word()])
+			lines.push_front(("You siphon %s from the wrecks. %s" % ["a little fuel" if got < 15 else ("a good amount of fuel" if got < 30 else "a lot of fuel"),jobs.fuel_word()]) if got > 0 else "The wrecks are dry.")
 			if roll(25):
 				sick = maxi(sick,1)
 				lines.append("A mouthful of gasoline. Your stomach turns.")
