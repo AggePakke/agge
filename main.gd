@@ -736,6 +736,7 @@ func close_detail(instant: bool = false) -> void:
 	if stage != null: stage.hide_visitor_dialogue()
 	clear_choices()
 	message.text = "You're back in the driver's seat."
+	maybe_blackout()
 
 func open_peephole() -> void:
 	if (event_active and survival.current_event != "banken") or turning or animation_busy: return
@@ -773,19 +774,30 @@ func scares():
 	return jumps
 
 func jump_rear() -> void:
-	await get_tree().create_timer(rng.randf_range(1.0,2.4)).timeout
+	await get_tree().create_timer(rng.randf_range(0.3,1.2)).timeout
 	if detail_mode != "rear": return
-	# v50: a real 3D figure comes up to the glass.
-	message.text = "Something was pressed to the glass. Now there's only the dark."
-	survival.change_mood(-4)
+	# v50: a real 3D figure comes up to the glass. v54: after a hush.
 	await scares().rear()
+	if detail_mode == "rear":
+		message.text = "Something was pressed to the glass. It left its hands on it."
+	survival.change_mood(-5)
+
+# v54: back in the seat at night, the lights can die.
+func maybe_blackout() -> void:
+	if not night or health <= 0 or survival.horde.arrives_tonight(): return
+	if not sound.scare_ready(0.09): return
+	await get_tree().create_timer(rng.randf_range(2.0,6.0)).timeout
+	if detail_mode != "" or event_active or animation_busy or not night: return
+	await scares().blackout()
+	survival.change_mood(-5)
 
 # The peephole: the porch is empty, then a face slams the lens.
 func jump_peephole() -> void:
-	await get_tree().create_timer(rng.randf_range(1.4,2.6)).timeout
+	var kit = scares()
+	await kit.lead_in()
 	if detail_mode != "peephole": return
 	# v50: the head is a real 3D model, rendered in its own little world.
-	var made: Array = scares().peephole_texture()
+	var made: Array = kit.peephole_texture()
 	var vp: SubViewport = made[0]
 	await RenderingServer.frame_post_draw
 	var layer := CanvasLayer.new()
@@ -803,18 +815,30 @@ func jump_peephole() -> void:
 	r.pivot_offset = Vector2(640,410)
 	layer.add_child(r)
 	var t: Tween = create_tween()
-	t.tween_property(r,"modulate:a",1.0,0.05)
-	t.parallel().tween_property(r,"scale",Vector2(1.08,1.08),0.08)
+	if rng.randf() < 0.45:
+		# v54: first it only stands out there, small and far, and looks.
+		r.scale = Vector2(0.32,0.32)
+		r.position = Vector2(rng.randf_range(-140,140),40)
+		t.tween_property(r,"modulate:a",0.55,0.6)
+		t.tween_interval(rng.randf_range(1.2,2.4))
+		t.tween_property(r,"modulate:a",0.0,0.05)
+		t.tween_interval(rng.randf_range(0.6,1.4))
+		t.tween_callback(func(): r.position = Vector2(0,-40))
+	t.tween_property(r,"modulate:a",1.0,0.04)
+	t.parallel().tween_property(r,"scale",Vector2(1.35,1.35),0.06)
 	t.tween_callback(func():
-		sound.sting()
-		anims.rattle(0.04)
+		kit.hit(1.2)
 		play_door_rattle())
-	t.tween_interval(0.5)
+	for i in 6:
+		t.tween_property(r,"position",Vector2(rng.randf_range(-30,30),-40+rng.randf_range(-24,24)),0.06)
+	t.tween_interval(0.35)
 	t.tween_property(r,"modulate:a",0.0,0.18)
 	t.tween_callback(layer.queue_free)
 	t.tween_callback(vp.queue_free)
-	message.text = "The porch is empty again. Your heart won't slow down."
-	survival.change_mood(-4)
+	await t.finished
+	if detail_mode == "peephole":
+		message.text = "The porch is empty again. Your heart won't slow down."
+	survival.change_mood(-5)
 
 func build_rear_window_dressing() -> void:
 	var tex = load("res://textures.gd")

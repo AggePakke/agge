@@ -7,7 +7,7 @@ func _initialize() -> void:
 	out = OS.get_environment("STILL_HERE_REVIEW_DIR")
 	if out.is_empty(): out = ProjectSettings.globalize_path("user://review-scares")
 	DirAccess.make_dir_recursive_absolute(out)
-	create_timer(60.0).timeout.connect(func(): quit(1))
+	create_timer(150.0).timeout.connect(func(): quit(1))
 	call_deferred("run")
 
 func shot(label: String) -> void:
@@ -16,7 +16,7 @@ func shot(label: String) -> void:
 	root.get_texture().get_image().save_png(out.path_join(label + ".png"))
 
 func wait_sting() -> bool:
-	var end := Time.get_ticks_msec() + 4000
+	var end := Time.get_ticks_msec() + 14000
 	while Time.get_ticks_msec() < end:
 		await process_frame
 		if game.sound.hit.stream == game.sound.get_sound("sting") and game.sound.hit.playing: return true
@@ -35,7 +35,10 @@ func run() -> void:
 	assert(await wait_sting())
 	await create_timer(0.05).timeout
 	await shot("j01_bagrude")
-	await create_timer(1.2).timeout
+	while game.jumps.marks.size() < 2: await process_frame
+	await create_timer(4.5).timeout
+	await shot("j01b_haandaftryk")
+	assert(game.jumps.marks.size() >= 2)
 	game.close_detail(true)
 	await create_timer(0.5).timeout
 	game.survival.visitor = {}
@@ -59,5 +62,26 @@ func run() -> void:
 	assert(await wait_sting())
 	await create_timer(0.1).timeout
 	await shot("j03_forrude")
+	await create_timer(2.0).timeout
+	game.jumps.clear_marks()
+	assert(game.jumps.marks.is_empty())
+	# v54: the lights die and something stands at the rear window.
+	game.turn_seat()
+	game.camera.rotation_degrees = Vector3(-4,0,0)
+	game.camera.position = Vector3(0.1,1.72,2.72)
+	await create_timer(0.5).timeout
+	game.jumps.blackout()
+	var seen := false
+	var end := Time.get_ticks_msec() + 9000
+	while Time.get_ticks_msec() < end and not seen:
+		await process_frame
+		for l in game.world.get_children():
+			if l is OmniLight3D and l.light_energy > 3.0 and l.position.z < -4.0: seen = true
+	assert(seen)
+	await shot("j04_moerke")
+	while game.animation_busy: await process_frame
+	await create_timer(0.3).timeout
+	await shot("j05_efter")
+	for k in ["slam","shriek","breath"]: assert(game.sound.get_sound(k).data.size() > 0)
 	print("SCARES_OK")
 	quit(0)

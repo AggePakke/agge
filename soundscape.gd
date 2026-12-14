@@ -18,6 +18,9 @@ var life: AudioStreamPlayer     # birds or crickets
 var heart: AudioStreamPlayer
 var one: AudioStreamPlayer      # creaks
 var hit: AudioStreamPlayer      # stings and drones
+var bang: AudioStreamPlayer     # v54: the slam on the glass, on top of the sting
+var breath: AudioStreamPlayer   # v54: breathing on the other side
+var hush := 0.0                 # v54: seconds of near-silence before a scare
 var cache := {}
 var next_creak := 12.0
 var night_state := -1
@@ -33,6 +36,8 @@ func setup(host) -> void:
 	heart = player(-80.0)
 	one = player(-14.0)
 	hit = player(-3.0)
+	bang = player(0.0)
+	breath = player(-12.0)
 	wind.stream = get_sound("wind")
 	heart.stream = get_sound("heart")
 	wind.play()
@@ -49,7 +54,10 @@ func player(db: float) -> AudioStreamPlayer:
 func _process(delta: float) -> void:
 	# The house has its own sounds; the camper waits.
 	var away: bool = h.intro_active
+	hush = maxf(0.0,hush-delta)
 	wind.volume_db = -80.0 if away else (-17.0 if h.night else -21.0)
+	# v54: before a scare the world goes quiet, so the hit lands harder.
+	if hush > 0.0: wind.volume_db = -44.0
 	var want := 1 if h.night else 0
 	if want != night_state and not away:
 		night_state = want
@@ -57,6 +65,8 @@ func _process(delta: float) -> void:
 		life.volume_db = -26.0 if h.night else -30.0
 		life.play()
 	if away: life.volume_db = -80.0
+	elif hush > 0.0: life.volume_db = -60.0
+	elif life.volume_db < -40.0: life.volume_db = -26.0 if h.night else -30.0
 	# Heartbeat: in below 35 health, loud below 15.
 	var hp: float = h.health
 	var target := -80.0
@@ -82,9 +92,34 @@ func sting(volume := -1.0) -> void:
 	hit.volume_db = volume
 	hit.play()
 
+# v54: the room goes quiet for a while; the crickets stop.
+func silence(seconds: float) -> void:
+	hush = seconds
+
+func slam(volume := 2.0) -> void:
+	bang.stream = get_sound("slam")
+	bang.pitch_scale = rng.randf_range(0.85,1.1)
+	bang.volume_db = volume
+	bang.play()
+
+func shriek(volume := -2.0) -> void:
+	one.stream = get_sound("shriek")
+	one.pitch_scale = rng.randf_range(0.9,1.15)
+	one.volume_db = volume
+	one.play()
+	var t := create_tween()
+	t.tween_interval(1.3)
+	t.tween_callback(func(): one.volume_db = -14.0)
+
+func breathe() -> void:
+	breath.stream = get_sound("breath")
+	breath.pitch_scale = rng.randf_range(0.85,1.05)
+	breath.play()
+
 # A scare may happen tonight: rare, never two in three days, not on day 1-2.
 func scare_ready(chance: float) -> bool:
-	if h.day < 3 or h.day - last_scare_day < 3: return false
+	# v54: at least two days apart (was three), so they come back sooner.
+	if h.day < 3 or h.day - last_scare_day < 2: return false
 	if rng.randf() >= chance: return false
 	last_scare_day = h.day
 	return true
@@ -96,7 +131,7 @@ func get_sound(kind: String) -> AudioStreamWAV:
 	return cache[kind]
 
 func make(kind: String) -> AudioStreamWAV:
-	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6}[kind]
+	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2}[kind]
 	var n := int(RATE*length)
 	var data := PackedByteArray()
 	data.resize(n*2)
@@ -161,6 +196,31 @@ func make(kind: String) -> AudioStreamWAV:
 				lp += (cl-lp)*0.35
 				var thud := sin(TAU*45.0*t)*exp(-t*7.0)*0.8
 				v = crash + lp*exp(-t*2.2) + thud
+			"slam":
+				# v54: palms hitting glass and metal: a deep boom, a sharp crack,
+				# and the whole body of the camper buzzing after it.
+				var boom := sin(TAU*(58.0-20.0*t)*t)*exp(-t*5.0)*1.4
+				var crack := r.randf_range(-1,1)*exp(-t*38.0)*1.3
+				ph[0] = fmod(ph[0]+(140.0+r.randf_range(-30,30))/RATE,1.0)
+				var buzz: float = (ph[0]*2.0-1.0)*exp(-t*6.0)*0.35
+				var second := 0.0
+				if t > 0.14: second = sin(TAU*52.0*(t-0.14))*exp(-(t-0.14)*7.0)*1.0 + r.randf_range(-1,1)*exp(-(t-0.14)*40.0)*0.8
+				v = boom + crack + buzz + second
+			"shriek":
+				# v54: a torn, rising howl: noise through a moving formant.
+				var f := 420.0 + 900.0*sin(PI*clampf(t/1.1,0.0,1.0)) + 40.0*sin(t*70.0)
+				ph[0] = fmod(ph[0]+f/RATE,1.0)
+				ph[1] = fmod(ph[1]+f*1.51/RATE,1.0)
+				var tone: float = (ph[0]*2.0-1.0)*0.45 + (ph[1]*2.0-1.0)*0.25
+				lp += (r.randf_range(-1,1)-lp)*0.5
+				v = (tone + lp*0.6)*sin(PI*clampf(t/1.4,0.0,1.0))*(0.8+0.2*sin(t*31.0))*1.3
+			"breath":
+				# v54: two slow, wet breaths against the outside of the wall.
+				var cyc := fmod(t,1.6)
+				var env := sin(PI*clampf(cyc/1.25,0.0,1.0))
+				lp += (r.randf_range(-1,1)-lp)*(0.08 if cyc < 0.6 else 0.04)
+				lp2 += (lp-lp2)*0.3
+				v = lp2*3.0*env*env
 		data.encode_s16(i*2,int(clampf(v,-1.0,1.0)*28000))
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS

@@ -83,59 +83,253 @@ func flash(parent: Node3D, at: Vector3, color: Color) -> OmniLight3D:
 	parent.add_child(l)
 	return l
 
+# ---- v54: what makes a scare land ----
+# Quiet first (the crickets stop, a breath on the other side of the wall),
+# then everything at once: a white flash over the whole screen, the camera
+# punched in, a slam and a shriek on top of the sting, a hard shake.
+# Afterwards the glass keeps the hand prints until morning, so you see them
+# every time you look that way.
+
+var marks: Array = []
+
+func screen_flash(color: Color, hold: float = 0.05) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 40
+	h.add_child(layer)
+	var r := ColorRect.new()
+	r.color = color
+	r.size = Vector2(1280,720)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(r)
+	var t: Tween = h.create_tween()
+	t.tween_interval(hold)
+	t.tween_property(r,"color:a",0.0,0.22)
+	t.tween_callback(layer.queue_free)
+
+func punch(strength: float = 1.0) -> void:
+	var cam: Camera3D = h.camera
+	var fov0: float = cam.fov
+	var t: Tween = h.create_tween()
+	t.tween_property(cam,"fov",fov0 - 11.0*strength,0.05)
+	t.tween_property(cam,"fov",fov0,0.45).set_trans(Tween.TRANS_SINE)
+	h.anims.rattle(0.12*strength)
+
+func hit(strength: float = 1.0) -> void:
+	h.sound.sting(0.0)
+	h.sound.slam()
+	if rng.randf() < 0.7: h.sound.shriek()
+	screen_flash(Color(0.86,0.92,0.95,0.55*strength))
+	punch(strength)
+
+func lead_in() -> void:
+	# Two to five seconds where the night goes quiet and something breathes.
+	var wait := rng.randf_range(2.0,5.0)
+	h.sound.silence(wait + 1.5)
+	if rng.randf() < 0.75: h.sound.breathe()
+	await h.get_tree().create_timer(wait).timeout
+
+# A dark smeared hand on the glass; the fingers drag down a little.
+var print_tex: ImageTexture
+func hand_texture() -> ImageTexture:
+	if print_tex != null: return print_tex
+	var img := Image.create(32,40,false,Image.FORMAT_RGBA8)
+	img.fill(Color(0,0,0,0))
+	var ink := Color(0.2,0.08,0.06,0.92)
+	for y in range(18,34):
+		for x in range(7,25):
+			var dx := (x-16.0)/9.0
+			var dy := (y-26.0)/8.5
+			if dx*dx+dy*dy < 1.0 and randf() > 0.12: img.set_pixel(x,y,ink)
+	for f in [[8,10],[12,4],[17,3],[22,7]]:
+		for y in range(f[1],20):
+			for x in range(f[0],f[0]+3):
+				if randf() > 0.15: img.set_pixel(x,y,ink)
+	for x in range(25,28):
+		for y in range(20,27): img.set_pixel(x,y,ink)
+	# Drags and drips under the palm.
+	for d in [[10,34,39],[15,33,40],[20,34,38]]:
+		for y in range(d[1],d[2]): img.set_pixel(d[0],y,Color(ink.r,ink.g,ink.b,ink.a*0.8))
+	print_tex = ImageTexture.create_from_image(img)
+	return print_tex
+
+func mark(at: Vector3, facing: float, flip: bool) -> void:
+	var sp := Sprite3D.new()
+	sp.texture = hand_texture()
+	sp.pixel_size = 0.0075
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sp.shaded = false
+	sp.flip_h = flip
+	sp.position = at
+	sp.rotation_degrees = Vector3(0,facing,rng.randf_range(-12,12))
+	h.world.add_child(sp)
+	marks.append(sp)
+
+func clear_marks() -> void:
+	for m in marks:
+		if is_instance_valid(m): m.queue_free()
+	marks.clear()
+
+
 # ---- rear window ----
+# Three ways it can go, so you never know which: it slams up at once; it
+# rises slowly and only stares, then lunges; or it comes, goes, and comes
+# back on the other side when you think it's over.
 
 func rear() -> void:
+	await lead_in()
+	if h.detail_mode != "rear": return
 	var p := figure(h.world)
 	var root: Node3D = p.holder
 	root.rotation_degrees.y = 180
-	root.scale = Vector3.ONE*1.04
-	var rest := Vector3(0.12,0.12,-4.74)
-	root.position = rest + Vector3(0,-1.3,0)
-	pose_at_glass(p,40)
+	root.scale = Vector3.ONE*1.1
+	var rest := Vector3(0.12,0.08,-4.66)
 	var light := flash(h.world,Vector3(-0.25,1.75,-4.42),Color("a8bccc"))
+	var style := rng.randi_range(0,2)
 	var t: Tween = h.create_tween()
-	t.tween_property(root,"position",rest,0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(light,"light_energy",1.3,0.06)
+	if style == 1:
+		# Rises slowly into the frame, dimly lit, and just looks at you.
+		root.position = rest + Vector3(0.0,-1.3,-0.6)
+		pose_at_glass(p,10)
+		t.tween_property(root,"position",rest + Vector3(0,0,-0.6),2.4).set_trans(Tween.TRANS_SINE)
+		t.parallel().tween_property(light,"light_energy",0.35,2.4)
+		t.tween_interval(rng.randf_range(0.8,2.2))
+		t.tween_property(root,"position",rest,0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	else:
+		root.position = rest + Vector3(rng.randf_range(-0.3,0.3),-1.3,0)
+		pose_at_glass(p,40)
+		t.tween_property(root,"position",rest,0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(light,"light_energy",1.6,0.05)
 	t.tween_callback(func():
 		pose_at_glass(p,104)
-		h.sound.sting()
-		h.anims.rattle(0.06))
-	for i in 6:
-		t.tween_callback(func(): p.head.rotation_degrees.z = rng.randf_range(-22,22))
-		t.parallel().tween_property(light,"light_energy",rng.randf_range(0.5,1.4),0.05)
-		t.tween_interval(0.09)
+		hit()
+		mark(Vector3(-0.3,1.9,-4.49),0,false)
+		mark(Vector3(0.3,1.84,-4.49),0,true))
+	for i in 8:
+		t.tween_callback(func():
+			p.head.rotation_degrees.z = rng.randf_range(-26,26)
+			p.jaw.rotation_degrees.x = rng.randf_range(14,34))
+		t.parallel().tween_property(light,"light_energy",rng.randf_range(0.4,1.6),0.05)
+		t.tween_interval(rng.randf_range(0.06,0.14))
 	t.tween_property(light,"light_energy",0.0,0.12)
-	t.tween_property(root,"position",rest + Vector3(0,-1.4,0),0.25).set_trans(Tween.TRANS_SINE)
-	t.tween_callback(root.queue_free)
-	t.tween_callback(light.queue_free)
+	t.tween_property(root,"position",rest + Vector3(0,-1.4,0),0.2).set_trans(Tween.TRANS_SINE)
 	await t.finished
+	if style == 2 and h.detail_mode == "rear":
+		# You think it's gone. Silence, then it's back, on the other side.
+		h.sound.silence(3.0)
+		await h.get_tree().create_timer(rng.randf_range(1.2,2.4)).timeout
+		root.position = rest + Vector3(-0.55,-1.3,0)
+		var t2: Tween = h.create_tween()
+		t2.tween_property(root,"position",rest + Vector3(-0.4,0,0),0.05)
+		t2.parallel().tween_property(light,"light_energy",1.8,0.04)
+		t2.tween_callback(func():
+			hit(1.2)
+			mark(Vector3(-0.5,1.78,-4.49),0,false))
+		t2.tween_interval(0.5)
+		t2.tween_property(light,"light_energy",0.0,0.1)
+		t2.tween_property(root,"position",rest + Vector3(-0.4,-1.4,0),0.18)
+		await t2.finished
+	root.queue_free()
+	light.queue_free()
 
 # ---- windshield, as you fall asleep ----
 
 func windshield() -> void:
+	await lead_in()
 	var p := figure(h.world)
 	var root: Node3D = p.holder
-	root.scale = Vector3.ONE*1.16
-	var rest := Vector3(0.12,0.0,5.6)
+	root.scale = Vector3.ONE*1.2
+	var rest := Vector3(0.12,0.0,5.5)
 	root.position = rest + Vector3(0,-1.4,0)
 	pose_at_glass(p,36)
-	var light := flash(h.world,Vector3(0.3,1.7,5.36),Color("a8bccc"))
+	var light := flash(h.world,Vector3(0.3,1.7,5.3),Color("a8bccc"))
 	var t: Tween = h.create_tween()
-	t.tween_property(root,"position",rest,0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(light,"light_energy",1.3,0.07)
+	t.tween_property(root,"position",rest,0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(light,"light_energy",1.6,0.05)
+	t.parallel().tween_property(h.camera,"rotation_degrees",Vector3(-4,180,0),0.1)
 	t.tween_callback(func():
 		pose_at_glass(p,108)
-		h.sound.sting()
-		h.anims.rattle(0.05))
-	t.parallel().tween_property(h.camera,"rotation_degrees",Vector3(-4,180,0),0.12)
-	for i in 7:
-		t.tween_callback(func(): p.head.rotation_degrees.z = rng.randf_range(-20,20))
-		t.tween_interval(0.1)
+		hit(1.2)
+		mark(Vector3(-0.34,1.72,5.36),180,false)
+		mark(Vector3(0.52,1.68,5.36),180,true))
+	for i in 9:
+		t.tween_callback(func():
+			p.head.rotation_degrees.z = rng.randf_range(-24,24)
+			p.jaw.rotation_degrees.x = rng.randf_range(14,36))
+		t.parallel().tween_property(light,"light_energy",rng.randf_range(0.4,1.6),0.05)
+		t.tween_interval(rng.randf_range(0.07,0.13))
+	# A second slam with both hands before it drops away.
+	t.tween_callback(func():
+		h.sound.slam(4.0)
+		punch(0.7))
+	t.tween_interval(0.25)
 	t.tween_property(light,"light_energy",0.0,0.1)
 	t.tween_callback(root.queue_free)
 	t.tween_callback(light.queue_free)
 	await t.finished
+
+# ---- v54: the lights die while you sit there ----
+# The lamps stutter and go out. In the dark, a flash shows a figure at the
+# far end, at the rear window. Dark again. The next flash: it is gone. Then
+# something hits the side of the camper right next to you.
+
+func blackout() -> void:
+	h.animation_busy = true
+	h.sound.silence(9.0)
+	var lights: Array = h.nightfx.cabin_lights()
+	var base := {}
+	for l in lights: base[l] = l.light_energy
+	for k in 5:
+		for l in lights: l.light_energy = base[l]*(0.0 if k%2 == 0 else rng.randf_range(0.2,0.8))
+		await h.get_tree().create_timer(rng.randf_range(0.05,0.2)).timeout
+	for l in lights: l.light_energy = base[l]*0.02
+	h.message.text = ""
+	h.sound.breathe()
+	await h.get_tree().create_timer(rng.randf_range(1.6,2.8)).timeout
+	var p := figure(h.world)
+	var root: Node3D = p.holder
+	root.rotation_degrees.y = 180
+	root.position = Vector3(rng.randf_range(-0.15,0.2),0.1,-4.66)
+	pose_at_glass(p,20)
+	p.head.rotation_degrees.z = 18
+	# The rear curtains are open. You closed them. Your eyes go to the window.
+	h.set_rear_curtains(true)
+	var cam: Camera3D = h.camera
+	var saved_rot: Vector3 = cam.rotation_degrees
+	var saved_fov: float = cam.fov
+	var look: Tween = h.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	look.tween_property(cam,"rotation_degrees",Vector3(1.4,2.6,0),0.7)
+	look.tween_property(cam,"fov",22.0,0.7)
+	await h.get_tree().create_timer(0.75).timeout
+	var light := flash(h.world,Vector3(0,1.9,-4.15),Color("c8d8e8"))
+	light.omni_range = 4.5
+	for i in 2:
+		light.light_energy = 4.0
+		h.anims.rattle(0.01)
+		await h.get_tree().create_timer(0.09).timeout
+		light.light_energy = 0.0
+		await h.get_tree().create_timer(0.12).timeout
+	await h.get_tree().create_timer(rng.randf_range(1.4,2.4)).timeout
+	root.visible = false
+	light.light_energy = 4.0
+	await h.get_tree().create_timer(0.1).timeout
+	light.light_energy = 0.0
+	await h.get_tree().create_timer(rng.randf_range(0.9,1.8)).timeout
+	hit(1.3)
+	h.play_door_rattle()
+	var back: Tween = h.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	back.tween_property(cam,"rotation_degrees",saved_rot,0.25)
+	back.tween_property(cam,"fov",saved_fov,0.25)
+	await h.get_tree().create_timer(0.55).timeout
+	cam.fov = saved_fov
+	cam.rotation_degrees = saved_rot
+	for l in lights:
+		if is_instance_valid(l): l.light_energy = base[l]
+	mark(Vector3(-0.3,1.9,-4.49),0,false)
+	mark(Vector3(0.28,1.8,-4.49),0,true)
+	root.queue_free()
+	light.queue_free()
+	h.message.text = "The lights came back. The rear curtains are open. There are hand prints on the glass."
+	h.animation_busy = false
 
 # ---- peephole: the head in its own little world, shown through the lens ----
 

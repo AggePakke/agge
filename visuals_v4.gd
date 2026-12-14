@@ -347,6 +347,7 @@ func sleep_in_seat() -> void:
 	await h.get_tree().create_timer(0.7).timeout
 	h.day += 1
 	h.anims.clear_door_tape()
+	if h.jumps != null: h.jumps.clear_marks()
 	h.stage.set_lantern(false)
 	var morning: String = h.survival.overnight()
 	if h.night: h.toggle_night()

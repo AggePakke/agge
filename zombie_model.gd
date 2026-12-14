@@ -19,6 +19,37 @@ func bx(at: Vector3, size: Vector3, mat: Material, parent: Node3D, rot: Vector3 
 	b.rotation_degrees = rot
 	return b
 
+# v54 (Agge): less boxy. Limbs are low-poly capsules, the skull, chest, jaw
+# and palms are faceted blobs. Still few segments, so it keeps the pixel look.
+func limb(at: Vector3, radius: float, length: float, mat: Material, parent: Node3D, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = maxf(length,radius*2.0+0.001)
+	mesh.radial_segments = 7
+	mesh.rings = 1
+	node.mesh = mesh
+	node.material_override = mat
+	node.position = at
+	node.rotation_degrees = rot
+	parent.add_child(node)
+	return node
+
+func blob(at: Vector3, size: Vector3, mat: Material, parent: Node3D, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	mesh.radial_segments = 9
+	mesh.rings = 5
+	node.mesh = mesh
+	node.material_override = mat
+	node.position = at
+	node.scale = size
+	node.rotation_degrees = rot
+	parent.add_child(node)
+	return node
+
 # Ragged cloth edge: uneven strips hanging below a hem, front and back.
 # The edge sits at y (in the parent's space); strips are 1.5-2.5 cm wide.
 func tatters(parent: Node3D, y: float, width: float, depth: float, mat: Material, seed_value: int, longest: float = 0.07) -> void:
@@ -166,7 +197,7 @@ func build(variant: int) -> Dictionary:
 	var seed_base := 31 + variant*101
 	var skin := skin_tex(["6e7a5c","7d8474","68735e"][variant],seed_base)
 	var skin_dark := flat(["4f5a40","5a6152","4b5641"][variant])
-	var sock := flat("120d0b")
+	var sock := flat("2a1814")
 	var blood := flat("4a1210")
 	var blood_fresh := flat("6a1612")
 	var flesh := flat("7a3a30")
@@ -209,14 +240,18 @@ func build(variant: int) -> Dictionary:
 		bx(Vector3(0.02,0.0,-0.106),Vector3(0.012,0.12,0.006),flat("2a3448") if variant == 0 else skin_dark,hips)
 	var torso := seg(hips,Vector3(0,0.12,0))
 	# ----- Abdomen, ribcage, chest: tapers out to the shoulders -----
-	bx(Vector3(0,0.12,0),Vector3(0.32,0.2,0.2),shirt,torso)
-	bx(Vector3(0,0.32,0.005),Vector3(0.37,0.2,0.215),shirt,torso)
-	bx(Vector3(0,0.49,0.01),Vector3(0.43,0.16,0.235),shirt,torso)
+	bx(Vector3(0,0.12,0),Vector3(0.3,0.2,0.19),shirt,torso)
+	blob(Vector3(0,0.13,0),Vector3(0.32,0.24,0.2),shirt,torso)
+	bx(Vector3(0,0.32,0.005),Vector3(0.35,0.2,0.2),shirt,torso)
+	blob(Vector3(0,0.33,0.005),Vector3(0.37,0.24,0.215),shirt,torso)
+	bx(Vector3(0,0.49,0.01),Vector3(0.42,0.15,0.22),shirt,torso)
+	# Cloth folds where the shirt bunches at the waist.
+	for k in 3: bx(Vector3(-0.1+k*0.1,0.05+0.02*(k%2),-0.104),Vector3(0.05,0.008,0.006),flat("1a1410"),torso,Vector3(0,0,-14+k*14))
 	# Sloped trapezius, collarbone line and neck with tendons.
 	for side in [-1.0,1.0]:
 		bx(Vector3(side*0.12,0.585,0.015),Vector3(0.17,0.06,0.19),shirt,torso,Vector3(0,0,-side*24))
 		bx(Vector3(side*0.03,0.65,-0.02),Vector3(0.025,0.1,0.03),skin_dark,torso,Vector3(8,0,side*10))
-	bx(Vector3(0,0.65,0.0),Vector3(0.1,0.12,0.1),skin,torso)
+	limb(Vector3(0,0.65,0.0),0.048,0.13,skin,torso)
 	bx(Vector3(0,0.63,-0.052),Vector3(0.025,0.03,0.015),skin,torso)
 	if variant == 0:
 		# Flannel: collar points, button placket, chest pockets, a torn hole showing ribs.
@@ -277,22 +312,21 @@ func build(variant: int) -> Dictionary:
 	# Real heads are narrower than boxes want to be.
 	head.scale = Vector3(0.85,0.96,0.92)
 	# Skull: taller than wide, narrower lower face, sunken cheeks.
-	bx(Vector3(0,0.16,0.01),Vector3(0.2,0.16,0.22),skin,head)
-	bx(Vector3(0,0.06,-0.01),Vector3(0.17,0.08,0.19),skin,head)
-	bx(Vector3(0,0.245,0.02),Vector3(0.18,0.03,0.19),skin,head)
+	blob(Vector3(0,0.155,0.012),Vector3(0.21,0.24,0.23),skin,head)
+	blob(Vector3(0,0.065,-0.01),Vector3(0.165,0.11,0.19),skin,head)
 	# Brow ridge, dark sockets, the eyes deep in them.
-	bx(Vector3(0,0.155,-0.103),Vector3(0.19,0.028,0.02),skin,head)
+	blob(Vector3(0,0.15,-0.094),Vector3(0.18,0.026,0.024),skin_dark,head)
 	for side in [-1.0,1.0]:
-		bx(Vector3(side*0.048,0.124,-0.1),Vector3(0.06,0.036,0.012),sock,head)
-		bx(Vector3(side*0.048,0.122,-0.104),Vector3(0.016,0.012,0.006),eye,head)
-		bx(Vector3(side*0.048,0.122,-0.107),Vector3(0.007,0.007,0.004),flat("3a3020"),head)
+		blob(Vector3(side*0.046,0.124,-0.093),Vector3(0.05,0.034,0.014),sock,head)
+		blob(Vector3(side*0.046,0.123,-0.101),Vector3(0.016,0.01,0.006),eye,head)
+		blob(Vector3(side*0.046+side*0.002,0.12,-0.1035),Vector3(0.006,0.005,0.002),flat("8a7a50"),head)
 		# Cheekbones over hollow cheeks.
-		bx(Vector3(side*0.075,0.095,-0.095),Vector3(0.04,0.022,0.03),skin,head)
+		blob(Vector3(side*0.072,0.096,-0.092),Vector3(0.045,0.026,0.034),skin,head)
 		bx(Vector3(side*0.07,0.062,-0.096),Vector3(0.025,0.03,0.012),skin_dark,head)
 		# Ears.
-		bx(Vector3(side*0.105,0.12,0.01),Vector3(0.018,0.055,0.04),skin,head)
+		blob(Vector3(side*0.104,0.12,0.012),Vector3(0.02,0.058,0.04),skin,head)
 	# Nose: a bridge, and only a dark cavity where the tip was.
-	bx(Vector3(0,0.1,-0.112),Vector3(0.026,0.05,0.022),skin,head)
+	blob(Vector3(0,0.1,-0.11),Vector3(0.026,0.055,0.026),skin,head)
 	bx(Vector3(0,0.075,-0.112),Vector3(0.03,0.014,0.01),sock,head)
 	# Upper lip pulled back from the teeth.
 	bx(Vector3(0,0.048,-0.103),Vector3(0.1,0.012,0.012),flat("4a2a26"),head)
@@ -303,8 +337,11 @@ func build(variant: int) -> Dictionary:
 	bx(Vector3(-0.1,0.08,-0.04),Vector3(0.006,0.05,0.06),blood,head)
 	# The jaw hangs from its own pivot.
 	var jaw := seg(head,Vector3(0,0.035,0.03))
-	bx(Vector3(0,-0.022,-0.055),Vector3(0.15,0.045,0.13),skin,jaw)
-	bx(Vector3(0,-0.035,-0.115),Vector3(0.07,0.04,0.03),skin,jaw)
+	blob(Vector3(0,-0.022,-0.055),Vector3(0.15,0.06,0.14),skin,jaw)
+	blob(Vector3(0,-0.035,-0.108),Vector3(0.075,0.05,0.04),skin,jaw)
+	# A tongue, dark and swollen, and strings of saliva when it opens.
+	blob(Vector3(0,-0.006,-0.08),Vector3(0.06,0.018,0.06),flat("5a2a2a"),jaw)
+	for x in [-0.025,0.028]: bx(Vector3(x,0.02,-0.112),Vector3(0.003,0.04,0.003),flat("c8c0a8"),jaw)
 	bx(Vector3(0,-0.002,-0.118),Vector3(0.1,0.012,0.012),flat("1a0e0c"),jaw)
 	for x in [-0.03,0.0,0.03]: bx(Vector3(x,0.006,-0.116),Vector3(0.012,0.014,0.006),teeth,jaw)
 	bx(Vector3(0.02,-0.05,-0.124),Vector3(0.05,0.05,0.008),blood_fresh,jaw)
@@ -323,44 +360,51 @@ func build(variant: int) -> Dictionary:
 			for i in 9:
 				var x := -0.09 + i*0.0225
 				var hgt := 0.1 + 0.06*float(i%3)
-				bx(Vector3(x,0.24-hgt*0.5,0.03 if absf(x) < 0.07 else -0.02),Vector3(0.014,hgt,0.16 if absf(x) < 0.07 else 0.04),hair,head)
-			bx(Vector3(0,0.262,0.02),Vector3(0.2,0.02,0.2),hair,head)
+				bx(Vector3(x,0.24-hgt*0.5,0.03 if absf(x) < 0.07 else -0.02),Vector3(0.012,hgt,0.12 if absf(x) < 0.07 else 0.035),hair,head)
+			blob(Vector3(0,0.24,0.02),Vector3(0.21,0.07,0.22),hair,head)
 			# The hospital wristband goes on the forearm below.
 		_:
 			# Beanie with a folded brim and a dark ponytail under it.
-			bx(Vector3(0,0.25,0.015),Vector3(0.22,0.07,0.23),flat("8a2a22"),head)
-			bx(Vector3(0,0.21,0.015),Vector3(0.225,0.03,0.235),flat("6a1e18"),head)
-			bx(Vector3(0,0.29,0.015),Vector3(0.14,0.02,0.15),flat("8a2a22"),head)
+			blob(Vector3(0,0.245,0.015),Vector3(0.225,0.11,0.235),flat("8a2a22"),head)
+			blob(Vector3(0,0.2,0.015),Vector3(0.235,0.045,0.245),flat("6a1e18"),head)
+			blob(Vector3(0.02,0.3,0.03),Vector3(0.06,0.03,0.05),flat("7a241e"),head)
 			bx(Vector3(0,0.12,0.13),Vector3(0.05,0.12,0.04),hair,head,Vector3(-12,0,0))
 	# ----- Arms: deltoid, sleeve, elbow, forearm, wrist, clawed hand -----
 	var arms := []
 	var forearms := []
 	for side in [-1.0,1.0]:
 		var upper := seg(torso,Vector3(side*0.25,0.53,0))
-		bx(Vector3(0,-0.03,0),Vector3(0.13,0.12,0.13),sleeve,upper)
-		bx(Vector3(0,-0.17,0),Vector3(0.105,0.24,0.105),sleeve,upper)
+		blob(Vector3(0,-0.03,0),Vector3(0.14,0.13,0.135),sleeve,upper)
+		limb(Vector3(0,-0.16,0),0.054,0.28,sleeve,upper)
+		# Creases in the sleeve at the elbow.
+		for k in 2: bx(Vector3(0,-0.24+k*0.03,-0.054),Vector3(0.06,0.006,0.006),flat("1a1410"),upper,Vector3(0,0,10-20*k))
 		var cuff_h := 0.05
 		if variant == 1:
 			# Gown sleeves are short: bare skin from mid upper arm.
-			bx(Vector3(0,-0.25,0),Vector3(0.085,0.14,0.085),skin,upper)
+			limb(Vector3(0,-0.25,0),0.042,0.15,skin,upper)
 			cuff_h = 0.0
 		if cuff_h > 0.0: bx(Vector3(0,-0.29,0),Vector3(0.115,cuff_h,0.115),sleeve,upper)
 		if variant == 0 and side > 0: frayed_cuff(upper,Vector3(0,-0.315,0),0.11,sleeve,seed_base+60)
 		if variant == 1: frayed_cuff(upper,Vector3(0,-0.18,0),0.1,shirt,seed_base+61)
-		bx(Vector3(0,-0.31,0.03),Vector3(0.07,0.05,0.05),skin,upper)
+		blob(Vector3(0,-0.31,0.02),Vector3(0.075,0.06,0.07),skin,upper)
 		var fore := seg(upper,Vector3(0,-0.32,0))
-		bx(Vector3(0,-0.07,0),Vector3(0.085,0.14,0.085),sleeve if variant == 2 else skin,fore)
-		bx(Vector3(0,-0.2,0),Vector3(0.07,0.13,0.07),skin,fore)
+		limb(Vector3(0,-0.075,0),0.042,0.16,sleeve if variant == 2 else skin,fore)
+		limb(Vector3(0,-0.2,0),0.034,0.15,skin,fore)
+		# Tendons standing out on the back of the wrist.
+		for k in 3: bx(Vector3(-0.015+k*0.015,-0.25,-0.03),Vector3(0.004,0.05,0.004),flat("4a5244"),fore)
 		bx(Vector3(side*0.036,-0.26,0),Vector3(0.012,0.02,0.02),bone,fore)
 		# Hand: palm, thumb, and four fingers bent into claws.
-		bx(Vector3(0,-0.31,-0.008),Vector3(0.085,0.08,0.035),skin,fore)
-		bx(Vector3(-side*0.048,-0.3,-0.025),Vector3(0.018,0.05,0.018),skin,fore,Vector3(-20,0,side*25))
+		blob(Vector3(0,-0.31,-0.008),Vector3(0.088,0.09,0.038),skin,fore)
+		limb(Vector3(-side*0.05,-0.3,-0.025),0.009,0.055,skin,fore,Vector3(-20,0,side*28))
+		# Long fingers: three joints each, bent into hooks, broken nails.
 		for i in 4:
 			var f := -0.03 + i*0.02
-			var flen := 0.05 + (0.01 if i in [1,2] else 0.0)
-			bx(Vector3(f,-0.36-flen*0.5,-0.012),Vector3(0.015,flen,0.016),skin,fore,Vector3(-18,0,0))
-			bx(Vector3(f,-0.375-flen,-0.035),Vector3(0.014,0.035,0.014),skin_dark,fore,Vector3(-55,0,0))
-			bx(Vector3(f,-0.39-flen,-0.05),Vector3(0.012,0.012,0.012),flat("2a2218"),fore)
+			var flen := 0.045 + (0.012 if i in [1,2] else 0.0) - (0.008 if i == 3 else 0.0)
+			var spread := (i-1.5)*4.0
+			limb(Vector3(f,-0.355-flen*0.5,-0.012),0.0075,flen+0.012,skin,fore,Vector3(-18,0,spread))
+			limb(Vector3(f+spread*0.0006,-0.37-flen,-0.035),0.0068,0.036,skin_dark,fore,Vector3(-55,0,spread))
+			limb(Vector3(f+spread*0.0009,-0.378-flen,-0.058),0.006,0.022,skin_dark,fore,Vector3(-95,0,spread))
+			bx(Vector3(f+spread*0.001,-0.382-flen,-0.07),Vector3(0.01,0.006,0.008),flat("2a2218"),fore)
 		arms.append(upper)
 		forearms.append(fore)
 	# A bite on the right forearm: the one that started it.
@@ -376,14 +420,14 @@ func build(variant: int) -> Dictionary:
 		var thigh := seg(hips,Vector3(side*0.1,0,0))
 		var leg_mat: Material = pants
 		if variant == 1: leg_mat = skin
-		bx(Vector3(0,-0.2,0),Vector3(0.145,0.4,0.155),leg_mat,thigh)
-		bx(Vector3(0,-0.41,-0.01),Vector3(0.13,0.07,0.14),leg_mat,thigh)
+		limb(Vector3(0,-0.2,0),0.075,0.44,leg_mat,thigh)
+		blob(Vector3(0,-0.41,-0.01),Vector3(0.13,0.09,0.14),leg_mat,thigh)
 		if variant == 0 and side > 0:
 			# Torn at the knee.
 			bx(Vector3(0,-0.4,-0.078),Vector3(0.07,0.05,0.006),skin,thigh)
 			bx(Vector3(0,-0.4,-0.082),Vector3(0.04,0.03,0.004),blood,thigh)
 		var shin := seg(thigh,Vector3(0,-0.44,0))
-		bx(Vector3(0,-0.18,0),Vector3(0.12,0.36,0.13),leg_mat,shin)
+		limb(Vector3(0,-0.18,0),0.062,0.4,leg_mat,shin)
 		if variant != 1:
 			for sx in [-0.04,0.0,0.045]: bx(Vector3(sx,-0.37,-0.064),Vector3(0.03,0.05,0.012),leg_mat,shin)
 			# Dried mud splashed up the trouser legs.
