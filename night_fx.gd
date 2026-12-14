@@ -31,7 +31,10 @@ func play(event: String) -> void:
 		"raab": later(1.0,func(): shadows_pass(1,"passenger_asha",1.7,1.0))
 
 func later(t: float, f: Callable) -> void:
-	h.get_tree().create_timer(t).timeout.connect(f)
+	# v54: never call back into a game that was restarted (or freed) meanwhile.
+	var host = h
+	h.get_tree().create_timer(t).timeout.connect(func():
+		if is_instance_valid(host) and host.is_inside_tree(): f.call())
 
 func tw() -> Tween:
 	return h.create_tween()

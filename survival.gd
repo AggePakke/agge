@@ -1358,10 +1358,10 @@ func person(index: int) -> Dictionary:
 	v.story_step = 0
 	# v52: some only want a lift to somewhere down the road; others want to stay.
 	if h.rng.randf() < 0.4:
-		v.wants = "lift"
+		v.ride = "lift"
 		v.lift_left = h.rng.randi_range(2,5)
 		v.lift_to = LIFT_PLACES[h.rng.randi() % LIFT_PLACES.size()]
-	else: v.wants = "follow"
+	else: v.ride = "follow"
 	# Arms crossed hides the forearms: bitten visitors do it more often.
 	var r: float = h.rng.randf()
 	if v.bitten: v.pose = "cross" if r < 0.55 else ("sad" if r < 0.8 else "stand")
@@ -1371,7 +1371,7 @@ func person(index: int) -> Dictionary:
 const LIFT_PLACES := ["Kenora","Fort Frances","Vermilion Bay","Nestor Falls","Ely","Rainy River","Sioux Lookout"]
 
 func is_lift(p: Dictionary) -> bool:
-	return str(p.get("wants","follow")) == "lift"
+	return str(p.get("ride","follow")) == "lift"
 
 # After each drive: a passenger who only wanted a lift gets closer to home.
 func lift_drive() -> void:

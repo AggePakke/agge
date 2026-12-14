@@ -43,6 +43,8 @@ func run() -> void:
 	await shot("g01_radio_faerge")
 	# Three pages, then arrive.
 	for id in ["box","story","search"]: g.find_page(id)
+	for k in 4: g.find_part()
+	assert(g.parts.size() == 4)
 	assert(g.pages.size() == 3)
 	g.drives = g.goal_drives()-1
 	game.food = 2
@@ -56,6 +58,7 @@ func run() -> void:
 	s.continue_night()
 	game.food = 6
 	game.water = 10
+	s.bottles_full = 4
 	assert(g.on_drive())
 	await create_timer(0.2).timeout
 	await choose("Pay and board")
@@ -67,6 +70,8 @@ func run() -> void:
 	s = game.survival
 	g = s.goals
 	for id in ["box","story","search"]: g.find_page(id)
+	for k in 4: g.find_part()
+	assert(g.parts.size() == 4)
 	g.drives = g.goal_drives()-1
 	g.on_drive()
 	await create_timer(0.2).timeout

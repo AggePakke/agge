@@ -49,7 +49,7 @@ func _initialize() -> void:
 		print("BALANCE drive every %d days: caught %.2f times per horde" % [every, caught/200.0])
 	# A lift: they ride a few drives and get out with a thank-you.
 	var v: Dictionary = s.person(1)
-	v.wants = "lift"
+	v.ride = "lift"
 	v.lift_left = 2
 	v.lift_to = "Kenora"
 	s.passenger = v

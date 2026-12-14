@@ -33,7 +33,7 @@ func morning(lines: Array) -> void:
 			lines.append("Something is wrong at the end of the road behind you. Look out of the rear window.")
 		return
 	# A night closer, most nights.
-	if h.rng.randf() < 0.65: dist -= 1
+	if h.rng.randf() < 0.55: dist -= 1
 	if h.rng.randf() < 0.06: dist -= 1
 	dist = maxi(dist,0)
 	match dist:
