@@ -16,3 +16,28 @@ shriek    - a short scream, about 1.4 s
 breath    - slow wet breathing on the other side of the door, about 3 s
 steps     - footsteps on gravel outside, about 3 s
 scrape    - claws/scraping along the wall, about 2 s
+
+Routine actions (v63):
+chop      - three hatchet blows into wood, about 1.8 s
+splash    - a vessel pushed under the surface and lifted out, about 1.6 s
+pour      - water poured into a tank, about 1.4 s
+strike    - a match struck and catching, under 1 s
+tear      - cloth or a wrapper torn, under 1 s
+
+Night sounds and item use (v65). Most nights are told only by these:
+knock     - three knocks on the camper door, about 1.5 s
+growl     - a dog or wolf growling low, about 2 s
+howl      - a wolf howl far off, about 2.5 s
+thunder   - a thunder crack rolling away, about 3 s
+whistle   - three sharp blasts on a whistle, about 1.2 s
+hiss      - a road flare catching and burning, about 2 s
+shutter   - a disposable camera shutter and flash whine, under 0.5 s
+glass     - fingernails tapping a window, about 1 s
+engine    - a car passing on the road outside, about 3.5 s
+shot      - one gunshot far off, about 1.5 s
+snore     - someone snoring softly, about 2.5 s
+squeak    - rats squeaking under the floor, about 1.2 s
+yawn      - you waking: one breath in and out, about 2 s
+drip      - water dripping from the roof hatch, about 1.5 s
+thump     - a heavy body hitting the camper wall, under 1 s
+bell      - radio static with a faint carrier tone, about 2 s

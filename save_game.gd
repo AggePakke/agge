@@ -16,7 +16,7 @@ const MAIN_KEYS := ["water","food","energy","health","tape","bandages","batterie
 	"has_dog","has_cat","has_flashlight","stop_number","searched_stop","night_resolved","day"]
 # Everything plain in these, apart from the listed screen state.
 const SKIP := {
-	"survival":["current_event","game_over","live_choices","result_title","morning_active","log_lines","past_counts","mood_rx","mood_rx2"],
+	"survival":["current_event","game_over","live_choices","result_title","morning_active","log_lines","past_counts","mood_rx","mood_rx2","night_hidden","night_phase","night_body","prepared"],
 	"jobs":["pending_note"],
 	"monsters":[],
 	"gear":["pending_item","missing"],

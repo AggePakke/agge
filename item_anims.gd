@@ -421,3 +421,37 @@ func throw_out() -> void:
 	else:
 		await wait(0.8)
 	h.animation_busy = false
+
+# v66: a daytime use, without holding the game up: the thing hops up off its
+# shelf a little, does its effect, and settles.
+func flourish(item: String) -> void:
+	var spr := item_sprite(item)
+	if spr == null: return
+	var base := spr.position
+	var t := tw()
+	t.tween_property(spr,"position",base+Vector3(0,0.06,0),0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(spr,"position",base,0.18).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	var at := spr.global_position
+	match item:
+		"Flare": flame_light(at,"ff3a22",3.0,1.2)
+		"Disposable camera": screen_flash(Color.WHITE,0.8,0.4)
+		"Whistle": fx("whistle",-6.0)
+		"Matches", "Storm lighter", "Fire steel": sparks(at,"ffb24a",10)
+		"Sewing kit", "Closure strips", "Compression bandage": fx("tear",-6.0)
+		"Rehydration salts", "Water tablets": fx("pour",-8.0)
+		"Cassette player", "Radio", "Walkie-talkie": fx("bell",-10.0)
+		_: sparks(at+Vector3(0,0.05,0),"fff4c8",6)
+
+# Food out of the fridge: a copy of the tin comes up toward you and is gone.
+func lift_away(node: Node3D) -> void:
+	if node == null: return
+	var copy: Node3D = node.duplicate()
+	h.world.add_child(copy)
+	copy.global_transform = node.global_transform
+	var cam: Camera3D = h.camera
+	var target := cam.global_position - cam.global_transform.basis.z*0.5 - cam.global_transform.basis.y*0.25
+	fx("tear",-10.0,0.8)
+	var t := tw()
+	t.tween_property(copy,"global_position",target,0.35).set_trans(Tween.TRANS_QUAD)
+	t.parallel().tween_property(copy,"scale",copy.scale*0.6,0.35)
+	t.tween_callback(copy.queue_free)

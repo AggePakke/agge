@@ -1289,12 +1289,14 @@ func eat_from_fridge(item: Node3D = null) -> void:
 		if survival.satiety >= 92:
 			message.text = "You're not hungry. Better to save the food."
 			return
+		anims.lift_away(item if item != null else stage.fridge_stock[food-1])
 		food -= 1
-		var got: int = survival.feed(35)
+		survival.feed(35)
 		survival.change_mood(2)
 		update_status()
 		fridge_food.visible = food > 0
-		message.text = "You eat a portion. Hunger +%d (%s). %d left in the fridge." % [got,survival.need_word(survival.satiety,"food"),food]
+		# v66: words, not numbers.
+		message.text = "You eat. You're %s now. The fridge is %s." % [survival.need_word(survival.satiety,"food").to_lower(),amount_word("Fridge")]
 	else: message.text = "The fridge is empty."
 
 func turn_seat() -> void:
@@ -1327,14 +1329,14 @@ func fill_bottles(n: int) -> void:
 func bottle_menu() -> void:
 	clear_choices()
 	var s = survival
-	message.text = "%d full %s and %d empty. Full bottles are water you can carry or hand to someone." % [s.bottles_full,"bottle" if s.bottles_full == 1 else "bottles",s.bottles_empty]
+	message.text = "Bottles: %s full, %s empty. Full bottles are water you can carry or hand to someone." % [few_word(s.bottles_full),few_word(s.bottles_empty)]
 	button("Drink a bottle",func():
 		if s.bottles_full <= 0: return
 		s.bottles_full -= 1
 		s.bottles_empty += 1
 		var got: int = s.hydrate(40)
 		update_status()
-		message.text = "You drink a bottle. Thirst +%d." % got
+		message.text = "You drink a bottle. You're %s now." % survival.need_word(survival.hydration,"water").to_lower()
 		clear_choices(),choices).disabled = s.bottles_full == 0
 	button("Pour back into the jug",func():
 		var n: int = mini(s.bottles_full,WATER_CAPACITY-water)
@@ -1342,7 +1344,7 @@ func bottle_menu() -> void:
 		s.bottles_full -= n
 		s.bottles_empty += n
 		update_status()
-		message.text = "You pour %d L back into the jug." % n
+		message.text = "You pour it back into the jug."
 		clear_choices(),choices).disabled = s.bottles_full == 0 or water >= WATER_CAPACITY
 	button("Close",clear_choices,choices)
 
@@ -1424,7 +1426,7 @@ func drink_water() -> void:
 		water -= 1
 		var got: int = survival.hydrate(40)
 		update_status()
-		message.text = "You drink a liter. Thirst +%d (%s). The jug has %d/%d liters." % [got,survival.need_word(survival.hydration,"water"),water,WATER_CAPACITY]
+		message.text = "You drink. You're %s now. The jug is %s." % [survival.need_word(survival.hydration,"water").to_lower(),amount_word("Water jug")]
 	else: message.text = "The water jug is empty."
 	clear_choices()
 	if detail_mode == "kitchen": button("Back [Esc]",close_detail,choices)
@@ -1612,7 +1614,8 @@ func clear_choices() -> void:
 func gear_count(label: String) -> int:
 	match label:
 		"Tape": return tape
-		"First aid": return bandages
+		"First aid": return survival.medkits if survival != null else 0
+		"Bandages": return bandages
 		"Batteries": return batteries
 		"Dog food": return dog_food
 		"Emergency blanket": return blankets
@@ -2127,6 +2130,12 @@ func hover_text(area: Node) -> String:
 	return label
 
 # v63 (Agge, list E): containers say how full they are, in words, on hover.
+static func few_word(n: int) -> String:
+	if n <= 0: return "none"
+	if n == 1: return "one"
+	if n <= 3: return "a few"
+	return "several"
+
 func amount_word(label: String) -> String:
 	if survival == null: return ""
 	var pair: Array = []
@@ -2135,7 +2144,9 @@ func amount_word(label: String) -> String:
 		"Water jug": pair = ["water",WATER_CAPACITY]
 		"Bottles": pair = ["bottle",survival.bottle_cap()]
 		"Wood stove": pair = ["wood",4]
-		"First aid": pair = ["bandages",3]
+		"First aid": pair = ["medkit",2]
+		"Medicine": pair = ["medicine",3]
+		"Bandages": pair = ["bandages",3]
 		"Dog": pair = ["dog_food",3]
 	if pair.is_empty(): return ""
 	var n: int = survival.amount(pair[0])
@@ -2288,10 +2299,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Door": door_menu()
 			"Peephole": open_peephole()
 			"Storage shelf": open_storage()
-			"First aid":
-				message.text = "%d bandages left." % bandages
+			"First aid": survival.medkit_menu()
+			"Bandages":
+				message.text = "Bandages (%s). For cuts, bites and scrapes." % amount_word("Bandages")
 				clear_choices()
-				if survival.wound > 0: message.text += " Your wound needs cleaning: a bandage should clean it."
 				if bandages > 0 and (health < 100 or survival.wound > 0): button("Use bandage",use_bandage,choices)
 				if detail_mode.is_empty(): button("Close",clear_choices,choices)
 				else: button("Back [Esc]",close_detail,choices)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmpvjb1q8te7q"
-path="res://.godot/imported/hud_jerry.png-0146aab80fbf0393276bc428e3e46ba7.ctex"
+uid="uid://daseo3ku4c0lj"
+path="res://.godot/imported/hud_warmth_2.png-a26116371abcb306b381c6293be1a2bf.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/hud_jerry.png"
-dest_files=["res://.godot/imported/hud_jerry.png-0146aab80fbf0393276bc428e3e46ba7.ctex"]
+source_file="res://art/hud_warmth_2.png"
+dest_files=["res://.godot/imported/hud_warmth_2.png-a26116371abcb306b381c6293be1a2bf.ctex"]
 
 [params]
 

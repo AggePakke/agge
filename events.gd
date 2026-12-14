@@ -86,7 +86,7 @@ func lit() -> bool:
 	return h.stage.lantern_light.visible and not s.painted
 
 func random_loot(n: int) -> String:
-	var pool := ["food","water","bandages","batteries","matches","tape","medicine","blankets","empty_bottle","scrap"]
+	var pool := ["food","water","bandages","batteries","matches","tape","medicine","medkit","blankets","empty_bottle","scrap"]
 	var counts := {}
 	for i in n:
 		var id: String = pool[h.rng.randi_range(0,pool.size()-1)]

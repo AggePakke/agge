@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cv0l4v5pbc440"
-path="res://.godot/imported/hud_sun.png-d498903996c57cd39d79dbbf217950cb.ctex"
+uid="uid://o0w7iiqtcmgo"
+path="res://.godot/imported/hud_fuel_6.png-c98583f495bd31e863955c9e7e6c0be1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/hud_sun.png"
-dest_files=["res://.godot/imported/hud_sun.png-d498903996c57cd39d79dbbf217950cb.ctex"]
+source_file="res://art/hud_fuel_6.png"
+dest_files=["res://.godot/imported/hud_fuel_6.png-c98583f495bd31e863955c9e7e6c0be1.ctex"]
 
 [params]
 

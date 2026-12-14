@@ -211,10 +211,47 @@ func build_common() -> void:
 	# one hard octagon; ash in the middle.
 	for spec in [[Vector3(0,-0.008,0),1.35,"4f4a3a"],[Vector3(0.5,-0.006,-0.35),0.9,"575040"],[Vector3(-0.6,-0.007,0.4),0.95,"4a4536"],
 			[Vector3(0.2,-0.004,0.9),0.7,"5a533f"],[Vector3(-0.3,-0.003,-0.9),0.6,"534c3b"]]:
-		var patch := hp.cyl(FIRE+spec[0],spec[1],0.02,hp.flat(spec[2]))
+		var dirt := mat(tex.grass(),0.4)
+		dirt.albedo_color = Color(spec[2]).lightened(0.25)*Color(1.25,1.15,1.0)
+		var patch := hp.cyl(FIRE+spec[0],spec[1],0.02,dirt)
 		(patch.mesh as CylinderMesh).radial_segments = 16
 	var ash := hp.cyl(FIRE+Vector3(0,0.006,0),0.42,0.012,hp.flat("2b2724"))
 	(ash.mesh as CylinderMesh).radial_segments = 12
+	# v66: the clearing isn't one flat green: worn paths, darker damp
+	# hollows, a few pebbles near your feet.
+	var r := RandomNumberGenerator.new()
+	r.seed = 66
+	var tones := []
+	for tint in [Color(0.62,0.66,0.52),Color(0.9,0.92,0.7),Color(0.55,0.6,0.5),Color(0.85,0.78,0.6)]:
+		var tm := mat(tex.grass(),0.55)
+		tm.albedo_color = tint
+		tones.append(tm)
+	var worn := mat(tex.grass(),0.55)
+	worn.albedo_color = Color(0.78,0.68,0.5)
+	for i in 22:
+		var at := Vector3(r.randf_range(-9,9),-0.009 + i*0.0001,r.randf_range(-1,10))
+		if at.distance_to(FIRE) < 1.8: continue
+		var p := hp.cyl(at,r.randf_range(0.4,1.3),0.01,tones[i % tones.size()])
+		(p.mesh as CylinderMesh).radial_segments = 7
+		p.scale = Vector3(r.randf_range(0.8,1.8),1,r.randf_range(0.6,1.2))
+		p.rotation_degrees.y = r.randf_range(0,180)
+	# A worn path from where you stand to the fire.
+	for i in 6:
+		var pp := hp.cyl(Vector3(r.randf_range(-0.2,0.2),-0.0075,0.4+i*0.62),0.32,0.01,worn)
+		(pp.mesh as CylinderMesh).radial_segments = 8
+		pp.scale = Vector3(1.3,1,0.8)
+	var pebble := hp.flat("77746c")
+	for i in 18:
+		var pb := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = r.randf_range(0.025,0.06)
+		sm.height = sm.radius*1.2
+		sm.radial_segments = 5
+		sm.rings = 3
+		pb.mesh = sm
+		pb.material_override = pebble if i % 3 else hp.flat("5e5b54")
+		pb.position = Vector3(r.randf_range(-3,3),0.0,r.randf_range(0.2,3.5))
+		hp.root.add_child(pb)
 
 func water_plane(z0: float, depth: float, width: float) -> void:
 	if water_mat == null:
@@ -466,21 +503,60 @@ func build_fire_ring() -> void:
 			rock.rotation_degrees.y = rng.randf_range(0,360)
 			fire_node.add_child(rock)
 		hp.cyl(Vector3(0,0.01,0),0.5,0.02,hp.flat("26221e")).reparent(fire_node,false)
-	# Two log seats.
-	var bark := mat(tex.boards("5a4632"),2.0)
-	for spec in [[Vector3(0,0.2,1.55),0.0],[Vector3(-1.5,0.2,-0.3),80.0]]:
-		var log_seat := hp.cyl(Vector3.ZERO,0.2,1.3,bark,Vector3(0,0,90))
-		log_seat.reparent(fire_node,false)
-		log_seat.position = spec[0]
-		log_seat.rotation_degrees = Vector3(0,spec[1],90)
-		# The wood you stack in it.
+	# Two log seats. v66: round logs with bark, a sawn end showing rings,
+	# and a stub where a branch was.
+	var bark := StandardMaterial3D.new()
+	bark.albedo_texture = ImageTexture.create_from_image(bark_image())
+	bark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	bark.uv1_scale = Vector3(3,2,1)
+	var cut := StandardMaterial3D.new()
+	cut.albedo_texture = ImageTexture.create_from_image(rings_image())
+	cut.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	for spec in [[Vector3(0,0.2,1.55),0.0,1.3],[Vector3(-1.5,0.2,-0.3),80.0,1.2]]:
+		var seat := Node3D.new()
+		fire_node.add_child(seat)
+		seat.position = spec[0]
+		seat.rotation_degrees = Vector3(0,spec[1],0)
+		var log_seat := hp.cyl(Vector3.ZERO,0.2,spec[2],bark,Vector3(0,0,90))
+		(log_seat.mesh as CylinderMesh).radial_segments = 10
+		log_seat.reparent(seat,false)
+		log_seat.position = Vector3.ZERO
+		log_seat.rotation_degrees = Vector3(0,0,90)
+		for end in [-1,1]:
+			var cap := hp.cyl(Vector3.ZERO,0.19,0.012,cut,Vector3(0,0,90))
+			(cap.mesh as CylinderMesh).radial_segments = 10
+			cap.reparent(seat,false)
+			cap.position = Vector3(end*spec[2]*0.5,0,0)
+			cap.rotation_degrees = Vector3(0,0,90)
+		var stub := hp.cyl(Vector3.ZERO,0.035,0.16,bark)
+		stub.reparent(seat,false)
+		stub.position = Vector3(0.3,0.2,0.05)
+		stub.rotation_degrees = Vector3(20,0,-25)
+	# The wood you stack in it.
 	wood_pile = Node3D.new()
 	fire_node.add_child(wood_pile)
 	var stick := hp.flat("5e4a35")
 	for i in 6:
-		var b := hp.bx(Vector3(0,0.08+0.04*(i/2),0),Vector3(0.75,0.07,0.07),stick,wood_pile)
-		b.rotation_degrees = Vector3(0,i*60+rng.randf_range(-10,10),12 if i % 2 else -12)
+		var b := hp.cyl(Vector3.ZERO,0.04,0.75,bark,Vector3.ZERO)
+		(b.mesh as CylinderMesh).radial_segments = 6
+		b.reparent(wood_pile,false)
+		b.position = Vector3(0,0.08+0.04*(i/2),0)
+		b.rotation_degrees = Vector3(0,i*60+rng.randf_range(-10,10),90 + (12 if i % 2 else -12))
 		b.visible = false
+	# v66: a chopping stump with split wood beside it, off to the right.
+	var stump_at := Vector3(2.5,0,-0.6)
+	var stump := hp.cyl(stump_at+Vector3(0,0.22,0),0.3,0.44,bark)
+	stump.reparent(fire_node,false)
+	stump.position = stump_at+Vector3(0,0.22,0)
+	var top := hp.cyl(Vector3.ZERO,0.29,0.012,cut)
+	top.reparent(fire_node,false)
+	top.position = stump_at+Vector3(0,0.445,0)
+	for i in 4:
+		var split := hp.prism(Vector3.ZERO,Vector3(0.16,0.13,0.42),cut,0)
+		split.reparent(fire_node,false)
+		split.position = stump_at+Vector3(0.45+i*0.05,0.065+ (0.11 if i == 3 else 0.0),-0.25+i*0.17 - (0.25 if i == 3 else 0.0))
+		split.rotation_degrees = Vector3(0,80+rng.randf_range(-12,12),180 if i % 2 else 0)
+		split.material_override = bark if i % 2 else cut
 	# Flames: the sprite sheet if it exists, otherwise pixel particles.
 	var sheet := art("fire_flames_sheet")
 	if sheet != null:
@@ -517,6 +593,28 @@ func build_fire_ring() -> void:
 	fire_light.light_energy = 0.0
 	fire_light.shadow_enabled = false
 	fire_node.add_child(fire_light)
+
+# v66: bark in pixel stripes, and the rings of a sawn end.
+func bark_image() -> Image:
+	var img := Image.create(16,16,false,Image.FORMAT_RGBA8)
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	for x in 16:
+		var base := Color("4e3d2c") if x % 4 == 0 else (Color("5f4a35") if x % 3 else Color("6a543c"))
+		for y in 16:
+			var c := base.darkened(0.25) if r.randf() < 0.18 else base
+			img.set_pixel(x,y,c)
+	return img
+
+func rings_image() -> Image:
+	var img := Image.create(16,16,false,Image.FORMAT_RGBA8)
+	for y in 16:
+		for x in 16:
+			var d := Vector2(x-7.5,y-7.5).length()
+			var c := Color("c9a273") if int(d) % 3 else Color("9c7a52")
+			if d > 7.0: c = Color("5a4632")
+			img.set_pixel(x,y,c)
+	return img
 
 func particles(at: Vector3, amount: int, life: float, size: float, gravity: Vector3, colors: Array) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
@@ -820,9 +918,68 @@ func enter(fresh: bool = false) -> void:
 	if kind == "lake" or kind == "mountains": lapping.play()
 	if fire_lit: crackle.play()
 	h.message.text = KIND_TEXT[kind] if fresh else "Back out at the camp."
+	show_traces()
 	if fresh and kind == "woods" and h.survival.gear.has("Snare") and snare_set_day == h.day-1:
 		h.message.text += " " + check_snare()
 	camp_buttons()
+
+# v66 (Agge): the night shows in the morning. Prints come out of the trees,
+# circle the camper and go back; nothing says what made them.
+var trace_root: Node3D
+func show_traces() -> void:
+	if trace_root != null and is_instance_valid(trace_root): trace_root.queue_free()
+	trace_root = null
+	var t: Dictionary = h.survival.trace
+	if t.is_empty() or int(t.get("day",-1)) != h.day or str(t.get("kind","")) == "": return
+	var k: String = t.kind
+	trace_root = Node3D.new()
+	root.add_child(trace_root)
+	var mud := hp.flat("2e271f")
+	var r := RandomNumberGenerator.new()
+	r.seed = h.day*31 + h.stop_number
+	var side := -1.0 if r.randf() < 0.5 else 1.0
+	# From the tree line, past the fire, to just behind where you stand.
+	var pts := [Vector3(side*9.0,0,9.5),Vector3(side*4.5,0,7.0),Vector3(side*1.9,0,4.6),Vector3(side*1.2,0,1.6),Vector3(side*0.4,0,-0.6)]
+	var step := 0.55 if k == "feet" else (0.4 if k == "paws" else 0.5)
+	var n := 0
+	for i in pts.size()-1:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i+1]
+		var dist := a.distance_to(b)
+		var dir := (b-a).normalized()
+		var yaw := atan2(dir.x,dir.z)
+		var d := 0.0
+		while d < dist:
+			var p: Vector3 = a + dir*d
+			var off := Vector3(dir.z,0,-dir.x)*(0.11 if n % 2 == 0 else -0.11)
+			match k:
+				"feet":
+					foot_print(p+off,yaw + r.randf_range(-0.15,0.15),mud)
+				"paws":
+					for toe in 4:
+						var tp := p + off*0.6 + Vector3(r.randf_range(-0.03,0.03),0.004,r.randf_range(-0.03,0.03)) + dir*(0.06 if toe > 0 else -0.02) + Vector3(dir.z,0,-dir.x)*(toe-1.5)*0.035*(1 if toe > 0 else 0)
+						var c := hp.cyl(tp,0.045 if toe == 0 else 0.022,0.006,mud)
+						c.reparent(trace_root)
+				"hooves":
+					for half in [-1,1]:
+						var hm := hp.bx(p+off*0.7+Vector3(dir.z,0,-dir.x)*half*0.025+Vector3(0,0.004,0),Vector3(0.035,0.006,0.09),mud,trace_root)
+						hm.rotation.y = yaw
+				"drag":
+					var dm := hp.bx(p+Vector3(0,0.004,0),Vector3(0.32,0.006,step*0.9),mud,trace_root)
+					dm.rotation.y = yaw + r.randf_range(-0.08,0.08)
+			d += step
+			n += 1
+	# Feet stop by the camper and mill about there.
+	if k == "feet":
+		for i in 7:
+			foot_print(Vector3(r.randf_range(-1.2,1.2),0,r.randf_range(-1.4,-0.3)),r.randf_range(0,TAU),mud)
+
+func foot_print(at: Vector3, yaw: float, mud: Material) -> void:
+	var fwd := Vector3(sin(yaw),0,cos(yaw))
+	var sole := hp.bx(at+fwd*0.04+Vector3(0,0.004,0),Vector3(0.1,0.006,0.16),mud,trace_root)
+	sole.rotation.y = yaw
+	var heel := hp.cyl(at-fwd*0.09+Vector3(0,0.004,0),0.045,0.006,mud)
+	heel.reparent(trace_root)
 
 func camp_buttons() -> void:
 	h.clear_choices()

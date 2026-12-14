@@ -141,7 +141,17 @@ func build() -> void:
 	st.shadow_color = Color(0,0,0,0.5)
 	st.shadow_size = 10
 	paper.add_theme_stylebox_override("panel",st)
-	paper.custom_minimum_size = Vector2(640,0)
+	# v66: Codex' stained, lined page, stretched at the edges only.
+	if ResourceLoader.exists("res://art/diary_paper.png"):
+		var tex_box := StyleBoxTexture.new()
+		tex_box.texture = load("res://art/diary_paper.png")
+		tex_box.texture_margin_left = 24
+		tex_box.texture_margin_right = 24
+		tex_box.texture_margin_top = 24
+		tex_box.texture_margin_bottom = 24
+		tex_box.set_content_margin_all(40)
+		paper.add_theme_stylebox_override("panel",tex_box)
+	paper.custom_minimum_size = Vector2(700,0)
 	paper.theme = h.ui.base_theme
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -211,7 +221,7 @@ func icon_for(k: String) -> Texture2D:
 		"mood": return ui.face_cache.get(0, ui.icons.get("face"))
 		"bottle": return h.stage.load_picture("water_bottle_full")
 		"empty_bottle": return h.stage.load_picture("water_bottle_empty")
-	var art := {"batteries":"Batteries","tape":"Tape","bandages":"First aid","medicine":"Medicine","matches":"Matches",
+	var art := {"batteries":"Batteries","tape":"Tape","bandages":"Bandages","medkit":"First aid","medicine":"Medicine","matches":"Matches",
 		"raw_meat":"","dog_food":"Dog food","blankets":"Emergency blanket","wood":""}
 	var label: String = art.get(k,"")
 	if label != "" and h.stage.art.has(label): return h.stage.art[label]

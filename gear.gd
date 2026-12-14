@@ -197,7 +197,7 @@ func light_fire() -> bool:
 
 func fire_word() -> String:
 	if s.matches > 0: return "a match"
-	if has("Storm lighter"): return "the lighter (%d left)" % uses["Storm lighter"]
+	if has("Storm lighter"): return "the lighter (%s)" % left_word(uses["Storm lighter"])
 	if has("Fire steel"): return "the fire steel" + (" and tinder" if has("Tinder") else "")
 	return "nothing to light it with"
 
@@ -222,7 +222,14 @@ func back() -> void:
 	if h.detail_mode != "": h.button("Back [Esc]",h.close_detail,h.choices)
 	else: h.button("Close",h.clear_choices,h.choices)
 
+var clicked := ""
+static func left_word(n: int) -> String:
+	if n <= 1: return "the last one"
+	if n <= 3: return "a few left"
+	return "plenty left"
 func done(text: String) -> void:
+	# v66 (Agge): using something by day is something you see too.
+	if clicked != "" and h.anims != null: h.anims.flourish(clicked)
 	h.clear_choices()
 	h.message.text = text
 	h.update_status()
@@ -247,6 +254,7 @@ func play_music(at_night: bool = false) -> String:
 
 # Returns true if this label has its own use menu.
 func click(label: String) -> bool:
+	clicked = label
 	if not INFO.has(label): return false
 	h.clear_choices()
 	h.message.text = INFO[label]
@@ -322,7 +330,7 @@ func click(label: String) -> bool:
 				done("Dry wool socks. A small luxury. Mood +3."),h.choices)
 			b.disabled = s.get_meta("socks_day",-1) == h.day
 		"Rehydration salts":
-			var b: Button = h.button("Drink the salts  (%d left)" % uses["Rehydration salts"],func():
+			var b: Button = h.button("Drink the salts  (%s)" % left_word(uses["Rehydration salts"]),func():
 				use_up("Rehydration salts")
 				s.hydrate(40)
 				var extra := ""
@@ -349,7 +357,7 @@ func click(label: String) -> bool:
 			m.disabled = s.get_meta("mend_day",-1) == h.day
 		# v63: Codex' medical sprites as two small, honest helpers.
 		"Closure strips":
-			var b: Button = h.button("Close the cut with strips  (%d left)" % uses["Closure strips"],func():
+			var b: Button = h.button("Close the cut with strips  (%s)" % left_word(uses["Closure strips"]),func():
 				use_up("Closure strips")
 				if s.roll(80):
 					s.wound = 0
@@ -365,7 +373,7 @@ func click(label: String) -> bool:
 				done("You wrap it hard. The throbbing eases. You feel a little better."),h.choices)
 			b.disabled = s.wound == 0 and h.health >= 90
 		"Antiseptic":
-			var b: Button = h.button("Clean the wound  (%d left)" % uses["Antiseptic"],func():
+			var b: Button = h.button("Clean the wound  (%s)" % left_word(uses["Antiseptic"]),func():
 				use_up("Antiseptic")
 				s.wound = 0
 				done("It stings like fire. Then it's clean."),h.choices)
@@ -382,7 +390,7 @@ func click(label: String) -> bool:
 					done("A full day in the windscreen. Batteries +%d." % s.give("batteries",1)),h.choices)
 			b.disabled = s.get_meta("solar_day",-1) == h.day
 		"Disposable camera":
-			var b: Button = h.button("Take a picture  (%d left)" % uses["Disposable camera"],func():
+			var b: Button = h.button("Take a picture  (%s)" % left_word(uses["Disposable camera"]),func():
 				use_up("Disposable camera")
 				s.change_mood(5)
 				var who: String = s.passenger.name if not s.passenger.is_empty() else ("the dog" if h.has_dog else "the empty road")

@@ -136,9 +136,15 @@ func play_run(i: int) -> Dictionary:
 		if s.wound > 0 and g.bandages > 0 and g.health >= 60:
 			g.bandages -= 1
 			g.health = mini(100, g.health + s.bandage_heal())
-		if s.wound > 0 and s.medicine > 0:
+		# v66: medicine is for sickness only; a medkit does both.
+		if s.sick > 0 and s.medicine > 0:
 			s.medicine -= 1
+			s.sick = 0
+		if (s.wound > 0 or s.sick > 0 or g.health < 45) and s.medkits > 0:
+			s.medkits -= 1
 			s.wound = 0
+			s.sick = 0
+			g.health = mini(100, g.health + 25)
 		eat_drink(g)
 		if g.energy > 0 and jobs.wear >= 60 and g.tool_charges > 0: pass
 		r.min_food = mini(r.min_food, g.food)

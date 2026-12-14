@@ -542,6 +542,7 @@ func outcome(ok: bool, hostile: bool, hurt: bool) -> void:
 		if h.sound != null: h.sound.play_fx("steps",-16.0,0.85)
 
 func clear() -> void:
+	settle()
 	for o in overlays:
 		if is_instance_valid(o):
 			if o is CPUParticles3D or o is Light3D: o.queue_free()
@@ -550,3 +551,41 @@ func clear() -> void:
 				t.tween_property(o,"modulate:a",0.0,0.8)
 				t.tween_callback(o.queue_free)
 	overlays.clear()
+
+# ---------- v66: the dog and the passenger react ----------
+# Before anything is written, they show it: the dog gets up and turns to the
+# door, the passenger sits up straight in the dark. They settle again when
+# the night is over.
+var alerted := {}
+func alert(hostile: bool) -> void:
+	var dog: Node3D = h.v4.dog
+	if h.has_dog and dog != null and dog.visible and not alerted.has(dog):
+		alerted[dog] = [dog.position,dog.rotation_degrees,dog.scale]
+		var t := tw()
+		t.tween_property(dog,"position:y",dog.position.y+0.05,0.18).set_trans(Tween.TRANS_QUAD)
+		t.parallel().tween_property(dog,"scale",Vector3(dog.scale.x,dog.scale.y*1.12,dog.scale.z),0.18)
+		if hostile:
+			t.tween_property(dog,"rotation_degrees:y",dog.rotation_degrees.y+160.0,0.35).set_trans(Tween.TRANS_SINE)
+			# Hackles: a small tremble now and then.
+			for i in 4:
+				t.tween_property(dog,"position:x",dog.position.x+0.012,0.05)
+				t.tween_property(dog,"position:x",dog.position.x,0.05)
+				t.tween_interval(0.5)
+		if h.sound != null and hostile: h.sound.play_fx("growl",-12.0,1.35)
+	var p: Node3D = h.companion
+	if p != null and p.visible and not alerted.has(p) and not h.survival.passenger.is_empty():
+		alerted[p] = [p.position,p.rotation_degrees,p.scale]
+		var t2 := tw()
+		t2.tween_interval(0.6)
+		t2.tween_property(p,"position:y",p.position.y+0.06,0.4).set_trans(Tween.TRANS_SINE)
+		t2.parallel().tween_property(p,"rotation_degrees:z",p.rotation_degrees.z+(5.0 if hostile else 2.0),0.4)
+
+func settle() -> void:
+	for n in alerted:
+		if not is_instance_valid(n): continue
+		var v: Array = alerted[n]
+		var t := tw()
+		t.tween_property(n,"position",v[0],0.5).set_trans(Tween.TRANS_SINE)
+		t.parallel().tween_property(n,"rotation_degrees",v[1],0.5)
+		t.parallel().tween_property(n,"scale",v[2],0.5)
+	alerted.clear()

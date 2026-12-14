@@ -196,6 +196,7 @@ const RADIO_HINTS := {
 var h
 var mood := 60
 var medicine := 1
+var medkits := 0      # v66: a full kit treats a wound and sickness both
 var matches := 2
 var stove_day := -1
 var noise := 0
@@ -214,8 +215,8 @@ var run_salt := 0   # v58: decides which stops have water
 # Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
 var satiety := 70
 var hydration := 75
-const NIGHT_HUNGER := 29
-const NIGHT_THIRST := 32
+const NIGHT_HUNGER := 37
+const NIGHT_THIRST := 35
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
 var visitor := {}
@@ -349,6 +350,7 @@ func amount(id: String) -> int:
 		"dog_food": return h.dog_food
 		"blankets": return h.blankets
 		"medicine": return medicine
+		"medkit": return medkits
 		"matches": return matches
 		"flashlight": return h.flashlight_uses
 		"raw_meat": return raw_meat
@@ -369,7 +371,7 @@ func bottle_cap() -> int:
 
 func give(id: String, n: int) -> int:
 	var before := amount(id)
-	var cap: int = {"water":h.WATER_CAPACITY,"tape":3,"bandages":3,"batteries":3,"dog_food":3,"blankets":2,"medicine":3,"matches":4,"flashlight":3,"raw_meat":4,"wood":4,"bottle":bottle_cap()-bottles_empty,"empty_bottle":bottle_cap()-bottles_full,"scrap":10,"food":food_cap()}.get(id,99)
+	var cap: int = {"water":h.WATER_CAPACITY,"tape":3,"bandages":3,"batteries":3,"dog_food":3,"blankets":2,"medicine":3,"medkit":2,"matches":4,"flashlight":3,"raw_meat":4,"wood":4,"bottle":bottle_cap()-bottles_empty,"empty_bottle":bottle_cap()-bottles_full,"scrap":10,"food":food_cap()}.get(id,99)
 	var after := clampi(before + n,0,cap)
 	if id == "raw_meat" and after < before and monsters != null: monsters.meat_removed(before-after)
 	match id:
@@ -381,6 +383,7 @@ func give(id: String, n: int) -> int:
 		"dog_food": h.dog_food = after
 		"blankets": h.blankets = after
 		"medicine": medicine = after
+		"medkit": medkits = after
 		"matches": matches = after
 		"flashlight": h.flashlight_uses = after
 		"raw_meat": raw_meat = after
@@ -393,7 +396,7 @@ func give(id: String, n: int) -> int:
 
 const ITEM_NAMES := {
 	"food":"food","water":"liters of water","tape":"tape","bandages":"bandage","batteries":"batteries",
-	"dog_food":"dog food","blankets":"emergency blanket","medicine":"medicine","matches":"matches","flashlight":"flashlight",
+	"dog_food":"dog food","blankets":"emergency blanket","medicine":"medicine","medkit":"medkit","matches":"matches","flashlight":"flashlight",
 	"raw_meat":"raw meat","wood":"firewood","bottle":"bottles of water","empty_bottle":"empty bottle","scrap":"scrap"
 }
 
@@ -629,6 +632,33 @@ var night_hidden: Array = []
 var night_unprepared := false
 var night_final_queued := false
 var night_short := false
+# v66 (Agge): what came in the night leaves marks you find in the morning,
+# outside at the camp: prints in the mud, something dragged.
+var trace := {}
+func trace_kind(e: String) -> String:
+	if e in ["ulv","m_wolf","dyr","hund"]: return "paws"
+	if e in ["vildsvin","hjort","m_deer","m_stag1","m_stag2","m_stag3"]: return "hooves"
+	if e in ["vandrere","m_horde","tyv","banken","raab","vindue","m_woman","m_woman2","m_pointer","m_child","r_door","r_final"]: return "feet"
+	if e in ["tag","under","m_bear"]: return "drag"
+	return ""
+var night_missing: Array = []   # v66: what was asked for and not there, for the diary
+# Afterwards, in my own words, a hint of what kind of thing might have helped.
+# Never the item, never a promise.
+const MISSING_KIND := [
+	[["Flare","Lightsticks","Flashlight","Headlamp","Lantern","Disposable camera"],["Light. Something bright might have kept it back.","It hated the dark less than I did. Next time, something bright."]],
+	[["Whistle","Radio","Walkie-talkie","Cassette player"],["Noise, maybe. Something to send it somewhere else.","If I could have made a sound out there, away from me..."]],
+	[["Rope","Paracord","Tape"],["The door. I need a way to hold the door.","Something to tie, something to brace. The latch isn't enough."]],
+	[["Hatchet","Pocketknife","Crowbar","Hand saw"],["My hands were empty. They shouldn't be.","Something heavy by the bed. Just in case."]],
+	[["Wool socks","Emergency blanket"],["Something warm. Anything warm.","I need more between me and the cold."]],
+	[["Bucket","Pot","Enamel mug"],["All that water, and nothing to catch it in."]],
+]
+func missing_line() -> String:
+	for kind in MISSING_KIND:
+		for item in night_missing:
+			if item in kind[0]:
+				var lines: Array = kind[1]
+				return lines[h.rng.randi() % lines.size()]
+	return ""
 # Nights about people (who knocks, who you ride with) still talk: those are
 # choices about a person, not about what you are holding.
 const TALK_NIGHTS := ["banken","skaenderi","forvandling","betro","koeleskab"]
@@ -671,6 +701,7 @@ func finalize_night() -> void:
 	sleep_pill.text = "Go back to sleep"
 	var calm: bool = current_event in CALM_EVENTS or current_event == "fred"
 	night_unprepared = prepared.is_empty() and not (calm and night_hidden.is_empty())
+	if night_unprepared: night_missing = gear.missing.duplicate()
 	refresh_prepared()
 
 # First sentence only, on screen. The whole thing goes in the diary.
@@ -708,6 +739,25 @@ func card_picture(key: String) -> void:
 func hide_card() -> void:
 	card.hide()
 	clear_prepared()
+	if sight != null and is_instance_valid(sight): sight.queue_free()
+	sight = null
+
+# v66 (Agge): a rare sight stands out there on the road, part of the
+# landscape through the windshield, not a picture over the text.
+var sight: Sprite3D
+func road_sight(key: String, height: float, dist: float) -> void:
+	var path := "res://art/%s.png" % key
+	if not ResourceLoader.exists(path): return
+	var tex: Texture2D = load(path)
+	sight = Sprite3D.new()
+	sight.texture = tex
+	sight.pixel_size = height/tex.get_height()
+	sight.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sight.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sight.rotation_degrees.y = 180
+	sight.position = Vector3(h.rng.randf_range(-1.2,1.8),-0.16+height*0.5,dist)
+	sight.modulate = Color(0.86,0.88,0.9)
+	h.world.add_child(sight)
 
 # A choice: {label, cost, pct (-1 = certain), reasons, win: Callable, lose: Callable, sleep: bool}
 func add_choice(choice: Dictionary) -> Button:
@@ -789,7 +839,7 @@ func add_item_tile(choice: Dictionary, text: String) -> Button:
 func outdoors() -> bool:
 	return h.detail_mode == "camp" or (h.get("outdoor") != null and h.outdoor.active)
 
-const HOMES := {"food":"Fridge","raw_meat":"Fridge","matches":"Matches","bottle":"Bottles","bandages":"First aid","dog_food":"Dog food",
+const HOMES := {"food":"Fridge","raw_meat":"Fridge","matches":"Matches","bottle":"Bottles","bandages":"Bandages","medkit":"First aid","dog_food":"Dog food",
 	"tape":"Tape","batteries":"Batteries","medicine":"Medicine"}
 func resource_home(cost: Dictionary) -> Node3D:
 	if cost.size() != 1 or outdoors() or card == null or not card.visible: return null
@@ -1219,6 +1269,9 @@ func start_night() -> void:
 	var found_here: bool = drawn and stay_nights > 0 and noise == 0
 	if drawn: event = "vandrere"
 	if event == "laek" and h.day == 1: event = "regn"
+	# v66 (Agge): the first night teaches the night. Rain, and the bucket or
+	# the pot you carried out: YOU ARE PREPARED, click it where it stands.
+	if h.day == 1 and night_history.is_empty() and (h.owns("Bucket") or h.owns("Pot")) and event in ["fred","stille","hjort","ugle","taage","stjerner"]: event = "regn"
 	current_event = event
 	night_event = event
 	night_choice = {}
@@ -1239,6 +1292,8 @@ func start_night() -> void:
 	if not h.night: h.toggle_night()
 	h.message.text = ""
 	night_notes.clear()
+	night_missing.clear()
+	trace = {"day":h.day+1,"kind":trace_kind(event)}
 	if drawn: night_notes.append("They found me. I stayed in one place too long." if found_here else "All that noise yesterday drew something in.")
 	if not no_cues and h.nightfx != null: h.nightfx.wake()
 	h.companion.set_meta("worried",true)
@@ -1255,6 +1310,7 @@ func start_night() -> void:
 		if h.sound != null: h.sound.play_fx("growl",-10.0,1.3)
 	night_phase = "choose"
 	h.nightfx.play(event)
+	if not event in ["fred","stille","stjerner"]: h.nightfx.alert(event in HOSTILE_EVENTS or event.begins_with("m_") or event in ZOMBIE_EVENTS)
 	if not no_cues and not talk_night(event): await h.get_tree().create_timer(h.nightfx.lead_time(event)).timeout
 	if (event in HOSTILE_EVENTS or event in ["forvandling","m_horde","m_woman2","m_stag2","m_stag3"]) and h.sound != null: h.sound.drone()
 	if monsters.handles(event):
@@ -1783,14 +1839,15 @@ func overnight() -> String:
 		if wound >= 3:
 			harm += 8
 			change_mood(-4)
-			lines.append("The wound on your arm is hot and red. Health -8. Clean it with medicine or a bandage.")
+			lines.append("The wound on your arm is hot and red. Health -8. It needs a clean dressing.")
 		else:
 			lines.append("The scratch on your arm throbs.")
 	if sick > 0:
 		sick -= 1
 		harm += 4
 		hydration = maxi(0,hydration-12)
-		lines.append("Your stomach cramps all night. Health -4, extra thirst." if sick > 0 else "The stomach cramps finally ease.")
+		satiety = maxi(0,satiety-8)
+		lines.append("Your stomach cramps all night. Health -4, extra thirst and hunger." if sick > 0 else "The stomach cramps finally ease.")
 	if raw_meat > 0 and not has_trait("butcher") and roll(35):
 		give("raw_meat",-1)
 		lines.append("One piece of raw meat has gone bad. Cook it sooner next time.")
@@ -2816,27 +2873,40 @@ func pot_menu() -> void:
 	if h.detail_mode == "kitchen": h.button("Back [Esc]",h.close_detail,h.choices)
 	else: h.button("Close",h.clear_choices,h.choices)
 
+# v66 (Agge): each thing has its job. The bottle of medicine is for
+# sickness (cramps, fever: weak, hungry, thirsty). Bandages are for wounds.
+# A full medkit does both.
 func medicine_menu() -> void:
 	h.clear_choices()
-	h.message.text = "%d bottles of medicine. Medicine can stop a bite if caught in time, restore 20 health, clean a wound or settle a sick stomach." % medicine
-	if wound > 0 or sick > 0:
-		var fix: Button = h.button("Treat the %s" % ("wound" if wound > 0 else "sickness"),func():
-			give("medicine",-1)
-			h.anims.heal()
-			wound = 0
-			sick = 0
-			h.clear_choices()
-			h.message.text = "You take the pills and clean what needs cleaning. You'll mend now."
-			h.button("Back [Esc]",h.close_detail,h.choices),h.choices)
-		fix.disabled = medicine <= 0
-	var b: Button = h.button("Take a pill · +20 health",func():
+	h.message.text = "Medicine (%s). For sickness: fever, cramps, a bad stomach." % h.amount_word("Medicine")
+	var fix: Button = h.button("Take the medicine",func():
 		give("medicine",-1)
+		sfx("pour")
 		h.anims.heal()
-		h.health = mini(100,h.health+20)
+		sick = 0
+		h.health = mini(100,h.health+5)
 		h.update_status()
 		h.clear_choices()
-		h.message.text = "The pain eases. Health +20.",h.choices)
-	b.disabled = medicine <= 0 or h.health >= 100
+		h.message.text = "Bitter. An hour later the cramps let go."
+		h.button("Back [Esc]",h.close_detail,h.choices),h.choices)
+	fix.disabled = medicine <= 0 or sick <= 0
+	h.button("Back [Esc]",h.close_detail,h.choices)
+
+func medkit_menu() -> void:
+	h.clear_choices()
+	h.message.text = "The medkit (%s). Dressings, pills, a needle. For anything." % h.amount_word("First aid")
+	var fix: Button = h.button("Open the medkit",func():
+		give("medkit",-1)
+		sfx("tear")
+		h.anims.heal()
+		wound = 0
+		sick = 0
+		h.health = mini(100,h.health+25)
+		h.update_status()
+		h.clear_choices()
+		h.message.text = "You clean, dress and swallow what you need. You'll mend now."
+		h.button("Back [Esc]",h.close_detail,h.choices),h.choices)
+	fix.disabled = medkits <= 0 or (wound == 0 and sick == 0 and h.health >= 100)
 	h.button("Back [Esc]",h.close_detail,h.choices)
 
 func bandage_heal() -> int:
@@ -2883,7 +2953,7 @@ func search(which: int) -> String:
 				lines.append("The water tastes of rust. Health -4.")
 			noise_pct = 15
 		2:
-			var table := [["tape",70],["bandages",60],["batteries",40],["dog_food",35],["blankets",25],["medicine",20 + (25 if has_trait("pharmacist") else 0)]]
+			var table := [["tape",70],["bandages",60],["batteries",40],["dog_food",35],["blankets",25],["medicine",20 + (25 if has_trait("pharmacist") else 0)],["medkit",7 + (8 if has_trait("nurse") else 0)]]
 			var found := []
 			for entry in table:
 				if roll(entry[1] + stop_bonus*15 - danger_tier()*10) and give(entry[0],1) > 0: found.append(ITEM_NAMES[entry[0]])
@@ -2924,7 +2994,7 @@ func search(which: int) -> String:
 	h.update_status()
 	return " ".join(lines)
 
-const SNAP_IDS := ["food","water","bottle","empty_bottle","scrap","batteries","tape","bandages","medicine","matches","raw_meat","dog_food","blankets","wood"]
+const SNAP_IDS := ["food","water","bottle","empty_bottle","scrap","batteries","tape","bandages","medicine","medkit","matches","raw_meat","dog_food","blankets","wood"]
 
 func snapshot() -> Dictionary:
 	var snap := {"day":h.day,"health":h.health,"mood":mood,"fuel":jobs.fuel,"passenger":str(passenger.get("name","")),"dog":h.has_dog}
@@ -2943,6 +3013,10 @@ func write_diary() -> void:
 	var extra := []
 	if night_choice.has("text"): extra.append(diary_voice(words(str(night_choice.text))))
 	extra += night_notes
+	var went_bad: bool = int(now.get("health",0)) < int(night_snap.get("health",0)) or not bool(night_choice.get("ok",true))
+	if went_bad and not night_missing.is_empty():
+		var ml := missing_line()
+		if ml != "": extra.append(ml)
 	if not extra.is_empty():
 		page.text = str(page.text) + "\n\n" + " ".join(extra)
 	if not morning_notes.is_empty(): page.text = str(page.text) + "\n\nThis morning: " + " ".join(morning_notes)
@@ -3031,6 +3105,41 @@ func run_summary() -> String:
 	var who := "Nobody rode with you." if rode.is_empty() else ("Rode with you: %s." % ", ".join(rode))
 	return "Strangers at the door: %d.  %s  Bad nights: %d.  Quiet ones: %d." % [int(run_stats.met),who,int(run_stats.bad_nights),int(run_stats.quiet_nights)]
 
+func polaroid(img: Image) -> Control:
+	img.convert(Image.FORMAT_RGBA8)
+	var aspect := 176.0/160.0
+	var w := img.get_width()
+	var hh := img.get_height()
+	var cw := int(minf(w,hh*aspect))
+	var ch := int(cw/aspect)
+	img = img.get_region(Rect2i((w-cw)/2,(hh-ch)/2,cw,ch))
+	img.resize(176,160,Image.INTERPOLATE_NEAREST)
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x,y)
+			var l := c.r*0.3 + c.g*0.55 + c.b*0.15
+			img.set_pixel(x,y,Color(l*1.08+0.05,l*0.98+0.04,l*0.82+0.03).lerp(c,0.25))
+	var box := Control.new()
+	var k := 1.3
+	box.custom_minimum_size = Vector2(220,260)*k
+	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var pic := TextureRect.new()
+	pic.texture = ImageTexture.create_from_image(img)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.position = Vector2(22,32)*k
+	pic.size = Vector2(176,160)*k
+	box.add_child(pic)
+	var frame := TextureRect.new()
+	frame.texture = load("res://art/death_polaroid_frame.png")
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	frame.size = Vector2(220,260)*k
+	box.add_child(frame)
+	box.rotation_degrees = -3.0
+	box.pivot_offset = box.custom_minimum_size*0.5
+	return box
+
 func end_run(reason: String, ending: String = "death", title: String = "") -> void:
 	game_over = true
 	last_ending = ending
@@ -3045,6 +3154,11 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 	var beat: bool = sg.record_run(h.day,ending)
 	var record := "A new record." if beat and best_before > 0 else ("Longest run: %d days." % maxi(best_before,h.day))
 	var found: int = (sg.records().endings as Array).size()
+	# v66: the last thing you saw, as a faded polaroid (Codex' frame).
+	var photo: Image = null
+	if h.get_viewport() != null and ResourceLoader.exists("res://art/death_polaroid_frame.png"):
+		var vt: ViewportTexture = h.get_viewport().get_texture()
+		if vt != null: photo = vt.get_image()
 	# v42: a full-screen ending, faded in over the last view.
 	var layer := CanvasLayer.new()
 	layer.layer = 45
@@ -3073,6 +3187,7 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 		col.add_child(l)
 		return l
 	var dead := ending == "death"
+	if photo != null and not photo.is_empty(): col.add_child(polaroid(photo))
 	mk.call("THE JOURNEY IS OVER" if dead else "ENDING",18,Color("9b8b70"))
 	mk.call(("Day %d" % h.day) if dead else title.to_upper(),56,Color("c9563f") if dead else Color("e6d6aa"))
 	mk.call(reason,22,Color("e8dcc0"))

@@ -205,7 +205,7 @@ func water_jobs() -> void:
 func drink_raw(sick: bool) -> String:
 	var got: int = s.hydrate(45)
 	h.update_status()
-	var text := "You kneel at the edge and drink until your teeth ache. Thirst +%d." % got
+	var text := "You kneel at the edge and drink until your teeth ache."
 	if sick:
 		s.sick = maxi(s.sick,2)
 		text += " An hour later your stomach turns. You'll be sick for a night or two."
@@ -274,7 +274,8 @@ func pour(n: int, how: String, drink: bool = false, sick: bool = false) -> Strin
 		_: lines.append("Cold, and clean as far as you can tell.")
 	if drink and n > 0:
 		n -= 1
-		lines.append("You drink your fill right there. Thirst +%d." % s.hydrate(45))
+		s.hydrate(45)
+		lines.append("You drink your fill right there.")
 	var got: int = s.give("water",n)
 	if got > 0: lines.append("Water +%d." % got)
 	elif n > 0: lines.append("The tank is full. The rest goes back in the lake.")

@@ -26,10 +26,18 @@ func try_start() -> bool:
 	var id: String = s.rare_left.pop_at(h.rng.randi() % s.rare_left.size())
 	preload("res://save_game.gd").note_event("rare_" + id)
 	match id:
-		"white_moose": white_moose()
-		"helicopter": helicopter()
-		"ice_cream": ice_cream()
-		"keeper": keeper()
+		"white_moose":
+			white_moose()
+			s.road_sight("rare_white_moose",2.4,13.0)
+		"helicopter":
+			helicopter()
+			s.road_sight("rare_helicopter",2.2,20.0)
+		"ice_cream":
+			ice_cream()
+			s.road_sight("rare_ice_cream_truck",2.4,16.0)
+		"keeper":
+			keeper()
+			s.road_sight("rare_lighthouse_keeper",1.8,11.0)
 	return true
 
 func white_moose() -> void:

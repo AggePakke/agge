@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b63ypbqtixa5g"
-path="res://.godot/imported/hud_drop.png-a61af2391e18880b3678062751438a8b.ctex"
+uid="uid://dordhx8sp8glr"
+path="res://.godot/imported/hud_hunger_2.png-491c0acc0043cade5c9f3e708f76b806.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/hud_drop.png"
-dest_files=["res://.godot/imported/hud_drop.png-a61af2391e18880b3678062751438a8b.ctex"]
+source_file="res://art/hud_hunger_2.png"
+dest_files=["res://.godot/imported/hud_hunger_2.png-491c0acc0043cade5c9f3e708f76b806.ctex"]
 
 [params]
 

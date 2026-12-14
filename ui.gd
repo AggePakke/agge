@@ -371,45 +371,74 @@ func icon(name: String, at: Vector2, level: float, tex_full: Texture2D = null, t
 	var src := Rect2(0,n-rows,n,rows)
 	hud.draw_texture_rect_region(full,Rect2(at+Vector2(0,(n-rows)*px),Vector2(n,rows)*px),src)
 
+# v66: Codex' approved HUD art: art/hud_<name>_<1..6>.png, 44x44, stage 1
+# lowest, 6 highest. Drawn at 2x with nearest filtering.
+var stage_tex := {}
+const STAGE_PX := 88.0
+func stage_icon(name: String, level: float) -> Texture2D:
+	var stage := clampi(ceili(clampf(level,0.0,1.0)*6.0),1,6)
+	var key := "%s_%d" % [name,stage]
+	if not stage_tex.has(key):
+		var path := "res://art/hud_%s.png" % key
+		stage_tex[key] = load(path) if ResourceLoader.exists(path) else null
+	return stage_tex[key]
+
+func staged(name: String, fallback: String, at: Vector2, level: float) -> float:
+	var tex := stage_icon(name,level)
+	if tex == null:
+		icon(fallback,at,level)
+		return 64.0
+	var sz := Vector2(STAGE_PX,STAGE_PX)
+	hud.draw_texture_rect(tex,Rect2(at+Vector2(3,3),sz),false,Color(0,0,0,0.5))
+	hud.draw_texture_rect(tex,Rect2(at,sz),false)
+	return STAGE_PX
+
 func draw_hud() -> void:
 	if h.survival == null: return
 	pulse_diary()
 	tip_rects.clear()
 	var s = h.survival
-	var x := 14.0
-	var y := 12.0
-	var step := 16*HUD_PX + 8
+	var x := 10.0
+	var y := 4.0
 	# v57 (Agge): words, not numbers. The icons show your body; what you
 	# have left lives in the fridge and the tank. A red mark when it's critical.
-	icon("heart",Vector2(x,y),h.health/100.0)
-	tip_rects["Health · %s. Rest heals you when fed, watered and warm." % s.health_word()] = Rect2(Vector2(x,y),Vector2(64,64))
-	if h.health < 30: warn(Vector2(x+60,y+10))
-	x += step
-	icon("can",Vector2(x,y),s.satiety/100.0)
-	tip_rects["Hunger · %s. %s in the fridge." % [s.need_word(s.satiety,"food"),s.count_word(h.food,"tin")]] = Rect2(Vector2(x,y),Vector2(64,64))
-	if s.satiety < 20: warn(Vector2(x+60,y+10))
-	x += step
-	icon("drop",Vector2(x,y),s.hydration/100.0)
-	tip_rects["Thirst · %s. The tank is %s." % [s.need_word(s.hydration,"water"),s.tank_word()]] = Rect2(Vector2(x,y),Vector2(64,64))
-	if s.hydration < 25: warn(Vector2(x+60,y+10))
-	x += step
-	icon("therm",Vector2(x,y),s.warmth/100.0)
-	tip_rects["Warmth · %s. %s" % [s.warmth_word(),s.warmth_hint()]] = Rect2(Vector2(x,y),Vector2(64,64))
-	if s.warmth < 25: warn(Vector2(x+60,y+10))
-	x += step + 8
-	# v61 (Agge): daylight. Six parts of the day on an arc, Dawn to Dusk; the
-	# sun sits on the part you're in. Sleeping late and winter dark show too.
-	var arc_w := 236.0
-	draw_daylight(Vector2(x,y),arc_w)
+	var w := staged("health","heart",Vector2(x,y),h.health/100.0)
+	tip_rects["Health · %s. Rest heals you when fed, watered and warm." % s.health_word()] = Rect2(Vector2(x,y),Vector2(w,w))
+	if h.health < 30: warn(Vector2(x+w-6,y+18))
+	x += w + 6
+	w = staged("hunger","can",Vector2(x,y),s.satiety/100.0)
+	tip_rects["Hunger · %s. %s in the fridge." % [s.need_word(s.satiety,"food"),s.count_word(h.food,"tin")]] = Rect2(Vector2(x,y),Vector2(w,w))
+	if s.satiety < 20: warn(Vector2(x+w-6,y+18))
+	x += w + 6
+	w = staged("water","drop",Vector2(x,y),s.hydration/100.0)
+	tip_rects["Thirst · %s. The tank is %s." % [s.need_word(s.hydration,"water"),s.tank_word()]] = Rect2(Vector2(x,y),Vector2(w,w))
+	if s.hydration < 25: warn(Vector2(x+w-6,y+18))
+	x += w + 6
+	w = staged("warmth","therm",Vector2(x,y),s.warmth/100.0)
+	tip_rects["Warmth · %s. %s" % [s.warmth_word(),s.warmth_hint()]] = Rect2(Vector2(x,y),Vector2(w,w))
+	if s.warmth < 25: warn(Vector2(x+w-6,y+18))
+	x += w + 14
+	# v61 (Agge): daylight. Six parts of the day, Dawn to Dusk. v66: Codex'
+	# arc lights one more part as the day goes; dimmed when the light is gone.
 	var left: int = h.energy
+	var now: int = clampi(s.day_len - left,0,5)
 	var left_word: String = "No daylight left" if left <= 0 else ("One part of the day left" if left == 1 else "%s parts of the day left" % ["","","Two","Three","Four","Five","Six"][mini(left,6)])
-	tip_rects["Daylight · %s. %s. Most things take a part of the day. Eating and drinking don't." % [s.part_now(),left_word]] = Rect2(Vector2(x,y),Vector2(arc_w,64))
+	var day_tex := stage_icon("daylight",(now+1)/6.0)
+	var arc_w := STAGE_PX
+	if day_tex != null:
+		var dim := Color(0.45,0.5,0.75) if (h.night or left <= 0) else Color.WHITE
+		hud.draw_texture_rect(day_tex,Rect2(Vector2(x,y)+Vector2(3,3),Vector2(arc_w,arc_w)),false,Color(0,0,0,0.5))
+		hud.draw_texture_rect(day_tex,Rect2(Vector2(x,y),Vector2(arc_w,arc_w)),false,dim)
+	else:
+		arc_w = 236.0
+		draw_daylight(Vector2(x,y),arc_w)
+	tip_rects["Daylight · %s. %s. Most things take a part of the day. Eating and drinking don't." % [s.part_now(),left_word]] = Rect2(Vector2(x,y),Vector2(arc_w,STAGE_PX))
 	# v37: fuel, same reading as the needle on the dashboard.
-	x += arc_w + 16
+	x += arc_w + 14
 	var fuel: int = s.jobs.fuel
-	icon("jerry",Vector2(x,y),fuel/100.0)
-	tip_rects["Fuel · %s %s Siphon from wrecked cars at a stop." % [s.jobs.fuel_word(),s.jobs.drives_word()]] = Rect2(Vector2(x,y),Vector2(64,64))
-	if fuel < 15: warn(Vector2(x+60,y+10))
+	w = staged("fuel","jerry",Vector2(x,y),fuel/100.0)
+	tip_rects["Fuel · %s %s Siphon from wrecked cars at a stop." % [s.jobs.fuel_word(),s.jobs.drives_word()]] = Rect2(Vector2(x,y),Vector2(w,w))
+	if fuel < 15: warn(Vector2(x+w-6,y+18))
 	# Day plaque, top right
 	var plaque := Rect2(Vector2(1144,14),Vector2(122,52))
 	if plaque_box == null: plaque_box = stepped_box(Color(0.09,0.07,0.05,0.82),Color("4b3624"))

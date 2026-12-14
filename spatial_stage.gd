@@ -2,7 +2,7 @@ extends RefCounted
 
 const PROP_KEYS := ["Passenger","Dog","Cat","Visitor sprite","Water jug","Canned food","Radio","Bucket"]
 const TOOL_KEYS := ["Flashlight","Tape","Pot","First aid"]
-const GEAR := ["Tape","First aid","Flashlight","Batteries","Emergency blanket","Medicine"]
+const GEAR := ["Tape","First aid","Flashlight","Batteries","Emergency blanket","Medicine","Bandages"]
 const CABIN_PROPS := {
 	"Enamel mug":"emaljekrus","Cutting board":"skaerebraet",
 	"Tool roll":"vaerktoejsrulle","Rescue badge":"redningsmaerke","Lantern":"campinglanterne"
@@ -10,9 +10,9 @@ const CABIN_PROPS := {
 const NEW_PROPS := {
 	"Batteries":"batteries","Dog food":"dog food","Emergency blanket":"noedtaeppe",
 	"Field ration":"feltration","Jam":"syltetoej","Sardines":"sardiner",
-	"Medicine":"medicine_bottle","Matches":"matches"
+	"Medicine":"medicine_bottle","Matches":"matches","Bandages":"bandage_roll"
 }
-const GEAR_SIZE := {"Tape":0.14,"First aid":0.2,"Flashlight":0.16,"Batteries":0.16,"Emergency blanket":0.2,"Medicine":0.17,"Dog food":0.40}
+const GEAR_SIZE := {"Tape":0.14,"First aid":0.2,"Flashlight":0.16,"Batteries":0.16,"Emergency blanket":0.2,"Medicine":0.17,"Bandages":0.13,"Dog food":0.40}
 const PASSENGERS := [
 	"passenger_mira","passenger_older_man","passenger_asha","passenger_burgundy",
 	"passenger_jun","passenger_braids","passenger_beanie","passenger_older_woman"
@@ -103,7 +103,7 @@ const REAL_SIZE := {
 	"Disposable camera":0.12,"Splint":0.25,"Tourniquet":0.2,"Water test strips":0.1,"Tinder":0.1,
 	"Inhaler":0.1,"Keys":0.08,"Fuse box":0.12,"Patch kit":0.12,"Pressure gauge":0.13,
 	"Jumper cables":0.24,"Headlight bulb":0.08,"Camera":0.12,"Hatchet":0.35,"Crowbar":0.6,"Closure strips":0.1,"Compression bandage":0.12,
-	"Tape":0.1,"First aid":0.25,"Flashlight":0.22,"Batteries":0.08,"Emergency blanket":0.15,"Medicine":0.1,"Dog food":0.42,
+	"Tape":0.1,"First aid":0.25,"Flashlight":0.22,"Batteries":0.08,"Emergency blanket":0.15,"Medicine":0.1,"Bandages":0.1,"Dog food":0.42,
 }
 const MIN_SHOWN := {"storage":0.19,"kitchen":0.14,"cabin":0.13,"shelf_left":0.15,"shelf_right":0.15}
 
@@ -516,7 +516,7 @@ func build_stock() -> void:
 	var positions := [
 		Vector3(-1.55,1.72,-4.02),Vector3(-0.98,1.72,-3.92),
 		Vector3(-1.50,1.22,-3.94),Vector3(-0.90,1.22,-4.05),Vector3(-1.56,0.77,-4.04),Vector3(-1.00,0.77,-3.93),
-		Vector3(0.05,1.17,-4.22)
+		Vector3(0.62,1.17,-4.22),Vector3(0.05,1.17,-4.22)
 	]
 	var random := RandomNumberGenerator.new()
 	random.randomize()

@@ -65,7 +65,7 @@ func run_checks() -> void:
 	assert(s.visitor.is_empty() and s.passenger.is_empty())
 	assert(not game.companion.visible)
 	s.visitor = s.new_visitor()
-	assert(game.stage.stock.size() == 7)
+	assert(game.stage.stock.size() == 8)
 	await shot("01_kabine_start")
 
 	# Door visitor
@@ -94,7 +94,8 @@ func run_checks() -> void:
 	game.open_storage()
 	await physics_frame
 	await physics_frame
-	for item in game.stage.stock: hit_test(item)
+	for item in game.stage.stock:
+		if item.visible: hit_test(item)
 	await shot("06_baghylder")
 	game.close_detail()
 	game.open_kitchen()
