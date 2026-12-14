@@ -783,7 +783,14 @@ func jump_rear() -> void:
 	survival.change_mood(-5)
 
 # v54: back in the seat at night, the lights can die.
+# v56: and when your mood is low, you start seeing things.
+var seen_day := -1
 func maybe_blackout() -> void:
+	if night and survival.mood < 35 and seen_day != day and rng.randf() < 0.14:
+		seen_day = day
+		await get_tree().create_timer(rng.randf_range(1.0,3.0)).timeout
+		if detail_mode == "" and not animation_busy: await scares().glimpse()
+		return
 	if not night or health <= 0 or survival.horde.arrives_tonight(): return
 	if not sound.scare_ready(0.09): return
 	await get_tree().create_timer(rng.randf_range(2.0,6.0)).timeout
@@ -1731,7 +1738,7 @@ func open_stop() -> void:
 		var walk := button("Walk for fuel",func(): survival.jobs.fuel_walk_card(),choices)
 		walk.disabled = energy < 2
 		walk.tooltip_text = "All your energy (at least 2)"
-	var forest := button("Forest · all energy",func(): survival.jobs.forest_card(),choices)
+	var forest := button("Go out yourself · all energy",func(): survival.jobs.forest_card(),choices)
 	forest.disabled = energy < 2 or survival.jobs.forest_day == day
 	forest.tooltip_text = "Needs at least 2 energy."
 	button("Back",close_detail,choices)
@@ -1752,9 +1759,13 @@ func search_stop(which: int) -> void:
 	if day >= 6 and survival.roll(12):
 		var page: String = survival.goals.find_page("search")
 		if page != "": result += " " + page
-	elif day >= 4 and survival.roll(25 if which == 3 else 14):
+	elif day >= 4 and survival.roll(int((25 if which == 3 else 14)*survival.goals.lead_boost())):
 		var part: String = survival.goals.find_part()
 		if part != "": result += " " + part
+	elif day >= 3 and survival.roll(10):
+		# v56: notes and scratched messages point toward the island.
+		var clue: String = survival.goals.find_clue()
+		if clue != "": result += " " + clue
 	update_status()
 	close_detail()
 	looking_forward = false
@@ -1861,6 +1872,11 @@ func next_day() -> void:
 	if survival.game_over: return
 	if event_active or turning or animation_busy or health <= 0: return
 	if night_resolved != day:
+		# v56: one last look around before you sleep.
+		if survival.evening.wanted():
+			if detail_mode != "": close_detail(true)
+			survival.evening.show()
+			return
 		sleep_after_event = true
 		start_event()
 		return

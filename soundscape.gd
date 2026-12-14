@@ -76,8 +76,11 @@ func _process(delta: float) -> void:
 	if next_creak <= 0.0:
 		next_creak = rng.randf_range(14.0,40.0) if not h.night else rng.randf_range(8.0,24.0)
 		if not away:
-			one.stream = get_sound("creak")
+			# v56: at night the creaks are sometimes not the camper.
+			var odd: bool = h.night and rng.randf() < 0.3
+			one.stream = get_sound(("scrape" if rng.randf() < 0.5 else "steps") if odd else "creak")
 			one.pitch_scale = rng.randf_range(0.8,1.15)
+			one.volume_db = -20.0 if odd else -14.0
 			one.play()
 
 func drone() -> void:
@@ -111,6 +114,15 @@ func shriek(volume := -2.0) -> void:
 	t.tween_interval(1.3)
 	t.tween_callback(func(): one.volume_db = -14.0)
 
+func cue(kind: String) -> void:
+	one.stream = get_sound(kind)
+	one.pitch_scale = rng.randf_range(0.9,1.1)
+	one.volume_db = -6.0
+	one.play()
+	var t := create_tween()
+	t.tween_interval(3.2)
+	t.tween_callback(func(): one.volume_db = -14.0)
+
 func breathe() -> void:
 	breath.stream = get_sound("breath")
 	breath.pitch_scale = rng.randf_range(0.85,1.05)
@@ -131,7 +143,7 @@ func get_sound(kind: String) -> AudioStreamWAV:
 	return cache[kind]
 
 func make(kind: String) -> AudioStreamWAV:
-	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2}[kind]
+	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2,"steps":3.0,"scrape":2.2}[kind]
 	var n := int(RATE*length)
 	var data := PackedByteArray()
 	data.resize(n*2)
@@ -214,6 +226,19 @@ func make(kind: String) -> AudioStreamWAV:
 				var tone: float = (ph[0]*2.0-1.0)*0.45 + (ph[1]*2.0-1.0)*0.25
 				lp += (r.randf_range(-1,1)-lp)*0.5
 				v = (tone + lp*0.6)*sin(PI*clampf(t/1.4,0.0,1.0))*(0.8+0.2*sin(t*31.0))*1.3
+			"steps":
+				# v56: slow steps on gravel, coming closer.
+				var k := fmod(t,0.72)
+				var near := 0.35 + 0.65*t/length
+				lp += (r.randf_range(-1,1)-lp)*0.6
+				v = lp*exp(-k*28.0)*1.4*near + r.randf_range(-1,1)*exp(-maxf(0.0,k-0.08)*40.0)*0.3*near*(1.0 if k > 0.08 else 0.0)
+			"scrape":
+				# v56: nails dragged along the outside of the wall.
+				var f := 900.0 + 300.0*sin(t*3.0)
+				ph[0] = fmod(ph[0]+f/RATE,1.0)
+				lp += (r.randf_range(-1,1)-lp)*0.25
+				var grit := 1.0 if fmod(t*37.0,1.0) < 0.6 else 0.3
+				v = ((ph[0]*2.0-1.0)*0.25 + lp*0.9)*grit*sin(PI*clampf(t/2.2,0.0,1.0))*0.9
 			"breath":
 				# v54: two slow, wet breaths against the outside of the wall.
 				var cyc := fmod(t,1.6)

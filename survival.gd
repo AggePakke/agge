@@ -137,7 +137,10 @@ const EVENT_TITLES := {
 	"m_deer":"The deer that doesn't blink","m_wolf":"Digging at the door","m_bear":"The camper rocks",
 	"m_woman":"A pale woman at the glass","m_woman2":"She came back","m_stag1":"Antlers at the tree line",
 	"m_stag2":"It followed you","m_stag3":"It's here","m_pointer":"The one who points",
-	"m_child":"A child crying","m_freeze":"The water jug freezes","m_horde":"They came"
+	"m_child":"A child crying","m_freeze":"The water jug freezes","m_horde":"They came",
+	"f_rustle":"Something on the step","f_crate":"A crate in the trees","f_stranger":"A voice outside",
+	"f_roadkill":"Something hit on the road","f_cat":"The cat brought something","f_barrel":"A full rain barrel",
+	"f_farm":"A light in a farmhouse"
 }
 const RADIO_HINTS := {
 	"regn":"... showers over the Arrowhead tonight ... put something out for the water ...",
@@ -232,6 +235,9 @@ var log_lines := []
 var jobs
 var goals
 var horde
+var fortune   # v55: risk and reward nights
+var seasons   # v56: winter
+var evening   # v56: before you sleep
 var after_card: Callable
 # v47: every run gets its own mix of nights. Some events lean common, some
 # rare, some never come at all, and some runs are quieter than others.
@@ -275,6 +281,12 @@ func setup(host) -> void:
 	up.setup(self)
 	jobs = preload("res://dayjobs.gd").new()
 	jobs.setup(self)
+	fortune = preload("res://fortune.gd").new()
+	fortune.setup(self)
+	seasons = preload("res://seasons.gd").new()
+	seasons.setup(self)
+	evening = preload("res://evening.gd").new()
+	evening.setup(self)
 
 # ---------- Item pipeline ----------
 
@@ -770,8 +782,10 @@ func pick_tonight() -> String:
 		if passenger.trust >= 55 and not passenger.get("confessed",false): weights["betro"] = 8
 	if has_weakness("snorer"): weights["vandrere"] += 8
 	monsters.add_weights(weights)
+	fortune.add_weights(weights)
+	seasons.cold_weight(weights)
 	for k in weights.keys():
-		if k in ["fred","banken","forvandling","skaenderi"]: continue
+		if k in ["fred","banken","forvandling","skaenderi","f_rustle"]: continue
 		weights[k] = int(round(weights[k]*bias_for(k)))
 	var tier := danger_tier()
 	for k in weights.keys():
@@ -814,10 +828,21 @@ func start_night() -> void:
 	h.message.text = ("They found you. You've stayed here too long." if found_here else "Today's noise has drawn something in.") if drawn else ""
 	h.companion.set_meta("worried",true)
 	var warn := dog_warning()
+	# v56: you hear it before you see it.
+	var cue: Array = night_cue(event)
+	if not cue.is_empty() and not no_cues:
+		h.sound.silence(cue_wait + 1.0)
+		h.sound.cue(cue[0])
+		h.message.text = (h.message.text + " " if h.message.text != "" else "") + str(cue[1])
+		if warn and h.has_dog: h.message.text += " The dog's head comes up."
+		await h.get_tree().create_timer(cue_wait).timeout
 	h.nightfx.play(event)
 	if (event in HOSTILE_EVENTS or event in ["forvandling","m_horde","m_woman2","m_stag2","m_stag3"]) and h.sound != null: h.sound.drone()
 	if monsters.handles(event):
 		monsters.start(event,warn)
+		return
+	if fortune.handles(event):
+		fortune.start(event,warn)
 		return
 	match event:
 		"regn": night_rain()
@@ -830,6 +855,22 @@ func start_night() -> void:
 		"skaenderi": night_argument()
 		"forvandling": night_turned(warn)
 		_: ev.start(event,warn)
+
+# Review scripts and the headless simulator skip the pause (they can turn it back on).
+var no_cues: bool = OS.has_environment("STILL_HERE_REVIEW_DIR") or DisplayServer.get_name() == "headless"
+var cue_wait := 3.0
+
+func night_cue(event: String) -> Array:
+	cue_wait = h.rng.randf_range(2.2,4.2)
+	match event:
+		"tag","under","m_bear":
+			return ["scrape",["Something drags along the underside of the camper.","The roof creaks, once, then again, further along.","The whole camper leans, very slightly, toward the door side."][h.rng.randi()%3]]
+		"ulv","m_wolf","vildsvin","dyr":
+			return ["scrape",["Claws on the step. Then breathing, low and wet.","Something circles the camper, close to the wall."][h.rng.randi()%2]]
+		"vandrere","tyv","m_horde","banken","f_rustle","vindue","m_woman","m_child","m_pointer","forvandling":
+			return ["steps",["Gravel crunches outside. Slow steps.","Footsteps on the road. They stop. They start again, closer.","Someone is walking around the camper."][h.rng.randi()%3]]
+	if event in HOSTILE_EVENTS: return ["steps","Something moves out there."]
+	return []
 
 func dog_warning() -> bool:
 	if not h.has_dog or dog_hurt > 0: return false
@@ -1185,7 +1226,7 @@ func overnight() -> String:
 	var lines := []
 	var harm := 0
 	var heal := 0
-	satiety = maxi(0,satiety-NIGHT_HUNGER)
+	satiety = maxi(0,satiety-NIGHT_HUNGER-seasons.night_hunger())
 	hydration = maxi(0,hydration-NIGHT_THIRST)
 	if satiety == 0:
 		harm += 12
@@ -1247,6 +1288,7 @@ func overnight() -> String:
 	noise = 0
 	talks_today = 0
 	jobs.new_day()
+	seasons.morning(lines)
 	if has_trait("trapper") and roll(30):
 		give("food",1)
 		lines.append("Walt caught a hare in his snare. Food +1.")
@@ -1313,6 +1355,16 @@ func overnight_passenger(lines: Array) -> void:
 		elif p.infection >= 2: lines.append("%s is grey and shaking. Something is very wrong." % p.name)
 	elif has_weakness("cough"):
 		lines.append("%s was coughing again last night." % p.name)
+	# v56: they remember what you did, and say so now and then.
+	var mem: Array = p.get("memory",[])
+	if h.food == 0: remember("the night there was nothing to eat",-3)
+	if not mem.is_empty() and roll(20):
+		var m: String = mem[h.rng.randi() % mem.size()]
+		var ti: int = h.rng.randi()%3
+		lines.append(["%s is quiet tonight. \"I keep thinking about %s.\"","%s brings up %s again, out of nowhere.","\"Do you remember %s?\" %s asks. You do."][ti] % ([m,p.name] if ti == 2 else [p.name,m]))
+	# Warning signs before someone gives up on you.
+	if p.trust >= 10 and p.trust < 40 and roll(35):
+		lines.append(["%s counted the tins in the fridge when they thought you were asleep." % p.name,"%s sleeps with their bag packed and their boots on." % p.name,"%s has been looking at the road map a lot." % p.name][h.rng.randi()%3])
 	if p.trust < 10:
 		var stolen := ""
 		if roll(40):
@@ -1327,6 +1379,15 @@ func overnight_passenger(lines: Array) -> void:
 	elif p.trust < 25:
 		lines.append("%s seems distant and talks about making it alone." % p.name)
 	if not passenger.is_empty(): set_seat()
+
+func remember(what: String, trust: int) -> void:
+	if passenger.is_empty() or away(): return
+	var mem: Array = passenger.get("memory",[])
+	if what in mem: return
+	mem.append(what)
+	if mem.size() > 6: mem.pop_front()
+	passenger.memory = mem
+	trust_change(trust)
 
 func trust_change(delta: int) -> void:
 	if passenger.is_empty(): return
@@ -1493,13 +1554,36 @@ func invite() -> void:
 	change_mood(6)
 	var name: String = passenger.name
 	var text := "You open the door and let %s in. %s Mood +6. Click them to talk." % [name,passenger.trait_text]
+	text += " " + boarding_gift()
 	finish_door(text)
+
+# v55 (Agge, like DSWTF): whoever climbs aboard brings something of their own.
+# What it is depends on who they are; how much is luck, and now and then
+# they have nothing left at all.
+const GIFTS := {"asha":[["bandages",1,1],["medicine",1,1]],"bent":[["raw_meat",1,2],["food",1,2]],
+	"sofie":[["tape",1,1],["scrap",1,3]],"karsten":[["batteries",1,2],["food",1,1]],"jun":[["bottle",1,2],["empty_bottle",1,2]],
+	"mira":[["food",1,2],["matches",1,2]],"henning":[["food",2,3],["wood",1,2]],"inger":[["medicine",1,1],["bandages",1,1]],
+	"preben":[["raw_meat",2,3]],"viggo":[["matches",1,2],["batteries",1,1]],"ejnar":[["wood",1,2],["scrap",1,2]],"tove":[["blankets",1,1],["food",1,1]]}
+const GIFT_LINES := ["%s digs in a coat pocket and puts %s on the table. \"For the ride.\"","%s empties a backpack onto the floor: %s. \"It's all I've got.\"","%s hands you %s without a word."]
+
+func boarding_gift() -> String:
+	var p := passenger
+	if roll(15): return "%s turns out empty pockets. \"Sorry. I've got nothing left.\"" % p.name
+	var pool: Array = GIFTS.get(str(p.id),[["food",1,1]])
+	var g: Array = pool[h.rng.randi() % pool.size()]
+	var n := give(str(g[0]),rng_int(int(g[1]),int(g[2])))
+	if n <= 0: return "%s offers you something, but you have no room for it." % p.name
+	var what := "%d %s" % [n,ITEM_NAMES.get(g[0],g[0])]
+	return GIFT_LINES[h.rng.randi() % GIFT_LINES.size()] % [p.name,what] + " (+%s)" % what
 
 func refuse() -> void:
 	var name: String = visitor.name if visitor.asked_who else "The stranger"
 	var text := "%s walks back into the dark." % name if h.night else "%s walks on down the road." % name
 	if visitor.clue:
 		text += " You think it was the right call."
+		remember("how you saw the bite on %s before they did" % name.replace("The stranger","the stranger"),2)
+	elif visitor.asked_who:
+		remember("%s, the one you turned away at the door" % name,-3)
 	else:
 		change_mood(-3)
 		text += " You feel guilty. Mood -3."
@@ -1556,8 +1640,9 @@ func set_seat() -> void:
 # and risk more. If you drive on while they're out, they have to find you.
 const TRIP_PLACES := ["the houses down the road","the gas station","the town","the clinic","the farms to the north","the school"]
 
-func send_out(target: String):
+func send_out(target: String, dog: bool = false):
 	var p := passenger
+	if dog: dog_leaves()
 	var r: float = h.rng.randf()
 	var d := 1 if r < 0.4 else (2 if r < 0.75 else (3 if r < 0.95 else 4))
 	p.away = d
@@ -1566,7 +1651,7 @@ func send_out(target: String):
 	p.away_where = TRIP_PLACES[h.rng.randi() % TRIP_PLACES.size()]
 	p.away_stop = h.stop_number
 	set_seat()
-	return "%s packs a bag and heads for %s. \"Don't leave without me.\"" % [p.name,p.away_where]
+	return "%s packs a bag and heads for %s%s. \"Don't leave without me.\"" % [p.name,p.away_where," with the dog at their heel" if dog else ""]
 
 func trip_for(days: int) -> Dictionary:
 	return {"days":days,"risk":[0,6,12,20,28][days],"bite":[0,4,8,13,18][days]}
@@ -1578,18 +1663,70 @@ func expedition_card() -> void:
 	h.event_active = true
 	show_card("Send %s out" % p.name,"They'll take 2 food and 2 bottles of water. What should they look for? No telling when they'll be back.")
 	result_title = "Send %s out" % p.name
+	var skill: String = trip_skill_text(p)
 	for target in ["food","water","medicine","anything"]:
 		add_choice({"label":target.capitalize(),"cost":{"food":2,"bottle":2},"hide_cost":true,
 			"hint":"Look for %s. No promises." % target if target != "anything" else "Bring back whatever they find.",
-			"reasons":["helps: %s" % p.trait_text] if p.trait in ["scout","guard"] else [],
-			"win":send_out.bind(target)})
+			"reasons":["helps: %s" % skill] if skill != "" else [],
+			"win":func():
+				if dog_free():
+					dog_card(target)
+					return null
+				return send_out(target,false)})
 	add_choice({"label":"Not now","win":func():
 		continue_night()
 		return null})
 
+# v55: the dog can go with them. It finds food and smells trouble, but then
+# it isn't here to warn you at night, and it can get hurt out there.
+func dog_free() -> bool:
+	return h.has_dog and dog_hurt == 0 and dog_with == ""
+
+func dog_card(target: String) -> void:
+	h.clear_choices()
+	show_card("Send %s out" % passenger.name,"The dog is watching the door. It would go with them, if you let it.")
+	add_choice({"label":"Send the dog along","hint":"Finds more food and spots danger. It won't be here to warn you.",
+		"win":func(): return send_out(target,true)})
+	add_choice({"label":"Keep the dog here","hint":"It stays and keeps watch with you.",
+		"win":func(): return send_out(target,false)})
+
+var dog_with := ""   # v55: "" = here, "passenger" = out with them
+
+func dog_leaves() -> void:
+	dog_with = "passenger"
+	h.has_dog = false
+	if h.v4.dog != null: h.v4.dog.visible = false
+
+func dog_returns() -> void:
+	dog_with = ""
+	h.has_dog = true
+	if h.v4.dog != null: h.v4.dog.visible = true
+
+# v55 (Agge): people are good at different things out there.
+const TRIP_SKILL := {
+	"nurse":{"medicine":1.5,"text":"she knows which cabinets hold medicine"},
+	"pharmacist":{"medicine":1.8,"text":"she knows what the pills are"},
+	"trapper":{"food":1.4,"meat":1.8,"text":"he sets snares on the way"},
+	"butcher":{"food":1.2,"meat":2.4,"text":"he hunts, and brings back meat"},
+	"scout":{"water":1.6,"risk":-6,"text":"finds water and keeps out of sight"},
+	"guard":{"risk":-6,"text":"knows how to stay alive out there"},
+	"mechanic":{"scrap":2.0,"part":1.5,"text":"strips wrecks for useful parts"},
+	"carpenter":{"scrap":1.6,"text":"brings back scrap and nails"},
+	"scholar":{"page":1.8,"part":1.3,"text":"reads maps, finds what others miss"},
+	"farmer":{"food":1.5,"text":"knows where farms keep their stores"},
+	"optimist":{"mood":1.0,"text":"comes back cheerful, whatever happens"},
+	"painter":{"mood":1.0,"text":"sees things others walk past"}}
+
+func trip_skill(p: Dictionary, key: String) -> float:
+	return float(TRIP_SKILL.get(str(p.get("trait","")),{}).get(key,1.0 if key != "risk" else 0.0))
+
+func trip_skill_text(p: Dictionary) -> String:
+	return str(TRIP_SKILL.get(str(p.get("trait","")),{}).get("text",""))
+
 func trip_risk(trip: Dictionary) -> int:
 	var r: int = trip.risk
-	if passenger.get("trait","") in ["scout","guard"]: r -= 6
+	r += int(trip_skill(passenger,"risk"))
+	if dog_with == "passenger": r -= 4
 	r -= int(passenger.get("trust",50))/20
 	return maxi(2,r)
 
@@ -1598,41 +1735,50 @@ func expedition_return(lines: Array) -> void:
 	var trip := trip_for(clampi(int(p.get("away_days",1)),1,4))
 	trip.where = str(p.get("away_where","the houses down the road"))
 	p.erase("away")
+	var dog: bool = dog_with == "passenger"
 	var moved: bool = h.stop_number != int(p.get("away_stop",h.stop_number))
-	if moved and not roll(80 if p.trait == "scout" else 55):
+	if moved and not roll(80 if p.trait == "scout" else (75 if dog else 55)):
 		lines.append("%s never found the camper again. You moved on, and they went back to an empty road." % p.name)
+		dog_lost(lines)
 		remove_passenger()
 		change_mood(-10)
 		return
 	if roll(trip_risk(trip)):
 		lines.append("%s never came back from %s." % [p.name,trip.where])
+		dog_lost(lines)
 		remove_passenger()
 		change_mood(-12)
 		return
 	var got := []
 	var d: int = trip.days
 	# v51: what they looked for tilts what they bring, but guarantees nothing.
+	# v55: more food overall, people's skills, and the dog's nose.
 	var target: String = str(p.get("away_target","anything"))
 	var mul := {"food":1.0,"water":1.0,"medicine":1.0}
 	if target in mul:
 		for k in mul: mul[k] = 1.7 if k == target else 0.55
-	var food: int = int(round((h.rng.randi_range(0,2)+d-1 + (1 if p.trait == "trapper" else 0))*mul.food))
-	var water: int = int(round((h.rng.randi_range(0,3)+d-1 + (2 if p.trait == "scout" else 0))*mul.water))
+	var food: int = int(round((rng_int(1,2) + d + (1 if dog else 0))*(1.5 if target == "food" else mul.food)*trip_skill(p,"food")))
+	var water: int = int(round((rng_int(0,3)+d-1)*mul.water*trip_skill(p,"water")))
 	if food > 0:
-		give("food",food)
-		got.append("%d food" % food)
+		food = give("food",food)
+		if food > 0: got.append("%d food" % food)
 	if water > 0:
-		give("water",water)
-		got.append("%d L water" % water)
-	if roll(25+10*d): 
-		give("empty_bottle",1)
-		got.append("an empty bottle")
+		water = give("water",water)
+		if water > 0: got.append("%d L water" % water)
+	var meat_odds := int((15 + 10*d + (25 if dog else 0))*trip_skill(p,"meat")*(1.3 if target == "food" else 1.0))
+	if roll(mini(meat_odds,92)):
+		var meat := give("raw_meat",rng_int(1,2) + (1 if trip_skill(p,"meat") > 2.0 else 0))
+		if meat > 0: got.append("%d raw meat" % meat)
+	if roll(25+10*d):
+		if give("empty_bottle",1) > 0: got.append("an empty bottle")
 	if d >= 2:
 		for id in ["batteries","tape"]:
 			if roll(int(55*(0.6 if target in mul else 1.0))):
-				give(id,1)
-				got.append(ITEM_NAMES.get(id,id))
-	var med_chance := int((20*d + (20 if p.trait == "pharmacist" else 0))*mul.medicine)
+				if give(id,1) > 0: got.append(ITEM_NAMES.get(id,id))
+	if roll(int((20+10*d)*trip_skill(p,"scrap"))):
+		var sc := give("scrap",rng_int(1,2))
+		if sc > 0: got.append("%d scrap" % sc)
+	var med_chance := int((20*d)*mul.medicine*trip_skill(p,"medicine"))
 	if roll(mini(med_chance,90)):
 		var meds := 1 + (1 if d >= 3 and roll(50) else 0)
 		give("medicine",meds)
@@ -1643,10 +1789,19 @@ func expedition_return(lines: Array) -> void:
 	if got.is_empty(): got.append("nothing at all")
 	var line := "%s is back from %s with %s." % [p.name,trip.where,", ".join(got)]
 	if moved: line += " They followed your tire tracks for miles."
-	if d >= 3 and roll(25):
+	if dog:
+		line += " The dog found half of it, they say."
+		if roll(6+4*d):
+			dog_hurt = 2
+			line += " It's limping on a hind leg."
+		dog_returns()
+	if trip_skill(p,"mood") > 0.0 and roll(60):
+		change_mood(4)
+		line += " They tell it like an adventure. Mood +4."
+	if d >= 3 and roll(int(25*trip_skill(p,"page"))):
 		var page: String = goals.find_page("search")
 		if page != "": line += " " + page
-	elif roll(10*d):
+	elif roll(int(10*d*trip_skill(p,"part"))):
 		var part: String = goals.find_part()
 		if part != "": line += " They also carried back " + part.trim_prefix("You also find ")
 	if roll(trip.bite):
@@ -1661,6 +1816,17 @@ func expedition_return(lines: Array) -> void:
 	else:
 		p.trust = clampi(int(p.trust)+8,0,100)
 	lines.append(line)
+
+func dog_lost(lines: Array) -> void:
+	if dog_with != "passenger": return
+	if roll(55):
+		dog_returns()
+		dog_hurt = 2
+		lines.append("At dawn the dog comes back alone, muddy and shaking.")
+	else:
+		dog_with = ""
+		lines.append("The dog didn't come back either.")
+		change_mood(-8)
 
 func remove_passenger() -> void:
 	passenger = {}
@@ -2024,6 +2190,16 @@ func stove_menu() -> void:
 	else:
 		h.message.text = "A small wood stove with a pile of dry branches. Light it with %s: mood +8 now, and a warmer, better night's rest.%s" % [gear.fire_word()," Firewood: %d (burns all night, mood +4 more)." % wood if wood > 0 else ""]
 	h.button("Light the stove",func(): light_stove(),h.choices).disabled = stove_day == h.day or not gear.can_light()
+	# v56: in winter, snow on the stove is water.
+	if seasons.winter and seasons.melt_day != h.day:
+		var melt: Button = h.button("Melt snow in the pot",func():
+			seasons.melt_day = h.day
+			var w := give("water",3)
+			h.message.text = "A pot of snow becomes a little water that tastes of smoke. Water +%d." % w
+			h.clear_choices()
+			if h.detail_mode == "stove": h.button("Back [Esc]",h.close_detail,h.choices),h.choices)
+		melt.disabled = not seasons.can_melt()
+		melt.tooltip_text = "The stove has to be lit."
 	if h.detail_mode == "stove": h.button("Back [Esc]",h.close_detail,h.choices)
 	else: h.button("Close",h.clear_choices,h.choices)
 
@@ -2102,6 +2278,8 @@ func search(which: int) -> String:
 				lines.append("The dog sniffs out an extra portion.")
 			if has_trait("trapper"): n += 1
 			n += stop_bonus
+			# v56: in the first days the shelves aren't picked clean yet.
+			if h.day <= 10 and roll(45): n += 1
 			n = maxi(0,n - danger_tier()/3)
 			var got := give("food",n)
 			lines.push_front("You put %d portions of food in the fridge." % got)
@@ -2110,8 +2288,9 @@ func search(which: int) -> String:
 			noise_pct = 30
 		1:
 			var liters: int = maxi(1,h.rng.randi_range(3,5) - danger_tier()/2) + (2 if has_trait("scout") else 0) + (3 if gear.has("Water bladder") else 0) + stop_bonus*2
+			if seasons.winter: liters = maxi(1,int(round(liters*seasons.water_scale())))
 			var got := give("water",liters)
-			lines.append("You fill %d liters into the water jug." % got)
+			lines.append("You fill %d liters into the water jug.%s" % [got," The tank was half frozen." if seasons.winter else ""])
 			if roll(20) and (gear.has("Water filter") or gear.has("Gravity filter")):
 				lines.append("The water is rusty, but the filter takes care of it.")
 			elif roll(20):

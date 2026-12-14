@@ -102,6 +102,31 @@ func on_drive() -> bool:
 
 # ---------- Boat parts ----------
 
+# v56: clues. A note, a scratched map, a message on a wall: each one says
+# where something useful for the crossing might be, and for the next few
+# searches parts turn up more often. They also tell the story of the island.
+var lead := 0
+var clues_found := 0
+const CLUES := [
+	"Pinned inside a cupboard: \"Took Dad's outboard to the marina at Nestor Falls. If you read this, that's where we went.\"",
+	"Scratched into a picnic table: WHITEFISH ISL. TOWER. BOATS ONLY. Under it, in different handwriting: they let kids in.",
+	"A receipt from a marine shop, the back covered in a list: plugs, fuel line, bulb, prop pin. Circled twice.",
+	"A road map with the lake shaded in pencil, and a route along the shore to the boat launches. Someone has crossed out two of them.",
+	"A spray-painted arrow on a barn wall, pointing north: ISLAND - BRING YOUR OWN BOAT.",
+	"In a glove box, a ranger's notepad: \"Fire tower lit again. Signal is three flashes. They have a doctor.\""]
+
+func find_clue() -> String:
+	if parts.size() >= PARTS.size() and clues_found >= CLUES.size(): return ""
+	var text: String = CLUES[clues_found % CLUES.size()]
+	clues_found += 1
+	lead = 3
+	return text + " (It feels like a lead.)"
+
+func lead_boost() -> float:
+	if lead <= 0: return 1.0
+	lead -= 1
+	return 2.5
+
 func find_part() -> String:
 	var missing := []
 	for id in PARTS:

@@ -247,7 +247,10 @@ func set_sky(night: bool) -> void:
 	sky.ground_bottom_color = Color("28302e")
 	sky.sky_curve = 0.31
 	for panel in exterior_panels:
-		panel.material_override.albedo_color = Color(0.35,0.43,0.55) if night else Color.WHITE
+		var c: Color = Color(0.35,0.43,0.55) if night else Color.WHITE
+		# v56: winter whitens the world outside the glass.
+		if h.survival != null and h.survival.seasons != null: c = h.survival.seasons.tint(c)
+		panel.material_override.albedo_color = c
 	h.peephole_picture.modulate = Color(0.72,0.80,0.91) if night else Color.WHITE
 
 # v47 (Agge): long tools lie flat on the shelf instead of standing on a

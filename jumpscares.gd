@@ -267,6 +267,85 @@ func windshield() -> void:
 	t.tween_callback(light.queue_free)
 	await t.finished
 
+# ---- v56: low mood: something stands at the back of the camper ----
+# For a fraction of a second, between two flickers of the lamp. Then nothing,
+# and no hand prints: it was never there.
+
+func glimpse() -> void:
+	var lights: Array = h.nightfx.cabin_lights()
+	var base := {}
+	for l in lights: base[l] = l.light_energy
+	var p := figure(h.world)
+	var root: Node3D = p.holder
+	root.rotation_degrees.y = 180
+	root.position = Vector3(rng.randf_range(-0.4,0.4),0.0,-3.3)
+	p.head.rotation_degrees.z = 22
+	root.visible = false
+	# Off, then on: and it's there. Off again, on: gone.
+	for l in lights: l.light_energy = base[l]*0.06
+	await h.get_tree().create_timer(0.08).timeout
+	for l in lights: l.light_energy = base[l]*0.8
+	root.visible = true
+	await h.get_tree().create_timer(0.22).timeout
+	for l in lights: l.light_energy = base[l]*0.06
+	await h.get_tree().create_timer(0.12).timeout
+	root.visible = false
+	for l in lights: l.light_energy = base[l]
+	root.queue_free()
+	h.sound.heart.volume_db = -6.0
+	h.message.text = "There was someone at the back of the camper. There is no one at the back of the camper."
+	h.survival.change_mood(-2)
+
+# ---- v55: you open the door and it is right there ----
+
+func door_lunge() -> void:
+	h.animation_busy = true
+	var cam: Camera3D = h.camera
+	var saved: Transform3D = cam.transform
+	var saved_fov: float = cam.fov
+	var hinge: Node3D = h.get_meta("side_door")
+	var probe := Transform3D(Basis(),Vector3(0.55,1.66,0.62)).looking_at(Vector3(3.6,1.4,1.1),Vector3.UP)
+	var t: Tween = h.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	t.tween_property(cam,"transform",probe,0.35)
+	t.tween_property(cam,"fov",64.0,0.35)
+	await t.finished
+	var p := figure(h.world)
+	var root: Node3D = p.holder
+	root.rotation_degrees.y = 90
+	root.scale = Vector3.ONE*1.08
+	root.position = Vector3(2.75,-0.25,1.08)
+	pose_at_glass(p,70)
+	var light := flash(h.world,Vector3(1.6,1.8,1.0),Color("a8bccc"))
+	var door: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	door.tween_property(hinge,"rotation_degrees:y",40.0,0.35)
+	await door.finished
+	await h.get_tree().create_timer(0.25).timeout
+	var go: Tween = h.create_tween()
+	go.tween_property(root,"position",Vector3(2.3,0.0,1.08),0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	go.parallel().tween_property(light,"light_energy",1.8,0.05)
+	go.tween_callback(func():
+		pose_at_glass(p,110)
+		hit(1.3))
+	for i in 6:
+		go.tween_callback(func():
+			p.head.rotation_degrees.z = rng.randf_range(-26,26)
+			p.jaw.rotation_degrees.x = rng.randf_range(16,36))
+		go.tween_interval(0.08)
+	go.tween_property(hinge,"rotation_degrees:y",0.0,0.12)
+	go.parallel().tween_property(root,"position",Vector3(2.9,-0.2,1.08),0.15)
+	go.tween_callback(func():
+		h.sound.slam(3.0)
+		h.anims.rattle(0.08))
+	go.tween_property(light,"light_energy",0.0,0.1)
+	await go.finished
+	root.queue_free()
+	light.queue_free()
+	var back: Tween = h.create_tween().set_parallel()
+	back.tween_property(cam,"transform",saved,0.4)
+	back.tween_property(cam,"fov",saved_fov,0.4)
+	await back.finished
+	h.animation_busy = false
+
 # ---- v54: the lights die while you sit there ----
 # The lamps stutter and go out. In the dark, a flash shows a figure at the
 # far end, at the rear window. Dark again. The next flash: it is gone. Then
