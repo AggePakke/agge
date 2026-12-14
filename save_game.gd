@@ -16,7 +16,7 @@ const MAIN_KEYS := ["water","food","energy","health","tape","bandages","batterie
 	"has_dog","has_cat","has_flashlight","stop_number","searched_stop","night_resolved","day"]
 # Everything plain in these, apart from the listed screen state.
 const SKIP := {
-	"survival":["current_event","game_over","live_choices","result_title","morning_active","log_lines"],
+	"survival":["current_event","game_over","live_choices","result_title","morning_active","log_lines","past_counts"],
 	"jobs":["pending_note"],
 	"monsters":[],
 	"gear":["pending_item","missing"],
@@ -27,6 +27,7 @@ const SKIP := {
 	"story":[],
 	"scars":["nodes"],
 	"rival":[],
+	"people":["cache"],
 }
 const OUTDOOR_KEYS := ["camp_day","camp_stop","closed_day","fire_lit","fire_day","sat_day","searched_house","snare_set_day"]
 
@@ -117,6 +118,7 @@ func save() -> void:
 		"story":grab(s.story,SKIP.story),
 		"scars":grab(s.scars,SKIP.scars),
 		"rival":grab(s.rival,SKIP.rival),
+		"people":grab(s.people,SKIP.people),
 		"outdoor":pick(h.outdoor,OUTDOOR_KEYS),
 		"shown":shown,
 		"rng":h.rng.state,
@@ -144,6 +146,7 @@ func load_run() -> bool:
 	put(s.story,data.get("story",{}))
 	put(s.scars,data.get("scars",{}))
 	put(s.rival,data.get("rival",{}))
+	put(s.people,data.get("people",{}))
 	s.scars.sync()
 	put(h.outdoor,data.outdoor)
 	h.rng.state = data.get("rng",h.rng.state)
@@ -175,10 +178,18 @@ static func note_event(id: String) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(RECORDS)
 	var seen: Array = cfg.get_value("journal","events",[])
-	if id in seen: return
-	seen.append(id)
+	if id not in seen: seen.append(id)
 	cfg.set_value("journal","events",seen)
+	# v57: how often, across every run, so later runs can lean toward the new.
+	var counts: Dictionary = cfg.get_value("journal","counts",{})
+	counts[id] = int(counts.get(id,0)) + 1
+	cfg.set_value("journal","counts",counts)
 	cfg.save(RECORDS)
+
+static func event_counts() -> Dictionary:
+	var cfg := ConfigFile.new()
+	cfg.load(RECORDS)
+	return cfg.get_value("journal","counts",{})
 
 static func record_run(days: int, ending: String = "") -> bool:
 	var cfg := ConfigFile.new()

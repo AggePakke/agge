@@ -140,7 +140,8 @@ const EVENT_TITLES := {
 	"m_child":"A child crying","m_freeze":"The water jug freezes","m_horde":"They came",
 	"f_rustle":"Something on the step","f_crate":"A crate in the trees","f_stranger":"A voice outside",
 	"f_roadkill":"Something hit on the road","f_cat":"The cat brought something","f_barrel":"A full rain barrel",
-	"f_farm":"A light in a farmhouse","r_door":"Someone you know at the door","r_final":"They came back"
+	"f_farm":"A light in a farmhouse","r_door":"Someone you know at the door","r_final":"They came back",
+	"p_mother":"A mother and a boy","p_hoard":"Tins in a bag","p_fever":"A fever","p_arc":"Something they want to ask"
 }
 const RADIO_HINTS := {
 	"regn":"... showers over the Arrowhead tonight ... put something out for the water ...",
@@ -241,6 +242,7 @@ var evening   # v56: before you sleep
 var story     # v57: Cal
 var scars     # v57: marks the nights leave on the camper
 var rival     # v57: the one who keeps coming back
+var people    # v57: wounds, liars, hard choices about people
 var after_card: Callable
 # v47: every run gets its own mix of nights. Some events lean common, some
 # rare, some never come at all, and some runs are quieter than others.
@@ -296,6 +298,8 @@ func setup(host) -> void:
 	scars.setup(self)
 	rival = preload("res://rival.gd").new()
 	rival.setup(self)
+	people = preload("res://people.gd").new()
+	people.setup(self)
 
 # ---------- Item pipeline ----------
 
@@ -384,7 +388,9 @@ func mood_word() -> String:
 	return "Hopeless"
 
 func has_trait(id: String) -> bool:
-	return not passenger.is_empty() and passenger.trait == id and not away()
+	if passenger.is_empty() or passenger.trait != id or away(): return false
+	# v57: a liar can't do what they said; a sick passenger can't do anything yet.
+	return not passenger.get("liar",false) and int(passenger.get("sick_until",0)) <= h.day
 
 func has_weakness(id: String) -> bool:
 	return not passenger.is_empty() and passenger.weak == id and not away()
@@ -754,7 +760,7 @@ func danger_tier() -> int:
 	return clampi((h.day-1)/5,0,3)
 
 const CALM_EVENTS := ["fred","stille","stjerner","hjort","ugle","hare","regn","taage","soevnloes","radiostemme","betro"]
-const HOSTILE_EVENTS := ["vandrere","ulv","tyv","tag","under","vildsvin","raab","vindue","skud","m_deer","m_wolf","m_bear","m_woman","m_stag1","m_pointer","m_child"]
+const HOSTILE_EVENTS := ["vandrere","ulv","tyv","tag","under","vildsvin","raab","vindue","skud","m_deer","m_wolf","m_bear","m_woman","m_stag1","m_pointer","m_child","r_door","r_final"]
 
 func roll_run_mix() -> void:
 	event_bias = {}
@@ -801,6 +807,7 @@ func pick_tonight() -> String:
 	fortune.add_weights(weights)
 	seasons.cold_weight(weights)
 	rival.add_weights(weights)
+	people.add_weights(weights)
 	for k in weights.keys():
 		if k in ["fred","banken","forvandling","skaenderi","f_rustle","r_door","r_final"]: continue
 		weights[k] = int(round(weights[k]*bias_for(k)))
@@ -810,6 +817,8 @@ func pick_tonight() -> String:
 		elif k in HOSTILE_EVENTS: weights[k] = int(weights[k]*(1.0+0.4*tier))
 	for k in last_events:
 		if weights.has(k): weights[k] = maxi(1,weights[k]/3)
+	streak_brake(weights)
+	freshen(weights)
 	var total := 0
 	for k in weights: total += weights[k]
 	var r: int = h.rng.randi_range(1,total)
@@ -817,6 +826,42 @@ func pick_tonight() -> String:
 		r -= weights[k]
 		if r <= 0: return k
 	return "stille"
+
+# v57 (Agge): chance decides, but not twenty of the same kind in a row.
+# Two or three quiet nights, or three bad ones, are fine; after that the
+# odds lean the other way. Softly: it can still happen.
+var night_history := []
+func streak_brake(weights: Dictionary) -> void:
+	var hostile_run := 0
+	var calm_run := 0
+	for e in night_history:
+		if e in HOSTILE_EVENTS or str(e).begins_with("m_") or e in ["r_door","r_final"]:
+			if calm_run > 0: break
+			hostile_run += 1
+		elif e in CALM_EVENTS or e == "fred":
+			if hostile_run > 0: break
+			calm_run += 1
+		else: break
+	for k in weights.keys():
+		var hostile: bool = k in HOSTILE_EVENTS or str(k).begins_with("m_")
+		if hostile_run >= 3 and hostile: weights[k] = maxi(1,int(weights[k]*0.55))
+		elif calm_run >= 3:
+			if hostile: weights[k] = int(weights[k]*(1.0 + 0.25*(calm_run-2)))
+			elif k in CALM_EVENTS or k == "fred": weights[k] = maxi(1,int(weights[k]*0.6))
+
+# v57: across runs, nights you've seen a lot come a little less often, and
+# ones you've never seen a little more. Never by much.
+var past_counts = null
+func freshen(weights: Dictionary) -> void:
+	if past_counts == null: past_counts = preload("res://save_game.gd").event_counts()
+	if past_counts.size() < 8: return
+	var total := 0
+	for k in past_counts: total += int(past_counts[k])
+	var avg: float = float(total)/past_counts.size()
+	for k in weights.keys():
+		if k in ["fred","banken"] or weights[k] <= 0: continue
+		var c: int = int(past_counts.get(k,0))
+		weights[k] = maxi(1,int(round(weights[k]*clampf(1.2 - 0.35*c/avg,0.75,1.2))))
 
 func start_night() -> void:
 	# v37: staying at the same stop night after night draws them in.
@@ -840,6 +885,8 @@ func start_night() -> void:
 		"watch":watch_night == h.day,"dog_fed":dog_ready(),"dog":h.has_dog and dog_hurt == 0,"stay":stay_nights,"noise":noise}
 	preload("res://save_game.gd").note_event(event)
 	result_title = ""
+	night_history.push_front(event)
+	if night_history.size() > 8: night_history.resize(8)
 	last_events.push_front(event)
 	if last_events.size() > 2: last_events.resize(2)
 	h.event_active = true
@@ -866,6 +913,9 @@ func start_night() -> void:
 	if rival.handles(event):
 		rival.start_event(event,warn)
 		return
+	if people.handles(event):
+		people.start(event,warn)
+		return
 	match event:
 		"regn": night_rain()
 		"laek": night_leak()
@@ -889,7 +939,7 @@ func night_cue(event: String) -> Array:
 			return ["scrape",["Something drags along the underside of the camper.","The roof creaks, once, then again, further along.","The whole camper leans, very slightly, toward the door side."][h.rng.randi()%3]]
 		"ulv","m_wolf","vildsvin","dyr":
 			return ["scrape",["Claws on the step. Then breathing, low and wet.","Something circles the camper, close to the wall."][h.rng.randi()%2]]
-		"vandrere","tyv","m_horde","banken","f_rustle","vindue","m_woman","m_child","m_pointer","forvandling","r_door","r_final":
+		"vandrere","tyv","m_horde","banken","f_rustle","vindue","m_woman","m_child","m_pointer","forvandling","r_door","r_final","p_mother":
 			return ["steps",["Gravel crunches outside. Slow steps.","Footsteps on the road. They stop. They start again, closer.","Someone is walking around the camper."][h.rng.randi()%3]]
 	if event in HOSTILE_EVENTS: return ["steps","Something moves out there."]
 	return []
@@ -1383,6 +1433,8 @@ func overnight_passenger(lines: Array) -> void:
 		elif p.infection >= 2: lines.append("%s is grey and shaking. Something is very wrong." % p.name)
 	elif has_weakness("cough"):
 		lines.append("%s was coughing again last night." % p.name)
+	people.overnight(lines)
+	if passenger.is_empty(): return
 	# v56: they remember what you did, and say so now and then.
 	var mem: Array = p.get("memory",[])
 	if h.food == 0: remember("the night there was nothing to eat",-3)
@@ -1421,7 +1473,8 @@ func remember(what: String, trust: int) -> void:
 func trust_change(delta: int) -> void:
 	if passenger.is_empty(): return
 	if delta < 0 and has_weakness("impatient"): delta *= 2
-	passenger.trust = clampi(passenger.trust+delta,0,100)
+	# v57: someone who promised to stay to the end doesn't walk out over a bad week.
+	passenger.trust = clampi(passenger.trust+delta,15 if passenger.get("loyal",false) else 0,100)
 
 # ---------- Visitors and passenger ----------
 
@@ -1456,6 +1509,7 @@ func person(index: int) -> Dictionary:
 	var r: float = h.rng.randf()
 	if v.bitten: v.pose = "cross" if r < 0.55 else ("sad" if r < 0.8 else "stand")
 	else: v.pose = "cross" if r < 0.15 else ("sad" if r < 0.45 else "stand")
+	if people != null: people.dress(v)
 	return v
 
 const LIFT_PLACES := ["Kenora","Fort Frances","Vermilion Bay","Nestor Falls","Ely","Rainy River","Sioux Lookout"]
@@ -1485,8 +1539,8 @@ func lift_drive() -> void:
 func visitor_texture(v: Dictionary) -> Texture2D:
 	if v.has("poses"):
 		var t: Texture2D = h.stage.load_picture(v.poses.get(v.get("pose","stand"),v.sprite))
-		if t != null: return t
-	return h.stage.load_picture(v.sprite)
+		if t != null: return people.wound_texture(t,v)
+	return people.wound_texture(h.stage.load_picture(v.sprite),v)
 
 # Seated pose from how the passenger feels about you right now.
 func seat_pose(p: Dictionary) -> String:
@@ -1519,12 +1573,18 @@ func door_buttons() -> void:
 	bite.disabled = v.asked_bite
 	var look: Button = h.button("Look closer",func(): look_closer(),h.choices)
 	look.disabled = v.looked
+	if str(v.get("wound","")) != "" and v.looked:
+		var cw: Button = h.button("Check the wound  (Bandage -1)",func(): people.check_wound(),h.choices)
+		cw.disabled = v.get("wound_checked",false) or h.bandages < 1
+		cw.tooltip_text = "Pass a bandage through the gap and watch them change the dressing."
 	var invite: Button = h.button("Give a lift" if is_lift(v) and v.asked_who else "Let in",func(): invite(),h.choices)
-	invite.disabled = not passenger.is_empty()
-	if invite.disabled: invite.tooltip_text = "There's only room for one passenger."
+	invite.disabled = not passenger.is_empty() or v.get("confessed",false)
+	if not passenger.is_empty(): invite.tooltip_text = "There's only room for one passenger."
+	elif v.get("confessed",false): invite.tooltip_text = "You know what that wound is."
 	h.button("Turn away",func(): refuse(),h.choices)
 	h.button("Back [Esc]",h.close_detail,h.choices)
 	var info := "The door is locked. Ask, look closer, or decide."
+	if str(v.get("wound","")) != "" and not v.looked: info = "Something's wrong with them. Look closer, or decide."
 	if not passenger.is_empty(): info += " You already have a passenger."
 	h.message.text = info
 
@@ -1544,15 +1604,17 @@ func ask_bite() -> void:
 	var note := "The answer comes quickly and calmly."
 	if visitor.bitten:
 		if roll(int(visitor.honest*60)):
-			line = "... Yes. On my forearm. It's not deep, I promise."
-			note = "A confession. A bite gets worse over a couple of nights."
+			line = "... Yes. It's not deep, I promise."
+			note = "A confession. You won't open the door for that."
 			visitor.clue = true
+			visitor.confessed = true
 		else:
 			line = "No! No, of course not."
 			if roll(50):
 				note = "The voice cracks, and their eyes dart away."
 				visitor.clue = true
 			else: note = "The answer comes quickly."
+	if str(visitor.get("wound","")) != "" and not visitor.confessed: line += " " + people.wound_story(visitor)
 	h.stage.show_visitor_dialogue(speaker,line)
 	door_buttons()
 	h.message.text = note
@@ -1563,13 +1625,20 @@ func look_closer() -> void:
 	if h.night: find_pct = 30 if not h.flashlight.visible else 80
 	if has_trait("nurse"): find_pct += 20
 	var note := ""
-	if visitor.bitten and roll(find_pct):
+	var wl: String = people.wound_line(visitor)
+	if wl != "":
+		# v57: a wound is plain to see. What made it isn't.
+		note = wl + " " + ("It could be a bite. It could be anything." if not visitor.bitten or not roll(find_pct) else "They keep it turned away from you.")
+		if visitor.bitten and note.ends_with("away from you."): visitor.clue = true
+	elif visitor.bitten and roll(find_pct):
 		visitor.clue = true
-		note = "Under the sleeve you glimpse a dark, wet bandage. It could be a bite."
+		note = "They keep one arm pressed against their side. They're sweating, though it isn't warm."
 	elif visitor.bitten:
 		note = "You can't make out anything clearly%s." % (" in the dark. With the flashlight on you'd see more" if h.night and not h.flashlight.visible else "")
 	else:
 		note = "The clothes are dirty, but hands and neck look clean."
+	var tell: String = people.liar_tell(visitor)
+	if tell != "": note += " " + tell
 	door_buttons()
 	h.message.text = note
 

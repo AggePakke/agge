@@ -1,0 +1,316 @@
+extends RefCounted
+# Still Here v57: people are the hardest choices (Agge). You never knowingly
+# take a bitten person, but you can see a wound through the peephole and not
+# know what made it. Some visitors lie about who they are. And some nights
+# ask you to choose between people: a mother and her sick boy, a passenger
+# who has been hiding tins, a passenger with a fever and your last pills.
+
+var s
+var h
+var ev
+var gone_boy := false   # you turned the mother and boy away
+
+const TITLES := {"p_mother":"A mother and a boy","p_hoard":"Tins in a bag","p_fever":"A fever","p_arc":"Something they want to ask"}
+
+func setup(survival) -> void:
+	s = survival
+	h = survival.h
+	ev = survival.ev
+
+func handles(event: String) -> bool:
+	return event.begins_with("p_")
+
+# ---------- visitors: wounds and lies ----------
+
+const WOUND_SPOTS := ["arm","shoulder","neck","head","face"]
+
+# Called when a visitor is made. A bite is often visible, but so are cuts,
+# burns and scrapes: the wound tells you something, never everything.
+func dress(v: Dictionary) -> void:
+	v.wound = ""
+	if v.bitten:
+		if s.roll(70): v.wound = ["arm","arm","shoulder","neck","neck"][h.rng.randi() % 5]
+	elif s.roll(25):
+		v.wound = WOUND_SPOTS[h.rng.randi() % WOUND_SPOTS.size()]
+	v.wound_style = "bandage" if h.rng.randf() < 0.6 else "blood"
+	v.wound_checked = false
+	v.confessed = false
+	# A few claim to be what they aren't, to get a seat.
+	v.liar = not v.bitten and s.roll(15)
+	v.liar_known = false
+
+const WOUND_SEEN := {
+	"arm":["A strip of shirt is tied around one upper arm, dark in the middle.","There's blood on one sleeve, dried brown at the edges."],
+	"shoulder":["Something is packed under the jacket at the shoulder. It's soaked through.","The jacket is torn at the shoulder, and the shirt under it is dark."],
+	"face":["Three scratches run down one cheek, fresh and swollen.","There's a raw scrape across one cheek, and blood dried into the collar."],
+	"neck":["A scarf is wound high around the neck, and there's a stain on it.","A dressing is taped under one ear."],
+	"head":["A cut runs along the hairline, black with dried blood.","There's a bandage around the head, clean on one side."]}
+const WOUND_STORY_TRUE := {
+	"arm":"\"Barbed wire. I went over a fence too fast.\"","shoulder":"\"Broke a window to get into a store. Stupid.\"",
+	"face":"\"I fell in a ditch in the dark. Branches.\"","neck":"\"A branch. I walked into it.\"","head":"\"Hit my head getting out of a car.\""}
+const WOUND_STORY_LIE := ["\"It's nothing. A dog. A normal dog.\"","\"Glass. It's glass.\" They don't meet your eye.","\"I don't remember. Does it matter?\""]
+
+func wound_line(v: Dictionary) -> String:
+	if str(v.get("wound","")) == "": return ""
+	var l: Array = WOUND_SEEN[v.wound]
+	return l[1 if v.wound_style == "blood" else 0]
+
+func wound_story(v: Dictionary) -> String:
+	if v.bitten:
+		if s.roll(45): return WOUND_STORY_TRUE[v.wound]  # a practiced lie sounds true
+		return WOUND_STORY_LIE[h.rng.randi() % WOUND_STORY_LIE.size()]
+	if s.roll(20): return WOUND_STORY_LIE[h.rng.randi() % WOUND_STORY_LIE.size()]  # some are just ashamed
+	return WOUND_STORY_TRUE[v.wound]
+
+# Ask them to show it through the gap. Costs a bandage: they need one either
+# way. You learn more, but never for certain.
+func check_wound() -> void:
+	var v: Dictionary = s.visitor
+	if v.is_empty(): return
+	s.give("bandages",-1)
+	v.wound_checked = true
+	var see: int = 70 + (15 if s.has_trait("nurse") else 0) - (25 if h.night and not h.flashlight.visible else 0)
+	var note := ""
+	if v.bitten:
+		if s.roll(see):
+			v.clue = true
+			v.confessed = true
+			note = "You pass a bandage through the gap and watch them unwrap it. The edges are a curve of small, deep marks. Teeth. They see you see it."
+		else:
+			v.clue = true
+			note = "They turn away to change the dressing. You see red, swollen skin and nothing else. It could be anything."
+	else:
+		if s.roll(see + 10): note = "They unwrap it for you: a long, straight cut, clean edges. Not teeth. They wrap it again with your bandage, grateful."
+		else: note = "In this light it's just dark skin and a darker line. You can't tell."
+	s.door_buttons()
+	h.message.text = note
+
+# The wound is painted onto the visitor's own picture, so you can see it
+# before anyone says a word. Painted only where the sprite has pixels.
+var cache := {}
+
+func wound_texture(tex: Texture2D, v: Dictionary) -> Texture2D:
+	var w: String = str(v.get("wound",""))
+	if tex == null or w == "": return tex
+	var key := "%s|%s|%s|%s" % [str(tex.resource_path),str(tex.get_rid()),w,v.get("wound_style","")]
+	if cache.has(key): return cache[key]
+	var img: Image = tex.get_image()
+	if img == null: return tex
+	img = img.duplicate()
+	if img.is_compressed(): img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var at := spot(img,w)
+	if at.x >= 0: paint(img,at,str(v.get("wound_style","bandage")),w)
+	var out := ImageTexture.create_from_image(img)
+	cache[key] = out
+	return out
+
+# Where on the body: the peephole shows head to chest, so wounds sit there.
+# A row at that height, then a point along its span.
+func spot(img: Image, w: String) -> Vector2i:
+	var hgt := img.get_height()
+	var fy: float = {"arm":0.255,"shoulder":0.2,"neck":0.15,"head":0.045,"face":0.09}.get(w,0.25)
+	var y := int(hgt*fy)
+	var left := -1
+	var right := -1
+	for x in img.get_width():
+		if img.get_pixel(x,y).a > 0.5:
+			if left < 0: left = x
+			right = x
+	if left < 0: return Vector2i(-1,-1)
+	var span := right - left
+	var fx: float = {"arm":0.1,"shoulder":0.8,"neck":0.5,"head":0.6,"face":0.78}.get(w,0.5)
+	return Vector2i(left + int(span*fx),y)
+
+# Painted over the sprite's own pixels and blended with them, with ragged
+# edges, so it reads as part of the figure rather than a sticker.
+func paint(img: Image, at: Vector2i, style: String, w: String) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(w + style) + img.get_width()
+	var cloth := Color(0.72,0.67,0.56)
+	var blood := Color(0.33,0.06,0.04)
+	var wet := Color(0.5,0.09,0.06)
+	if w == "face":
+		# Scratches: three short slanted lines.
+		for k in 3:
+			for t in 5:
+				blot(img,at.x - 2 + k*2 + t/3,at.y - 2 + t,blood if t % 2 else wet,0.7)
+		return
+	var bw := 9 if w in ["arm","shoulder"] else (10 if w == "neck" else 8)
+	var bh := 4 if w != "shoulder" else 5
+	var x0 := at.x - bw/2
+	var y0 := at.y - bh/2
+	if style == "bandage":
+		for yy in range(y0,y0+bh):
+			for xx in range(x0,x0+bw):
+				if (xx == x0 or xx == x0+bw-1) and r.randf() < 0.5: continue
+				var c := cloth.darkened(0.18) if (yy == y0 or yy == y0+bh-1 or (xx+yy) % 3 == 0) else cloth
+				blot(img,xx,yy,c,0.8)
+	# The stain: an uneven blob, soaked darkest in the middle.
+	var rad := 2.2 if style == "bandage" else 3.2
+	for yy in range(at.y-4,at.y+5):
+		for xx in range(at.x-5,at.x+6):
+			var d: float = Vector2(xx-at.x,(yy-at.y)*1.4).length() + r.randf_range(-0.8,0.8)
+			if d <= rad: blot(img,xx,yy,wet if d < rad*0.5 else blood,0.9)
+	for k in range(1,3 + r.randi() % 3):
+		blot(img,at.x + (1 if style == "blood" else 0),y0 + bh - 1 + k,blood,0.85)
+
+func blot(img: Image, x: int, y: int, c: Color, amount: float) -> void:
+	if not inside(img,x,y): return
+	var under := img.get_pixel(x,y)
+	var m := under.lerp(c,amount)
+	m.a = under.a
+	img.set_pixel(x,y,m)
+
+func inside(img: Image, x: int, y: int) -> bool:
+	return x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height() and img.get_pixel(x,y).a > 0.5
+
+# What gives a liar away, if you look closely enough.
+const LIAR_TELLS := {
+	"nurse":"They say nurse, but they look at the wound on their own hand like they don't know what to do with it.",
+	"trapper":"They say they trap, but the boots are new and the hands are soft.",
+	"mechanic":"They say mechanic, but there isn't a spot of grease under the nails.",
+	"guard":"They say they guarded a warehouse. They flinch at every sound from the trees.",
+	"scout":"They say they scout, but they've walked right up the middle of the road, loud.",
+	"optimist":"The smile doesn't reach the eyes. It hasn't for a while.",
+	"farmer":"They say farmer, but the hands are an office worker's.",
+	"pharmacist":"They say pharmacist, but they call the pills \"the white ones\".",
+	"butcher":"They say butcher, but there's no knife on them, not even a small one.",
+	"scholar":"They say they know plants, then call the birch by the road an oak.",
+	"carpenter":"They say carpenter. All ten fingers, no calluses.",
+	"painter":"They say painter. There's no paint on them anywhere, not even the boots."}
+
+func liar_tell(v: Dictionary) -> String:
+	if not v.get("liar",false) or not v.get("asked_who",false): return ""
+	if not s.roll(60): return ""
+	return LIAR_TELLS.get(str(v.get("trait","")),"Something about their story doesn't fit what you see.")
+
+# Once aboard, a liar can't do what they promised, and sooner or later it shows.
+func overnight(lines: Array) -> void:
+	var p: Dictionary = s.passenger
+	if p.is_empty() or s.away(): return
+	if p.get("liar",false) and not p.get("liar_known",false) and int(p.get("aboard",0)) >= 2 and s.roll(40):
+		p.liar_known = true
+		s.change_mood(-3)
+		s.trust_change(-5)
+		lines.append("%s couldn't do any of the things they said. \"I needed the seat. I'm sorry.\" Mood -3." % p.name)
+	p.aboard = int(p.get("aboard",0)) + 1
+
+# ---------- nights ----------
+
+func add_weights(w: Dictionary) -> void:
+	if h.day >= 4 and not gone_boy: w["p_mother"] = 3
+	var p: Dictionary = s.passenger
+	if not p.is_empty() and not s.away():
+		if p.trust < 60 and h.food >= 2 and int(p.get("aboard",0)) >= 2 and not p.get("hoarded",false): w["p_hoard"] = 5
+		if not p.bitten and int(p.get("aboard",0)) >= 2 and not p.get("fevered",false): w["p_fever"] = 3
+		if int(p.get("aboard",0)) >= 7 and p.trust >= 55 and not p.get("arc_done",false) and s.is_lift(p) == false: w["p_arc"] = 6
+
+func card(title: String, body: String) -> void:
+	s.result_title = title
+	s.show_card(title,body)
+
+func start(event: String, warned: bool) -> void:
+	match event:
+		"p_mother": mother()
+		"p_hoard": hoard()
+		"p_fever": fever()
+		"p_arc": arc()
+		_: s.night_quiet()
+
+func mother() -> void:
+	card(TITLES.p_mother,"A woman at the door with a boy of maybe six on her hip. He's burning up; you can see it from here. \"Not me. Just him. Take him to the next town, there's a clinic. Please. I can walk.\" There's no room for both, and you know what the next town might look like.")
+	s.add_choice({"label":"Give the boy your medicine","cost":{"medicine":1},"hint":"It might be enough. It might be your last.","win":func():
+		s.change_mood(8)
+		s.remember("the boy at the door, and the pills you gave him",6)
+		return "You pass the pills through the gap. She holds your hand through it longer than she needs to. In the morning they're gone, and the road is empty both ways. Mood +8."})
+	s.add_choice({"label":"Give them food and water","cost":{"food":2,"water":2},"hint":"Not what she asked for.","win":func():
+		s.change_mood(3)
+		return "She takes it without a word. She'd hoped for more. So had you. Mood +3."})
+	s.add_choice({"label":"Tell them there's no room","sleep":true,"win":func():
+		gone_boy = true
+		s.change_mood(-8)
+		s.remember("the mother and the boy you left outside",-6)
+		return "She doesn't argue. She just looks at you, and then walks. You lie awake a long time. Mood -8."})
+
+func hoard() -> void:
+	var p: Dictionary = s.passenger
+	p.hoarded = true
+	var n: int = mini(h.food,s.rng_int(2,3))
+	s.give("food",-n)
+	card(TITLES.p_hoard,"You get up for water and %s's bag is open. Inside, under a sweater: %d tins from your fridge. They're asleep, or pretending to be." % [p.name,n])
+	s.add_choice({"label":"Wake them and ask why","hint":"They might have a reason.","win":func():
+		if s.roll(55):
+			s.give("food",n)
+			s.trust_change(-3)
+			return "\"In case you left me somewhere.\" They put the tins back themselves. It's quiet for a long time. Food back in the fridge."
+		s.trust_change(-12)
+		s.remember("the night you went through their bag",-4)
+		return "They grab the bag first. \"They're mine now. You'd do the same.\" You get some back after shouting. Food +%d. Trust falls." % s.give("food",maxi(1,n-1))})
+	s.add_choice({"label":"Put them back and say nothing","hint":"They'll know you saw.","win":func():
+		s.give("food",n)
+		if s.roll(60):
+			s.trust_change(8)
+			return "In the morning %s won't meet your eye, and then, quietly: \"Thank you.\" Food back in the fridge." % p.name
+		return "In the morning the tins are gone from the fridge again. Food -%d." % -s.give("food",-n)})
+	s.add_choice({"label":"Throw them out","hint":"There's only room for people you trust.","win":func():
+		s.give("food",n)
+		var name: String = p.name
+		s.rival.on_thrown_out(p)
+		s.remove_passenger()
+		s.change_mood(-4)
+		return "You open the door and wait. %s goes without a word, and without the tins. Mood -4. You hear their steps for a long time." % name})
+
+func fever() -> void:
+	var p: Dictionary = s.passenger
+	p.fevered = true
+	card(TITLES.p_fever,"%s is shaking under two blankets and too hot to touch. It's not a bite; you've checked, and checked again. It's just a fever, the kind that used to need a doctor." % p.name)
+	s.add_choice({"label":"Give them your medicine","cost":{"medicine":1},"hint":"It will probably work.","win":func():
+		s.trust_change(15)
+		s.remember("the night you gave them your medicine",5)
+		return "By morning the fever breaks. %s eats a little and looks at you differently. Trust +15." % p.name})
+	var cool = s.chance(55,[[h.water >= 6,10,"there's water to spare"],[s.has_weakness("frail"),-20,"they're frail"]])
+	s.add_choice({"label":"Cool them with wet cloths","cost":{"water":2},"pct":cool.pct,"reasons":cool.reasons,"hint":"Water instead of pills.","win":func():
+		s.trust_change(6)
+		return "You sit up all night wringing out cloths. Near dawn the fever lets go. Trust +6.",
+		"lose":func():
+			p.sick_until = h.day + 3
+			return "The fever holds. %s will live, but they'll be no help for a few days." % p.name})
+	s.add_choice({"label":"Let them sleep it off","sleep":true,"win":func():
+		p.sick_until = h.day + 4
+		s.trust_change(-6)
+		return "They sweat through it alone. In the morning they're alive and very quiet. They won't be much help for a while."})
+
+# ---------- the end of someone's road ----------
+# After long enough together, a passenger tells you the thing they've been
+# carrying, and asks for something. The road only goes one way, so it's
+# always a goodbye of some kind, or a promise not to.
+const ARC_ASK := ["There's a turn up ahead, north. My people had a cabin up there. I think I have to go and see. Alone.",
+	"I keep thinking that if I stay, I'm the reason you run out. I want to go on by myself while I still can.",
+	"I found a note on the last stop with a name on it. Someone I knew. They went west. I want to follow it."]
+
+func arc() -> void:
+	var p: Dictionary = s.passenger
+	p.arc_done = true
+	var ask: String = ARC_ASK[h.rng.randi() % ARC_ASK.size()]
+	card(TITLES.p_arc,"%s sits up after the lantern is out. \"Can I tell you something?\" A long breath. \"%s\"" % [p.name,ask])
+	s.add_choice({"label":"Let them go, with supplies","cost":{"food":2,"water":2},"hint":"A real goodbye.","win":func():
+		var name: String = p.name
+		s.remove_passenger()
+		s.change_mood(6)
+		s.give("scrap",2)
+		return "In the morning you pack a bag for %s. They leave you what's left of their tools and walk off up the side road without looking back, which is how you know it was hard. Mood +6. Scrap +2." % name})
+	var stay = s.chance(50,[[p.trust >= 75,20,"they trust you"],[h.food >= 6,10,"the fridge isn't empty"],[s.mood < 35,-15,"you look like you're breaking"]])
+	s.add_choice({"label":"Ask them to stay","pct":stay.pct,"reasons":stay.reasons,"hint":"You need them. Maybe they need you.","win":func():
+		s.trust_change(15)
+		s.change_mood(5)
+		p.loyal = true
+		return "A long silence. \"Okay. Okay. Not yet.\" They lie back down. You think they'll stay to the end now. Trust +15.",
+		"lose":func():
+			var name: String = p.name
+			s.remove_passenger()
+			s.change_mood(-5)
+			return "\"I'm sorry.\" In the morning their seat is empty and folded neat. %s took nothing that wasn't theirs. Mood -5." % name})
+	s.add_choice({"label":"Say nothing","sleep":true,"win":func():
+		s.trust_change(-8)
+		return "You pretend to be asleep. After a while, so do they. Something has changed. Trust -8."})
