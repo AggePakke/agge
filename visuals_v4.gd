@@ -371,31 +371,8 @@ func sleep_in_seat() -> void:
 
 func windshield_face() -> void:
 	await h.get_tree().create_timer(0.9).timeout
-	var tex: Texture2D = h.stage.load_picture("monster_pointer")
-	if tex == null: return
-	var sp := Sprite3D.new()
-	sp.texture = tex
-	var tall := 2.6
-	sp.pixel_size = tall/tex.get_height()
-	sp.shaded = false
-	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	sp.modulate = Color(0.55,0.6,0.62)
-	# Only the upper body: the legs would show under the dashboard.
-	sp.region_enabled = true
-	sp.region_rect = Rect2(0,0,tex.get_width(),tex.get_height()*0.5)
-	var rest := 2.3-tall*0.25
-	sp.position = Vector3(0.1,rest-tall*0.6,4.98)
-	h.world.add_child(sp)
-	var t: Tween = h.create_tween()
-	t.tween_property(sp,"position:y",rest,0.08)
-	t.tween_callback(func():
-		h.sound.sting()
-		h.anims.rattle(0.05))
-	t.parallel().tween_property(h.camera,"rotation_degrees",Vector3(-4,180,0),0.12)
-	t.tween_interval(0.7)
-	t.tween_callback(sp.queue_free)
-	await t.finished
+	# v50: a real 3D figure at the glass instead of a flat picture.
+	await h.scares().windshield()
 	h.survival.change_mood(-5)
 
 func capture() -> void:

@@ -757,46 +757,36 @@ func open_rear_window() -> void:
 # ---------- v43: jumpscares ----------
 
 # A face comes up into the rear window, fast, while you're looking out.
+var jumps
+
+func scares():
+	if jumps == null:
+		jumps = preload("res://jumpscares.gd").new()
+		add_child(jumps)
+		jumps.setup(self)
+	return jumps
+
 func jump_rear() -> void:
 	await get_tree().create_timer(rng.randf_range(1.0,2.4)).timeout
 	if detail_mode != "rear": return
-	var tex: Texture2D = stage.load_picture("monster_pale_woman")
-	if tex == null: return
-	var sp := Sprite3D.new()
-	sp.texture = tex
-	var tall := 1.7
-	sp.pixel_size = tall/tex.get_height()
-	sp.shaded = false
-	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	sp.modulate = Color(0.48,0.54,0.56)
-	var rest := 2.32-tall*0.5
-	sp.position = Vector3(0.0,rest-tall,-4.62)
-	world.add_child(sp)
-	var t: Tween = create_tween()
-	t.tween_property(sp,"position:y",rest,0.07)
-	t.tween_callback(func():
-		sound.sting()
-		anims.rattle(0.05))
-	t.tween_interval(0.55)
-	t.tween_property(sp,"position:y",rest-tall,0.3).set_trans(Tween.TRANS_SINE)
-	t.tween_callback(sp.queue_free)
+	# v50: a real 3D figure comes up to the glass.
 	message.text = "Something was pressed to the glass. Now there's only the dark."
 	survival.change_mood(-4)
+	await scares().rear()
 
 # The peephole: the porch is empty, then a face slams the lens.
 func jump_peephole() -> void:
 	await get_tree().create_timer(rng.randf_range(1.4,2.6)).timeout
 	if detail_mode != "peephole": return
-	var tex: Texture2D = stage.load_picture("monster_pale_woman")
-	if tex == null: return
-	var img := tex.get_image()
-	var face := img.get_region(Rect2i(0,0,img.get_width(),int(img.get_height()*0.28)))
+	# v50: the head is a real 3D model, rendered in its own little world.
+	var made: Array = scares().peephole_texture()
+	var vp: SubViewport = made[0]
+	await RenderingServer.frame_post_draw
 	var layer := CanvasLayer.new()
 	layer.layer = 30
 	add_child(layer)
 	var r := TextureRect.new()
-	r.texture = ImageTexture.create_from_image(face)
+	r.texture = vp.get_texture()
 	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -816,6 +806,7 @@ func jump_peephole() -> void:
 	t.tween_interval(0.5)
 	t.tween_property(r,"modulate:a",0.0,0.18)
 	t.tween_callback(layer.queue_free)
+	t.tween_callback(vp.queue_free)
 	message.text = "The porch is empty again. Your heart won't slow down."
 	survival.change_mood(-4)
 
