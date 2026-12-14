@@ -206,13 +206,17 @@ var radio_day := -1
 var meal_day := -1
 var talk_day := -1
 var energy_debt := 0
+# v57 (Agge): body warmth replaces the mood meter on the HUD. Mood still
+# exists underneath, but it is only ever told in words.
+var warmth := 75
+var starving_nights := 0
 # Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
 var satiety := 70
 var hydration := 75
-const NIGHT_HUNGER := 24
-const NIGHT_THIRST := 30
-const ACTION_HUNGER := 4
-const ACTION_THIRST := 6
+const NIGHT_HUNGER := 18
+const NIGHT_THIRST := 26
+const ACTION_HUNGER := 3
+const ACTION_THIRST := 3
 var visitor := {}
 var passenger := {}
 var seen := []
@@ -527,6 +531,23 @@ func moon_icon() -> Texture2D:
 			if inside: img.set_pixel(x,y,Color("f3e3a8"))
 	return ImageTexture.create_from_image(img)
 
+# v57 (Agge): mood has no meter any more, so it isn't counted in text either.
+# "Health -7, mood -8." becomes "Health -7." and "Mood +6." disappears.
+var mood_rx: RegEx
+var mood_rx2: RegEx
+func words(text: String) -> String:
+	if not text.containsn("mood"): return text
+	if mood_rx == null:
+		mood_rx = RegEx.new()
+		mood_rx.compile("(?i)(,| and) mood [+-]\\d+(\\s+(now|more|each night|every night))?")
+		mood_rx2 = RegEx.new()
+		mood_rx2.compile("(?i)\\s*\\bmood [+-]\\d+(\\s+(now|more|each night|every night))?([.,]( and)?)?")
+	var out := mood_rx.sub(text,"",true)
+	out = mood_rx2.sub(out,"",true)
+	out = out.replace("  "," ").replace(" .",".").replace("()","").replace("( )","").strip_edges()
+	if out.length() > 0: out = out[0].to_upper() + out.substr(1)
+	return out
+
 func show_card(title: String, body: String) -> void:
 	live_choices.clear()
 	for c in card_choices.get_children():
@@ -536,7 +557,7 @@ func show_card(title: String, body: String) -> void:
 	sleep_pill.hide()
 	sleep_pill.disabled = false
 	card_title.text = title.to_upper()
-	card_body.text = body
+	card_body.text = words(body)
 	gear.reset_offers()
 	clear_prepared()
 	refresh_prepared()
@@ -1300,13 +1321,80 @@ func damage(points: int) -> void:
 	h.health = clampi(h.health-points,0,100)
 	h.update_status()
 
+# ---------- Warmth ----------
+# Where the night pulls you: the season, the weather, what happened, the
+# holes in the camper; and what you did about it: stove, blankets, animals.
+func overnight_warmth(lines: Array) -> void:
+	var target := 68
+	var why := []
+	if seasons.winter:
+		target -= 42
+		why.append("winter")
+	match seasons.weather:
+		"wind": target -= 8
+		"drizzle": target -= 6
+		"heat": target += 18
+	if night_event in ["kulde","m_freeze"]: target -= 18
+	elif night_event in ["regn","laek","storm","hagl"]: target -= 8
+	target -= 4*int(scars.marks.get("crack",0))
+	if stove_day == h.day:
+		target += 30
+		why.append("stove")
+	if meal_day == h.day: target += 8
+	target += 7*mini(h.blankets,2)
+	if h.has_dog and dog_hurt == 0: target += 5
+	if h.has_cat: target += 3
+	if not passenger.is_empty() and not away(): target += 3
+	var before := warmth
+	warmth = clampi(int(round(warmth*0.4 + target*0.6)),0,100)
+	if warmth < 15:
+		h.health = maxi(1,h.health-6)
+		change_mood(-5)
+		lines.append("You couldn't stop shivering all night. Health -6. Get the stove going.")
+	elif warmth < 35:
+		change_mood(-2)
+		lines.append("A cold night. You wake stiff and slow.")
+	elif warmth > 85:
+		hydration = maxi(0,hydration-8)
+		lines.append("A hot, sticky night. You sweated through it, and you're thirstier for it.")
+	elif before < 35 and warmth >= 50:
+		lines.append("Warm, for once. You slept properly.")
+
+func warmth_word() -> String:
+	if warmth > 85: return "Too hot"
+	if warmth >= 60: return "Warm"
+	if warmth >= 35: return "Cool"
+	if warmth >= 15: return "Cold"
+	return "Freezing"
+
+func warmth_hint() -> String:
+	if warmth > 85: return "You'll get thirsty faster."
+	if warmth < 35: return "Light the stove, use blankets, keep the dog close."
+	return "Nights take it, the stove and blankets give it back."
+
+func count_word(n: int, what: String) -> String:
+	if n <= 0: return "No %ss" % what
+	if n == 1: return "One %s" % what
+	if n <= 3: return "A few %ss" % what
+	if n <= 6: return "Several %ss" % what
+	return "Plenty of %ss" % what
+
+func tank_word() -> String:
+	var f: float = float(h.water)/h.WATER_CAPACITY
+	if h.water <= 0: return "empty"
+	if f < 0.15: return "nearly empty"
+	if f < 0.4: return "low"
+	if f < 0.65: return "about half full"
+	if f < 0.95: return "mostly full"
+	return "full"
+
 # Energy for a new day, built from the body's state.
 func morning_energy(lines: Array) -> int:
 	var e := 3
-	var good: bool = satiety >= 60 and hydration >= 60 and h.health >= 60 and mood >= 55 and energy_debt == 0
+	var good: bool = satiety >= 60 and hydration >= 60 and h.health >= 60 and warmth >= 50 and energy_debt == 0
 	if good:
 		e += 1
-		lines.append("You slept well, fed and rested: 4 energy today.")
+		lines.append("You slept well, fed, warm and rested. An extra stone of energy today.")
 	if satiety < 25:
 		e -= 1
 		lines.append("Hunger drags at you (-1 energy).")
@@ -1316,9 +1404,9 @@ func morning_energy(lines: Array) -> int:
 	if h.health < 30:
 		e -= 1
 		lines.append("Your injuries slow you down (-1 energy).")
-	if mood < 25:
+	if warmth < 35:
 		e -= 1
-		lines.append("Your mood is so low it's hard to start (-1 energy).")
+		lines.append("The cold is in your bones (-1 energy).")
 	if energy_debt > 0:
 		e -= energy_debt
 		lines.append("The night kept you awake (-%d energy)." % energy_debt)
@@ -1330,21 +1418,30 @@ func overnight() -> String:
 	var heal := 0
 	satiety = maxi(0,satiety-NIGHT_HUNGER-seasons.night_hunger())
 	hydration = maxi(0,hydration-NIGHT_THIRST-seasons.night_thirst())
+	# v57: hunger weakens you for days before it starts to really hurt.
 	if satiety == 0:
-		harm += 12
-		change_mood(-8)
-		lines.append("You're starving. Health -12.")
-	elif satiety < 25:
-		change_mood(-3)
-		lines.append("You went to bed hungry.")
+		starving_nights += 1
+		var bite := 3 if starving_nights <= 3 else 8
+		harm += bite
+		change_mood(-6)
+		lines.append(("Your stomach has stopped asking. You're weak. Health -%d." if starving_nights <= 3 else "You're starving. Your hands shake. Health -%d.") % bite)
+	else:
+		starving_nights = 0
+		if satiety < 25:
+			change_mood(-3)
+			lines.append("You went to bed hungry.")
+	# Thirst is faster: three nights without water and you're in real trouble.
 	if hydration == 0:
 		harm += 18
 		change_mood(-8)
-		lines.append("You're dehydrated. Health -18.")
+		lines.append("You're dehydrated. Your head is splitting. Health -18.")
 	elif hydration < 25:
 		change_mood(-3)
+		lines.append("Your lips are cracked and your head pounds. Drink today.")
+	elif hydration < 55:
 		lines.append("Your mouth is dry when you wake.")
-	if satiety >= 45 and hydration >= 45 and energy_debt == 0:
+	overnight_warmth(lines)
+	if satiety >= 45 and hydration >= 45 and energy_debt == 0 and warmth >= 35:
 		heal = 8 if h.stage.lantern_light.visible or mood >= 60 else 5
 	if h.stage.lantern_light.visible: change_mood(3)
 	if stove_day == h.day:
@@ -1898,7 +1995,8 @@ func expedition_return(lines: Array) -> void:
 	if target in mul:
 		for k in mul: mul[k] = 1.7 if k == target else 0.55
 	var food: int = int(round((rng_int(1,2) + d + (1 if dog else 0))*(1.5 if target == "food" else mul.food)*trip_skill(p,"food")))
-	var water: int = int(round((rng_int(0,3)+d-1)*mul.water*trip_skill(p,"water")))
+	# v57 (Agge): water is easier to find out there: streams, rain barrels, taps.
+	var water: int = int(round((rng_int(2,4)+d)*(2.0 if target == "water" else maxf(mul.water,0.8))*trip_skill(p,"water")))
 	if food > 0:
 		food = give("food",food)
 		if food > 0: got.append("%d food" % food)

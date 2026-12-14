@@ -21,16 +21,7 @@ func setup(survival) -> void:
 # Called from overnight(), before the morning text is built.
 func morning(lines: Array) -> void:
 	roll_weather(lines)
-	if winter:
-		# Without a fire the cold gets into you.
-		if s.stove_day != h.day - 1 and s.roll(55):
-			s.change_mood(-2)
-			if s.roll(35):
-				h.health = maxi(1,h.health-3)
-				lines.append("The cold got into your bones in the night. Health -3, mood -2.")
-			else:
-				lines.append("You woke shivering. Mood -2.")
-		return
+	if winter: return  # v57: the cold now lives in survival.warmth
 	if not warned and h.day >= winter_day - 3:
 		warned = true
 		lines.append("Geese overhead all morning, flying south in long lines. The air smells of metal.")

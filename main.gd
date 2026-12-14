@@ -7,6 +7,7 @@ var sun: DirectionalLight3D
 var lamp: OmniLight3D
 var env: WorldEnvironment
 var hover_label: Label
+var last_message := ""
 var status: Label
 var message: Label
 var choices: HFlowContainer
@@ -2063,6 +2064,9 @@ func _process(delta: float) -> void:
 	if ui != null and survival != null: ui.pulse_diary()
 	if intro_active: return
 	autosave()
+	if survival != null and message != null and message.text != last_message:
+		message.text = survival.words(message.text)
+		last_message = message.text
 	if camera == null or not is_instance_valid(companion): return
 	ticks += delta
 	if v4 != null: v4.animate(delta)

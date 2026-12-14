@@ -21,6 +21,24 @@ const PAL := {
 	"w":Color("7a5233"),"v":Color("9b6b40"),"V":Color("b98a55"),"n":Color("3a2716"),"t":Color("f3dfb0"),
 }
 
+const THERM := [
+	"................",
+	"......oooo......",
+	".....oSSSSo.....",
+	".....oShhSo.oo..",
+	".....oShhSo.....",
+	".....oShhSo.oo..",
+	".....oShhSo.....",
+	".....oShhSo.oo..",
+	".....oShhSo.....",
+	".....oShhSo.oo..",
+	"....oShhhhSo....",
+	"...oShhHhhhSo...",
+	"...oShHHhhhSo...",
+	"...oShhhhhdSo...",
+	"....oSddddSo....",
+	".....oooooo.....",
+]
 const HEART := [
 	"................",
 	"................",
@@ -139,7 +157,7 @@ func setup(host) -> void:
 	font_bold.base_font = font
 	font_bold.variation_opentype = {"wght":650}
 	mono = load("res://fonts/VT323.ttf")
-	for pair in [["heart",HEART],["can",CAN],["drop",DROP],["bolt",BOLT],["jerry",JERRY]]:
+	for pair in [["heart",HEART],["can",CAN],["drop",DROP],["bolt",BOLT],["jerry",JERRY],["therm",THERM]]:
 		var img := icon_image(pair[1])
 		icons[pair[0]] = ImageTexture.create_from_image(img)
 		empty_icons[pair[0]] = ImageTexture.create_from_image(faded(img))
@@ -347,36 +365,34 @@ func draw_hud() -> void:
 	var x := 14.0
 	var y := 12.0
 	var step := 16*HUD_PX + 8
+	# v57 (Agge): words, not numbers. The icons show your body; what you
+	# have left lives in the fridge and the tank. A red mark when it's critical.
 	icon("heart",Vector2(x,y),h.health/100.0)
-	tip_rects["Health %d/100 · %s. Rest heals you when fed and watered." % [h.health,s.health_word()]] = Rect2(Vector2(x,y),Vector2(64,64))
-	if h.health < 30: warn(Vector2(x+54,y+8))
+	tip_rects["Health · %s. Rest heals you when fed, watered and warm." % s.health_word()] = Rect2(Vector2(x,y),Vector2(64,64))
+	if h.health < 30: warn(Vector2(x+60,y+10))
 	x += step
 	icon("can",Vector2(x,y),s.satiety/100.0)
-	tip_rects["Hunger %d/100 · %s. %d portions in the fridge." % [s.satiety,s.need_word(s.satiety,"food"),h.food]] = Rect2(Vector2(x,y),Vector2(64,64))
-	if s.satiety < 25: warn(Vector2(x+54,y+8))
+	tip_rects["Hunger · %s. %s in the fridge." % [s.need_word(s.satiety,"food"),s.count_word(h.food,"tin")]] = Rect2(Vector2(x,y),Vector2(64,64))
+	if s.satiety < 20: warn(Vector2(x+60,y+10))
 	x += step
 	icon("drop",Vector2(x,y),s.hydration/100.0)
-	tip_rects["Thirst %d/100 · %s. %d/%d L in the jug." % [s.hydration,s.need_word(s.hydration,"water"),h.water,h.WATER_CAPACITY]] = Rect2(Vector2(x,y),Vector2(64,64))
-	if s.hydration < 25: warn(Vector2(x+54,y+8))
+	tip_rects["Thirst · %s. The tank is %s." % [s.need_word(s.hydration,"water"),s.tank_word()]] = Rect2(Vector2(x,y),Vector2(64,64))
+	if s.hydration < 25: warn(Vector2(x+60,y+10))
 	x += step
-	var mood: int = s.mood
-	var band := 0 if mood >= 66 else (1 if mood >= 40 else (2 if mood >= 20 else 3))
-	if not face_cache.has(band):
-		face_cache[band] = ImageTexture.create_from_image(face_image([80,50,30,10][band]))
-	var face: Texture2D = face_cache[band]
-	icon("face",Vector2(x,y),1.0,face,face)
-	tip_rects["Mood %d · %s" % [mood,s.mood_word()]] = Rect2(Vector2(x,y),Vector2(64,64))
+	icon("therm",Vector2(x,y),s.warmth/100.0)
+	tip_rects["Warmth · %s. %s" % [s.warmth_word(),s.warmth_hint()]] = Rect2(Vector2(x,y),Vector2(64,64))
+	if s.warmth < 25: warn(Vector2(x+60,y+10))
 	x += step + 8
 	var bolts := maxi(3,h.energy)
 	for i in bolts:
 		icon("bolt",Vector2(x+i*44,y),1.0 if i < h.energy else 0.0)
-	tip_rects["Energy %d · each action costs 1 and makes you hungrier and thirstier. Sleep refills it." % h.energy] = Rect2(Vector2(x,y),Vector2(44*bolts+20,64))
+	tip_rects["Energy · each action costs one stone and makes you hungrier and thirstier. Sleep refills it."] = Rect2(Vector2(x,y),Vector2(44*bolts+20,64))
 	# v37: fuel, same reading as the needle on the dashboard.
 	x += 44*bolts + 28
 	var fuel: int = s.jobs.fuel
 	icon("jerry",Vector2(x,y),fuel/100.0)
-	tip_rects["Fuel %d%% · %s A drive burns about %d%%. Siphon from wrecked cars at a stop." % [fuel,s.jobs.fuel_word(),s.jobs.drive_cost()+2]] = Rect2(Vector2(x,y),Vector2(64,64))
-	if fuel < 15: warn(Vector2(x+54,y+8))
+	tip_rects["Fuel · %s %s Siphon from wrecked cars at a stop." % [s.jobs.fuel_word(),s.jobs.drives_word()]] = Rect2(Vector2(x,y),Vector2(64,64))
+	if fuel < 15: warn(Vector2(x+60,y+10))
 	# Day plaque, top right
 	var plaque := Rect2(Vector2(1144,14),Vector2(122,52))
 	if plaque_box == null: plaque_box = stepped_box(Color(0.09,0.07,0.05,0.82),Color("4b3624"))
@@ -385,12 +401,13 @@ func draw_hud() -> void:
 	hud.draw_string_outline(font_bold,plaque.position+Vector2(0,35),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,26,4,Color(0,0,0,0.8))
 	hud.draw_string(font_bold,plaque.position+Vector2(0,35),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,26,INK)
 
+# v57: a red exclamation mark on the icon's right edge.
 func warn(c: Vector2) -> void:
-	var r := Rect2(c-Vector2(6,6),Vector2(12,14))
-	hud.draw_rect(r.grow(2),PAL["o"])
-	hud.draw_rect(r,Color("c8443a"))
-	hud.draw_rect(Rect2(c+Vector2(-1.5,-4),Vector2(3,6)),Color.WHITE)
-	hud.draw_rect(Rect2(c+Vector2(-1.5,4),Vector2(3,3)),Color.WHITE)
+	var blink: float = 0.75 + 0.25*sin(Time.get_ticks_msec()/180.0)
+	var r := Rect2(c-Vector2(5,9),Vector2(10,26))
+	hud.draw_rect(r.grow(2),Color(PAL["o"],blink))
+	hud.draw_rect(Rect2(c+Vector2(-3,-7),Vector2(6,14)),Color(0.86,0.16,0.12,blink))
+	hud.draw_rect(Rect2(c+Vector2(-3,10),Vector2(6,5)),Color(0.86,0.16,0.12,blink))
 
 # ---------- Wooden sign ----------
 

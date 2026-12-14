@@ -208,7 +208,7 @@ func forest_win(spent: int, target: String = "anything", dog: bool = false) -> S
 	var got := []
 	var food: int = s.give("food",int(round((s.rng_int(1,2) + spent + (1 if dog else 0))*mul.food)))
 	if food > 0: got.append("%d food" % food)
-	var water: int = s.give("water",int(round((s.rng_int(0,2) + spent)*mul.water)))
+	var water: int = s.give("water",int(round((s.rng_int(1,3) + spent)*(2.0 if target == "water" else maxf(mul.water,0.8)))))
 	if water > 0: got.append("%d L water" % water)
 	if s.roll(int((20 + 10*spent + (25 if dog else 0))*(1.3 if target == "food" else 1.0))):
 		var meat: int = s.give("raw_meat",s.rng_int(1,2))
@@ -363,6 +363,14 @@ func drive_cost() -> int:
 	var c := 14 + (6 if wear >= 50 else 0)
 	if s.up != null and s.up.has("engine"): c = int(c*0.75)
 	return c
+
+# v57: how far the tank goes, in drives, not numbers.
+func drives_word() -> String:
+	var n: int = fuel / maxi(1,drive_cost()+2)
+	if n <= 0: return "Not enough for another drive."
+	if n == 1: return "Enough for one more drive."
+	if n <= 3: return "Enough for a few more drives."
+	return "A drive uses about an eighth of the tank."
 
 func fuel_word() -> String:
 	if fuel <= 0: return "The tank is empty."

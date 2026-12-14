@@ -80,7 +80,7 @@ static func compose(s, event: String, choice: Dictionary, before: Dictionary, no
 			var pool: Array = GOOD if choice.ok else BAD
 			lines.append(pool[rng.randi() % pool.size()])
 	var delta := {}
-	for k in ["health","mood","fuel"] + Array(s.SNAP_IDS):
+	for k in ["health","fuel"] + Array(s.SNAP_IDS):
 		var d: int = int(now.get(k,0)) - int(before.get(k,0))
 		if d != 0: delta[k] = d
 	if delta.get("health",0) <= -10: lines.append("I'm hurt. Writing hurts.")
