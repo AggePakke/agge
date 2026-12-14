@@ -241,6 +241,10 @@ var visitor_rate := 20
 var day_rate := 50
 # v51: water you can carry or hand over. Bottles are filled from the tank.
 var bottles_full := 0
+# v53: camper upgrades and the scrap they are built from.
+var upgrades := {}
+var scrap := 0
+var up
 var bottles_empty := 0
 # v49: the diary. Each morning gets a first-person page about the night.
 var diary := []
@@ -265,6 +269,8 @@ func setup(host) -> void:
 	goals.setup(self)
 	horde = preload("res://horde.gd").new()
 	horde.setup(self)
+	up = preload("res://upgrades.gd").new()
+	up.setup(self)
 	jobs = preload("res://dayjobs.gd").new()
 	jobs.setup(self)
 
@@ -284,13 +290,23 @@ func amount(id: String) -> int:
 		"flashlight": return h.flashlight_uses
 		"raw_meat": return raw_meat
 		"wood": return wood
+		"scrap": return scrap
 		"bottle": return bottles_full
 		"empty_bottle": return bottles_empty
 	return 0
 
+func rng_int(a: int, b: int) -> int:
+	return h.rng.randi_range(a,b)
+
+func food_cap() -> int:
+	return 16 if upgrades.has("rack") else 12
+
+func bottle_cap() -> int:
+	return 8 if upgrades.has("rack") else 6
+
 func give(id: String, n: int) -> int:
 	var before := amount(id)
-	var cap: int = {"food":12,"water":h.WATER_CAPACITY,"tape":3,"bandages":3,"batteries":3,"dog_food":3,"blankets":2,"medicine":3,"matches":4,"flashlight":3,"raw_meat":4,"wood":4,"bottle":6-bottles_empty,"empty_bottle":6-bottles_full}.get(id,99)
+	var cap: int = {"water":h.WATER_CAPACITY,"tape":3,"bandages":3,"batteries":3,"dog_food":3,"blankets":2,"medicine":3,"matches":4,"flashlight":3,"raw_meat":4,"wood":4,"bottle":bottle_cap()-bottles_empty,"empty_bottle":bottle_cap()-bottles_full,"scrap":10,"food":food_cap()}.get(id,99)
 	var after := clampi(before + n,0,cap)
 	if id == "raw_meat" and after < before and monsters != null: monsters.meat_removed(before-after)
 	match id:
@@ -307,6 +323,7 @@ func give(id: String, n: int) -> int:
 		"raw_meat": raw_meat = after
 		"wood": wood = after
 		"bottle": bottles_full = after
+		"scrap": scrap = after
 		"empty_bottle": bottles_empty = after
 	h.update_status()
 	return after - before
@@ -314,7 +331,7 @@ func give(id: String, n: int) -> int:
 const ITEM_NAMES := {
 	"food":"food","water":"liters of water","tape":"tape","bandages":"bandage","batteries":"batteries",
 	"dog_food":"dog food","blankets":"emergency blanket","medicine":"medicine","matches":"matches","flashlight":"flashlight",
-	"raw_meat":"raw meat","wood":"firewood","bottle":"bottles of water","empty_bottle":"empty bottle"
+	"raw_meat":"raw meat","wood":"firewood","bottle":"bottles of water","empty_bottle":"empty bottle","scrap":"scrap"
 }
 
 func cost_text(cost: Dictionary) -> String:
@@ -820,7 +837,7 @@ func dog_warning() -> bool:
 func guard_mods(warned: bool) -> Array:
 	return [[warned,10,"the dog warned you"],[has_trait("guard"),10,"Marcus keeps watch"],
 		[watch_night == h.day,10,"someone is on watch"],[reinforced_night == h.day,15,"the door is reinforced"],
-		[has_trait("carpenter"),5,"Gus checked the hinges"]]
+		[has_trait("carpenter"),5,"Gus checked the hinges"]] + up.guard_mods()
 
 func lit_mod() -> Array:
 	var lit: bool = h.stage.lantern_light.visible
@@ -1239,6 +1256,7 @@ func overnight() -> String:
 		told_tier = tier
 		lines.append(["","Fewer cars on the roads now, and more of them burned out. The nights are getting worse.","The stops are picked over. Things move in daylight now.","Hardly anything is left out there. Every night is a fight."][tier])
 	horde.morning(lines)
+	up.morning(lines,night_event)
 	if passenger.is_empty() and visitor.is_empty() and h.day >= 2 and roll(visitor_rate):
 		visitor = new_visitor()
 		lines.append("Someone is waiting outside the door.")
@@ -2137,7 +2155,7 @@ func search(which: int) -> String:
 	h.update_status()
 	return " ".join(lines)
 
-const SNAP_IDS := ["food","water","bottle","empty_bottle","batteries","tape","bandages","medicine","matches","raw_meat","dog_food","blankets","wood"]
+const SNAP_IDS := ["food","water","bottle","empty_bottle","scrap","batteries","tape","bandages","medicine","matches","raw_meat","dog_food","blankets","wood"]
 
 func snapshot() -> Dictionary:
 	var snap := {"day":h.day,"health":h.health,"mood":mood,"fuel":jobs.fuel,"passenger":str(passenger.get("name","")),"dog":h.has_dog}

@@ -319,7 +319,9 @@ func reinforce() -> void:
 # Called after every drive: the road wears the camper down.
 # v37: fuel. One drive burns about a sixth of the tank, more if the engine is worn.
 func drive_cost() -> int:
-	return 14 + (6 if wear >= 50 else 0)
+	var c := 14 + (6 if wear >= 50 else 0)
+	if s.up != null and s.up.has("engine"): c = int(c*0.75)
+	return c
 
 func fuel_word() -> String:
 	if fuel <= 0: return "The tank is empty."
@@ -339,7 +341,7 @@ func after_drive() -> void:
 	fuel = maxi(0,fuel - drive_cost() - h.rng.randi_range(0,4))
 	h.update_fuel_gauge()
 	if fuel < 15: pending_note = "The fuel light came on as you pulled in. Siphon from the wrecks before you go further."
-	wear = mini(100,wear + h.rng.randi_range(8,14))
+	wear = mini(100,wear + h.rng.randi_range(8,14) - (4 if s.up.has("engine") else 0))
 	if pending_note != "": pass
 	elif wear >= 70 and s.roll(wear-45):
 		var lost := spend(1)

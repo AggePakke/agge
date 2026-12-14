@@ -78,7 +78,7 @@ func lit() -> bool:
 	return h.stage.lantern_light.visible and not s.painted
 
 func random_loot(n: int) -> String:
-	var pool := ["food","water","bandages","batteries","matches","tape","medicine","blankets","empty_bottle"]
+	var pool := ["food","water","bandages","batteries","matches","tape","medicine","blankets","empty_bottle","scrap"]
 	var counts := {}
 	for i in n:
 		var id: String = pool[h.rng.randi_range(0,pool.size()-1)]
@@ -166,6 +166,12 @@ func wolf_attack() -> String:
 	return "The wolf lunges as you open the door and catches your forearm before you kick it away. Health -%d, mood -8. Clean the bite.%s" % [dmg,extra]
 
 func cold() -> void:
+	if s.up.has("insulation"):
+		card("The cold comes in","Frost on the outside of the windows. Inside, the insulated walls hold the warmth.")
+		choice({"label":"Sleep","sleep":true,"win":func():
+			s.change_mood(2)
+			return "Warm for once. Mood +2."})
+		return
 	card("The cold comes in","Frost creeps across the inside of the windows. Your breath clouds. It's going to be a long, cold night.")
 	if s.gear.can_light():
 		var with_wood: bool = s.wood > 0

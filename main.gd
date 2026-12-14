@@ -1307,6 +1307,34 @@ func bottle_menu() -> void:
 		clear_choices(),choices).disabled = s.bottles_full == 0 or water >= WATER_CAPACITY
 	button("Close",clear_choices,choices)
 
+var upgrade_nodes := {}
+
+# v53: built upgrades show in the camper.
+func sync_upgrades() -> void:
+	if survival == null or world == null or survival.up == null: return
+	for id in survival.upgrades:
+		if upgrade_nodes.has(id): continue
+		var root := Node3D.new()
+		upgrade_nodes[id] = root
+		match id:
+			"door":
+				var door: Node3D = get_meta("side_door").get_child(0)
+				door.add_child(root)
+				for c in [[0.15,0.4],[-0.5,0.55]]:
+					box(Vector3(-0.13,c[0],0),Vector3(0.012,c[1],0.86),"metal",root)
+					for by in [c[0]-c[1]*0.4,c[0]+c[1]*0.4]:
+						for bz in [-0.38,0.0,0.38]: box(Vector3(-0.138,by,bz),Vector3(0.008,0.025,0.025),"black",root)
+			"bars":
+				world.add_child(root)
+				for i in 6: box(Vector3(-0.5+i*0.2,1.93,-4.43),Vector3(0.025,0.68,0.025),"black",root)
+				box(Vector3(0,1.93,-4.43),Vector3(1.2,0.025,0.025),"black",root)
+			"rain":
+				world.add_child(root)
+				var hose := cylinder(Vector3(-1.55,2.16,0.04),0.025,1.0,"black",root)
+				hose.mesh.bottom_radius = 0.025
+			_:
+				world.add_child(root)
+
 var bottle_sprites: Array = []
 var bottle_area: Node3D
 
@@ -1371,29 +1399,68 @@ func hotspot(label: String, at: Vector3, size: Vector3) -> Node3D:
 
 func build_props() -> void:
 	build_fridge()
-	# A 24 L jerrycan is about 45 cm tall; the cabin is built ~1.25x real scale.
-	var n := hotspot("Water jug",Vector3(-1.55,1.0525+0.28,0.04),Vector3(0.50,0.58,0.40))
-	var jug_root := Node3D.new()
-	jug_root.scale = Vector3.ONE*0.725
-	n.add_child(jug_root)
+	# v53 (Agge): a 24 L metal water tank on the fridge, with a sight glass on
+	# the front that shows how much is left. Cabin scale ~1.3x real.
+	var n := hotspot("Water jug",Vector3(-1.55,1.0525+0.28,0.04),Vector3(0.50,0.58,0.46))
 	n.set_meta("outline_root",n)
-	n = jug_root
-	var jug := Sprite3D.new()
-	jug.texture = load("res://art/vanddunk_24l.png")
-	jug.pixel_size = 0.0040
-	jug.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	jug.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	n.add_child(jug)
-	water_level = box(Vector3(0.238,-0.256,0.014),Vector3(0.035,0.090,0.008),"water",n)
+	var tank := Node3D.new()
+	tank.position = Vector3(0,-0.28,0)
+	tank.rotation_degrees.y = 42   # turn the sight glass towards the seat
+	n.add_child(tank)
+	var steel := StandardMaterial3D.new()
+	steel.albedo_texture = ImageTexture.create_from_image(load("res://textures.gd").paint("9aa3a3"))
+	steel.albedo_color = Color(0.78,0.82,0.82)
+	steel.metallic = 0.55
+	steel.roughness = 0.45
+	steel.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	var body := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.2
+	cm.bottom_radius = 0.2
+	cm.height = 0.5
+	cm.radial_segments = 12
+	body.mesh = cm
+	body.material_override = steel
+	body.position = Vector3(0,0.27,0)
+	tank.add_child(body)
+	# Rolled bands, a lid with a handle, little feet.
+	for y in [0.07,0.27,0.47]:
+		var band := cylinder(Vector3(0,y,0),0.208,0.022,"metal",tank)
+		band.mesh.bottom_radius = 0.208
+	var lid := cylinder(Vector3(0,0.53,0),0.13,0.035,"metal",tank)
+	lid.mesh.bottom_radius = 0.14
+	box(Vector3(0,0.565,0),Vector3(0.11,0.018,0.022),"black",tank)
+	for fx in [-0.12,0.12]: box(Vector3(fx,0.01,0),Vector3(0.05,0.02,0.3),"black",tank)
+	# Brass tap at the bottom front.
+	var brass := StandardMaterial3D.new()
+	brass.albedo_color = Color("b08a3e")
+	brass.metallic = 0.6
+	brass.roughness = 0.4
+	var tap := box(Vector3(0.09,0.07,0.2),Vector3(0.035,0.035,0.06),"metal",tank)
+	tap.material_override = brass
+	var handle := box(Vector3(0.09,0.1,0.22),Vector3(0.06,0.012,0.012),"metal",tank)
+	handle.material_override = brass
+	# Sight glass: a dark slot with the water column inside, and tick marks.
+	box(Vector3(-0.02,0.27,0.2),Vector3(0.05,0.4,0.02),"black",tank)
+	var glass_mat := StandardMaterial3D.new()
+	glass_mat.albedo_color = Color(0.75,0.85,0.9,0.25)
+	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var glass := box(Vector3(-0.02,0.27,0.212),Vector3(0.032,0.36,0.006),"metal",tank)
+	glass.material_override = glass_mat
+	for i in 5:
+		box(Vector3(0.0,0.09+i*0.09,0.212),Vector3(0.012,0.004,0.004),"black",tank)
+	water_level = box(Vector3(-0.02,0.09,0.208),Vector3(0.026,0.36,0.006),"water",tank)
+	water_level.set_meta("gauge",true)
 	water_readout = Label3D.new()
-	water_readout.position = Vector3(-0.020,-0.125,0.014)
-	water_readout.pixel_size = 0.0026
+	water_readout.position = Vector3(0.1,0.36,0.17)
+	water_readout.rotation_degrees.y = 24
+	water_readout.pixel_size = 0.0024
 	water_readout.font_size = 23
 	water_readout.outline_size = 5
 	water_readout.modulate = Color("2a3332")
-	water_readout.outline_modulate = Color("e3d39e")
+	water_readout.outline_modulate = Color("d8d2b8")
 	water_readout.no_depth_test = false
-	n.add_child(water_readout)
+	tank.add_child(water_readout)
 	n = hotspot("Bucket",Vector3(1.47,0.21,0.68),Vector3(0.52,0.43,0.48))
 	n = hotspot("Pot",Vector3(1.50,1.3233,-1.25),Vector3(0.55,0.4,0.55))
 	n.scale = Vector3.ONE*0.78
@@ -1454,14 +1521,16 @@ func build_ui() -> void:
 
 func update_status() -> void:
 	water = clampi(water,0,WATER_CAPACITY)
-	food = clampi(food,0,12)
+	food = clampi(food,0,survival.food_cap() if survival != null else 12)
 	status.text = "DAY %02d    FOOD %d    WATER %d/24 L    HEALTH %d    ENERGY %d/3" % [day, food, water, health, energy]
 	if ui != null: ui.update()
 	sync_bottles()
+	sync_upgrades()
 	if water_level != null:
 		var fill := float(water) / WATER_CAPACITY
-		water_level.scale.y = maxf(fill*3.75,0.001)
-		water_level.position.y = -0.256 + 0.180*fill
+		# v53: the column in the sight glass, from its bottom at y 0.09.
+		water_level.scale.y = maxf(fill,0.001)
+		water_level.position.y = 0.09 + 0.18*fill
 		water_level.visible = water > 0
 		water_readout.text = "%d/24 L" % water
 	if stage != null: stage.sync_stock()
@@ -1613,6 +1682,8 @@ func open_storage() -> void:
 		return
 	look_view("storage",Vector3(0.15,1.50,-0.55),Vector3(-0.35,1.0,-4.3),62)
 	message.text = "The rear shelves and the open shelves under the window. Click something to use or look at it."
+	# v53: upgrades are planned and built back here.
+	button("Work on the camper (%d scrap)" % survival.scrap,func(): survival.up.menu(),choices)
 	button("Back [Esc]",close_detail,choices)
 
 func open_stop() -> void:
@@ -1649,6 +1720,10 @@ func search_stop(which: int) -> void:
 		return
 	searched_stop = true
 	var result: String = survival.search(which)
+	# v53: scrap for upgrades: sheet metal, bolts, wire.
+	if survival.roll(75 if which == 3 else 35):
+		var n: int = survival.give("scrap",survival.rng_int(1,2))
+		if n > 0: result += " You also pull %d %s of scrap loose." % [n,"piece" if n == 1 else "pieces"]
 	# v42: a logbook page turns up now and then.
 	if day >= 6 and survival.roll(12):
 		var page: String = survival.goals.find_page("search")
@@ -1790,7 +1865,7 @@ func verify_v2() -> void:
 	assert(water == before_water-1 and water_level.scale.y < before_level)
 	water = WATER_CAPACITY
 	update_status()
-	assert(absf(water_level.scale.y-3.75) < 0.01)
+	assert(absf(water_level.scale.y-1.0) < 0.01)
 	water = 0
 	update_status()
 	assert(not water_level.visible)
@@ -1881,7 +1956,7 @@ func owns(label: String) -> bool:
 
 # After the house opening: only what was carried to the camper is in it.
 func apply_intro(owned: Dictionary) -> void:
-	var optional := ["Radio","Lantern","Tool roll","Flashlight","Dog","Cat","Enamel mug","Cutting board","Pot","Bucket","Water jug"]
+	var optional := ["Radio","Lantern","Tool roll","Flashlight","Dog","Cat","Enamel mug","Cutting board","Pot","Bucket"]
 	for entry in stage.DECOR:
 		if entry[0] != "Keys": optional.append(entry[0])
 	has_dog = owned.has("Dog")
