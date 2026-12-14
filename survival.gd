@@ -124,7 +124,7 @@ const ROSTER := [
 
 const EVENT_TITLES := {
 	"regn":"Rain on the roof","laek":"The roof hatch leaks","vandrere":"Something at the door",
-	"dyr":"Rummaging outside","stille":"A quiet night","banken":"A knock at the door",
+	"dyr":"Rummaging outside","stille":"A quiet night","fred":"The night passes","banken":"A knock at the door",
 	"skaenderi":"An argument","forvandling":"The passenger has changed",
 	"ulv":"A wolf in the clearing","kulde":"The cold comes in","rotter":"Scratching under the floor",
 	"lys":"Headlights on the road","raab":"A voice in the woods","storm":"A storm","vildsvin":"Wild boar",
@@ -232,11 +232,18 @@ var log_lines := []
 var jobs
 var goals
 var after_card: Callable
+# v47: every run gets its own mix of nights. Some events lean common, some
+# rare, some never come at all, and some runs are quieter than others.
+var event_bias := {}
+var peace_weight := 0
+var visitor_rate := 20
+var day_rate := 50
+var last_day_events := []
 
 func setup(host) -> void:
 	h = host
-	tonight = "banken"
-	visitor = new_visitor()
+	roll_run_mix()
+	tonight = pick_first_night()
 	build_card()
 	ev = preload("res://events.gd").new()
 	ev.setup(self)
@@ -346,7 +353,7 @@ func chance(base: int, mods: Array) -> Dictionary:
 		if m[0]:
 			pct += m[1]
 			reasons.append(("helps: " if m[1] > 0 else "hurts: ") + str(m[2]))
-	return {"pct":clampi(pct,5,98),"reasons":reasons}
+	return {"pct":clampi(pct,5,95),"reasons":reasons}
 
 func roll(pct: int) -> bool:
 	return h.rng.randf()*100.0 < pct
@@ -614,8 +621,16 @@ func pick(choice: Dictionary) -> void:
 	if not can_pay(cost): return
 	pay(cost)
 	var pct: int = choice.get("pct",-1)
+	# v47 (Agge): nothing you use is ever a sure thing. Items have their own
+	# reliability; a flashlight beats a camera flash, but both can fail.
+	var item: String = str(choice.get("item",""))
+	if item != "":
+		if pct < 0: pct = int(ITEM_RELIABILITY.get(item,88))
+		pct = mini(pct,95)
 	var success := pct < 0 or roll(pct)
 	var callback: Callable = choice.win if success else choice.get("lose",choice.win)
+	if not success and not choice.has("lose"):
+		callback = func(): return item_failed(item)
 	for c in card_choices.get_children():
 		if c is Button: c.disabled = true
 	clear_prepared()
@@ -629,6 +644,21 @@ func pick(choice: Dictionary) -> void:
 		end_run(str(result))
 		return
 	show_result(roll_text + str(result))
+
+const ITEM_RELIABILITY := {"Binoculars":90,"Notebook":95,"Cassette player":85,"Pocket watch":80,
+	"Hand saw":82,"Wool socks":92,"Lightsticks":85,"Disposable camera":60,"Flare":88,"Rope":85,"Paracord":88,
+	"Whistle":70,"Snare":65,"Patch kit":85,"Fishing rod":75,"Radio":80,"Walkie-talkie":75}
+
+func item_failed(item: String) -> String:
+	var lines := ["The %s lets you down this time." % item.to_lower(),
+		"You fumble with the %s in the dark. It doesn't work." % item.to_lower(),
+		"Nothing. The %s just isn't enough tonight." % item.to_lower()]
+	var hostile: bool = current_event in HOSTILE_EVENTS or current_event.begins_with("m_")
+	if hostile:
+		var hurt: int = ev.hurt(4,9)
+		return lines[h.rng.randi() % lines.size()] + " It costs you. Health -%d." % hurt
+	change_mood(-2)
+	return lines[h.rng.randi() % lines.size()] + " Mood -2."
 
 func show_result(text: String) -> void:
 	var title: String = result_title if result_title != "" else EVENT_TITLES.get(current_event,"The night")
@@ -658,8 +688,24 @@ func continue_night() -> void:
 func danger_tier() -> int:
 	return clampi((h.day-1)/5,0,3)
 
-const CALM_EVENTS := ["stille","stjerner","hjort","ugle","hare","regn","taage","soevnloes","radiostemme","betro"]
+const CALM_EVENTS := ["fred","stille","stjerner","hjort","ugle","hare","regn","taage","soevnloes","radiostemme","betro"]
 const HOSTILE_EVENTS := ["vandrere","ulv","tyv","tag","under","vildsvin","raab","vindue","skud","m_deer","m_wolf","m_bear","m_woman","m_stag1","m_pointer","m_child"]
+
+func roll_run_mix() -> void:
+	event_bias = {}
+	peace_weight = h.rng.randi_range(8,30)
+	visitor_rate = h.rng.randi_range(8,32)
+	day_rate = h.rng.randi_range(35,65)
+
+func bias_for(k: String) -> float:
+	if not event_bias.has(k):
+		var r: float = h.rng.randf()
+		event_bias[k] = 0.0 if r < 0.15 else h.rng.randf_range(0.4,1.8)
+	return float(event_bias[k])
+
+func pick_first_night() -> String:
+	var opts := ["fred","fred","stille","regn","hjort","ugle","taage","stjerner"]
+	return opts[h.rng.randi() % opts.size()]
 
 func pick_tonight() -> String:
 	if not passenger.is_empty() and not away() and passenger.bitten and passenger.infection >= 2: return "forvandling"
@@ -679,16 +725,20 @@ func pick_tonight() -> String:
 	weights["strom"] = 5
 	weights["under"] = 5
 	if h.food > 0: weights["tyv"] = 5
-	if passenger.is_empty() and visitor.is_empty(): weights["banken"] = 16
+	if passenger.is_empty() and visitor.is_empty(): weights["banken"] = h.rng.randi_range(6,22)
+	weights["fred"] = peace_weight
 	if not passenger.is_empty():
 		weights["mareridt"] = 7
 		if passenger.trust < 50: weights["koeleskab"] = 7
 		if passenger.trust >= 55 and not passenger.get("confessed",false): weights["betro"] = 8
 	if has_weakness("snorer"): weights["vandrere"] += 8
 	monsters.add_weights(weights)
+	for k in weights.keys():
+		if k in ["fred","banken","forvandling","skaenderi"]: continue
+		weights[k] = int(round(weights[k]*bias_for(k)))
 	var tier := danger_tier()
 	for k in weights.keys():
-		if k in CALM_EVENTS: weights[k] = maxi(1,int(weights[k]*(1.0-0.2*tier)))
+		if k in CALM_EVENTS and weights[k] > 0: weights[k] = maxi(1,int(weights[k]*(1.0-0.2*tier)))
 		elif k in HOSTILE_EVENTS: weights[k] = int(weights[k]*(1.0+0.4*tier))
 	for k in last_events:
 		if weights.has(k): weights[k] = maxi(1,weights[k]/3)
@@ -706,7 +756,7 @@ func start_night() -> void:
 	else: stay_nights = 0
 	last_stop = h.stop_number
 	var event: String = monsters.override(tonight)
-	var calm := ["regn","laek","stille","dyr","banken","stjerner","hjort","taage","ugle","hare","hund","strom"]
+	var calm := ["fred","regn","laek","stille","dyr","banken","stjerner","hjort","taage","ugle","hare","hund","strom"]
 	var draw_chance: float = noise*0.25 + stay_nights*0.3
 	var drawn: bool = event in calm and draw_chance > 0 and h.rng.randf() < draw_chance
 	var found_here: bool = drawn and stay_nights > 0 and noise == 0
@@ -733,6 +783,7 @@ func start_night() -> void:
 		"vandrere": night_walkers(warn)
 		"dyr": night_animal(warn)
 		"stille": night_quiet()
+		"fred": night_peace()
 		"banken": night_knock(warn)
 		"skaenderi": night_argument()
 		"forvandling": night_turned(warn)
@@ -956,6 +1007,16 @@ func night_quiet() -> void:
 		change_mood(gain)
 		return "You sleep better than you have in a long time. Mood +%d." % gain})
 
+# v47 (Agge): peaceful nights where nothing at all happens.
+func night_peace() -> void:
+	var lines := ["Nothing. Just the wind and the engine ticking as it cools.",
+		"The night passes. Nobody comes.","You lie awake listening, but there is nothing to hear.",
+		"Quiet. For once, only quiet."]
+	show_card("The night passes",lines[h.rng.randi() % lines.size()])
+	add_choice({"label":"Sleep","sleep":true,"win":func():
+		continue_night()
+		return null})
+
 func night_knock(warned: bool) -> void:
 	if visitor.is_empty(): visitor = new_visitor()
 	show_card("A knock at the door",("The dog wags uncertainly at the door. " if warned else "") + "Three careful knocks. A voice asks if anyone is home.")
@@ -1154,7 +1215,7 @@ func overnight() -> String:
 	if tier > told_tier:
 		told_tier = tier
 		lines.append(["","Fewer cars on the roads now, and more of them burned out. The nights are getting worse.","The stops are picked over. Things move in daylight now.","Hardly anything is left out there. Every night is a fight."][tier])
-	if passenger.is_empty() and visitor.is_empty() and roll(25):
+	if passenger.is_empty() and visitor.is_empty() and h.day >= 2 and roll(visitor_rate):
 		visitor = new_visitor()
 		lines.append("Someone is waiting outside the door.")
 	h.update_status()
@@ -1412,35 +1473,33 @@ func set_seat() -> void:
 	h.companion.visible = true
 	if area != null: area.visible = true
 
-# ---------- v44: expeditions ----------
-# A passenger can go out for 1-3 days with food and water for the trip.
-# Longer trips find more and risk more: injury, a hidden bite, or never
-# coming back. If you drive on while they're out, they have to find you.
-const TRIPS := [
-	{"days":1,"where":"the houses down the road","label":"One day · the houses nearby","risk":6,"bite":4},
-	{"days":2,"where":"the town","label":"Two days · the town","risk":14,"bite":9},
-	{"days":3,"where":"the clinic","label":"Three days · the clinic","risk":24,"bite":15},
-]
+# ---------- v44/v47: expeditions ----------
+# A passenger goes out with a little food and water. How long they're gone
+# is not up to you: anything from one night to four. Longer trips find more
+# and risk more. If you drive on while they're out, they have to find you.
+const TRIP_PLACES := ["the houses down the road","the gas station","the town","the clinic","the farms to the north","the school"]
+
+func trip_for(days: int) -> Dictionary:
+	return {"days":days,"risk":[0,6,12,20,28][days],"bite":[0,4,8,13,18][days]}
 
 func expedition_card() -> void:
 	var p := passenger
 	h.clear_choices()
 	morning_active = true
 	h.event_active = true
-	show_card("Send %s out" % p.name,"%s could search further than you can in a day. They'll need food and water for the trip. The longer they're gone, the more they bring, and the more can go wrong. If you drive on, they'll have to find you." % p.name)
+	show_card("Send %s out" % p.name,"They'll take a little food and water. No telling when they'll be back.")
 	result_title = "Send %s out" % p.name
-	for trip in TRIPS:
-		var d: int = trip.days
-		var risk := trip_risk(trip)
-		add_choice({"label":trip.label,"cost":{"food":d,"water":d},
-			"hint":"Back in %d %s. %s" % [d,"day" if d == 1 else "days",["Low risk.","Some risk.","Real risk."][d-1]],
-			"reasons":["%s %s" % ["helps:" if risk < trip.risk else "hurts:",p.trait_text]] if p.trait in ["scout","guard"] else [],
-			"win":func():
-				p.away = d
-				p.away_trip = TRIPS.find(trip)
-				p.away_stop = h.stop_number
-				set_seat()
-				return "%s packs a bag, checks the knife twice and goes. \"%s. Don't leave without me.\"" % [p.name,"Tomorrow morning" if d == 1 else "%d days" % d]})
+	add_choice({"label":"Send them","cost":{"food":2,"water":2},
+		"reasons":["helps: %s" % p.trait_text] if p.trait in ["scout","guard"] else [],
+		"win":func():
+			var r: float = h.rng.randf()
+			var d := 1 if r < 0.4 else (2 if r < 0.75 else (3 if r < 0.95 else 4))
+			p.away = d
+			p.away_days = d
+			p.away_where = TRIP_PLACES[h.rng.randi() % TRIP_PLACES.size()]
+			p.away_stop = h.stop_number
+			set_seat()
+			return "%s packs a bag and heads for %s. \"Don't leave without me.\"" % [p.name,p.away_where]})
 	add_choice({"label":"Not now","win":func():
 		continue_night()
 		return null})
@@ -1453,7 +1512,8 @@ func trip_risk(trip: Dictionary) -> int:
 
 func expedition_return(lines: Array) -> void:
 	var p := passenger
-	var trip: Dictionary = TRIPS[int(p.get("away_trip",0))]
+	var trip := trip_for(clampi(int(p.get("away_days",1)),1,4))
+	trip.where = str(p.get("away_where","the houses down the road"))
 	p.erase("away")
 	var moved: bool = h.stop_number != int(p.get("away_stop",h.stop_number))
 	if moved and not roll(80 if p.trait == "scout" else 55):
@@ -1479,7 +1539,7 @@ func expedition_return(lines: Array) -> void:
 			if roll(60):
 				give(id,1)
 				got.append(ITEM_NAMES.get(id,id))
-	if d == 3:
+	if d >= 3:
 		var meds := 1 + (1 if p.trait == "pharmacist" else 0)
 		give("medicine",meds)
 		got.append("%d medicine" % meds)
@@ -1488,7 +1548,7 @@ func expedition_return(lines: Array) -> void:
 			got.append("bandages")
 	var line := "%s is back from %s with %s." % [p.name,trip.where,", ".join(got)]
 	if moved: line += " They followed your tire tracks for miles."
-	if d == 3 and roll(25):
+	if d >= 3 and roll(25):
 		var page: String = goals.find_page("search")
 		if page != "": line += " " + page
 	if roll(trip.bite):
@@ -1524,7 +1584,7 @@ func passenger_menu() -> void:
 	help.tooltip_text = "Needs trust 40. Once a day." if p.trust < 40 else "Once a day."
 	var send: Button = h.button("Send out to search",func(): expedition_card(),h.choices)
 	send.disabled = p.trust < 50
-	send.tooltip_text = "Needs trust 50. One to three days away." if p.trust < 50 else "One to three days away."
+	send.tooltip_text = "Needs trust 50." if p.trust < 50 else "No telling how long."
 	var afternoon: Button = h.button("Spend the afternoon together · 1 energy",func(): jobs.afternoon(),h.choices)
 	afternoon.disabled = jobs.afternoon_day == h.day or h.energy <= 0
 	h.button("Check for bites · 1 energy",func(): inspect_passenger(),h.choices)

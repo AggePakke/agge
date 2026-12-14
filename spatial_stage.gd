@@ -92,7 +92,7 @@ const REAL_SIZE := {
 	"Matches":0.06,"Enamel bowl":0.16,"Canteen":0.22,"Water tablets":0.08,"Water filter":0.2,"Storm lighter":0.07,
 	"Soap":0.09,"Walkie-talkie":0.2,"Headlamp":0.12,"Antiseptic":0.15,"Notebook":0.15,"Pocket watch":0.07,
 	"Cassette player":0.2,"Wool socks":0.2,"Binoculars":0.15,"Road map":0.17,"Rope":0.28,"Snare":0.25,
-	"Water bladder":0.35,"Gravity filter":0.45,"Hand saw":0.32,"Fire steel":0.12,"First aid pouch":0.2,
+	"Water bladder":0.35,"Gravity filter":0.45,"Hand saw":0.2,"Fire steel":0.12,"First aid pouch":0.2,
 	"Map case":0.3,"Paracord":0.15,"Lightsticks":0.16,"Flare":0.25,"Pocketknife":0.1,"Sewing kit":0.12,
 	"Rehydration salts":0.12,"Compass":0.06,"Whistle":0.06,"Bird charm":0.07,"Solar charger":0.2,
 	"Disposable camera":0.12,"Splint":0.25,"Tourniquet":0.2,"Water test strips":0.1,"Tinder":0.1,
@@ -250,11 +250,49 @@ func set_sky(night: bool) -> void:
 		panel.material_override.albedo_color = Color(0.35,0.43,0.55) if night else Color.WHITE
 	h.peephole_picture.modulate = Color(0.72,0.80,0.91) if night else Color.WHITE
 
+# v47 (Agge): long tools lie flat on the shelf instead of standing on a
+# corner. Degrees, counter-clockwise as you look at the picture.
+const ROLL := {"emergency_flare":-52.0,"tire_pressure_gauge":-45.0}
+static var rolled := {}
+
 func load_picture(name_value: String) -> Texture2D:
 	var path := "res://art/%s.png" % name_value
-	if ResourceLoader.exists(path): return load(path) as Texture2D
-	if FileAccess.file_exists(path): return ImageTexture.create_from_image(Image.load_from_file(path))
-	return null
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path): tex = load(path) as Texture2D
+	elif FileAccess.file_exists(path): tex = ImageTexture.create_from_image(Image.load_from_file(path))
+	if tex != null and ROLL.has(name_value):
+		if not rolled.has(name_value):
+			# Rotate the source picture itself, so the import cache can't differ.
+			var raw := Image.load_from_file(ProjectSettings.globalize_path(path))
+			rolled[name_value] = roll_texture(ImageTexture.create_from_image(raw) if raw != null else tex,ROLL[name_value])
+		return rolled[name_value]
+	return tex
+
+static func roll_texture(tex: Texture2D, degrees: float) -> Texture2D:
+	var src := tex.get_image()
+	if src.is_compressed(): src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	var w := src.get_width()
+	var hh := src.get_height()
+	var n := int(ceil(sqrt(float(w*w+hh*hh))))
+	var dst := Image.create(n,n,false,Image.FORMAT_RGBA8)
+	var a := deg_to_rad(degrees)
+	var ca := cos(a)
+	var sa := sin(a)
+	var c := Vector2(w,hh)*0.5
+	var dc := Vector2(n,n)*0.5
+	for y in n:
+		for x in n:
+			var d := Vector2(x+0.5,y+0.5)-dc
+			# Counter-clockwise on screen (y points down): inverse map.
+			var sx := ca*d.x - sa*d.y + c.x
+			var sy := sa*d.x + ca*d.y + c.y
+			var ix := int(floor(sx))
+			var iy := int(floor(sy))
+			if ix >= 0 and iy >= 0 and ix < w and iy < hh: dst.set_pixel(x,y,src.get_pixel(ix,iy))
+	var used := dst.get_used_rect()
+	if used.has_area(): dst = dst.get_region(used)
+	return ImageTexture.create_from_image(dst)
 
 func exterior_panel(name_value: String, at: Vector3, width: float, angle: float) -> MeshInstance3D:
 	var texture := load_picture(name_value)

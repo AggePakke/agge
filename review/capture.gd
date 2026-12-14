@@ -62,8 +62,9 @@ func run_checks() -> void:
 	await create_timer(0.6).timeout
 	var s = game.survival
 	game.rng.seed = 7
-	assert(s.visitor.size() > 0 and s.passenger.is_empty())
+	assert(s.visitor.is_empty() and s.passenger.is_empty())
 	assert(not game.companion.visible)
+	s.visitor = s.new_visitor()
 	assert(game.stage.stock.size() == 7)
 	await shot("01_kabine_start")
 
@@ -152,6 +153,7 @@ func run_checks() -> void:
 	s.visitor = {}
 	s.tonight = "banken"
 	s.noise = 0
+	s.last_stop = -99
 	for attempt in 50:
 		if not (game.animation_busy or game.turning or game.event_active): break
 		await create_timer(0.1).timeout

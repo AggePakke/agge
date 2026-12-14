@@ -131,7 +131,7 @@ func _ready() -> void:
 	survival.gear.sync()
 	survival.jobs.build_box()
 	survival.set_seat()
-	message.text = "Day 1. The dog is watching the door. Someone is standing outside. (Mouse to the edges looks around, click to look closer, right-click goes back.)"
+	message.text = "Day 1. Just you and what you carried out. (Mouse to the edges looks around, click to look closer, right-click goes back.)"
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
 		visual.layers = FRIDGE_LAYER
 	for light in world.find_children("*","Light3D",true,false):

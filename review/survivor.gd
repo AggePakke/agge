@@ -1,5 +1,5 @@
 extends SceneTree
-# Still Here v44 review: the survivor in the garage, and expeditions.
+# Still Here v47 review: you start alone; expeditions last a random time.
 var game
 var house
 var out := ""
@@ -34,30 +34,16 @@ func run() -> void:
 	house = game.house
 	house.immortal = true
 	await create_timer(0.3).timeout
-	var sv: Area3D = house.survivor
-	assert(sv != null)
-	house.body.position = Vector3(14.6,0.02,3.4)
-	var d: Vector3 = sv.position - house.body.position
-	house.look_yaw = rad_to_deg(atan2(-d.x,-d.z))
-	house.look_pitch = -8.0
-	await create_timer(0.6).timeout
-	await shot("p01_overlever_i_garagen")
-	house.clock = 0.01
-	await create_timer(0.3).timeout
+	# v47: nobody hides in the garage any more. You start alone.
+	assert(house.survivor == null)
 	house.zombie.visible = false
-	house.focus = sv
-	house.interact()
-	assert(house.survivor_state == "following")
-	house.body.position = house.zone_center + Vector3(0,0.02,0)
-	var end := Time.get_ticks_msec() + 8000
-	while house.survivor_state == "following" and Time.get_ticks_msec() < end:
-		await process_frame
-	assert(house.survivor_state == "loaded")
 	house.finish(true)
 	await create_timer(4.5).timeout
 	var s = game.survival
-	assert(not s.passenger.is_empty())
-	await shot("p02_passager_fra_start")
+	assert(s.passenger.is_empty() and s.visitor.is_empty())
+	await shot("p02_alene_fra_start")
+	s.passenger = s.person(0)
+	s.set_seat()
 	# Expedition: two days to the town.
 	s.passenger.trust = 60
 	game.food = 6
@@ -65,14 +51,12 @@ func run() -> void:
 	s.expedition_card()
 	await create_timer(0.3).timeout
 	await shot("p03_ekspedition")
-	await choose("Two days")
+	await choose("Send them")
 	assert(s.away() and not game.companion.visible)
 	s.continue_night()
 	var lines := []
-	s.overnight_passenger(lines)
-	assert(s.away())
 	s.passenger.trust = 100
-	s.overnight_passenger(lines)
+	for i in 5: s.overnight_passenger(lines)
 	print("REPORT ", " ".join(lines))
 	assert(s.passenger.is_empty() or not s.away())
 	print("SURVIVOR_OK")

@@ -125,7 +125,7 @@ func setup(host) -> void:
 	build_yard_props()
 	build_zombie()
 	build_items()
-	build_survivor()
+	# v47 (Agge): no survivor in the garage. You start alone and meet people on the road.
 	scare.pick_faulty()
 	build_player()
 	build_overlay()
@@ -1675,20 +1675,99 @@ func decor_height(label: String) -> float:
 		if entry[0] == label: return entry[3]
 	return 0.15
 
+# v48 (Agge): things lie more at random each run, but still roughly where
+# they belong. An item can move to another spot in its own room, or now and
+# then to a room next door (the pot might be on the garage shelf).
+const ROOMS := {
+	"kitchen":["counter_south","counter_mid","kitchen_table","plate_shelf","plate_shelf_top","pantry_top","fridge_top"],
+	"hall":["hall_chest","hall_bench","hall_shoes"],
+	"living":["coffee_table","sofa","tv_unit","bookshelf_mid","bookshelf_top"],
+	"bath":["mirror_cabinet","sink_edge","tub_rim","cistern","basket"],
+	"bedroom":["bed","nightstand_w","nightstand_e","wardrobe_top","drawers"],
+	"utility":["ushelf_1","ushelf_2","ushelf_3","ushelf_4","washer"],
+	"garage":["gshelf_1","gshelf_2","gshelf_3","workbench","bench_shelf","drum"],
+	"yard":["pallet","bin","crate","garden_table"],
+}
+const NEXT_DOOR := {"kitchen":["utility","garage","hall"],"hall":["living","kitchen"],"living":["hall","bedroom"],
+	"bath":["bedroom","utility"],"bedroom":["bath","living"],"utility":["kitchen","garage"],
+	"garage":["utility","yard"],"yard":["garage"]}
+const STAY_PUT := ["Cat","Dog","Tool roll","Gravity filter","Water bladder"]
+const SCATTER := 0.55
+const NEIGHBOUR := 0.25
+const GAP := 0.24
+var place_rng := RandomNumberGenerator.new()
+var queued: Array = []
+var taken: Array = []
+var collecting := false
+
+func room_of(surface_name: String) -> String:
+	for room in ROOMS:
+		if surface_name in ROOMS[room]: return room
+	return ""
+
+func spot(surface_name: String, u: float, v: float) -> Vector3:
+	var s: Array = surfaces[surface_name]
+	return s[0]+Vector3(u*s[1],0,v*s[2])
+
+func is_free(foot: Vector3) -> bool:
+	for t in taken:
+		if absf(t.y-foot.y) < 0.3 and Vector2(t.x-foot.x,t.z-foot.z).length() < GAP: return false
+	return true
+
 # Put an item on a named surface at fractions u, v (-0.5..0.5) of its size.
 func put(label: String, surface_name: String, u: float = 0.0, v: float = 0.0) -> void:
 	if not surfaces.has(surface_name): return
-	var s: Array = surfaces[surface_name]
-	var foot: Vector3 = s[0]+Vector3(u*s[1],0,v*s[2])
-	add_pickup(label,foot)
+	if collecting:
+		queued.append([label,surface_name,u,v])
+		return
+	add_pickup(label,spot(surface_name,u,v))
+
+func place_queued() -> void:
+	collecting = false
+	place_rng.randomize()
+	var moving := []
+	for q in queued:
+		var room := room_of(q[1])
+		if q[0] in STAY_PUT or room == "" or place_rng.randf() > SCATTER:
+			taken.append(spot(q[1],q[2],q[3]))
+			q.append(true)
+		else:
+			moving.append(q)
+			q.append(false)
+	for q in queued:
+		if q[4]:
+			add_pickup(q[0],spot(q[1],q[2],q[3]))
+			continue
+		var foot = scatter_spot(q[1])
+		if foot == null: foot = spot(q[1],q[2],q[3])
+		taken.append(foot)
+		add_pickup(q[0],foot)
+	queued.clear()
+
+func scatter_spot(home: String):
+	var room := room_of(home)
+	if place_rng.randf() < NEIGHBOUR:
+		var near: Array = NEXT_DOOR.get(room,[])
+		if not near.is_empty(): room = near[place_rng.randi() % near.size()]
+	var options: Array = ROOMS[room].filter(func(n): return surfaces.has(n))
+	for attempt in 12:
+		var name_value: String = options[place_rng.randi() % options.size()]
+		var foot := spot(name_value,place_rng.randf_range(-0.38,0.38),place_rng.randf_range(-0.38,0.38))
+		if is_free(foot): return foot
+	return null
 
 func build_items() -> void:
+	collecting = true
 	# Few, basic things, each where you would look for it.
 	# Kitchen: food and water.
 	put("Canned food","counter_south",0.05,-0.3); put("Canned food","counter_south",-0.05,0.05)
 	put("Peaches","plate_shelf",-0.2); put("Sardines","kitchen_table",-0.15,-0.25)
 	put("Matches","counter_mid",0.0,0.25)
-	add_pickup("Pot",Vector3(11.55,0.955,3.3))
+	# The pot is usually on the stove, but sometimes it was put away.
+	var pot_spots := [Vector3(11.55,0.955,3.3),Vector3(11.55,0.955,3.3),Vector3(11.55,0.955,3.3),Vector3(14.1,0.77,6.65),Vector3(7.88,0.72,6.4),Vector3(9.5,0.785,2.9)]
+	var pot_at: Vector3 = pot_spots[randi() % pot_spots.size()]
+	add_pickup("Pot",pot_at)
+	taken.append(pot_at)
 	add_pickup("Water can",Vector3(8.0,0,0.5))
 	# Hall: the flashlight by the door.
 	put("Flashlight","hall_chest",0,0.0)
@@ -1735,6 +1814,7 @@ func build_items() -> void:
 	put("Inhaler","drawers",0,0.25)
 	# v35: the fishing rod leans in the garage corner by the tyres.
 	add_pickup("Fishing rod",Vector3(12.45,0,5.4))
+	place_queued()
 
 var glint_texture: Texture2D
 
@@ -1830,8 +1910,15 @@ func add_pickup(label: String, foot: Vector3) -> void:
 	if texture == null:
 		push_warning("House item without art: " + label)
 		return
+	# v47: the size is the item's longest side, so long flat things (a saw, a
+	# flare) don't grow sideways. Real sizes win where we know them.
 	var height: float = info[2]
-	if height < 0.22: height = minf(maxf(height*GROW,MIN_SHOWN),0.24)
+	if h.stage != null and h.stage.REAL_SIZE.has(label) and not SUPPLIES.has(label) and not BELONGINGS.has(label):
+		var size: float = float(h.stage.REAL_SIZE[label])*1.15
+		if size < 0.2: size = minf(maxf(size*GROW,MIN_SHOWN),0.22)
+		var aspect := float(texture.get_height())/texture.get_width()
+		height = size if aspect >= 1.0 else size*aspect
+	elif height < 0.22: height = minf(maxf(height*GROW,MIN_SHOWN),0.24)
 	var area := Area3D.new()
 	area.collision_layer = 8
 	area.collision_mask = 0
@@ -2385,4 +2472,4 @@ func hand_over(lost: Array) -> void:
 	if not lost.is_empty(): summary += " You dropped %s on the way." % ", ".join(lost).to_lower()
 	if owned.has("Dog"): summary += " The dog is watching the door."
 	if owned.has("Survivor"): summary += " %s sits in the passenger seat, shaking." % survivor_person.name
-	h.message.text = summary + " Someone is standing outside."
+	h.message.text = summary

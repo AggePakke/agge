@@ -101,10 +101,10 @@ func run_text() -> String:
 	if h.intro_active and h.day <= 1: return "Not started yet."
 	var s = h.survival
 	var g = s.goals
-	var lines := ["Day %d. %d stops driven." % [h.day,g.drives]]
-	if g.ferry_heard: lines.append("The ferry: " + g.distance_line())
+	var lines := []
+	if g.ferry_heard: lines.append("The ferry at Sioux Narrows. " + (g.last_hint if g.last_hint != "" else "Somewhere north."))
 	else: lines.append("No word yet of anywhere safe.")
-	if g.pages.size() > 0: lines.append("Logbook pages: %d of 3." % g.pages.size())
+	if g.pages.size() > 0: lines.append(["","A torn logbook page, folded in your pocket.","Two logbook pages. One piece is still missing.","The ranger's map, all of it."][mini(g.pages.size(),3)])
 	if not s.passenger.is_empty():
 		var p: Dictionary = s.passenger
 		lines.append("%s %s." % [p.name,"is out searching" if s.away() else "rides with you"])

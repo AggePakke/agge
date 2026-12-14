@@ -6,10 +6,13 @@ extends RefCounted
 
 var s
 var h
+var days
 
 func setup(survival) -> void:
 	s = survival
 	h = survival.h
+	days = preload("res://day_events.gd").new()
+	days.setup(self)
 
 func start(event: String, warned: bool) -> void:
 	match event:
@@ -671,7 +674,11 @@ func morning() -> bool:
 	if s.has_weakness("wanderer") and s.roll(15):
 		wanderer()
 		return true
-	if not s.roll(50) or day < 2: return false
+	if not s.roll(s.day_rate) or day < 2: return false
+	# v48: half the time, one of the newer day events instead.
+	if s.roll(50):
+		days.start(days.pick())
+		return true
 	var pool := ["mushrooms","stream","tire","tree","frost","note","tracks"]
 	if dog_ok(): pool.append("dog")
 	if s.roll(10): pool.append("trader")
@@ -1021,6 +1028,9 @@ func thief() -> void:
 # ---------- v32: on the road (daytime, while driving) ----------
 
 func road() -> bool:
+	if s.roll(45):
+		days.start(days.pick())
+		return true
 	var pool := ["roadblock","hitchhiker","herd","truck","pharmacy","orchard","bridge","lake","farm"]
 	if not h.has_dog: pool.append("stray")
 	match pool[h.rng.randi_range(0,pool.size()-1)]:

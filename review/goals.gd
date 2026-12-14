@@ -44,7 +44,7 @@ func run() -> void:
 	# Three pages, then arrive.
 	for id in ["box","story","search"]: g.find_page(id)
 	assert(g.pages.size() == 3)
-	g.drives = g.GOAL-1
+	g.drives = g.goal_drives()-1
 	game.food = 2
 	game.water = 3
 	assert(g.on_drive())
@@ -52,7 +52,7 @@ func run() -> void:
 	await shot("g02_ankomst")
 	# Too little to pay: the boarding choice is disabled; turn around.
 	await choose("Not yet")
-	assert(g.drives == g.GOAL-1)
+	assert(g.drives == g.goal_drives()-1)
 	s.continue_night()
 	game.food = 6
 	game.water = 10
@@ -67,7 +67,7 @@ func run() -> void:
 	s = game.survival
 	g = s.goals
 	for id in ["box","story","search"]: g.find_page(id)
-	g.drives = g.GOAL-1
+	g.drives = g.goal_drives()-1
 	g.on_drive()
 	await create_timer(0.2).timeout
 	await choose("Follow the ranger")

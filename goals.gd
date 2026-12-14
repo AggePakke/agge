@@ -3,7 +3,7 @@ extends RefCounted
 # other than dying.
 #
 # - The radio (or, later, a hand-painted sign) tells you about a ferry at
-#   Sioux Narrows that still takes people across the lake. It is GOAL drives
+#   Sioux Narrows that still takes people across the lake. It is a random, unknown number of drives
 #   away. The ferrymen want food and water for the crossing.
 # - Three torn pages of a ranger's logbook can be found: in the locked box, in
 #   a passenger's last story, and once in a while when you search a stop.
@@ -11,7 +11,13 @@ extends RefCounted
 # - An army convoy may pass on the highway after day 14. A flare can stop it.
 # Endings: death, ferry (with your passenger or alone), convoy, island.
 
-const GOAL := 12
+# v47 (Agge): nobody knows how far it is. Each run puts the ferry somewhere
+# between a few weeks and a few months of driving, and the game never shows
+# a number. Hints only get vaguer or warmer.
+const GOAL_MIN := 10
+const GOAL_MAX := 40
+var goal := 0
+var last_hint := ""
 const FARE := {"food":4,"water":6}
 const ENDINGS := {
 	"death":"Dead on the road",
@@ -39,14 +45,24 @@ func setup(survival) -> void:
 	s = survival
 	h = survival.h
 
-func stops_left() -> int:
-	return maxi(0,GOAL-drives)
+func goal_drives() -> int:
+	if goal <= 0: goal = h.rng.randi_range(GOAL_MIN,GOAL_MAX)
+	return goal
 
+func stops_left() -> int:
+	return maxi(0,goal_drives()-drives)
+
+# No numbers, only a feeling for the distance.
 func distance_line() -> String:
 	var left := stops_left()
-	if left <= 0: return "Sioux Narrows is just ahead."
-	if left <= 3: return "Sioux Narrows: %d more %s." % [left,"stop" if left == 1 else "stops"]
-	return "Sioux Narrows is about %d stops north." % left
+	var opts: Array
+	if left <= 0: opts = ["Sioux Narrows is just ahead."]
+	elif left <= 3: opts = ["The signs for Sioux Narrows come thick now. It can't be far.","You can smell the lake on the wind. Close."]
+	elif left <= 10: opts = ["Someone has painted FERRY and an arrow on a mailbox. Still north.","More cars on the road point the same way you're going."]
+	elif left <= 25: opts = ["Sioux Narrows is somewhere north. Nobody can say how far.","North. Always north. The road just keeps going."]
+	else: opts = ["Sioux Narrows feels very far away.","The map says north, a long way north."]
+	last_hint = opts[h.rng.randi() % opts.size()]
+	return last_hint
 
 # ---------- Radio and signs ----------
 
@@ -66,9 +82,9 @@ func on_drive() -> bool:
 		sign_seen = true
 		ferry_heard = true
 		s.jobs.pending_note = "A sheet of plywood nailed to a pole, red paint: FERRY RUNS. SIOUX NARROWS. FOOD + WATER FOR PASSAGE. " + distance_line()
-	elif ferry_heard and drives < GOAL and drives % 3 == 0 and s.jobs.pending_note == "":
+	elif ferry_heard and drives < goal_drives() and h.rng.randf() < 0.25 and s.jobs.pending_note == "":
 		s.jobs.pending_note = distance_line()
-	if drives >= GOAL:
+	if drives >= goal_drives():
 		arrival_card()
 		return true
 	if not convoy_seen and h.day >= 14 and s.roll(14):
@@ -83,7 +99,8 @@ func find_page(id: String) -> String:
 	pages.append(id)
 	var text := "You also find %s" % PAGES[id]
 	if pages.size() == 3: text += " The three pages fit together. It's a way to the island, past the ferry."
-	else: text += " (%d of 3 pages)" % pages.size()
+	elif pages.size() == 2: text += " It matches the other page. There must be one more."
+	else: text += " It looks like part of something bigger."
 	return text
 
 # ---------- Cards ----------
@@ -111,7 +128,7 @@ func arrival_card() -> void:
 	s.add_choice({"label":"Pay and board","cost":FARE,"hint":"They check everyone for bites.","win":board})
 	s.add_choice({"label":"Not yet","hint":"Gather more and come back. The ferry waits at the end of the road.",
 		"win":func():
-			drives = GOAL-1
+			drives = goal_drives()-1
 			return "You turn the camper around. The men on the ramp watch you go. Next time you drive, you'll be back here."})
 
 func board():
@@ -120,7 +137,7 @@ func board():
 		s.show_card("The ramp","They roll up %s's sleeves and find the bite you missed. The rifles come up. \"Not them. You can come.\"" % p.name)
 		s.add_choice({"label":"Go without them","win":func(): ending("ferry_alone"); return null})
 		s.add_choice({"label":"Stay with them","win":func():
-			drives = GOAL-1
+			drives = goal_drives()-1
 			s.trust_change(20)
 			return "You walk back to the camper with %s. Neither of you says anything for a long time." % p.name})
 		return null
