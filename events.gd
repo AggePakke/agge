@@ -99,7 +99,7 @@ func lose_random(n: int) -> String:
 		if lost.size() >= n: break
 		if s.amount(id) > 0 and s.roll(60):
 			s.give(id,-1)
-			lost.append(s.ITEM_NAMES[id])
+			lost.append({"water":"some of the water","food":"a tin of food","batteries":"the batteries","tape":"the tape","bandages":"a bandage","medicine":"medicine"}.get(id,s.ITEM_NAMES[id]))
 	return ", ".join(lost) if not lost.is_empty() else "nothing important"
 
 # Light for going outside: flashlight battery, headlamp or a lightstick.

@@ -33,7 +33,7 @@ func sync() -> void:
 	if h.world == null: return
 	var b: int = int(marks.get("blood",0))
 	for i in b:
-		decal(blood_tex(i),Vector3(-0.2+0.35*i,0.012,1.6-0.45*i),Vector3(-90,0,30*i),0.006,h.world)
+		decal(blood_tex(i),Vector3(0.5-0.2*i,0.03,0.4-0.7*i),Vector3(-90,0,30*i),0.007,h.world)
 	var c: int = int(marks.get("claws",0))
 	if c > 0 and h.has_meta("side_door"):
 		var hinge: Node3D = h.get_meta("side_door")
@@ -41,10 +41,10 @@ func sync() -> void:
 			decal(claw_tex(i),Vector3(-0.16,0.9+0.35*i,0.45+0.2*i),Vector3(0,-90,8*i),0.005,hinge)
 	var k: int = int(marks.get("crack",0))
 	for i in k:
-		decal(crack_tex(i),Vector3(-0.3+0.45*i,1.95-0.08*i,-4.49),Vector3(0,0,25*i),0.006,h.world)
+		decal(crack_tex(i),Vector3(-0.38+0.4*i,2.0-0.1*i,-4.49),Vector3(0,0,25*i),0.0035,h.world)
 	var m: int = int(marks.get("mud",0))
 	for i in m:
-		decal(mud_tex(i),Vector3(1.2-0.3*i,0.011,0.6+0.25*i),Vector3(-90,0,15*i),0.007,h.world)
+		decal(mud_tex(i),Vector3(0.85-0.25*i,0.03,0.9-0.5*i),Vector3(-90,0,75+15*i),0.007,h.world)
 
 func decal(tex: Texture2D, at: Vector3, rot: Vector3, px: float, parent: Node3D) -> void:
 	var sp := Sprite3D.new()
@@ -94,11 +94,11 @@ func crack_tex(seed_v: int) -> ImageTexture:
 	var r := RandomNumberGenerator.new()
 	r.seed = 31 + seed_v
 	var i := img(64,48)
-	var c := Color(0.9,0.95,1.0,0.75)
-	for k in 6:
+	var c := Color(0.85,0.9,0.95,0.55)
+	for k in 9:
 		var p := Vector2(32,24)
-		var dir := Vector2.RIGHT.rotated(r.randf()*TAU)
-		for step in 26:
+		var dir := Vector2.RIGHT.rotated(TAU*k/9.0 + r.randf_range(-0.3,0.3))
+		for step in r.randi_range(10,24):
 			dir = dir.rotated(r.randf_range(-0.4,0.4))
 			p += dir
 			if p.x < 0 or p.y < 0 or p.x >= 64 or p.y >= 48: break
