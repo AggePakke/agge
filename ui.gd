@@ -529,6 +529,7 @@ func draw_sign() -> void:
 func update() -> void:
 	if hud != null: hud.queue_redraw()
 	if sign != null: sign.queue_redraw()
+	if h.has_method("sync_wood"): h.sync_wood()
 
 func process_hover() -> void:
 	var tag: Label = h.hover_label

@@ -961,6 +961,8 @@ func build_stove() -> void:
 		pile.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		pile.position = Vector3(1.12,0.11,-3.72)
 		world.add_child(pile)
+		set_meta("wood_pile",pile)
+		sync_wood()
 	var light := OmniLight3D.new()
 	light.position = Vector3(0,0.1,0.45)
 	light.light_color = Color("ff8a3c")
@@ -1372,6 +1374,22 @@ var bottle_sprites: Array = []
 var bottle_area: Node3D
 
 # Up to six bottles stand in a row on the table beside the jug.
+# v62: the firewood by the stove shows how much there is (Codex' stacks of
+# two, three and four logs). None left, nothing there.
+var wood_shown := -1
+func sync_wood() -> void:
+	if survival == null or not has_meta("wood_pile"): return
+	var n: int = survival.wood
+	if n == wood_shown: return
+	wood_shown = n
+	var pile: Sprite3D = get_meta("wood_pile")
+	var key := "firewood_stack_2" if n <= 2 else ("firewood_stack" if n == 3 else "firewood_stack_4")
+	var path := "res://art/%s.png" % key
+	if not ResourceLoader.exists(path): return
+	pile.visible = n > 0
+	pile.texture = load(path)
+	pile.pixel_size = 0.26/pile.texture.get_width()
+
 func sync_bottles() -> void:
 	if survival == null or stage == null or world == null: return
 	if bottle_area == null:

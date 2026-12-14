@@ -34,6 +34,7 @@ func try_start() -> bool:
 
 func white_moose() -> void:
 	ev.card("A white moose","In the fog on the road stands a moose, pale as bone. Not sick, not dead. It looks at the camper for a long moment. The old people up here say it's luck.")
+	s.card_picture("rare_white_moose")
 	ev.choice({"label":"Turn off the engine and watch","win":func():
 		s.change_mood(20)
 		s.charm = true
@@ -44,6 +45,7 @@ func white_moose() -> void:
 
 func helicopter() -> void:
 	ev.card("A crashed helicopter","Smoke from a clearing. An army helicopter lies on its side, tail snapped off. The crew didn't make it. The cargo bay is open.")
+	s.card_picture("rare_helicopter")
 	var search = s.chance(65,[[s.gear.has("Binoculars"),10,"you checked the clearing first"],[ev.dog_ok(),10,"the dog stays close"]])
 	ev.choice({"label":"Search the cargo bay","hint":"Takes 1 daylight","pct":search.pct,"reasons":search.reasons,
 		"win":func():
@@ -57,6 +59,7 @@ func helicopter() -> void:
 
 func ice_cream() -> void:
 	ev.card("Music on the road","An ice cream truck sits on the shoulder, chimes playing over and over. One window is lit. Something has been drawn here by the music for days.")
+	s.card_picture("rare_ice_cream_truck")
 	var sneak = s.chance(40,[[s.has_trait("scout"),15,"%s knows how to move" % ev.pname()]])
 	ev.choice({"label":"Sneak to the freezer","pct":sneak.pct,"reasons":sneak.reasons,
 		"win":func():
@@ -75,6 +78,7 @@ func ice_cream() -> void:
 
 func keeper() -> void:
 	ev.card("The woman with the lantern","An old woman in a yellow raincoat waves a storm lantern from a jetty. \"You're going north. Everyone is. Let me tell you where the boats are.\"")
+	s.card_picture("rare_lighthouse_keeper")
 	ev.choice({"label":"Listen","win":func():
 		var page: String = s.goals.find_page("story")
 		var text := "She tells you about Whitefish Island, the fire tower, the fish camp, and that no ferry goes there."

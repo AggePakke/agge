@@ -40,8 +40,13 @@ func sync() -> void:
 		for i in c:
 			decal(claw_tex(i),Vector3(-0.16,0.9+0.35*i,0.45+0.2*i),Vector3(0,-90,8*i),0.005,hinge)
 	var k: int = int(marks.get("crack",0))
+	var glass: Texture2D = null
+	if ResourceLoader.exists("res://art/glass_crack.png"): glass = load("res://art/glass_crack.png")
 	for i in k:
-		decal(crack_tex(i),Vector3(-0.38+0.4*i,2.0-0.1*i,-4.49),Vector3(0,0,25*i),0.0035,h.world)
+		if glass != null:
+			decal(glass,Vector3(-0.38+0.4*i,2.0-0.1*i,-4.49),Vector3(0,0,25*i),0.42/glass.get_width(),h.world)
+		else:
+			decal(crack_tex(i),Vector3(-0.38+0.4*i,2.0-0.1*i,-4.49),Vector3(0,0,25*i),0.0035,h.world)
 	var m: int = int(marks.get("mud",0))
 	for i in m:
 		decal(mud_tex(i),Vector3(0.85-0.25*i,0.03,0.9-0.5*i),Vector3(-90,0,75+15*i),0.007,h.world)

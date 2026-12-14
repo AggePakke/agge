@@ -82,6 +82,7 @@ func show_figures() -> void:
 	clear_figures()
 	if not active or dist <= 0: return
 	var look: Array = LOOK[clampi(dist,1,4)]
+	if horde_sprite(): return
 	var kit = h.scares()
 	for i in int(look[0]):
 		var p: Dictionary = kit.figure(h.world)
@@ -100,6 +101,31 @@ func show_figures() -> void:
 		seen_today = true
 		s.change_mood(-3)
 		if h.sound != null: h.sound.sting()
+
+# v62: Codex' painted horde in the rear window (far, mid, near). One static
+# sprite per distance; the 3D figures stay as the fallback.
+const ART := {4:["horde_far",0.15,1.8],3:["horde_far",0.26,1.72],2:["horde_mid",0.42,1.56],1:["horde_near",0.72,1.35]}
+func horde_sprite() -> bool:
+	var a: Array = ART[clampi(dist,1,4)]
+	var path := "res://art/%s.png" % a[0]
+	if not ResourceLoader.exists(path): return false
+	var tex: Texture2D = load(path)
+	var sp := Sprite3D.new()
+	sp.texture = tex
+	sp.pixel_size = float(a[1])/tex.get_height()
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.shaded = false
+	sp.modulate = Color(0.68,0.68,0.72) if dist >= 3 else Color(0.82,0.82,0.85)
+	sp.position = Vector3(h.rng.randf_range(-0.1,0.1),float(a[2]),-6.1)
+	sp.flip_h = h.rng.randf() < 0.5
+	h.world.add_child(sp)
+	figures.append(sp)
+	if not seen_today:
+		seen_today = true
+		s.change_mood(-3)
+		if h.sound != null: h.sound.sting()
+	return true
 
 func clear_figures() -> void:
 	for f in figures:

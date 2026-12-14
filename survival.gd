@@ -130,7 +130,7 @@ const ROSTER := [
 	 "wants":["hot_meal","food","stove"],
 	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, and rescue cabinets open without broken glass.",
 	 "weak":"snorer","weak_text":"Snorer: the dead hear him some nights.","honest":0.8},
-	{"id":"kenzie","name":"Kenzie","sprite":"passenger_teen_reframed",
+	{"id":"kenzie","name":"Kenzie","sprite":"passenger_teen",
 	 "intro":"Don't shoot. I'm fast and I'm quiet and I don't eat much. Mostly true.",
 	 "story":"Our hockey team was on a bus to a tournament in Fort Frances. I was the only one who ran the right way.",
 	 "story2":"I kept the stick. I don't know why. It's not even a good stick.",
@@ -224,6 +224,7 @@ var seen := []
 var current_event := ""
 var card: Control
 var card_title: Label
+var card_pic: TextureRect
 var card_body: Label
 var card_choices: HFlowContainer
 var game_over := false
@@ -490,6 +491,15 @@ func build_card() -> void:
 	card_title.add_theme_color_override("font_color",Color("e0b55a"))
 	h.ui.outline(card_title,4)
 	box.add_child(card_title)
+	# v62: a picture for the rare sights (Codex' sprites), hidden otherwise.
+	card_pic = TextureRect.new()
+	card_pic.custom_minimum_size = Vector2(900,150)
+	card_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	card_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	card_pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	card_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_pic.hide()
+	box.add_child(card_pic)
 	card_body = Label.new()
 	card_body.custom_minimum_size.x = 900
 	card_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -562,10 +572,19 @@ func show_card(title: String, body: String) -> void:
 	sleep_pill.disabled = false
 	card_title.text = title.to_upper()
 	card_body.text = words(body)
+	if card_pic != null: card_pic.hide()
 	gear.reset_offers()
 	clear_prepared()
 	refresh_prepared()
 	card.show()
+
+# v62: show one of the art/ sprites above the text, if it exists.
+func card_picture(key: String) -> void:
+	if card_pic == null: return
+	var path := "res://art/%s.png" % key
+	if not ResourceLoader.exists(path): return
+	card_pic.texture = load(path) as Texture2D
+	card_pic.show()
 
 func hide_card() -> void:
 	card.hide()

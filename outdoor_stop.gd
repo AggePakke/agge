@@ -293,6 +293,9 @@ func build_mountains() -> void:
 	creek.material_override = water_mat
 	creek.position = Vector3(0,0.015,10.2)
 	hp.root.add_child(creek)
+	# v62: Codex' creek stones in among the plain rocks.
+	if art("creek_rocks") != null:
+		for i in 7: plant("creek_rocks" if i % 2 else ("creek_rocks_alt" if art("creek_rocks_alt") != null else "creek_rocks"),Vector3(-9.0+i*3.0+rng.randf_range(-0.6,0.6),0,10.2+(1.25 if i % 2 else -1.25)),rng.randf_range(0.3,0.45))
 	for i in 26: plant("gray_rock" if i % 3 else "mossy_rock",Vector3(-16.0+i*1.3+rng.randf_range(-0.3,0.3),0,10.2+(1.1 if i % 2 else -1.1)+rng.randf_range(-0.15,0.15)),rng.randf_range(0.18,0.4))
 	var tree_points: Array = []
 	for i in 14: tree_points.append(Vector2(-22.0+i*3.4+rng.randf_range(-1,1),rng.randf_range(15,26)))
@@ -342,6 +345,16 @@ func build_woods() -> void:
 	plant("fallen_moss_log",Vector3(-3.8,0,8.8),0.5)
 	plant("fallen_moss_log",Vector3(4.5,0,10.4),0.45)
 	scatter(["fern","fern","brown_mushrooms","amanita_mushrooms","pine_boughs","mossy_rock"],22,Rect2(-9,1,18,11))
+	# v62: a few of Codex' forest props, different each stop.
+	var extra := ["forest_stump_rooted","forest_deadfall_branches","forest_bush_blueberry","forest_boulder_large","forest_fern_low","forest_tree_dead_snag"]
+	var heights := {"forest_stump_rooted":0.55,"forest_deadfall_branches":0.45,"forest_bush_blueberry":0.5,"forest_boulder_large":0.8,"forest_fern_low":0.4,"forest_tree_dead_snag":4.5}
+	extra.shuffle()
+	for i in 4:
+		var key: String = extra[i]
+		if art(key) == null: continue
+		var at := Vector3(rng.randf_range(-8,8),0,rng.randf_range(4,12))
+		if absf(at.x) < 2.0 and at.z < 8.0: at.x += 3.0*signf(at.x+0.01)
+		plant(key,at,heights[key]*rng.randf_range(0.85,1.15))
 	var plate := art("bg_logging_road")
 	if plate != null: backdrop(plate,80)
 	spot("Game trail",Vector3(1.0,0.3,10.5),Vector3(1.6,0.6,2.0),"Snare")
@@ -509,6 +522,21 @@ func build_zombie() -> void:
 	root.add_child(zombie)
 	zparts = parts
 	hp.zparts = parts
+	# v62: Codex' painted camp zombie, standing in for the 3D body.
+	var keys := ["zombie_camp","zombie_camp_hunched","zombie_camp_alt"]
+	var key: String = keys[rng.randi_range(0,2)]
+	if ResourceLoader.exists("res://art/%s.png" % key):
+		for c in zombie.get_children():
+			if c is Node3D: (c as Node3D).visible = false
+		var tex: Texture2D = load("res://art/%s.png" % key)
+		var sp := Sprite3D.new()
+		sp.texture = tex
+		sp.pixel_size = 1.8/tex.get_height()
+		sp.offset = Vector2(0,tex.get_height()*0.5)
+		sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		zombie.add_child(sp)
 	zgroan = AudioStreamPlayer3D.new()
 	zgroan.stream = hp.groan_stream()
 	zgroan.unit_size = 4.0

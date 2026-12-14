@@ -154,8 +154,13 @@ func hand_texture() -> ImageTexture:
 
 func mark(at: Vector3, facing: float, flip: bool) -> void:
 	var sp := Sprite3D.new()
-	sp.texture = hand_texture()
-	sp.pixel_size = 0.0075
+	# v62: Codex' two hand prints when the file is there.
+	if ResourceLoader.exists("res://art/handprints_glass.png"):
+		sp.texture = load("res://art/handprints_glass.png")
+		sp.pixel_size = 0.42/sp.texture.get_width()
+	else:
+		sp.texture = hand_texture()
+		sp.pixel_size = 0.0075
 	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	sp.shaded = false
 	sp.flip_h = flip
