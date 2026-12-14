@@ -18,7 +18,10 @@ const GOAL_MIN := 10
 const GOAL_MAX := 40
 var goal := 0
 var last_hint := ""
-const FARE := {"food":4,"water":6}
+const FARE := {"food":4,"bottle":4}
+# v53 (Agge): the true ending is earned by collecting, as in DSWTF. The map
+# pages show the way to Whitefish Island; a boat needs these four parts.
+const PARTS := {"motor":"an old outboard motor, seized but whole","prop":"a spare boat propeller","fuel_line":"a boat fuel line with a squeeze bulb","plugs":"a box of new spark plugs"}
 const ENDINGS := {
 	"death":"Dead on the road",
 	"ferry":"The ferry",
@@ -38,6 +41,7 @@ var drives := 0
 var ferry_heard := false
 var sign_seen := false
 var pages: Array = []
+var parts: Array = []
 var convoy_seen := false
 var arrived_day := -1
 
@@ -71,6 +75,8 @@ func radio_line() -> String:
 	if not ferry_heard and h.day >= 2:
 		ferry_heard = true
 		return "A calm voice, the same words on a loop: \"... Sioux Narrows crossing. The ferry runs. Bring food and water for the crossing. North on 71. Sioux Narrows ...\" %s" % distance_line()
+	if ferry_heard and h.rng.randf() < 0.2:
+		return "Under the static, a different voice, a woman's: \"... Whitefish Island ... the fire tower is safe ... no ferry goes there. You need your own boat, and a motor that runs ...\""
 	if ferry_heard and h.rng.randf() < 0.4:
 		return "The ferry broadcast again, weaker now. %s" % distance_line()
 	return ""
@@ -93,6 +99,27 @@ func on_drive() -> bool:
 		convoy_card()
 		return true
 	return false
+
+# ---------- Boat parts ----------
+
+func find_part() -> String:
+	var missing := []
+	for id in PARTS:
+		if not id in parts: missing.append(id)
+	if missing.is_empty(): return ""
+	var id: String = missing[h.rng.randi() % missing.size()]
+	parts.append(id)
+	var text := "You also find %s." % PARTS[id]
+	if parts.size() == 1: text += " Someone could get a boat across the lake with this, and the rest of what a boat needs."
+	elif missing.size() == 1: text += " That's everything a boat needs. Now you only need to know where to go."
+	else: text += " Another piece of a boat."
+	return text
+
+func parts_line() -> String:
+	if parts.is_empty(): return ""
+	var have := []
+	for id in parts: have.append(str(PARTS[id]).split(",")[0])
+	return "For a boat: " + ", ".join(have) + "."
 
 # ---------- Pages ----------
 
@@ -121,12 +148,14 @@ func passenger_name() -> String:
 func arrival_card() -> void:
 	arrived_day = h.day
 	var who := passenger_name()
-	var body := "The road ends at the water. A steel ferry sits at the dock with men in orange vests and rifles on the ramp. Behind them, the far shore is dark and quiet. One of them points at your camper: food and water for the crossing, %d cans and %d liters." % [FARE.food,FARE.water]
+	var body := "The road ends at the water. A steel ferry sits at the dock with men in orange vests and rifles on the ramp. Behind them, the far shore is dark and quiet. One of them points at your camper: food and water for the crossing, %d cans and %d bottles of water." % [FARE.food,FARE.bottle]
 	if who != "": body += " He looks at %s for a long time." % who
 	card("Sioux Narrows",body)
 	if pages.size() >= 3:
-		s.add_choice({"label":"Follow the ranger's map","hint":"North along the shore to the old fish camp, and a boat to the island.",
+		var ready: bool = parts.size() >= PARTS.size()
+		var b: Button = s.add_choice({"label":"Follow the ranger's map","hint":"North along the shore to the old fish camp, and a boat to the island." if ready else "The map shows the way, but you'd need a motor, a propeller, a fuel line and spark plugs for a boat.",
 			"win":func(): ending("island"); return null})
+		b.disabled = not ready
 	s.add_choice({"label":"Pay and board","cost":FARE,"hint":"They check everyone for bites.","win":board})
 	s.add_choice({"label":"Not yet","hint":"Gather more and come back. The ferry waits at the end of the road.",
 		"win":func():

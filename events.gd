@@ -7,12 +7,15 @@ extends RefCounted
 var s
 var h
 var days
+var rare
 
 func setup(survival) -> void:
 	s = survival
 	h = survival.h
 	days = preload("res://day_events.gd").new()
 	days.setup(self)
+	rare = preload("res://rare_events.gd").new()
+	rare.setup(self)
 
 func start(event: String, warned: bool) -> void:
 	match event:
@@ -1034,6 +1037,7 @@ func thief() -> void:
 # ---------- v32: on the road (daytime, while driving) ----------
 
 func road() -> bool:
+	if rare.try_start(): return true
 	if s.roll(45):
 		days.start(days.pick())
 		return true

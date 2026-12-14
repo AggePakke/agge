@@ -1728,6 +1728,9 @@ func search_stop(which: int) -> void:
 	if day >= 6 and survival.roll(12):
 		var page: String = survival.goals.find_page("search")
 		if page != "": result += " " + page
+	elif day >= 4 and survival.roll(25 if which == 3 else 14):
+		var part: String = survival.goals.find_part()
+		if part != "": result += " " + part
 	update_status()
 	close_detail()
 	looking_forward = false

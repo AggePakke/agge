@@ -31,6 +31,24 @@ func _initialize() -> void:
 		s.hide_card()
 		s.visitor = {}
 		i += 1
+	# v53: rare events, each outcome once.
+	for id in ["white_moose","helicopter","ice_cream","keeper"]:
+		g.health = 100
+		g.energy = 4
+		s.rare_left = [id]
+		g.day = 8
+		s.h.clear_choices()
+		s.morning_active = true
+		g.event_active = true
+		var tries := 0
+		while not s.ev.rare.try_start(): tries += 1
+		if id == "helicopter": await shot("r_%s" % id)
+		print("RARE ", id, " title=", s.card_title.text)
+		for c in s.live_choices.duplicate():
+			print("   win  ", c.label, ": ", c.win.call())
+			if c.has("lose"): print("   lose ", c.label, ": ", c.lose.call())
+		s.hide_card()
+	print("PARTS ", s.goals.parts, " ", s.goals.parts_line())
 	# Peaceful nights and the per-run mix.
 	var counts := {}
 	for n in 300:

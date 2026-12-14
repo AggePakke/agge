@@ -253,6 +253,7 @@ var night_snap := {}
 var night_choice := {}
 var night_event := ""
 var last_day_events := []
+var rare_left := []
 
 func setup(host) -> void:
 	h = host
@@ -261,6 +262,7 @@ func setup(host) -> void:
 	build_card()
 	ev = preload("res://events.gd").new()
 	ev.setup(self)
+	rare_left = ev.rare.roll_run()
 	monsters = preload("res://monsters.gd").new()
 	monsters.setup(self)
 	gear = preload("res://gear.gd").new()
@@ -1644,6 +1646,9 @@ func expedition_return(lines: Array) -> void:
 	if d >= 3 and roll(25):
 		var page: String = goals.find_page("search")
 		if page != "": line += " " + page
+	elif roll(10*d):
+		var part: String = goals.find_part()
+		if part != "": line += " They also carried back " + part.trim_prefix("You also find ")
 	if roll(trip.bite):
 		p.bitten = true
 		p.infection = 0

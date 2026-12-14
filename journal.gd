@@ -104,6 +104,7 @@ func run_text() -> String:
 	var lines := []
 	if g.ferry_heard: lines.append("The ferry at Sioux Narrows. " + (g.last_hint if g.last_hint != "" else "Somewhere north."))
 	else: lines.append("No word yet of anywhere safe.")
+	if g.parts_line() != "": lines.append(g.parts_line())
 	if g.pages.size() > 0: lines.append(["","A torn logbook page, folded in your pocket.","Two logbook pages. One piece is still missing.","The ranger's map, all of it."][mini(g.pages.size(),3)])
 	if not s.passenger.is_empty():
 		var p: Dictionary = s.passenger
