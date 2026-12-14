@@ -21,6 +21,7 @@ const SKIP := {
 	"monsters":[],
 	"gear":["pending_item","missing"],
 	"goals":[],
+	"horde":["figures","seen_today"],
 }
 const OUTDOOR_KEYS := ["camp_day","camp_stop","closed_day","fire_lit","fire_day","sat_day","searched_house","snare_set_day"]
 
@@ -105,6 +106,7 @@ func save() -> void:
 		"monsters":grab(s.monsters,SKIP.monsters),
 		"gear":grab(s.gear,SKIP.gear),
 		"goals":grab(s.goals,SKIP.goals),
+		"horde":grab(s.horde,SKIP.horde),
 		"outdoor":pick(h.outdoor,OUTDOOR_KEYS),
 		"shown":shown,
 		"rng":h.rng.state,
@@ -126,6 +128,7 @@ func load_run() -> bool:
 	put(s.monsters,data.monsters)
 	put(s.gear,data.gear)
 	put(s.goals,data.get("goals",{}))
+	put(s.horde,data.get("horde",{}))
 	put(h.outdoor,data.outdoor)
 	h.rng.state = data.get("rng",h.rng.state)
 	var shown: Array = data.get("shown",[])

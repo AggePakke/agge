@@ -1,0 +1,97 @@
+extends RefCounted
+# Still Here v52: the horde. Some mornings you look out of the rear window and
+# there it is, at the end of the road. Every night you stay, it comes closer;
+# every drive puts road between you. Drive often enough and it loses you, but
+# you don't have to drive every day.
+#
+# dist: 4 = a smudge at the end of the road, 1 = right behind the camper,
+# 0 = it's here tonight (the "They came" night). 6+ = it has lost you.
+
+var s
+var h
+var active := false
+var dist := 4
+var cooldown := 0
+var rate := 10          # per-run: how eager the dead are to follow
+var seen_today := false
+var figures: Array = []
+
+func setup(survival) -> void:
+	s = survival
+	h = survival.h
+	rate = h.rng.randi_range(6,14)
+	cooldown = h.rng.randi_range(4,9)
+
+# Morning, from survival.overnight().
+func morning(lines: Array) -> void:
+	seen_today = false
+	if not active:
+		cooldown -= 1
+		if cooldown <= 0 and h.day >= 5 and s.roll(rate + s.danger_tier()*3):
+			active = true
+			dist = 4
+			lines.append("Something is wrong at the end of the road behind you. Look out of the rear window.")
+		return
+	# A night closer, most nights.
+	if h.rng.randf() < 0.65: dist -= 1
+	if h.rng.randf() < 0.06: dist -= 1
+	dist = maxi(dist,0)
+	match dist:
+		3: lines.append("The shapes on the road behind you are closer than yesterday.")
+		2: lines.append("You can see them clearly from the rear window now. They're coming.")
+		1: lines.append("They're right behind the camper. If you stay another night, they'll be here.")
+		0: lines.append("They're at the camper. Hands on the walls. Drive, now.")
+
+# After every drive, from goals.on_drive().
+func on_drive() -> void:
+	if not active: return
+	dist += 2 if h.rng.randf() < 0.6 else 1
+	if dist >= 6:
+		active = false
+		cooldown = h.rng.randi_range(6,14)
+		s.jobs.pending_note = "The road behind you is empty. You've lost them, for now."
+
+# From pick_tonight: the horde reaches you.
+func arrives_tonight() -> bool:
+	return active and dist <= 0
+
+# After "They came": they mill around, still close.
+func after_attack() -> void:
+	dist = 2
+
+func hint() -> String:
+	if not active: return ""
+	return ["They're here.","Right behind the camper.","Close now.","On the road behind you.","Far behind, at the end of the road."][clampi(dist,0,4)]
+
+# ---------- seen from the rear window ----------
+
+# count, height, feet y, spread (in front of the rear-view plate)
+const LOOK := {4:[16,0.13,1.84,0.35],3:[11,0.3,1.68,0.7],2:[8,0.62,1.42,1.1],1:[6,1.05,1.02,1.7]}
+
+func show_figures() -> void:
+	clear_figures()
+	if not active or dist <= 0: return
+	var look: Array = LOOK[clampi(dist,1,4)]
+	var kit = h.scares()
+	for i in int(look[0]):
+		var p: Dictionary = kit.figure(h.world)
+		var root: Node3D = p.holder
+		kit.darken(root,0.45 if dist <= 2 else 0.25)
+		var tall: float = look[1]*h.rng.randf_range(0.85,1.1)
+		root.scale = Vector3.ONE*tall/1.85
+		var spread: float = look[3]
+		root.position = Vector3(h.rng.randf_range(-spread,spread)*0.75,float(look[2])+h.rng.randf_range(-0.04,0.04)*tall,-6.12+h.rng.randf()*0.05)
+		root.rotation_degrees.y = 180 + h.rng.randf_range(-25,25)
+		p.arm_l.rotation_degrees.x = h.rng.randf_range(-10,70)
+		p.arm_r.rotation_degrees.x = h.rng.randf_range(-10,70)
+		p.head.rotation_degrees.z = h.rng.randf_range(-20,20)
+		figures.append(root)
+	if not seen_today:
+		seen_today = true
+		s.change_mood(-3)
+		if h.sound != null: h.sound.sting()
+
+func clear_figures() -> void:
+	for f in figures:
+		if is_instance_valid(f): f.queue_free()
+	figures.clear()

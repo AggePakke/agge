@@ -78,6 +78,8 @@ func radio_line() -> String:
 # After each drive: arrival, the convoy, or a sign. True when a card opened.
 func on_drive() -> bool:
 	drives += 1
+	s.horde.on_drive()
+	s.lift_drive()
 	if not ferry_heard and not sign_seen and drives >= 8:
 		sign_seen = true
 		ferry_heard = true

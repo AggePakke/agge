@@ -522,11 +522,13 @@ func pointer(warned: bool) -> void:
 
 func horde(warned: bool) -> void:
 	pointer_called = -1
+	var from_road: bool = s.horde.active and s.horde.dist <= 0
+	s.horde.after_attack()
 	shadow("passenger_older_man",1.75,0.8,5)
 	h.nightfx.later(2.0,func(): h.play_door_rattle())
 	h.nightfx.later(3.5,func(): h.nightfx.thumps("roof",3))
 	sound("growl",0.0)
-	card("They came",dog_line(warned,"They followed the pointing. Shapes pass the curtains one after another. Hands on the walls. Too many to count."))
+	card("They came",dog_line(warned,("The horde from the road caught up with you. " if from_road else "They followed the pointing. ") + "Shapes pass the curtains one after another. Hands on the walls. Too many to count."))
 	var dark = s.chance(45,[[s.reinforced_night == h.day,20,"the door is reinforced"],[warned,10,"the dog warned you"],[lit(),-15,"light leaks out"]])
 	choice({"label":"Silent and dark until they pass","sleep":true,"pct":dark.pct,"reasons":dark.reasons,
 		"win":func():

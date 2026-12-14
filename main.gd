@@ -708,7 +708,9 @@ func open_hatch_view() -> void:
 
 func close_detail(instant: bool = false) -> void:
 	if detail_mode == "": return
-	if detail_mode == "rear": set_rear_curtains(false)
+	if detail_mode == "rear":
+		set_rear_curtains(false)
+		survival.horde.clear_figures()
 	if detail_mode == "door":
 		var hinge: Node3D = get_meta("side_door")
 		create_tween().set_trans(Tween.TRANS_SINE).tween_property(hinge,"rotation_degrees:y",0.0,0.45)
@@ -751,6 +753,10 @@ func open_rear_window() -> void:
 	camera.fov = 49
 	set_rear_curtains(true)
 	message.text = "You look out of the rear window."
+	# v52: the horde, if it is following you.
+	if survival.horde.active:
+		survival.horde.show_figures()
+		message.text = "You look out of the rear window. " + survival.horde.hint()
 	button("Back [Esc]",close_detail,choices)
 	if night and sound.scare_ready(0.22): jump_rear()
 

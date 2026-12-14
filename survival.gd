@@ -231,6 +231,7 @@ var wanderer_out := false
 var log_lines := []
 var jobs
 var goals
+var horde
 var after_card: Callable
 # v47: every run gets its own mix of nights. Some events lean common, some
 # rare, some never come at all, and some runs are quieter than others.
@@ -262,6 +263,8 @@ func setup(host) -> void:
 	gear.setup(self)
 	goals = preload("res://goals.gd").new()
 	goals.setup(self)
+	horde = preload("res://horde.gd").new()
+	horde.setup(self)
 	jobs = preload("res://dayjobs.gd").new()
 	jobs.setup(self)
 
@@ -771,6 +774,8 @@ func start_night() -> void:
 	else: stay_nights = 0
 	last_stop = h.stop_number
 	var event: String = monsters.override(tonight)
+	# v52: the horde decides at nightfall: if you didn't drive, it's here.
+	if horde.arrives_tonight(): event = "m_horde"
 	var calm := ["fred","regn","laek","stille","dyr","banken","stjerner","hjort","taage","ugle","hare","hund","strom"]
 	var draw_chance: float = noise*0.25 + stay_nights*0.3
 	var drawn: bool = event in calm and draw_chance > 0 and h.rng.randf() < draw_chance
@@ -1233,6 +1238,7 @@ func overnight() -> String:
 	if tier > told_tier:
 		told_tier = tier
 		lines.append(["","Fewer cars on the roads now, and more of them burned out. The nights are getting worse.","The stops are picked over. Things move in daylight now.","Hardly anything is left out there. Every night is a fight."][tier])
+	horde.morning(lines)
 	if passenger.is_empty() and visitor.is_empty() and h.day >= 2 and roll(visitor_rate):
 		visitor = new_visitor()
 		lines.append("Someone is waiting outside the door.")
@@ -1330,11 +1336,41 @@ func person(index: int) -> Dictionary:
 	v.clue = false
 	v.want = ""
 	v.story_step = 0
+	# v52: some only want a lift to somewhere down the road; others want to stay.
+	if h.rng.randf() < 0.4:
+		v.wants = "lift"
+		v.lift_left = h.rng.randi_range(2,5)
+		v.lift_to = LIFT_PLACES[h.rng.randi() % LIFT_PLACES.size()]
+	else: v.wants = "follow"
 	# Arms crossed hides the forearms: bitten visitors do it more often.
 	var r: float = h.rng.randf()
 	if v.bitten: v.pose = "cross" if r < 0.55 else ("sad" if r < 0.8 else "stand")
 	else: v.pose = "cross" if r < 0.15 else ("sad" if r < 0.45 else "stand")
 	return v
+
+const LIFT_PLACES := ["Kenora","Fort Frances","Vermilion Bay","Nestor Falls","Ely","Rainy River","Sioux Lookout"]
+
+func is_lift(p: Dictionary) -> bool:
+	return str(p.get("wants","follow")) == "lift"
+
+# After each drive: a passenger who only wanted a lift gets closer to home.
+func lift_drive() -> void:
+	if passenger.is_empty() or away() or not is_lift(passenger): return
+	var p := passenger
+	p.lift_left = int(p.lift_left) - 1
+	if p.lift_left > 0: return
+	var thanks := ""
+	match h.rng.randi_range(0,3):
+		0: thanks = "They leave you %s." % ev.random_loot(3)
+		1: thanks = "They press %s into your hands." % ev.random_loot(2)
+		2:
+			give("medicine",1)
+			thanks = "They leave a bottle of pills on the seat. Medicine +1."
+		_:
+			change_mood(10)
+			thanks = "They hug you, which nobody has done in a long time. Mood +10."
+	jobs.pending_note = "%s gets out at the turn for %s. \"This is me. Thank you.\" %s" % [p.name,p.lift_to,thanks]
+	remove_passenger()
 
 func visitor_texture(v: Dictionary) -> Texture2D:
 	if v.has("poses"):
@@ -1373,7 +1409,7 @@ func door_buttons() -> void:
 	bite.disabled = v.asked_bite
 	var look: Button = h.button("Look closer",func(): look_closer(),h.choices)
 	look.disabled = v.looked
-	var invite: Button = h.button("Let in",func(): invite(),h.choices)
+	var invite: Button = h.button("Give a lift" if is_lift(v) and v.asked_who else "Let in",func(): invite(),h.choices)
 	invite.disabled = not passenger.is_empty()
 	if invite.disabled: invite.tooltip_text = "There's only room for one passenger."
 	h.button("Turn away",func(): refuse(),h.choices)
@@ -1384,7 +1420,9 @@ func door_buttons() -> void:
 
 func ask_who() -> void:
 	visitor.asked_who = true
-	h.stage.show_visitor_dialogue(visitor.name,visitor.story)
+	var said: String = visitor.story
+	if is_lift(visitor): said += " I just need a ride to %s. It's not far. I'll make it worth it." % visitor.lift_to
+	h.stage.show_visitor_dialogue(visitor.name,said)
 	h.message.text = "%s · %s" % [visitor.name,visitor.trait_text]
 	door_buttons()
 	h.message.text = "%s · %s" % [visitor.name,visitor.trait_text]
@@ -1612,6 +1650,7 @@ func passenger_menu() -> void:
 	var mood_line := "trusts you" if p.trust >= 70 else ("is wary" if p.trust >= 35 else "is suspicious")
 	var want_line := ""
 	if p.get("want","") != "": want_line = " They asked for %s." % WANT_TEXT.get(p.want,"something")
+	if is_lift(p): want_line += " Riding as far as %s." % p.lift_to
 	h.message.text = "%s %s (trust %d). %s%s" % [p.name,mood_line,p.trust,p.trait_text,want_line]
 	var talk: Button = h.button("Talk",func(): talk_menu(),h.choices)
 	talk.disabled = talks_today >= 3
@@ -1620,8 +1659,9 @@ func passenger_menu() -> void:
 	help.disabled = help_day == h.day or p.trust < 40
 	help.tooltip_text = "Needs trust 40. Once a day." if p.trust < 40 else "Once a day."
 	var send: Button = h.button("Send out to search",func(): expedition_card(),h.choices)
-	send.disabled = p.trust < 50
+	send.disabled = p.trust < 50 or is_lift(p)
 	send.tooltip_text = "Needs trust 50." if p.trust < 50 else "No telling how long."
+	if is_lift(p): send.tooltip_text = "They only want a lift to %s." % p.lift_to
 	var afternoon: Button = h.button("Spend the afternoon together · 1 energy",func(): jobs.afternoon(),h.choices)
 	afternoon.disabled = jobs.afternoon_day == h.day or h.energy <= 0
 	h.button("Check for bites · 1 energy",func(): inspect_passenger(),h.choices)
