@@ -128,7 +128,6 @@ func wolf(warned: bool) -> void:
 	var body := "A grey shape circles the camper in the moonlight. A wolf, thin and alone. It stops by the door and sniffs at the gap."
 	if warned: body = "The dog's hackles rise. " + body
 	card("A wolf in the clearing",body)
-	s.card_picture("wildlife_wolf")
 	var throw_food = s.chance(76,[[s.has_trait("butcher"),8,"Frank throws it far"],[warned,4,"you saw it coming"]])
 	choice({"label":"Throw out food","cost":{"food":1},"pct":throw_food.pct,"reasons":throw_food.reasons,
 		"hint":"Most wolves take the food and go.",

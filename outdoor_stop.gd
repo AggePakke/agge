@@ -193,7 +193,9 @@ func trees_at(points: Array, lo: float, hi: float) -> void:
 		plant(key,Vector3(p.x,0,p.y),rng.randf_range(lo,hi)*(0.8 if key.begins_with("birch") else 1.0),Color(0.82,0.86,0.82))
 
 func scatter(keys: Array, count: int, area: Rect2, scale_lo: float = 0.8, scale_hi: float = 1.2) -> void:
-	var heights := {"fern":0.7,"dry_grass":0.45,"brown_mushrooms":0.14,"white_flowers":0.2,"gray_rock":0.35,"mossy_rock":0.4,"pine_boughs":0.25,"amanita_mushrooms":0.18,"reeds":1.0}
+	# v64: tall grass from Codex' set mixed into every scatter.
+	if art("forest_grass_tall") != null and not "forest_grass_tall" in keys: keys = keys + ["forest_grass_tall"]
+	var heights := {"forest_grass_tall":0.55,"fern":0.7,"dry_grass":0.45,"brown_mushrooms":0.14,"white_flowers":0.2,"gray_rock":0.35,"mossy_rock":0.4,"pine_boughs":0.25,"amanita_mushrooms":0.18,"reeds":1.0}
 	for i in count:
 		var key: String = keys[i % keys.size()]
 		var at := Vector3(rng.randf_range(area.position.x,area.end.x),0,rng.randf_range(area.position.y,area.end.y))
@@ -205,9 +207,14 @@ func build_common() -> void:
 	grass.albedo_color = Color(0.78,0.82,0.74)
 	hp.bx(Vector3(0,-0.06,0.2),Vector3(90,0.1,20.4),grass)
 	grass_mat = grass
-	var trodden := hp.flat("4e4538")
-	var ring_ground := hp.cyl(FIRE+Vector3(0,-0.005,0),1.9,0.02,trodden)
-	(ring_ground.mesh as CylinderMesh).radial_segments = 9
+	# v64: worn ground round the fire, in soft overlapping patches instead of
+	# one hard octagon; ash in the middle.
+	for spec in [[Vector3(0,-0.008,0),1.35,"4f4a3a"],[Vector3(0.5,-0.006,-0.35),0.9,"575040"],[Vector3(-0.6,-0.007,0.4),0.95,"4a4536"],
+			[Vector3(0.2,-0.004,0.9),0.7,"5a533f"],[Vector3(-0.3,-0.003,-0.9),0.6,"534c3b"]]:
+		var patch := hp.cyl(FIRE+spec[0],spec[1],0.02,hp.flat(spec[2]))
+		(patch.mesh as CylinderMesh).radial_segments = 16
+	var ash := hp.cyl(FIRE+Vector3(0,0.006,0),0.42,0.012,hp.flat("2b2724"))
+	(ash.mesh as CylinderMesh).radial_segments = 12
 
 func water_plane(z0: float, depth: float, width: float) -> void:
 	if water_mat == null:
@@ -265,10 +272,21 @@ func build_lake() -> void:
 		var pad := hp.cyl(at,rng.randf_range(0.15,0.28),0.01,pad_mat)
 		(pad.mesh as CylinderMesh).radial_segments = 7
 	# An upside-down rowboat on the bank.
-	var hull := hp.flat("7d8580")
-	hp.bx(Vector3(-6.6,0.2,SHORE_Z-1.3),Vector3(3.0,0.36,1.0),hull).rotation_degrees.y = 14
+	# v64: an upside-down rowboat on the bank: a painted hump with a keel.
+	var hull := hp.flat("6a3b2c")
+	var boat := hp.prism(Vector3(-6.6,0.22,SHORE_Z-1.3),Vector3(1.05,0.44,3.0),hull,14)
+	var keel := hp.bx(Vector3(-6.6,0.45,SHORE_Z-1.3),Vector3(0.06,0.04,3.0),hp.flat("2c3a33"))
+	keel.rotation_degrees.y = 14
+	hp.bx(Vector3(-6.6,0.02,SHORE_Z-1.3),Vector3(1.12,0.05,3.05),hp.flat("6b5d48")).rotation_degrees.y = 14
 	trees_at([Vector2(-9,2),Vector2(-11,6),Vector2(-8.5,9.2),Vector2(9.5,2.5),Vector2(11.5,6.5),Vector2(8.6,9.4),Vector2(-14,0),Vector2(14,0.5)],6,9)
 	scatter(["fern","dry_grass","gray_rock","white_flowers"],14,Rect2(-9,1,18,9))
+	# v64: Codex' cattails and round stones along the waterline.
+	for i in 6:
+		var x := -12.0+i*4.6+rng.randf_range(-0.8,0.8)
+		if x > DOCK_X.x-1.0 and x < DOCK_X.y+1.0: continue
+		if x > -3.0 and x < -0.2: continue
+		plant("forest_cattails_clump",Vector3(x,0,SHORE_Z-0.1),rng.randf_range(0.9,1.3))
+	for i in 4: plant("forest_rocks_round",Vector3(rng.randf_range(-10,10),0,SHORE_Z-0.9+rng.randf_range(-0.4,0.2)),rng.randf_range(0.25,0.4))
 	spot("Lake shore",Vector3(-1.6,0.3,SHORE_Z+0.3),Vector3(2.0,0.7,1.2),"Fill water")
 	spot("Dock",Vector3((DOCK_X.x+DOCK_X.y)*0.5,0.4,15.0),Vector3(1.2,0.6,5.0),"Fish")
 	branch(Vector3(-4.6,0,6.6)); branch(Vector3(5.4,0,7.6)); branch(Vector3(-7.4,0,9.6))
@@ -429,11 +447,24 @@ func build_fire_ring() -> void:
 	else:
 		var stone := hp.flat("6c6a63")
 		var dark_stone := hp.flat("4d4b46")
-		for i in 11:
-			var a := TAU*i/11.0
-			var r := 0.62
-			var b := hp.bx(Vector3(cos(a)*r,0.09,sin(a)*r),Vector3(0.17+rng.randf_range(0,0.07),0.14+rng.randf_range(0,0.06),0.16),stone if i % 3 else dark_stone,fire_node)
-			b.rotation_degrees.y = -rad_to_deg(a)+rng.randf_range(-12,12)
+		# v64: rounded field stones instead of cubes.
+		for i in 12:
+			var a := TAU*i/12.0 + rng.randf_range(-0.08,0.08)
+			var r := 0.6 + rng.randf_range(-0.03,0.04)
+			var rock := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			var rad := rng.randf_range(0.09,0.13)
+			sm.radius = rad
+			sm.height = rad*rng.randf_range(1.1,1.5)
+			sm.radial_segments = 7
+			sm.rings = 4
+			rock.mesh = sm
+			var shade := hp.flat(["6c6a63","5f5d57","74716a","4d4b46"][i % 4])
+			rock.material_override = shade
+			rock.position = Vector3(cos(a)*r,sm.height*0.32,sin(a)*r)
+			rock.scale = Vector3(rng.randf_range(1.0,1.35),1.0,rng.randf_range(0.9,1.2))
+			rock.rotation_degrees.y = rng.randf_range(0,360)
+			fire_node.add_child(rock)
 		hp.cyl(Vector3(0,0.01,0),0.5,0.02,hp.flat("26221e")).reparent(fire_node,false)
 	# Two log seats.
 	var bark := mat(tex.boards("5a4632"),2.0)
@@ -774,6 +805,9 @@ func enter(fresh: bool = false) -> void:
 	camera.rotation_degrees = Vector3(-9,180,0)
 	camera.fov = 66
 	look_yaw = 0.0
+	station = "camp"
+	base_rot = camera.rotation_degrees
+	walking = false
 	e.ambient_light_color = Color("8d98a0")
 	e.ambient_light_energy = 0.5
 	e.fog_light_color = Color("7d8b90")
@@ -792,7 +826,50 @@ func enter(fresh: bool = false) -> void:
 
 func camp_buttons() -> void:
 	h.clear_choices()
+	if station != "camp":
+		h.button("Back to the camper",func(): walk_to("camp"),h.choices)
 	h.button("Back inside [Esc]",func(): h.close_detail(),h.choices)
+
+# ---------------------------------------------------------------- stations
+# v64 (Agge): no free roaming, but you can go where you click. Each place
+# has one fixed spot to stand; going there is a short fade with footsteps,
+# like the door. [where you stand, what you look at]
+const STATIONS := {
+	"camp":[Vector3(0,1.62,0),Vector3(0,0.9,6.0)],
+	"Campfire":[Vector3(0.55,1.45,FIRE.z-1.55),Vector3(0,0.15,FIRE.z)],
+	"Lake shore":[Vector3(-1.6,1.62,SHORE_Z-1.7),Vector3(-1.6,0.1,SHORE_Z+3.5)],
+	"Dock":[Vector3(3.15,DOCK_Y+1.6,SHORE_Z-0.3),Vector3(3.15,0.5,DOCK_END+3.0)],
+	"Creek":[Vector3(1.2,1.6,10.2-2.1),Vector3(1.2,0.0,10.4)],
+	"Farmhouse":[Vector3(-3.6,1.62,13.9-3.2),Vector3(-4.0,1.3,13.9)],
+	"Game trail":[Vector3(1.0,1.62,10.5-2.8),Vector3(1.0,0.2,12.5)],
+}
+var station := "camp"
+var base_rot := Vector3(-9,180,0)
+var walking := false
+
+func station_transform(name: String) -> Transform3D:
+	var st: Array = STATIONS[name]
+	return Transform3D(Basis(),ORIGIN+st[0]).looking_at(ORIGIN+st[1],Vector3.UP)
+
+func walk_to(name: String) -> void:
+	if walking or not STATIONS.has(name) or name == station: return
+	walking = true
+	h.clear_choices()
+	var t := create_tween()
+	t.tween_property(fade,"color:a",1.0,0.28)
+	await t.finished
+	if h.sound != null:
+		var steps = h.sound.get_sound("steps")
+		if steps != null: h.sound.sfx("steps",-8.0)
+	await h.get_tree().create_timer(0.45).timeout
+	camera.global_transform = station_transform(name)
+	base_rot = camera.rotation_degrees
+	look_yaw = 0.0
+	station = name
+	var t2 := create_tween()
+	t2.tween_property(fade,"color:a",0.0,0.4)
+	walking = false
+	camp_buttons()
 
 # Called from main.close_detail when the camp view closes.
 func on_close() -> void:
@@ -839,7 +916,7 @@ func _process(delta: float) -> void:
 			var dx: float = m.x-0.5
 			if absf(dx) > 0.3 and m.y < 0.82: target = -signf(dx)*clampf((absf(dx)-0.3)/0.18,0,1)*30.0
 		look_yaw = lerpf(look_yaw,target,clampf(delta*3.0,0,1))
-		camera.rotation_degrees = Vector3(-9,180+look_yaw,0)
+		if not walking: camera.rotation_degrees = Vector3(base_rot.x,base_rot.y+look_yaw,base_rot.z)
 
 # Branches twinkle softly so you can tell what can be taken.
 func shimmer() -> void:
@@ -854,8 +931,12 @@ func shimmer() -> void:
 # ---------------------------------------------------------------- clicks
 
 func click(area: Node3D) -> void:
-	if not active or fishing or h.animation_busy or zstate == "coming": return
-	match str(area.get_meta("label")):
+	if not active or fishing or walking or h.animation_busy or zstate == "coming": return
+	var label := str(area.get_meta("label"))
+	if STATIONS.has(label) and station != label:
+		await walk_to(label)
+		if not active: return
+	match label:
 		"Dry branches": take_branch(area)
 		"Campfire": fire_menu()
 		"Lake shore", "Creek": water_menu(str(area.get_meta("label")))
@@ -1226,8 +1307,9 @@ func finish_fishing(text_value: String) -> void:
 	if not active: return
 	var t := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_interval(1.2)
-	t.tween_property(camera,"global_position",ORIGIN+EYE,0.9)
-	t.parallel().tween_property(camera,"rotation_degrees",Vector3(-9,180,0),0.9)
+	var back := station_transform(station)
+	t.tween_property(camera,"global_position",back.origin,0.9)
+	t.parallel().tween_property(camera,"rotation_degrees",back.basis.get_euler()*180.0/PI,0.9)
 	returning = true
 	t.finished.connect(func(): returning = false)
 	camp_buttons()

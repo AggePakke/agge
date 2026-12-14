@@ -168,6 +168,11 @@ func setup(host) -> void:
 			img.convert(Image.FORMAT_RGBA8)
 		icons[pair[0]] = ImageTexture.create_from_image(img)
 		empty_icons[pair[0]] = ImageTexture.create_from_image(faded(img))
+		# v64: an optional hand-made empty version, art/hud_<name>_empty.png.
+		var empty_path := "res://art/hud_%s_empty.png" % pair[0]
+		if ResourceLoader.exists(empty_path):
+			var ei: Image = (load(empty_path) as Texture2D).get_image()
+			empty_icons[pair[0]] = ImageTexture.create_from_image(ei)
 	sign_tex = ImageTexture.create_from_image(sign_image(false))
 	sign_tex_hover = ImageTexture.create_from_image(sign_image(true))
 	base_theme = make_theme()

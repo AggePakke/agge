@@ -630,6 +630,12 @@ func add_choice(choice: Dictionary) -> Button:
 	if gear.pending_item != "" and not choice.has("item"): choice["item"] = gear.pending_item
 	gear.pending_item = ""
 	if choice.has("item"): return add_item_tile(choice,text)
+	# v64 (Agge): what you'd use has a home in the camper, so you click it
+	# there instead of a button: food and raw meat at the fridge, matches on
+	# their shelf, bottles on the table, bandages in the first aid kit.
+	if not choice.get("sleep",false) and not choice.get("no_home",false):
+		var home := resource_home(cost)
+		if home != null: return register_prepared(home,choice,text)
 	var b := Button.new()
 	if choice.get("sleep",false):
 		b = sleep_pill
@@ -639,9 +645,10 @@ func add_choice(choice: Dictionary) -> Button:
 	b.text = text
 	b.disabled = not can_pay(cost)
 	if b.disabled: b.text += "  · missing"
+	# v64 (Agge): no hints about what is wise or what might happen; only
+	# what it costs. You learn the rest by playing.
 	var tips := []
-	if choice.has("hint"): tips.append(choice.hint)
-	tips.append_array(choice.get("reasons",[]))
+	if choice.has("hint") and str(choice.hint).containsn("daylight"): tips.append(choice.hint)
 	b.tooltip_text = "\n".join(tips)
 	b.pressed.connect(func(): pick(choice))
 	live_choices.append(choice)
@@ -670,24 +677,60 @@ var prepared := {}   # area -> choice
 func add_item_tile(choice: Dictionary, text: String) -> Button:
 	var item: String = choice.item
 	var area: Node3D = gear.area_for(item)
-	var in_room: bool = area != null and area.is_visible_in_tree() and h.detail_mode == "" and not h.looking_forward
+	# v64 (Agge): an item is never also a plain button. It stays where it is
+	# and you go and click it, from whatever view you're in. Only outside at
+	# the camp, where the camper can't be seen, is it a button.
+	var in_room: bool = area != null and area.visible and not outdoors()
 	if not in_room:
 		choice.erase("item")
 		if not str(choice.label).to_lower().contains(item.to_lower()): choice.label = "%s (%s)" % [choice.label,item.to_lower()]
 		return add_choice(choice)
+	return register_prepared(area,choice,text)
+
+func outdoors() -> bool:
+	return h.detail_mode == "camp" or (h.get("outdoor") != null and h.outdoor.active)
+
+const HOMES := {"food":"Fridge","raw_meat":"Fridge","matches":"Matches","bottle":"Bottles","bandages":"First aid","dog_food":"Dog food"}
+func resource_home(cost: Dictionary) -> Node3D:
+	if cost.size() != 1 or outdoors() or card == null or not card.visible: return null
+	var id: String = cost.keys()[0]
+	if not HOMES.has(id): return null
+	var area: Node3D = gear.area_for(HOMES[id])
+	if area == null or not area.visible: return null
+	return area
+
+func register_prepared(area: Node3D, choice: Dictionary, text: String) -> Button:
 	# A stand-in button that is never shown, so callers can still disable it.
 	var b := Button.new()
 	b.disabled = not can_pay(choice.get("cost",{}))
 	choice["_button"] = b
-	prepared[area] = choice
-	area.set_meta("prepared_label",text if not b.disabled else text + "  · missing")
+	choice["_text"] = text if not b.disabled else text + "  · missing"
+	if not prepared.has(area): prepared[area] = []
+	prepared[area].append(choice)
+	var names := []
+	for c in prepared[area]: names.append(str(c._text))
+	area.set_meta("prepared_label"," / ".join(names))
 	live_choices.append(choice)
 	refresh_prepared()
 	return b
 
 func pick_prepared(area: Node3D) -> void:
 	if not prepared.has(area): return
-	var choice: Dictionary = prepared[area]
+	var list: Array = prepared[area]
+	if list.size() > 1:
+		# Several things to do with the same thing: say which, right there.
+		for c in card_choices.get_children():
+			if c.has_meta("picker"): c.queue_free()
+		for choice in list:
+			var pb := Button.new()
+			pb.text = str(choice._text)
+			pb.set_meta("picker",true)
+			pb.disabled = (choice._button as Button).disabled
+			pb.pressed.connect(func(): pick(choice))
+			card_choices.add_child(pb)
+			card_choices.move_child(pb,0)
+		return
+	var choice: Dictionary = list[0]
 	var b: Button = choice.get("_button")
 	if b != null and b.disabled:
 		h.message.text = str(area.get_meta("prepared_label",""))

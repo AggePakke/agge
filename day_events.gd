@@ -38,7 +38,6 @@ func start(id: String) -> void:
 
 func crows() -> void:
 	ev.card("Crows","A cloud of crows lifts off something in the ditch, then settles again. A backpack strap sticks out of the grass.")
-	s.card_picture("wildlife_crow")
 	var look = s.chance(60,[[ev.dog_ok(),15,"the dog goes first"]])
 	ev.choice({"label":"Go and look","pct":look.pct,"reasons":look.reasons,
 		"win":func(): return "A hiker, long dead. The crows left the pack alone: %s." % ev.random_loot(2),

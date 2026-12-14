@@ -963,7 +963,7 @@ func build_stove() -> void:
 		pile.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		pile.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		pile.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		pile.position = Vector3(0.36,0.2,-1.0)   # v63: on the floor by the counter, where you can see it from the seat
+		pile.position = Vector3(1.12,0.2,-3.62)   # v64: back by the stove, out of the way
 		world.add_child(pile)
 		set_meta("wood_pile",pile)
 		sync_wood()

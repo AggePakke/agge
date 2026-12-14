@@ -463,7 +463,9 @@ func make_pickup(parent: Node3D, label: String, foot: Vector3, height: float, wi
 		card.pixel_size = minf(card.pixel_size,width/card.texture.get_width())
 		var actual_width := card.pixel_size*card.texture.get_width()
 		var actual_height := card.pixel_size*card.texture.get_height()
-		card.position.y = (actual_height-height)*0.5
+		# v64: sink the foot a little into the surface, so the bottom edge
+		# meets the board instead of hovering just above it.
+		card.position.y = (actual_height-height)*0.5 - minf(0.015,actual_height*0.07)
 		area.get_child(0).position.y = card.position.y
 		area.get_child(0).shape.size = Vector3(actual_width,actual_height,0.16)
 		if view != "fridge": contact_shadow(area,Vector3.DOWN*height*0.5,actual_width)
@@ -488,14 +490,17 @@ func contact_shadow(parent: Node3D, foot: Vector3, width: float) -> MeshInstance
 		shadow_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		shadow_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var quad := QuadMesh.new()
-	quad.size = Vector2(width*1.05,width*0.55)
+	# v64: a tight shadow right under the foot. The old one reached out
+	# toward the camera (and sideways on the side shelves), which made the
+	# things above it look as if they floated.
+	quad.size = Vector2(width*0.95,width*0.32)
 	var m := MeshInstance3D.new()
 	m.name = "ContactShadow"
 	m.mesh = quad
 	m.material_override = shadow_material
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.rotation_degrees.x = -90
-	m.position = foot + Vector3(0,0.004,0.04)
+	m.position = foot + Vector3(0,0.004,0)
 	parent.add_child(m)
 	return m
 

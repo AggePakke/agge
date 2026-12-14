@@ -11,8 +11,8 @@ func setup(host) -> void:
 	var shader = Shader.new()
 	shader.code = '''shader_type spatial;
 render_mode unshaded, cull_front, shadows_disabled, blend_add;
-uniform vec4 glow_color : source_color = vec4(0.62, 1.0, 0.55, 0.55);
-void vertex() { VERTEX += NORMAL * 0.018; }
+uniform vec4 glow_color : source_color = vec4(0.62, 1.0, 0.55, 0.24);
+void vertex() { VERTEX += NORMAL * 0.012; }
 void fragment() { ALBEDO = glow_color.rgb * glow_color.a; }
 '''
 	outline_material = ShaderMaterial.new()
@@ -60,8 +60,16 @@ func hover(area) -> void:
 	for node in current.get_children():
 		if node is Sprite3D and node.visible:
 			highlighted_sprite = node
-			highlighted_sprite.modulate = Color(1.12,1.42,1.08)
-			halo(highlighted_sprite).visible = true
+			# v64 (Agge): a very faint green glow only on what you can use
+			# right now; anything else just lightens a little.
+			var g := halo(highlighted_sprite)
+			if usable(current):
+				highlighted_sprite.modulate = Color(1.06,1.16,1.05)
+				g.modulate = Color(0.6,1.0,0.55,0.22)
+				g.visible = true
+			else:
+				highlighted_sprite.modulate = Color(1.1,1.1,1.1)
+				g.visible = false
 			return
 	if not contours.has(current):
 		var meshes: Array = []
@@ -70,7 +78,7 @@ func hover(area) -> void:
 			for extra in area.get_meta("outline_extra"): make_contours(extra,meshes)
 		# Empty interaction zones such as the windscreen use their exact surface
 		# outline, rather than silently having no visual feedback.
-		if meshes.is_empty() and current is Area3D:
+		if meshes.is_empty() and current is Area3D and not current.get_meta("camp",false):
 			for child in current.get_children():
 				if child is CollisionShape3D and child.shape is BoxShape3D:
 					var half = child.shape.size * 0.5
@@ -86,8 +94,8 @@ func hover(area) -> void:
 							var line = MeshInstance3D.new()
 							line.name = "HoverContour"
 							var tube = CylinderMesh.new()
-							tube.top_radius = 0.006
-							tube.bottom_radius = 0.006
+							tube.top_radius = 0.004
+							tube.bottom_radius = 0.004
 							tube.height = delta.length()
 							tube.radial_segments = 6
 							line.mesh = tube
@@ -95,7 +103,9 @@ func hover(area) -> void:
 							line.quaternion = Quaternion(Vector3.UP,delta.normalized())
 							var material = StandardMaterial3D.new()
 							material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-							material.albedo_color = Color("a8ff9a")
+							material.albedo_color = Color("7fbf78")
+							material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+							material.albedo_color.a = 0.45
 							line.material_override = material
 							current.add_child(line)
 							meshes.append(line)
@@ -148,6 +158,43 @@ func outline_texture(t: Texture2D, pad: int) -> Texture2D:
 	outline_cache[key] = tex
 	return tex
 
+func usable(area) -> bool:
+	if h.survival == null: return true
+	if h.event_active: return h.survival.prepared.has(area)
+	return true
+
+# v64 (Agge): a small shine that runs over the things you can use.
+var glint_tex: ImageTexture
+func glint(sprite: Sprite3D) -> Sprite3D:
+	var existing = sprite.get_node_or_null("Glint")
+	if existing != null: return existing
+	if glint_tex == null:
+		var img := Image.create(7,7,false,Image.FORMAT_RGBA8)
+		img.fill(Color(0,0,0,0))
+		for i in 7:
+			var a := 1.0 - absf(i-3)/3.5
+			img.set_pixel(i,3,Color(1,1,0.92,a))
+			img.set_pixel(3,i,Color(1,1,0.92,a))
+		img.set_pixel(3,3,Color(1,1,1,1))
+		glint_tex = ImageTexture.create_from_image(img)
+	var s := Sprite3D.new()
+	s.name = "Glint"
+	s.texture = glint_tex
+	s.pixel_size = 0.006
+	s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	s.shaded = false
+	s.transparent = true
+	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	s.no_depth_test = false
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var w := sprite.pixel_size*sprite.texture.get_width()
+	var hh := sprite.pixel_size*sprite.texture.get_height()
+	s.position = Vector3(w*0.28,hh*0.3,0.01)
+	s.modulate = Color(1,1,1,0)
+	sprite.add_child(s)
+	return s
+
 func halo(sprite: Sprite3D) -> Sprite3D:
 	var existing = sprite.get_node_or_null("HoverHalo")
 	if existing != null: return existing
@@ -194,5 +241,12 @@ func shimmer() -> void:
 		var p := maxf(0.0,sin(t*0.9+i*2.39))
 		p = pow(p,12.0)
 		# In an event, the things you could use glint more often.
-		if h.survival != null and h.survival.prepared.has(area): p = pow(0.5+0.5*sin(t*3.0+i),3.0)*0.8
-		sprite.modulate = Color(1,1,1).lerp(Color(1.35,1.32,1.15),p)
+		var use_now: bool = h.survival != null and h.survival.prepared.has(area)
+		if use_now: p = pow(0.5+0.5*sin(t*3.0+i),3.0)*0.5
+		sprite.modulate = Color(1,1,1).lerp(Color(1.25,1.22,1.1),p)
+		# The little shine: a star that flares and fades on usable things.
+		var gl := glint(sprite)
+		var q := pow(maxf(0.0,sin(t*(1.6 if use_now else 0.7)+i*2.39)),24.0 if use_now else 40.0)
+		if h.event_active and not use_now: q = 0.0
+		gl.modulate = Color(1,1,1,q)
+		gl.scale = Vector3.ONE*(0.6+0.6*q)

@@ -33,7 +33,7 @@ func _initialize() -> void:
 	for f in ["white_moose","helicopter","ice_cream","keeper"]:
 		ev.rare.call(f)
 		print("PIC ", f, " ", s.card_pic.visible)
-		if not s.card_pic.visible: ok = false
+		if s.card_pic.visible: ok = false   # v64: no pictures over the text
 		await shot("v02_rare_" + f,0.5)
 	s.show_card("Plain","No picture here.")
 	if s.card_pic.visible: ok = false
