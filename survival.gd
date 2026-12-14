@@ -2518,7 +2518,7 @@ func search(which: int) -> String:
 			if has_trait("trapper"): n += 1
 			n += stop_bonus
 			# v56: in the first days the shelves aren't picked clean yet.
-			if h.day <= 10 and roll(45): n += 1
+			if h.day <= 10 and roll(25): n += 1
 			n = maxi(0,n - danger_tier()/3)
 			if rival.stop_looted(): n = maxi(0,n-2)
 			var got := give("food",n)

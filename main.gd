@@ -1558,6 +1558,7 @@ func update_status() -> void:
 	if ui != null: ui.update()
 	sync_bottles()
 	sync_upgrades()
+	if survival != null and survival.goals != null: survival.goals.sync_shelf()
 	if water_level != null:
 		var fill := float(water) / WATER_CAPACITY
 		# v53: the column in the sight glass, from its bottom at y 0.09.
@@ -1732,9 +1733,9 @@ func open_stop() -> void:
 		button("Wrecks · fuel",func(): search_stop(3),choices)
 		message.text += " " + survival.jobs.fuel_word()
 	# v35: the lake behind the stop is a place you walk to, not a menu.
-	var fish := button("Fish",func(): survival.jobs.fish_card(),choices)
+	var fish := button("Lake · fish, water",func(): survival.jobs.fish_card(),choices)
 	fish.disabled = energy <= 0
-	fish.tooltip_text = "1 energy"
+	fish.tooltip_text = "1 energy each"
 	if survival.jobs.fuel < 8:
 		var walk := button("Walk for fuel",func(): survival.jobs.fuel_walk_card(),choices)
 		walk.disabled = energy < 2

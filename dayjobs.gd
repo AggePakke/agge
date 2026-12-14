@@ -17,6 +17,7 @@ var fished_today := 0
 var afternoon_day := -1
 var watch_day := -1
 var forest_day := -1
+var water_day := -1     # v58: lake water, once a day
 var locked_box := false  # brought back from the forest, opened with energy
 
 var pending_note := ""
@@ -125,7 +126,43 @@ func fish_card() -> void:
 		job({"label":"Fish with bait","cost":bait_cost,"pct":baited.pct,"reasons":baited.reasons,
 			"hint":"Bait brings the bigger ones.",
 			"win":func(_n): return catch(true),"lose":func(_n): return miss()})
+	lake_water_jobs()
 	back_choice("Leave the lake")
+
+# v58 (Agge, sim): there's a lake behind every stop. Water is never the
+# lottery it was, it's work: carry it, then boil it or gamble on your gut.
+func lake_water_jobs() -> void:
+	if water_day == h.day or h.water >= h.WATER_CAPACITY: return
+	var frozen: bool = s.seasons.winter
+	var hot: bool = s.stove_day == h.day
+	var boil_hint := "The stove is already lit." if hot else ("Boil it with %s." % s.gear.fire_word() if s.gear.can_light() else "Nothing to light a fire with.")
+	var b_label := "Chop through the ice and boil it" if frozen else "Carry lake water back and boil it"
+	job({"label":b_label,"pct":-1,"hint":boil_hint,
+		"win":func(_n): return lake_water(true,frozen)})
+	if not hot and not s.gear.can_light():
+		for c in s.card_choices.get_children():
+			if c is Button and c.text.begins_with(b_label): c.disabled = true
+	job({"label":"Drink it as it comes","pct":-1,"hint":"Most lakes up here are clean. Most.",
+		"win":func(_n): return lake_water(false,frozen)})
+
+func lake_water(boil: bool, frozen: bool) -> String:
+	water_day = h.day
+	var n: int = s.rng_int(2,3) if frozen else s.rng_int(4,6)
+	if boil and s.stove_day != h.day:
+		if not s.gear.light_fire(): boil = false
+	var got: int = s.give("water",n)
+	h.update_status()
+	var where := "You chop a hole in the ice and haul the slush back in the pot." if frozen else "You carry the pot and every bottle down to the water and back, twice."
+	if boil: return "%s It bubbles on the stove until it's safe. Water +%d." % [where,got]
+	if s.gear.has("Water filter") or s.gear.has("Gravity filter"):
+		return "%s You run it through the filter. Safe. Water +%d." % [where,got]
+	if s.gear.has("Water tablets"):
+		s.gear.use_up("Water tablets")
+		return "%s A tablet in each bottle, and a half hour wait. Safe. Water +%d." % [where,got]
+	if s.roll(25):
+		s.sick = maxi(s.sick,2)
+		return "%s It tastes fine. An hour later your stomach says otherwise. Water +%d, and you'll be sick for a night or two." % [where,got]
+	return "%s Cold and clean, as far as you can tell. Water +%d." % [where,got]
 
 func pname_or(fallback: String) -> String:
 	return s.passenger.name if not s.passenger.is_empty() and not s.away() else fallback

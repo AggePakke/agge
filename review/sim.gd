@@ -88,6 +88,10 @@ func play_run(i: int) -> Dictionary:
 			# At the ferry: board if it can pay, else turn round.
 		var need := 0 if g.food < 4 else (1 if g.water < 6 else (3 if jobs.fuel < 35 else 0))
 		do_search(g, need)
+		# v58: lake water at every stop, boiled if it can light a fire.
+		if g.energy > 0 and g.water < 12 and jobs.water_day != g.day:
+			g.spend_energy()
+			jobs.lake_water(s.gear.can_light(),s.seasons.winter)
 		# Spare energy: a second stop is not allowed, so fish (food) once.
 		if g.energy > 0 and g.food < 6:
 			g.spend_energy()
@@ -103,6 +107,11 @@ func play_run(i: int) -> Dictionary:
 		r.min_food = mini(r.min_food, g.food)
 		r.min_water = mini(r.min_water, g.water)
 		if not s.passenger.is_empty(): r.passenger_days += 1
+		# v58: the evening card offers a last drive when the horde is here.
+		if s.horde.active and s.horde.dist <= 0 and jobs.fuel >= 8 and randf() < 0.8:
+			jobs.after_drive()
+			s.horde.on_drive()
+			g.stop_number += 1
 		# Night.
 		s.start_night()
 		last_event = s.current_event

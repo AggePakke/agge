@@ -11,6 +11,7 @@ static func make(name_value: String) -> Texture2D:
 	match name_value:
 		"water_bottle_empty": img = bottle(false)
 		"water_bottle_full": img = bottle(true)
+		"boat_outboard_motor", "boat_propeller", "boat_fuel_line", "boat_spark_plugs", "logbook_page": img = from_rows(SHAPES[name_value])
 	if img == null: return null
 	var t := ImageTexture.create_from_image(img)
 	cache[name_value] = t
@@ -41,4 +42,32 @@ static func bottle(full: bool) -> Image:
 			if x == 7 and y > 15 and y < 50: c = c.lightened(0.35)
 			if y == 40 and x > 9: c = c.darkened(0.25)
 			img.set_pixel(x,y,c)
+	return img
+
+# v58: stand-ins for the boat parts and logbook pages on the rear shelf,
+# until Codex' drawings are copied in. One letter per pixel.
+const COLORS := {"o":Color("1b1410"),"r":Color("a8433a"),"R":Color("6b2824"),"s":Color("8f8a7e"),"S":Color("cfc8b6"),
+	"k":Color("2a2622"),"y":Color("d8a93f"),"p":Color("e8dcc0"),"P":Color("b8a888"),"l":Color("6b5a44")}
+const SHAPES := {
+	"boat_outboard_motor":[
+		"..oooooo..",".orrrrrRo.",".orrrrrRo.",".orrSrrRo.",".oRRRRRRo.","..okkkko..","...okko...","...okko...",
+		"...okko...","...okko...","...okko...","..okkkko..",".ossssSo..","..oooo....",],
+	"boat_propeller":[
+		"..oo......",".oSSo.....",".oSSSo..oo","..oSSSooSo","...oskksSo","...oskksSo","..oSSooSSo",".oSSo..oo.",".oSo......","..o.......",],
+	"boat_fuel_line":[
+		"...oooo.....","..okkkko....",".okko.okko..",".oko...oko..",".oko...okoo.",".okko.okkrro","..okkkkkoRro","...oooo..oo.",],
+	"boat_spark_plugs":[
+		"oooooooooo","oyyyyyyyyo","oySySySyyo","oyoyoyoyyo","oyyyyyyyyo","oyyPPPPyyo","oyyyyyyyyo","oooooooooo",],
+	"logbook_page":[
+		"oooooooo","oppppppo","opllllpo","oppppppo","oplllPpo","oppppppo","opllllpo","oppppppo","oplllppo","oppppPPo","oooooooo",],
+}
+
+static func from_rows(rows: Array) -> Image:
+	var w: int = str(rows[0]).length()
+	var img := Image.create(w,rows.size(),false,Image.FORMAT_RGBA8)
+	for y in rows.size():
+		var row := str(rows[y])
+		for x in mini(w,row.length()):
+			var c := row[x]
+			if COLORS.has(c): img.set_pixel(x,y,COLORS[c])
 	return img

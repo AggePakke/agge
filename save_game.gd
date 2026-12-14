@@ -20,7 +20,7 @@ const SKIP := {
 	"jobs":["pending_note"],
 	"monsters":[],
 	"gear":["pending_item","missing"],
-	"goals":[],
+	"goals":["shelf"],
 	"horde":["figures","seen_today"],
 	"fortune":[],
 	"seasons":["snow"],

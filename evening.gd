@@ -33,8 +33,31 @@ func show() -> void:
 	elif here: lines.append("%s is already half asleep." % p.name)
 	if s.satiety < 40: lines.append("You're going to bed hungry.")
 	if s.hydration < 40: lines.append("Your mouth is dry.")
-	if s.horde.active: lines.append(s.horde.hint())
+	var coming: bool = s.horde.active and s.horde.dist <= 0
+	if coming: lines.append("They'll reach you tonight. You can hear them from here. Stay and fight for the camper, or drive off into the dark.")
+	elif s.horde.active and s.horde.dist == 1: lines.append("They're close. Another night here and they may be on you.")
+	elif s.horde.active: lines.append(s.horde.hint())
 	s.jobs.open_card("Before you sleep"," ".join(lines),func(): h.next_day())
+	# v58 (sim): the horde never comes without a last chance to leave.
+	if coming and s.jobs.fuel >= 8 and s.jobs.wear < 100:
+		var go = s.chance(80,[[s.jobs.wear >= 60,-15,"the engine is tired"],[h.has_dog and s.dog_ready(),5,"the dog heard them early"]])
+		s.add_choice({"label":"Drive off into the dark","pct":go.pct,"reasons":go.reasons,"hint":"No headlights for the first mile.","win":func():
+			s.jobs.after_drive()
+			s.horde.on_drive()
+			h.stop_number += 1
+			h.searched_stop = false
+			show()
+			return null,
+			"lose":func():
+			s.jobs.after_drive()
+			s.horde.on_drive()
+			h.stop_number += 1
+			h.searched_stop = false
+			s.jobs.wear = mini(100,s.jobs.wear+12)
+			var dmg: int = s.ev.hurt(4,9)
+			s.jobs.pending_note = "You hit something in the dark leaving. Health -%d, and the engine took it badly." % dmg
+			show()
+			return null})
 	if lit:
 		s.add_choice({"label":"Turn the lantern off","hint":"Darkness hides you.","win":func():
 			h.stage.set_lantern(false)

@@ -237,3 +237,39 @@ func ending(id: String) -> void:
 			text = "The fish camp is where the map says. So is the boat. You row until your hands bleed, and the fire tower rises out of the mist with smoke from its chimney." + (" %s takes the oars for the last stretch." % who if who != "" else "") + " Someone on the dock is waving. Nobody here has a rifle."
 	text += s.story.ending_line(id)
 	s.end_run(text,id,ENDINGS[id])
+
+# ---------- v58: the island kit on the rear shelf ----------
+# What you've found toward the true ending sits where you can see it: the
+# boat parts on top of the open shelf, the logbook pages pinned beside the
+# window. Fixed places; they only appear, never move.
+const PART_ART := {"motor":["boat_outboard_motor",0.32,Vector3(-0.02,1.17,-4.16)],"prop":["boat_propeller",0.16,Vector3(0.17,1.17,-4.14)],
+	"fuel_line":["boat_fuel_line",0.12,Vector3(0.33,1.17,-4.14)],"plugs":["boat_spark_plugs",0.1,Vector3(0.49,1.17,-4.12)]}
+var shelf := {}
+
+func sync_shelf() -> void:
+	if h.world == null or h.stage == null: return
+	for id in PART_ART:
+		var want: bool = id in parts
+		if want and not shelf.has(id):
+			var a: Array = PART_ART[id]
+			shelf[id] = shelf_sprite(str(a[0]),float(a[1]),a[2])
+		if shelf.has(id) and is_instance_valid(shelf[id]): shelf[id].visible = want
+	for i in 3:
+		var key := "page%d" % i
+		var want_p: bool = i < pages.size()
+		if want_p and not shelf.has(key):
+			shelf[key] = shelf_sprite("logbook_page",0.17,Vector3(-0.54+i*0.12,1.45 - (i%2)*0.03,-4.38),true)
+			shelf[key].rotation_degrees.z = [-6,4,-2][i]
+		if shelf.has(key) and is_instance_valid(shelf[key]): shelf[key].visible = want_p
+
+func shelf_sprite(art: String, height: float, foot: Vector3, wall: bool = false) -> Sprite3D:
+	var tex: Texture2D = h.stage.load_picture(art)
+	var sp := Sprite3D.new()
+	sp.texture = tex
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	if tex != null: sp.pixel_size = height/tex.get_height()
+	sp.position = foot + Vector3.UP*(height*0.5 if not wall else 0.0)
+	sp.shaded = false
+	h.world.add_child(sp)
+	return sp
