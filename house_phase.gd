@@ -42,7 +42,7 @@ const SUPPLIES := {
 }
 # Camper belongings you can bring: label -> [slots, height]
 const BELONGINGS := {
-	"Radio": [1,0.30], "Lantern": [1,0.32], "Tool roll": [1,0.24], "Cat": [2,0.29], "Dog": [2,0.62],
+	"Radio": [1,0.30], "Lantern": [1,0.32], "Cat": [2,0.29], "Dog": [2,0.62],
 	"Enamel mug": [1,0.16], "Cutting board": [1,0.40], "Pot": [1,0.30], "Bucket": [2,0.42], "Fishing rod": [1,1.45],
 }
 # Small things are drawn a bit larger than life so they read at a glance.
@@ -1798,7 +1798,6 @@ func build_items() -> void:
 	put("Batteries","gshelf_2",-0.2); put("Tape","gshelf_1",0.3)
 	put("Peaches","garden_table",-0.2,0); put("Canteen","garden_table",0.25,0.1)
 	# Garage: the tool roll.
-	put("Tool roll","workbench",0,-0.1)
 	# v31: tools that each have a real use in the camper (see gear.gd).
 	put("Cassette player","tv_unit",0,0.1); put("Binoculars","bookshelf_mid",-0.3); put("Notebook","bookshelf_mid",0.25)
 	put("Whistle","hall_chest",0,-0.35); put("Compass","hall_chest",0,0.35); put("Headlamp","hall_bench",0,-0.3)
@@ -1809,6 +1808,7 @@ func build_items() -> void:
 	put("Pocket watch","nightstand_e",0,0); put("Lightsticks","drawers",0,-0.25)
 	put("Rope","ushelf_4",0,0.1); put("Paracord","ushelf_2",0,-0.3); put("Water filter","ushelf_3",0,0.3)
 	put("Gravity filter","washer",-0.3,0); put("Water bladder","washer",0.3,0)
+	put("Crowbar","workbench",0,-0.05); put("Hatchet","gshelf_2",-0.3)
 	put("Hand saw","workbench",0,0.35); put("Pocketknife","workbench",0,-0.42); put("Fire steel","drum",0,0)
 	put("Flare","gshelf_2",0.3); put("Jumper cables","gshelf_3",-0.3); put("Walkie-talkie","gshelf_3",0.3)
 	put("Patch kit","bench_shelf",0,0.3); put("Pressure gauge","gshelf_1",-0.3); put("Snare","tires",0,0)

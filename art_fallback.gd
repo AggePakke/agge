@@ -11,7 +11,7 @@ static func make(name_value: String) -> Texture2D:
 	match name_value:
 		"water_bottle_empty": img = bottle(false)
 		"water_bottle_full": img = bottle(true)
-		"boat_outboard_motor", "boat_propeller", "boat_fuel_line", "boat_spark_plugs", "logbook_page": img = from_rows(SHAPES[name_value])
+		"boat_outboard_motor", "boat_propeller", "boat_fuel_line", "boat_spark_plugs", "logbook_page", "hatchet", "crowbar": img = from_rows(SHAPES[name_value])
 	if img == null: return null
 	var t := ImageTexture.create_from_image(img)
 	cache[name_value] = t
@@ -49,6 +49,12 @@ static func bottle(full: bool) -> Image:
 const COLORS := {"o":Color("1b1410"),"r":Color("a8433a"),"R":Color("6b2824"),"s":Color("8f8a7e"),"S":Color("cfc8b6"),
 	"k":Color("2a2622"),"y":Color("d8a93f"),"p":Color("e8dcc0"),"P":Color("b8a888"),"l":Color("6b5a44")}
 const SHAPES := {
+	"hatchet":[
+		"..ooooo...",".osssSSo..",".osssSSSo.",".ossoSSSo.","..oolooSo.","...olo.oo.","...olo....","...olo....",
+		"...olo....","...olo....","...olo....","...olo....","...okko...","....oo....",],
+	"crowbar":[
+		"....oo","...oro","..oro.","..oro.","..oro.","..oro.","..oro.","..oro.","..oro.","..oro.","..oro.","..oro.",
+		"..oro.",".orro.","orRo..","oo....",],
 	"boat_outboard_motor":[
 		"..oooooo..",".orrrrrRo.",".orrrrrRo.",".orrSrrRo.",".oRRRRRRo.","..okkkko..","...okko...","...okko...",
 		"...okko...","...okko...","...okko...","..okkkko..",".ossssSo..","..oooo....",],

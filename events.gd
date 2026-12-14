@@ -58,6 +58,11 @@ func choice(d: Dictionary) -> void:
 
 func hurt(lo: int, hi: int) -> int:
 	var dmg: int = h.rng.randi_range(lo,hi)
+	match s.attack_kind():
+		"monster":
+			dmg = mini(dmg,h.rng.randi_range(2,5))
+			s.bad_night = true
+		"zombie": dmg = s.zombie_fight(dmg)
 	h.anims.rattle(0.03 + 0.002*dmg)
 	# A tourniquet kit takes the worst out of one big injury.
 	if dmg >= 14 and s.gear.has("Tourniquet"):
@@ -809,8 +814,12 @@ func flat_tyre() -> void:
 	if s.gear.offer("Patch kit"):
 		var patch = s.chance(90,[[s.has_trait("mechanic"),8,"Tess does it"]])
 		choice({"label":"Use the patch kit","pct":patch.pct,"reasons":patch.reasons,
-			"win":func(): return "Plug, glue, pump. Good as new." + (" The pressure gauge says it's perfect." if s.gear.has("Pressure gauge") else ""),
-			"lose":func(): return "The first plug won't hold. The second does. It costs you the morning. %s" % ("Energy -1." if h.spend_energy() else "")})
+			"win":func():
+				s.gear.use_up("Patch kit")
+				return "Plug, glue, pump. Good as new, and it cost you nothing but a plug." + (" The pressure gauge says it's perfect." if s.gear.has("Pressure gauge") else ""),
+			"lose":func():
+				s.gear.use_up("Patch kit")
+				return "The first plug won't hold. The second does. It costs you the morning. %s" % ("Energy -1." if h.spend_energy() else "")})
 	var fix = s.chance(60,[[h.owns("Tool roll"),15,"you have tools"],[s.has_trait("mechanic"),20,"Tess knows how"]])
 	choice({"label":"Change it by hand","hint":"Costs 1 energy","pct":fix.pct,"reasons":fix.reasons,
 		"win":func():
@@ -826,9 +835,10 @@ func flat_tyre() -> void:
 
 func fallen_tree() -> void:
 	card("A fallen tree","A pine has come down across the road in the night, right in front of the bonnet.")
-	if s.gear.offer("Hand saw"):
-		choice({"label":"Saw through it","win":func():
-			return "An hour of sawing. The road is clear, and you have firewood for the stove. Firewood +%d." % s.give("wood",2)})
+	if s.gear.offer_any(["Hatchet","Hand saw"]):
+		var tool: String = "Hatchet" if s.gear.has("Hatchet") else "Hand saw"
+		choice({"label":"Cut through it","win":func():
+			return ("An hour of work. The road is clear, and you have firewood for the stove. Firewood +%d. " % s.give("wood",2)) + s.gear.wear(tool)})
 	if s.gear.offer_any(["Rope", "Paracord"]):
 		var pull = s.chance(70,[])
 		choice({"label":"Tow it with the camper","pct":pull.pct,"reasons":pull.reasons,

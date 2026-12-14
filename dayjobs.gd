@@ -109,19 +109,23 @@ func back_to_stop() -> Callable:
 # ---------- Fishing (stop) ----------
 
 func water_card() -> void:
-	# Close the stop view so what you can carry water in is seen in the camper.
+	# Close the door so what you can carry water in is seen in the camper.
 	if h.detail_mode != "": h.close_detail(true)
 	var creek: bool = h.outdoor.kind_for_stop() == "mountains"
-	var body := "There's a creek here, cold water over stones coming down from the hills. You can't see what's upstream." if creek else "There's a lake here, grey water behind the reeds."
+	var body := "Cold water over stones." if creek else "Grey water behind the reeds."
 	if s.seasons.winter: body += " Ice along the edge."
-	if owned_vessels().is_empty(): body += "\nYou have nothing to carry water in."
-	open_card("Water",body,back_to_stop())
+	open_card("The creek" if creek else "The lake",body,func(): pass)
 	water_jobs()
+	if not creek and s.gear.offer("Fishing rod"):
+		s.add_choice({"label":"Go fishing","pct":-1,"hint":"1 energy a try.","win":func():
+			fish_card()
+			return null})
 	back_choice("Leave it")
 
 func fish_card() -> void:
+	if not s.gear.has("Fishing rod"): return
 	var tries := "" if fished_today == 0 else " The fish have gone quiet where you already tried."
-	open_card("The lake","Grey water behind the reeds. Something rises now and then.%s" % tries,back_to_stop())
+	open_card("The lake","Something rises now and then.%s" % tries,func(): pass)
 	var tired := fished_today*8
 	var line_bonus := [s.gear.has("Paracord"),8,"good line"]
 	var knife_bonus := [s.gear.has("Pocketknife"),4,"a sharp knife for bait"]
@@ -129,14 +133,14 @@ func fish_card() -> void:
 	var quiet := [s.has_weakness("loud"),-8,"%s won't keep quiet" % pname_or("someone")]
 	var plain: Dictionary = s.chance(42-tired,[line_bonus,knife_bonus,trapper,quiet]+s.seasons.mods())
 	job({"label":"Fish without bait","pct":plain.pct,"reasons":plain.reasons,
-		"hint":"A hand line and patience.",
-		"win":func(_n): return catch(false),"lose":func(_n): return miss()})
+		"hint":"Patience.",
+		"win":func(_n): return catch(false) + rod_wear(),"lose":func(_n): return miss() + rod_wear()})
 	if s.raw_meat > 0 or h.food > 0:
 		var bait_cost := {"raw_meat":1} if s.raw_meat > 0 else {"food":1}
 		var baited: Dictionary = s.chance(70-tired,[line_bonus,knife_bonus,trapper,quiet]+s.seasons.mods())
 		job({"label":"Fish with bait","cost":bait_cost,"pct":baited.pct,"reasons":baited.reasons,
 			"hint":"Bait brings the bigger ones.",
-			"win":func(_n): return catch(true),"lose":func(_n): return miss()})
+			"win":func(_n): return catch(true) + rod_wear(),"lose":func(_n): return miss() + rod_wear()})
 	back_choice("Leave the lake")
 
 # v58 (Agge, sim): there's a lake behind every stop. Water is never the
@@ -217,19 +221,28 @@ func treat_card(where: String, n: int) -> void:
 	open_card("Water",where + "\nIt looks clear enough. Most water up here is clean. Most.",back_to_stop())
 	var g = s.gear
 	var hot: bool = s.stove_day == h.day
-	if hot or g.can_light():
-		s.add_choice({"label":"Boil it first","pct":-1,
-			"hint":"The stove is already lit." if hot else "Light the stove with %s." % g.fire_word(),
-			"win":func(): return pour(n,"boil")})
+	# Boiling takes the pot, a flame and an hour: 1 energy. The pot never breaks.
+	if (hot or g.can_light()) and g.offer("Pot"):
+		job({"label":"Boil it in the pot","pct":-1,
+			"hint":"Safe. An hour by the stove." + ("" if hot else " Lit with %s." % g.fire_word()),
+			"win":func(_n): return pour(n,"boil"),
+			"lose":func(_n): return "The pot boils over and you burn your fingers getting it off. " + pour(maxi(1,n-1),"boil")})
+	elif not g.has("Pot"):
+		g.offer("Pot")
+	# The filter costs nothing, but it wears out.
 	if g.offer_any(["Gravity filter","Water filter"]):
-		s.add_choice({"label":"Run it through the filter","pct":-1,"win":func(): return pour(n,"filter")})
+		s.add_choice({"label":"Run it through the filter","pct":-1,
+			"win":func(): return pour(n,"filter"),
+			"lose":func(): return "The filter clogs halfway, and you squeeze the rest through by hand. " + pour(maxi(1,n/2),"filter")})
 	if g.offer("Water tablets"):
-		s.add_choice({"label":"Drop in a tablet","pct":-1,"win":func(): return pour(n,"tablet")})
+		s.add_choice({"label":"Drop in a tablet","pct":-1,
+			"win":func(): return pour(n,"tablet"),
+			"lose":func(): return "The tablet is old and crumbles. You use it anyway. " + pour(n,"tablet",false,s.roll(30))})
 	s.add_choice({"label":"Drink your fill, pour the rest in as it is","pct":75,
-		"hint":"Saves a match. Your stomach takes the gamble.",
+		"hint":"Free. Your stomach takes the gamble.",
 		"win":func(): return pour(n,"raw",true),"lose":func(): return pour(n,"raw",true,true)})
 	s.add_choice({"label":"Pour it in as it is","pct":75,
-		"hint":"Saves a match. Drink it later.",
+		"hint":"Free. Drink it later.",
 		"win":func(): return pour(n,"raw"),"lose":func(): return pour(n,"raw",false,true)})
 
 func pour(n: int, how: String, drink: bool = false, sick: bool = false) -> String:
@@ -244,7 +257,13 @@ func pour(n: int, how: String, drink: bool = false, sick: bool = false) -> Strin
 	match how:
 		"boil": lines.append("It bubbles on the stove until it's safe.")
 		"fire": lines.append("It boils over the fire until it's safe.")
-		"filter": lines.append("You run it through the filter. Safe.")
+		"filter":
+			lines.append("You run it through the filter. Safe.")
+			for f in ["Gravity filter","Water filter"]:
+				if s.gear.has(f):
+					var worn: String = s.gear.wear(f)
+					if worn != "": lines.append(worn)
+					break
 		"tablet":
 			s.gear.use_up("Water tablets")
 			lines.append("A tablet, and a half hour wait. Safe.")
@@ -263,6 +282,10 @@ func pour(n: int, how: String, drink: bool = false, sick: bool = false) -> Strin
 
 func pname_or(fallback: String) -> String:
 	return s.passenger.name if not s.passenger.is_empty() and not s.away() else fallback
+
+func rod_wear() -> String:
+	var worn: String = s.gear.wear("Fishing rod")
+	return "" if worn == "" else " " + worn
 
 func catch(baited: bool) -> String:
 	fished_today += 1
@@ -415,6 +438,17 @@ func box_card() -> void:
 	open_card("The locked box","A steel box with a rusty padlock. It rattles when you tip it.")
 	var mods := [[s.gear.has("Hand saw"),12,"the saw takes the hasp"],[s.gear.has("Pocketknife"),6,"the knife for leverage"],[s.has_trait("mechanic"),12,"%s knows locks" % pname_or("someone")]]
 	var pry: Dictionary = s.chance(62,mods)
+	# v60 (Agge): the crowbar opens it in one go, for free, and bends doing it.
+	if s.gear.offer("Crowbar"):
+		s.add_choice({"label":"Crowbar it open","hint":"No energy. The crowbar won't survive it.",
+			"win":func():
+				s.gear.lose("Crowbar")
+				locked_box = false
+				sync_box()
+				return ("The hasp tears off with a shriek and the crowbar bends double. You leave it on the floor. Inside: %s. " % s.ev.random_loot(3)) + s.goals.find_page("box"),
+			"lose":func():
+				s.gear.lose("Crowbar")
+				return "The crowbar slips off the hasp and snaps at the bend. The box is still shut."})
 	job({"label":"Pry it open","pct":pry.pct,"reasons":pry.reasons,
 		"win":func(_n):
 			locked_box = false
@@ -530,9 +564,13 @@ func after_drive() -> void:
 	wear = mini(100,wear + h.rng.randi_range(8,14) - (4 if s.up.has("engine") else 0))
 	if pending_note != "": pass
 	elif wear >= 70 and s.roll(wear-45):
-		var lost := spend(1)
 		wear = maxi(0,wear-10)
-		pending_note = "The engine coughs and dies on a hill. You get it going again, but it costs you%s. Work on the camper soon." % (" an hour of energy" if lost > 0 else " your nerves")
+		# v60: the jumper cables get it going for free, while they last.
+		if s.gear.has("Jumper cables"):
+			pending_note = "The engine dies on a hill. You clamp the cables to a wreck's battery and it catches. %sWork on the camper soon." % s.gear.wear("Jumper cables")
+		else:
+			var lost := spend(1)
+			pending_note = "The engine coughs and dies on a hill. You get it going again, but it costs you%s. Work on the camper soon." % (" an hour of energy" if lost > 0 else " your nerves")
 	elif wear >= 50: pending_note = "The engine sounds rough. The tool roll could help."
 
 func can_drive() -> bool:

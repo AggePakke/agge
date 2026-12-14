@@ -243,6 +243,7 @@ var morning_active := false
 var raw_meat := 0
 var wood := 0
 var wound := 0          # nights an untreated wound has festered (0 = none)
+var talk_paid_day := -1
 var sick := 0           # nights of stomach sickness left
 var snare_set := false
 var charm := false
@@ -551,6 +552,7 @@ func words(text: String) -> String:
 	return out
 
 func show_card(title: String, body: String) -> void:
+	fight_kind = ""
 	live_choices.clear()
 	for c in card_choices.get_children():
 		card_choices.remove_child(c)
@@ -672,6 +674,28 @@ func threat_card(camp) -> void:
 				camp.threat_over(true)
 				return "It ignores the meat and comes for you. You make the door. Health -%d." % ev.hurt(8,14)})
 	result_title = "Out of the trees"
+	# v60 (Agge): you can stand and fight one of the dead. It scratches; it rarely bites.
+	if camp.beast_kind == "":
+		fight_kind = "zombie"
+		var w := weapon()
+		if w != "": gear.offer(w)
+		var f := chance(60 if w != "" else 35,[[has_trait("guard"),10,"Marcus stands with you"],[h.health < 40,-10,"you're weak"]])
+		add_choice({"label":"Fight it" if w != "" else "Fight it with your hands","pct":f.pct,"reasons":f.reasons,
+			"hint":"It's only one, and it's slow.",
+			"win":func():
+				camp.threat_over(false)
+				var note := ""
+				match w:
+					"Crowbar":
+						gear.lose("Crowbar")
+						note = " The crowbar is bent past use. You leave it in the grass."
+					"Hatchet", "Pocketknife":
+						var worn: String = gear.wear(w)
+						if worn != "": note = " " + worn
+				return "It goes down in the grass by the fire and doesn't get up.%s" % note,
+			"lose":func():
+				camp.threat_over(true)
+				return "It gets hold of you before it goes down. Health -%d." % ev.hurt(6,12)})
 	add_choice({"label":"Back inside, now","hint":"Safe. The camp is over for today.","win":func():
 		camp.threat_over(true)
 		change_mood(-3)
@@ -754,6 +778,13 @@ func pick(choice: Dictionary) -> void:
 	var roll_text := "" if pct < 0 else ("" if success else "Bad luck. ")
 	var result = await callback.call()
 	if result == null: return
+	if night_event != "" and pct >= 0 and not success: bad_night = true
+	if fight_note != "":
+		result = str(result) + " " + fight_note
+		fight_note = ""
+	if bitten:
+		result = str(result) + " " + BITE_LINE
+		h.health = 0
 	# v57: say what tipped it, so the consequence is visible.
 	if pct >= 0 and item == "":
 		var want := "helps: " if success else "hurts: "
@@ -811,6 +842,48 @@ func danger_tier() -> int:
 	return clampi((h.day-1)/5,0,3)
 
 const CALM_EVENTS := ["fred","stille","stjerner","hjort","ugle","hare","regn","taage","soevnloes","radiostemme","betro"]
+# v60 (Agge): monsters and things you half-see cost you sleep and maybe a
+# little blood. The dead are different: you can fight them off and get
+# scratched, and now and then one bites. A bite ends the run.
+const MONSTER_EVENTS := ["m_deer","m_stag1","m_stag2","m_stag3","m_woman","m_woman2","m_child","m_pointer","vindue","raab","mareridt","radiostemme","ugle"]
+const ZOMBIE_EVENTS := ["vandrere","m_horde","tag","under"]
+var fight_kind := ""
+var fight_note := ""
+var bad_night := false
+var bitten := false
+
+func attack_kind() -> String:
+	if fight_kind != "": return fight_kind
+	if current_event in ZOMBIE_EVENTS: return "zombie"
+	if current_event in MONSTER_EVENTS: return "monster"
+	return ""
+
+func weapon() -> String:
+	for w in ["Crowbar","Hatchet","Pocketknife"]:
+		if gear.has(w): return w
+	return ""
+
+func zombie_fight(dmg: int) -> int:
+	var w := weapon()
+	var bite_pct: int = {"Crowbar":0,"Hatchet":1,"Pocketknife":2}.get(w,4)
+	dmg = maxi(2,int(dmg*float({"Crowbar":0.4,"Hatchet":0.5,"Pocketknife":0.6}.get(w,0.75))))
+	var lines := []
+	match w:
+		"Crowbar":
+			gear.lose("Crowbar")
+			lines.append("You swing the crowbar until it bends, and leave it where it fell.")
+		"Hatchet": lines.append(("The hatchet does the work. " + gear.wear("Hatchet")).strip_edges())
+		"Pocketknife": lines.append(("You stab at hands and faces with the pocketknife. " + gear.wear("Pocketknife")).strip_edges())
+		_: lines.append("You fight it off with your bare hands.")
+	if roll(45):
+		wound = maxi(wound,1)
+		lines.append("Teeth miss you, nails don't: a long scratch down your arm. Clean it.")
+	if bite_pct > 0 and roll(bite_pct):
+		bitten = true
+	fight_note = " ".join(lines)
+	return dmg
+
+const BITE_LINE := "Then you see it on your forearm, under the torn sleeve: the half-moon of teeth. You know what it means. You sit down by the door and wait."
 const HOSTILE_EVENTS := ["vandrere","ulv","tyv","tag","under","vildsvin","raab","vindue","skud","m_deer","m_wolf","m_bear","m_woman","m_stag1","m_pointer","m_child","r_door","r_final"]
 
 func roll_run_mix() -> void:
@@ -1154,14 +1227,10 @@ func night_walkers(warned: bool) -> void:
 		return "The engine roars. You drive into the dark until the steps are far behind. 1 less energy tomorrow. Mood -4."})
 
 func walkers_break_in() -> String:
-	var dmg: int = h.rng.randi_range(12,22)
-	h.health = maxi(0,h.health-dmg)
+	var dmg: int = ev.hurt(8,16)
 	change_mood(-12)
 	var lost := give("water",-h.rng.randi_range(1,3))
 	var extra := ""
-	if roll(18):
-		wound = maxi(wound,1)
-		extra += " One of them scratched your arm. Clean the wound before it festers."
 	if not passenger.is_empty() and roll(35):
 		passenger.trust = clampi(passenger.trust-10,0,100)
 		extra = " %s is shaken and blames you." % passenger.name
@@ -1394,7 +1463,7 @@ func tank_word() -> String:
 # Energy for a new day, built from the body's state.
 func morning_energy(lines: Array) -> int:
 	var e := 3
-	var good: bool = satiety >= 60 and hydration >= 60 and h.health >= 60 and warmth >= 50 and energy_debt == 0 and sick <= 0
+	var good: bool = satiety >= 60 and hydration >= 60 and h.health >= 60 and warmth >= 50 and energy_debt == 0 and not bad_night and sick <= 0
 	if good:
 		e += 1
 		lines.append("You slept well, fed, warm and rested. An extra stone of energy today.")
@@ -1413,6 +1482,7 @@ func morning_energy(lines: Array) -> int:
 	if sick > 0:
 		e -= 1
 		lines.append("You're sick. Everything takes twice the effort (-1 energy).")
+	if bad_night: energy_debt = maxi(energy_debt,1)
 	if energy_debt > 0:
 		e -= energy_debt
 		lines.append("The night kept you awake (-%d energy)." % energy_debt)
@@ -1490,6 +1560,7 @@ func overnight() -> String:
 	h.health = maxi(0,h.health-harm)
 	h.energy = morning_energy(lines)
 	energy_debt = 0
+	bad_night = false
 	noise = 0
 	talks_today = 0
 	jobs.new_day()
@@ -2084,16 +2155,23 @@ func passenger_menu() -> void:
 	var want_line := ""
 	if p.get("want","") != "": want_line = " They asked for %s." % WANT_TEXT.get(p.want,"something")
 	if is_lift(p): want_line += " Riding as far as %s." % p.lift_to
-	h.message.text = "%s %s (trust %d). %s%s" % [p.name,mood_line,p.trust,p.trait_text,want_line]
-	var talk: Button = h.button("Talk",func(): talk_menu(),h.choices)
-	talk.disabled = talks_today >= 3
+	h.message.text = "%s %s. %s%s" % [p.name,mood_line,p.trait_text,want_line]
+	# v60 (Agge): a real conversation costs 1 energy; once paid, the rest of
+	# today's talk is free.
+	var paid: bool = talk_paid_day == h.day
+	var talk: Button = h.button("Talk" if paid else "Talk · 1 energy",func():
+		if talk_paid_day != h.day:
+			if not h.spend_energy(): return
+			talk_paid_day = h.day
+		talk_menu(),h.choices)
+	talk.disabled = talks_today >= 3 or (not paid and h.energy <= 0)
 	if talk.disabled: talk.tooltip_text = "%s wants some quiet now." % p.name
 	var help: Button = h.button(str(p.get("help_text","Ask for help")),func(): ask_help(),h.choices)
 	help.disabled = help_day == h.day or p.trust < 40
-	help.tooltip_text = "Needs trust 40. Once a day." if p.trust < 40 else "Once a day."
+	help.tooltip_text = "They don't trust you enough yet." if p.trust < 40 else "Once a day."
 	var send: Button = h.button("Send out to search",func(): expedition_card(),h.choices)
 	send.disabled = p.trust < 50 or is_lift(p)
-	send.tooltip_text = "Needs trust 50." if p.trust < 50 else "No telling how long."
+	send.tooltip_text = "They don't trust you enough yet." if p.trust < 50 else "No telling how long."
 	if is_lift(p): send.tooltip_text = "They only want a lift to %s." % p.lift_to
 	var afternoon: Button = h.button("Spend the afternoon together · 1 energy",func(): jobs.afternoon(),h.choices)
 	afternoon.disabled = jobs.afternoon_day == h.day or h.energy <= 0
@@ -2127,7 +2205,7 @@ func talk_menu() -> void:
 		say("Can we just sit for a while?")
 		h.button("Back",func(): passenger_menu(),h.choices)
 		return
-	h.message.text = "What do you want to talk about? (%d of 3 talks left today)" % (3-talks_today)
+	h.message.text = "What do you want to talk about?" + (" They're getting tired of talking." if talks_today >= 2 else "")
 	h.button("How are you?",func(): talk_feelings(),h.choices)
 	var step: int = p.get("story_step",0)
 	if step < 3: h.button("Your story",func(): talk_story(),h.choices)

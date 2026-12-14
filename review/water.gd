@@ -27,7 +27,13 @@ func _initialize() -> void:
 	var labels := []
 	for b in g.choices.get_children(): if b is Button: labels.append(b.text)
 	print("STOP ", labels)
-	if not "Water" in labels or not "Go out yourself · 3 energy" in labels: ok = false
+	if "Water" in labels or not "Go out yourself · 3 energy" in labels: ok = false
+	g.close_detail(true)
+	g.door_menu()
+	g.open_door()
+	await shot("w01b_door_lake",1.2)
+	print("DOOR water ", g.door_water_area.visible, " ", g.door_water_area.get_meta("label"))
+	if not g.door_water_area.visible: ok = false
 	s.jobs.water_card()
 	await shot("w02_water_card",0.8)
 	var bucket = s.gear.area_for("Bucket")
@@ -51,12 +57,13 @@ func _initialize() -> void:
 		var t := []
 		for c in s.live_choices: t.append(str(c.label))
 		print("TREAT ", t)
-		var boil = choice_named(s,"Boil it first")
+		var boil = choice_named(s,"Boil it in the pot")
+		boil.erase("item")
 		var w0: int = g.water
 		s.pick(boil)
 		await shot("w04_boiled",0.8)
 		print("BOILED water ", w0, " -> ", g.water, " energy ", g.energy)
-		if g.water <= w0 or g.energy != e0 - 1: ok = false
+		if g.water <= w0 or g.energy != e0 - 2: ok = false
 	# A second trip the same day is refused.
 	g.close_detail(true)
 	s.hide_card()
@@ -97,7 +104,7 @@ func _initialize() -> void:
 	g.outdoor.set_up()
 	await create_timer(0.8).timeout
 	print("CAMP energy ", e1, " -> ", g.energy)
-	if g.energy != e1: ok = false
+	if g.energy != e1 - 1: ok = false
 	g.survival.jobs.water_day = -1
 	g.outdoor.water_menu("Lake shore")
 	await shot("w06_camp_water",0.6)

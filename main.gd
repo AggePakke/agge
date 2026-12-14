@@ -1708,7 +1708,65 @@ func open_door() -> void:
 	var t := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	t.tween_property(hinge,"rotation_degrees:y",78.0,0.7)
 	message.text = "You open the door. Cold, wet air and the smell of pine. It's quiet out there, for now."
+	sync_door_water()
 	button("Close the door [Esc]",close_detail,choices)
+
+# v60 (Agge): you see the water yourself. Through the open door a lake or a
+# creek lies past the fence at some stops; click it to fetch water.
+var door_water: Node3D
+var door_water_area: Node3D
+func sync_door_water() -> void:
+	var kind: String = outdoor.kind_for_stop()
+	if door_water == null:
+		door_water = Node3D.new()
+		world.add_child(door_water)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.16,0.30,0.38)
+		mat.roughness = 0.05
+		mat.metallic = 0.55
+		var mud := StandardMaterial3D.new()
+		mud.albedo_color = Color(0.27,0.21,0.15)
+		for spec in [["lake",Vector3(6.75,0.03,1.0),Vector2(0.9,14)],["creek",Vector3(6.45,0.03,1.0),Vector2(0.7,16)]]:
+			var b := MeshInstance3D.new()
+			var bp := PlaneMesh.new()
+			bp.size = spec[2]
+			b.mesh = bp
+			b.material_override = mud
+			b.position = spec[1]
+			b.set_meta("kind",spec[0])
+			door_water.add_child(b)
+		for spec in [["lake",Vector3(12.0,0.035,1.0),Vector2(11,14)],["creek",Vector3(7.6,0.035,1.0),Vector2(2.0,16)]]:
+			var m := MeshInstance3D.new()
+			var pm := PlaneMesh.new()
+			pm.size = spec[2]
+			m.mesh = pm
+			m.material_override = mat
+			m.position = spec[1]
+			m.set_meta("kind",spec[0])
+			door_water.add_child(m)
+		var reeds: Texture2D = stage.load_picture("reeds")
+		var rock: Texture2D = stage.load_picture("mossy_rock")
+		for i in 7:
+			for spec in [["lake",6.7,reeds,0.9],["creek",6.4,rock,0.35]]:
+				var sp := Sprite3D.new()
+				sp.texture = spec[2]
+				sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+				sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+				if spec[2] != null: sp.pixel_size = float(spec[3]) / spec[2].get_height()
+				sp.offset.y = spec[2].get_height()*0.5 if spec[2] != null else 0.0
+				sp.position = Vector3(spec[1] + rng.randf_range(-0.3,0.4),0.0,-4.0 + i*1.5 + rng.randf_range(-0.4,0.4))
+				sp.set_meta("kind",spec[0])
+				door_water.add_child(sp)
+		door_water_area = hotspot("Lake",Vector3(10.0,0.3,1.0),Vector3(8.0,0.6,12.0))
+		door_water_area.set_meta("view","door")
+	var has: bool = kind in ["lake","mountains"]
+	door_water.visible = has
+	for c in door_water.get_children():
+		var want := "lake" if kind == "lake" else "creek"
+		c.visible = str(c.get_meta("kind","")) == want
+	door_water_area.visible = has
+	door_water_area.set_meta("label","Lake" if kind == "lake" else "Creek")
 
 func open_storage() -> void:
 	if event_active or animation_busy or turning or health <= 0:
@@ -1732,19 +1790,7 @@ func open_stop() -> void:
 		button("Cabinet · gear",func(): search_stop(2),choices)
 		button("Wrecks · fuel",func(): search_stop(3),choices)
 		message.text += " " + survival.jobs.fuel_word()
-	# v35: the lake behind the stop is a place you walk to, not a menu.
-	# v58: only some stops have a lake or a creek.
-	var wk: String = outdoor.kind_for_stop()
-	if wk in ["lake","mountains"]:
-		message.text = ("There's water here: a lake behind the trees. " if wk == "lake" else "There's water here: a creek beside the road. ") + message.text
-		var wb := button("Water",func(): survival.jobs.water_card(),choices)
-		wb.tooltip_text = "Fetching it costs 1 energy. Drinking is free."
-		if wk == "lake":
-			var fish := button("Fish",func(): survival.jobs.fish_card(),choices)
-			fish.disabled = energy <= 0
-			fish.tooltip_text = "1 energy each"
-	else:
-		message.text += " No lake or creek here."
+	# v60 (Agge): water is seen, not announced. Open the door to look for it.
 	if survival.jobs.fuel < 8:
 		var walk := button("Walk for fuel · 3 energy",func(): survival.jobs.fuel_walk_card(),choices)
 		walk.disabled = energy < 3
@@ -1982,7 +2028,7 @@ func target_under_mouse() -> Dictionary:
 	return target_at_viewport_point(get_global_mouse_position() / size * Vector2(viewport.size))
 
 func target_at_viewport_point(mouse: Vector2) -> Dictionary:
-	if detail_mode not in ["","storage","stop","fridge","kitchen","shelf_left","shelf_right","passenger","rear","camp"] or animation_busy or turning or health <= 0: return {}
+	if detail_mode not in ["","storage","stop","fridge","kitchen","shelf_left","shelf_right","passenger","rear","camp","door"] or animation_busy or turning or health <= 0: return {}
 	if detail_mode == "camp" and outdoor.busy(): return {}
 	var origin := camera.project_ray_origin(mouse)
 	var end := origin + camera.project_ray_normal(mouse)*20
@@ -2010,13 +2056,12 @@ func owns(label: String) -> bool:
 
 # After the house opening: only what was carried to the camper is in it.
 func apply_intro(owned: Dictionary) -> void:
-	var optional := ["Radio","Lantern","Tool roll","Flashlight","Dog","Cat","Enamel mug","Cutting board","Pot","Bucket"]
+	var optional := ["Radio","Lantern","Flashlight","Dog","Cat","Enamel mug","Cutting board","Pot","Bucket"]
 	for entry in stage.DECOR:
 		if entry[0] != "Keys": optional.append(entry[0])
 	has_dog = owned.has("Dog")
 	has_cat = owned.has("Cat")
 	has_flashlight = owned.has("Flashlight")
-	if not owned.has("Tool roll"): tool_charges = 0
 	if not has_flashlight: flashlight_uses = 0
 	for area in interactables:
 		if not is_instance_valid(area): continue
@@ -2235,6 +2280,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Matches": message.text = "%d boxes of matches. Used for cooking in the pot." % survival.matches
 			"Enamel mug", "Water jug": show_water_choice()
 			"Bottles": bottle_menu()
+			"Lake", "Creek": survival.jobs.water_card()
 			"Kitchen": open_kitchen()
 			"Lantern": toggle_lantern()
 			"Cutting board": survival.gear.click("Cutting board")

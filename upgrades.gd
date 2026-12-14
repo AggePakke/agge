@@ -24,6 +24,18 @@ func setup(survival) -> void:
 func has(id: String) -> bool:
 	return s.upgrades.has(id)
 
+# v60 (Agge, like DSWTF): every upgrade costs more than the last.
+func built_count() -> int:
+	return s.upgrades.size()
+
+func cost_of(id: String) -> Dictionary:
+	var c: Dictionary = LIST[id].cost.duplicate()
+	c["scrap"] = int(c.get("scrap",0)) + built_count()
+	return c
+
+func energy_cost() -> int:
+	return mini(3,1 + built_count()/2)
+
 func menu() -> void:
 	h.clear_choices()
 	s.morning_active = true
@@ -34,7 +46,8 @@ func menu() -> void:
 		if not has(id): left.append(id)
 	var built := []
 	for id in s.upgrades: built.append(str(LIST[id].name).to_lower())
-	var body := "You have %d scrap. A day's work, and it stays done." % s.amount("scrap")
+	var n: int = s.amount("scrap")
+	var body := "%s scrap. Work that stays done, and each job is bigger than the last." % ("No" if n <= 0 else ("A little" if n <= 3 else ("Some" if n <= 6 else "A good pile of")))
 	if not built.is_empty(): body += " Already done: %s." % ", ".join(built)
 	s.show_card("Work on the camper",body)
 	s.result_title = "Work on the camper"
@@ -43,19 +56,18 @@ func menu() -> void:
 		var u: Dictionary = LIST[id]
 		var need: String = u.get("needs","")
 		if need != "" and not s.gear.has(need): continue
-		var b: Button = s.add_choice({"label":"%s · 2 energy" % u.name,"cost":u.cost,"hint":u.text + " A day's work: 2 energy.","pct":odds.pct,"reasons":odds.reasons,
+		var need_e := energy_cost()
+		var b: Button = s.add_choice({"label":"%s · %d energy" % [u.name,need_e],"cost":cost_of(id),"hint":u.text,"pct":odds.pct,"reasons":odds.reasons,
 			"win":func():
-				h.spend_energy()
-				h.spend_energy()
+				for i in need_e: h.spend_energy()
 				s.upgrades[id] = true
 				apply(id)
 				return "Hours of work, scraped knuckles, and then it's done. %s" % u.text,
 			"lose":func():
-				h.spend_energy()
-				h.spend_energy()
+				for i in need_e: h.spend_energy()
 				s.give("scrap",1)
 				return "It won't fit. You've cut the wrong piece and wasted half the scrap. Some of it can be saved."})
-		if h.energy < 2: b.disabled = true
+		if h.energy < need_e: b.disabled = true
 	s.add_choice({"label":"Not now","win":func():
 		s.continue_night()
 		return null})

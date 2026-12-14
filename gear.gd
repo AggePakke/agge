@@ -5,7 +5,7 @@ extends RefCounted
 
 var s
 var h
-var uses := {"Disposable camera":4,"Splint":1,"Tourniquet":1,"Water test strips":3,"Tinder":3,"Flare":1,"Lightsticks":3,"Rehydration salts":2,"Water tablets":4,"Storm lighter":6,"Sewing kit":4,"Antiseptic":3}
+var uses := {"Disposable camera":4,"Splint":1,"Tourniquet":1,"Water test strips":3,"Tinder":3,"Flare":1,"Lightsticks":3,"Rehydration salts":2,"Water tablets":4,"Storm lighter":6,"Sewing kit":4,"Antiseptic":3,"Patch kit":3}
 
 const INFO := {
 	"Rope":"Yellow rope. Ties the door shut on bad nights, holds the bucket down in a storm, and tows fallen trees.",
@@ -21,6 +21,8 @@ const INFO := {
 	"Water bladder":"A folding water bladder. You bring back more from tanks and streams.",
 	"Fire steel":"A fire steel. Lights the stove and the pot without matches, if your hands are steady.",
 	"Storm lighter":"A storm lighter. Lights anything, a few more times.",
+	"Hatchet":"A hatchet. Splits firewood without wearing you out, until the handle gives.",
+	"Crowbar":"A crowbar. Pries open a locked box in one go, or it is the thing you swing when something gets in.",
 	"Hand saw":"A folding saw. Cut firewood for the stove, clear fallen trees, and defend the rear window.",
 	"Flare":"An emergency flare. One use. Scatters almost anything at night, but everyone hears it.",
 	"Lightsticks":"Chemical lightsticks. Silent light for going outside at night.",
@@ -51,6 +53,70 @@ const INFO := {
 	"Tinder":"Waterproof tinder. With it the fire steel always lights, even when it's wet.",
 	"Inhaler":"An inhaler. Helps you breathe through smoke.",
 }
+
+# v60 (Agge): tools wear out. Each has a hidden number of uses; near the end
+# it shows a crack where it sits, and when it breaks it is gone from its place.
+const DURABLE := {"Water filter":[6,10],"Gravity filter":[10,14],"Fishing rod":[8,14],"Hand saw":[8,12],
+	"Hatchet":[6,10],"Pocketknife":[10,16],"Jumper cables":[3,6],"Snare":[5,9],"Fire steel":[12,18]}
+var durability := {}
+var cracked := {}
+
+# Use a tool once. Returns "" or a line saying it cracked or broke.
+func wear(label: String) -> String:
+	if not DURABLE.has(label) or not has(label): return ""
+	if not durability.has(label):
+		var r: Array = DURABLE[label]
+		durability[label] = h.rng.randi_range(r[0],r[1])
+	durability[label] -= 1
+	if durability[label] <= 0:
+		durability.erase(label)
+		cracked.erase(label)
+		lose(label)
+		return BROKE.get(label,"The %s breaks. It's no use any more." % label.to_lower())
+	if durability[label] <= 2 and not cracked.has(label):
+		cracked[label] = true
+		show_crack(label)
+		return "There's a crack in the %s now." % label.to_lower()
+	return ""
+
+const BROKE := {"Water filter":"The filter clogs and splits at the seam. You throw it away.",
+	"Gravity filter":"The filter bag tears along the bottom. It's done.",
+	"Fishing rod":"The rod snaps above the reel. You keep the line, but the rod is gone.",
+	"Hand saw":"The saw blade snaps at the hinge.",
+	"Hatchet":"The hatchet head flies off the split handle. It's gone in the brush.",
+	"Pocketknife":"The knife blade snaps off at the hilt.",
+	"Jumper cables":"One clamp melts. The cables are finished.",
+	"Snare":"Something has torn the snare to pieces in the night.",
+	"Fire steel":"The fire steel is worn down to a stub. It won't spark any more."}
+
+# Paint a dark crack across the item's own picture, where it sits.
+func show_crack(label: String) -> void:
+	var a := area_for(label)
+	if a == null: return
+	for c in a.get_children():
+		if c is Sprite3D and c.texture != null:
+			var img: Image = c.texture.get_image()
+			if img == null: return
+			img = img.duplicate()
+			if img.is_compressed(): img.decompress()
+			img.convert(Image.FORMAT_RGBA8)
+			var w := img.get_width()
+			var hh := img.get_height()
+			var dark := Color(0.06,0.04,0.03,1.0)
+			var thick := maxi(2,w/12)
+			# A main crack down the item and a short branch off it.
+			for branch in [[w*0.4,0.1,0.9,1.0],[w*0.45,0.45,0.75,-1.0]]:
+				var x: float = branch[0]
+				for y in range(int(hh*branch[1]),int(hh*branch[2])):
+					x += [-1.0,0.0,1.0,1.0][(y*7) % 4]*maxf(1.0,w/36.0)*float(branch[3])
+					for t in thick:
+						var px := clampi(int(x)+t,0,w-1)
+						if img.get_pixel(px,y).a > 0.3: img.set_pixel(px,y,dark)
+			c.texture = ImageTexture.create_from_image(img)
+			return
+
+func sync_cracks() -> void:
+	for label in cracked: show_crack(label)
 
 func setup(survival) -> void:
 	s = survival
@@ -187,7 +253,7 @@ func click(label: String) -> bool:
 			var b: Button = h.button("Set the snare · 1 energy",func():
 				if not h.spend_energy(): return
 				s.snare_set = true
-				done("You set the wire where a path crosses the ditch. Check it in the morning."),h.choices)
+				done(("You set the wire where a path crosses the ditch. Check it in the morning. " + wear("Snare")).strip_edges()),h.choices)
 			b.disabled = s.snare_set
 			if s.snare_set: h.message.text = "The snare is already set. Check it in the morning."
 		"Binoculars":
@@ -229,8 +295,21 @@ func click(label: String) -> bool:
 		"Hand saw":
 			var b: Button = h.button("Cut firewood · 1 energy",func():
 				if not h.spend_energy(): return
-				done("You saw dead branches into stove lengths. Firewood +%d. With firewood the stove burns all night." % s.give("wood",2)),h.choices)
-			b.disabled = s.wood >= 4
+				done(("You saw dead branches into stove lengths. Firewood +%d. " % s.give("wood",2)) + wear("Hand saw")),h.choices)
+			b.disabled = s.wood >= 4 or h.energy <= 0
+			if s.wood >= 4: b.tooltip_text = "The wood box is full."
+		# v60 (Agge): the hatchet makes firewood free, until it breaks.
+		"Hatchet":
+			var b: Button = h.button("Split firewood",func():
+				done(("A few clean swings and the wood box is fuller. Firewood +%d. " % s.give("wood",2)) + wear("Hatchet")),h.choices)
+			b.disabled = s.wood >= 4 or s.get_meta("chop_day",-1) == h.day
+			b.pressed.connect(func(): s.set_meta("chop_day",h.day))
+			if s.wood >= 4: b.tooltip_text = "The wood box is full."
+		"Pocketknife":
+			var b: Button = h.button("Whittle kindling · 1 energy",func():
+				if not h.spend_energy(): return
+				done(("Slow work with a small blade. Firewood +%d. " % s.give("wood",1)) + wear("Pocketknife")),h.choices)
+			b.disabled = s.wood >= 4 or h.energy <= 0
 		"Wool socks":
 			var b: Button = h.button("Put on dry socks",func():
 				s.set_meta("socks_day",h.day)

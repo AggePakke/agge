@@ -96,10 +96,14 @@ func play_run(i: int) -> Dictionary:
 			elif g.energy > 0:
 				g.spend_energy()
 				jobs.water_day = g.day
-				var how := "boil" if s.gear.can_light() else "raw"
+				var how := "raw"
+				if s.gear.has("Gravity filter") or s.gear.has("Water filter"): how = "filter"
+				elif s.gear.can_light() and s.gear.has("Pot") and g.energy > 0:
+					g.spend_energy()
+					how = "boil"
 				jobs.pour(jobs.vessel_liters(own[0]),how,false,how == "raw" and randf() < 0.25)
 		# Spare energy: a second stop is not allowed, so fish (food) once.
-		if g.energy > 0 and g.food < 6 and g.outdoor.kind_for_stop() == "lake":
+		if g.energy > 0 and g.food < 6 and g.outdoor.kind_for_stop() == "lake" and s.gear.has("Fishing rod"):
 			g.spend_energy()
 			if randf() < 0.42: s.give("food",1)
 		if g.health < 60 and g.bandages > 0:
@@ -144,7 +148,7 @@ func play_run(i: int) -> Dictionary:
 		var rec = preload("res://save_game.gd").records()
 		for e in s.goals.ENDINGS:
 			pass
-		if r.cause == "": r.cause = "event " + last_event
+		if r.cause == "": r.cause = ("bitten " if s.bitten else "event ") + last_event
 	# Endings are written to records; read the last one from the run text.
 	r.health = g.health
 	r.food = g.food
@@ -171,7 +175,7 @@ func run_all() -> void:
 	print("SIM median_day=%d p25=%d p75=%d alive_at_%d=%d/%d" % [days[days.size()/2], days[days.size()/4], days[days.size()*3/4], max_days, alive, runs])
 	print("SIM causes ", causes)
 	# v58: death groups, so the balance can aim for an even spread.
-	var groups := {"thirst":0.0,"hunger":0.0,"horde":0.0,"cold":0.0,"attack":0.0,"ending/alive":0.0}
+	var groups := {"thirst":0.0,"hunger":0.0,"horde":0.0,"cold":0.0,"attack":0.0,"bitten":0.0,"ending/alive":0.0}
 	for x in stats:
 		if x.end != "death":
 			groups["ending/alive"] += 1
@@ -182,6 +186,7 @@ func run_all() -> void:
 		if t and f:
 			groups.thirst += 0.5
 			groups.hunger += 0.5
+		elif c.begins_with("bitten"): groups.bitten += 1
 		elif t: groups.thirst += 1
 		elif f: groups.hunger += 1
 		elif c.contains("m_horde"): groups.horde += 1

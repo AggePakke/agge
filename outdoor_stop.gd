@@ -661,12 +661,12 @@ func door_buttons() -> void:
 		b.disabled = h.night or closed_day == h.day
 		if closed_day == h.day: b.tooltip_text = "Something is still out there."
 	else:
-		var b: Button = h.button("Set up camp outside",func(): set_up(),h.choices)
-		b.disabled = h.night or closed_day == h.day
+		var b: Button = h.button("Set up camp outside · 1 energy",func(): set_up(),h.choices)
+		b.disabled = h.night or h.energy <= 0 or closed_day == h.day
 		b.tooltip_text = "A fire ring, firewood and whatever this place has: water, fish, shelter. Makes noise."
 
 func set_up() -> void:
-	if h.night or closed_day == h.day: return
+	if h.night or closed_day == h.day or not h.spend_energy(): return
 	camp_day = h.day
 	camp_stop = h.stop_number
 	fire_lit = false
@@ -897,9 +897,13 @@ func fill(label: String, v: Array) -> void:
 	h.message.text = "You fill %s. Now what?" % v[1]
 	var g = h.survival.gear
 	if fire_lit and fire_day == h.day:
-		h.button("Boil it over the fire",func(): treated(n,"fire"),h.choices)
+		var bf: Button = h.button("Boil it over the fire · 1 energy",func():
+			if h.spend_energy(): treated(n,"fire"),h.choices)
+		bf.disabled = h.energy <= 0
 	elif g.can_light():
-		h.button("Boil it on the stove",func(): treated(n,"boil"),h.choices)
+		var bs: Button = h.button("Boil it on the stove · 1 energy",func():
+			if h.spend_energy(): treated(n,"boil"),h.choices)
+		bs.disabled = h.energy <= 0
 	if g.has("Gravity filter") or g.has("Water filter"):
 		h.button("Run it through the filter",func(): treated(n,"filter"),h.choices)
 	if g.has("Water tablets"):
@@ -961,6 +965,8 @@ func snare_menu() -> void:
 		if not h.spend_energy(): return
 		snare_set_day = h.day
 		h.message.text = "You set the snare across the trail and cover it with needles. Camp here again tomorrow to check it."
+		var worn: String = h.survival.gear.wear("Snare")
+		if worn != "": h.message.text += " " + worn
 		report.append("Snare set on the game trail.")
 		camp_buttons(),h.choices)
 	b.disabled = h.energy <= 0
@@ -983,10 +989,7 @@ func fish_menu() -> void:
 		var b: Button = h.button("Fish with the rod · 1 energy",start_fishing,h.choices)
 		b.disabled = h.energy <= 0
 	else:
-		h.message.text = "The dock creaks. Without the rod you only have a hand line."
-		var b: Button = h.button("Fish with a hand line · 1 energy",hand_line,h.choices)
-		b.disabled = h.energy <= 0
-		b.tooltip_text = "hurts: no fishing rod"
+		h.message.text = "The dock creaks. Something rises out past the reeds. Without a rod, all you can do is watch."
 
 # ---------------------------------------------------------------- fire visuals
 
@@ -1147,6 +1150,8 @@ func show_catch(text_value: String) -> void:
 	fish.queue_free()
 
 func finish_fishing(text_value: String) -> void:
+	var worn: String = h.survival.gear.wear("Fishing rod")
+	if worn != "": text_value += " " + worn
 	h.message.text = text_value
 	report.append(text_value)
 	end_fishing()

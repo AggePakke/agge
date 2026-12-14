@@ -160,6 +160,7 @@ func load_run() -> bool:
 	if h.v4.cat != null: h.v4.cat.visible = h.has_cat
 	s.set_seat()
 	s.gear.sync()
+	s.gear.sync_cracks()
 	s.jobs.sync_box()
 	h.stage.sync_stock()
 	h.update_fuel_gauge()
