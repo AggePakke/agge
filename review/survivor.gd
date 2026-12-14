@@ -48,16 +48,20 @@ func run() -> void:
 	s.passenger.trust = 60
 	game.food = 6
 	game.water = 8
+	s.bottles_full = 2
+	s.bottles_empty = 2
+	game.update_status()
 	s.expedition_card()
 	await create_timer(0.3).timeout
 	await shot("p03_ekspedition")
-	await choose("Send them")
-	assert(s.away() and not game.companion.visible)
+	await choose("Food")
+	assert(s.away() and not game.companion.visible and s.bottles_full == 0)
 	s.continue_night()
 	var lines := []
 	s.passenger.trust = 100
 	for i in 5: s.overnight_passenger(lines)
 	print("REPORT ", " ".join(lines))
 	assert(s.passenger.is_empty() or not s.away())
+	await shot("p04_flasker_paa_bordet")
 	print("SURVIVOR_OK")
 	quit(0)

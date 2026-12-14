@@ -1267,6 +1267,66 @@ func turn_seat() -> void:
 	tween.tween_callback(func(): turning = false)
 	message.text = "You turn to face the windshield. Space turns you back." if looking_forward else "You turn back towards the camper, still in the driver's seat."
 
+func fill_bottles(n: int) -> void:
+	var done := 0
+	while done < n and water > 0 and survival.bottles_empty > 0:
+		water -= 1
+		survival.bottles_empty -= 1
+		survival.bottles_full += 1
+		done += 1
+	update_status()
+	message.text = "You fill %d %s from the jug. %d L left in the jug." % [done,"bottle" if done == 1 else "bottles",water]
+	clear_choices()
+	if detail_mode == "kitchen": button("Back [Esc]",close_detail,choices)
+
+func bottle_menu() -> void:
+	clear_choices()
+	var s = survival
+	message.text = "%d full %s and %d empty. Full bottles are water you can carry or hand to someone." % [s.bottles_full,"bottle" if s.bottles_full == 1 else "bottles",s.bottles_empty]
+	button("Drink a bottle",func():
+		if s.bottles_full <= 0: return
+		s.bottles_full -= 1
+		s.bottles_empty += 1
+		var got: int = s.hydrate(40)
+		update_status()
+		message.text = "You drink a bottle. Thirst +%d." % got
+		clear_choices(),choices).disabled = s.bottles_full == 0
+	button("Pour back into the jug",func():
+		var n: int = mini(s.bottles_full,WATER_CAPACITY-water)
+		water += n
+		s.bottles_full -= n
+		s.bottles_empty += n
+		update_status()
+		message.text = "You pour %d L back into the jug." % n
+		clear_choices(),choices).disabled = s.bottles_full == 0 or water >= WATER_CAPACITY
+	button("Close",clear_choices,choices)
+
+var bottle_sprites: Array = []
+var bottle_area: Node3D
+
+# Up to six bottles stand in a row on the table beside the jug.
+func sync_bottles() -> void:
+	if survival == null or stage == null or world == null: return
+	if bottle_area == null:
+		bottle_area = hotspot("Bottles",Vector3(-0.95,1.17,-0.25),Vector3(0.5,0.26,0.16))
+		for i in 6:
+			var sp := Sprite3D.new()
+			sp.pixel_size = 0.21/55.0
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+			sp.transparent = true
+			sp.position = Vector3(-0.21+i*0.085,-0.115+0.105,0.01*(i%2))
+			bottle_area.add_child(sp)
+			bottle_sprites.append(sp)
+	var full: int = survival.bottles_full
+	var empty: int = survival.bottles_empty
+	bottle_area.visible = full+empty > 0
+	for i in 6:
+		var sp: Sprite3D = bottle_sprites[i]
+		sp.visible = i < full+empty
+		sp.texture = stage.load_picture("water_bottle_full" if i < full else "water_bottle_empty")
+		if sp.texture != null: sp.pixel_size = 0.21/sp.texture.get_height()
+
 func drink_water() -> void:
 	if survival.hydration >= 92:
 		message.text = "You're not thirsty right now."
@@ -1391,6 +1451,7 @@ func update_status() -> void:
 	food = clampi(food,0,12)
 	status.text = "DAY %02d    FOOD %d    WATER %d/24 L    HEALTH %d    ENERGY %d/3" % [day, food, water, health, energy]
 	if ui != null: ui.update()
+	sync_bottles()
 	if water_level != null:
 		var fill := float(water) / WATER_CAPACITY
 		water_level.scale.y = maxf(fill*3.75,0.001)
@@ -1506,6 +1567,10 @@ func show_water_choice() -> void:
 	clear_choices()
 	message.text = "Fill the mug from the jug. %d of %d liters left." % [water,WATER_CAPACITY]
 	button("Drink water",drink_water,choices).disabled = water == 0
+	# v51: fill bottles so water can be carried and given away.
+	if survival.bottles_empty > 0:
+		button("Fill a bottle",fill_bottles.bind(1),choices).disabled = water == 0
+		if survival.bottles_empty > 1: button("Fill all bottles",fill_bottles.bind(99),choices).disabled = water == 0
 	if detail_mode == "kitchen":
 		button("Back [Esc]",close_detail,choices)
 	else:
@@ -2017,6 +2082,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Medicine": survival.medicine_menu()
 			"Matches": message.text = "%d boxes of matches. Used for cooking in the pot." % survival.matches
 			"Enamel mug", "Water jug": show_water_choice()
+			"Bottles": bottle_menu()
 			"Kitchen": open_kitchen()
 			"Lantern": toggle_lantern()
 			"Cutting board": survival.gear.click("Cutting board")

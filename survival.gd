@@ -238,6 +238,9 @@ var event_bias := {}
 var peace_weight := 0
 var visitor_rate := 20
 var day_rate := 50
+# v51: water you can carry or hand over. Bottles are filled from the tank.
+var bottles_full := 0
+var bottles_empty := 0
 # v49: the diary. Each morning gets a first-person page about the night.
 var diary := []
 var diary_unread := false
@@ -278,11 +281,13 @@ func amount(id: String) -> int:
 		"flashlight": return h.flashlight_uses
 		"raw_meat": return raw_meat
 		"wood": return wood
+		"bottle": return bottles_full
+		"empty_bottle": return bottles_empty
 	return 0
 
 func give(id: String, n: int) -> int:
 	var before := amount(id)
-	var cap: int = {"food":12,"water":h.WATER_CAPACITY,"tape":3,"bandages":3,"batteries":3,"dog_food":3,"blankets":2,"medicine":3,"matches":4,"flashlight":3,"raw_meat":4,"wood":4}.get(id,99)
+	var cap: int = {"food":12,"water":h.WATER_CAPACITY,"tape":3,"bandages":3,"batteries":3,"dog_food":3,"blankets":2,"medicine":3,"matches":4,"flashlight":3,"raw_meat":4,"wood":4,"bottle":6-bottles_empty,"empty_bottle":6-bottles_full}.get(id,99)
 	var after := clampi(before + n,0,cap)
 	if id == "raw_meat" and after < before and monsters != null: monsters.meat_removed(before-after)
 	match id:
@@ -298,13 +303,15 @@ func give(id: String, n: int) -> int:
 		"flashlight": h.flashlight_uses = after
 		"raw_meat": raw_meat = after
 		"wood": wood = after
+		"bottle": bottles_full = after
+		"empty_bottle": bottles_empty = after
 	h.update_status()
 	return after - before
 
 const ITEM_NAMES := {
 	"food":"food","water":"liters of water","tape":"tape","bandages":"bandage","batteries":"batteries",
 	"dog_food":"dog food","blankets":"emergency blanket","medicine":"medicine","matches":"matches","flashlight":"flashlight",
-	"raw_meat":"raw meat","wood":"firewood"
+	"raw_meat":"raw meat","wood":"firewood","bottle":"bottles of water","empty_bottle":"empty bottle"
 }
 
 func cost_text(cost: Dictionary) -> String:
@@ -466,7 +473,7 @@ func hide_card() -> void:
 func add_choice(choice: Dictionary) -> Button:
 	var cost: Dictionary = choice.get("cost",{})
 	var text: String = choice.label
-	if not cost.is_empty() and not text.to_lower().contains(cost_text(cost).to_lower()): text += "  (" + cost_text(cost) + ")"
+	if not cost.is_empty() and not choice.get("hide_cost",false) and not text.to_lower().contains(cost_text(cost).to_lower()): text += "  (" + cost_text(cost) + ")"
 	if gear.pending_item != "" and not choice.has("item"): choice["item"] = gear.pending_item
 	gear.pending_item = ""
 	if choice.has("item"): return add_item_tile(choice,text)
@@ -1491,6 +1498,18 @@ func set_seat() -> void:
 # and risk more. If you drive on while they're out, they have to find you.
 const TRIP_PLACES := ["the houses down the road","the gas station","the town","the clinic","the farms to the north","the school"]
 
+func send_out(target: String):
+	var p := passenger
+	var r: float = h.rng.randf()
+	var d := 1 if r < 0.4 else (2 if r < 0.75 else (3 if r < 0.95 else 4))
+	p.away = d
+	p.away_days = d
+	p.away_target = target
+	p.away_where = TRIP_PLACES[h.rng.randi() % TRIP_PLACES.size()]
+	p.away_stop = h.stop_number
+	set_seat()
+	return "%s packs a bag and heads for %s. \"Don't leave without me.\"" % [p.name,p.away_where]
+
 func trip_for(days: int) -> Dictionary:
 	return {"days":days,"risk":[0,6,12,20,28][days],"bite":[0,4,8,13,18][days]}
 
@@ -1499,19 +1518,13 @@ func expedition_card() -> void:
 	h.clear_choices()
 	morning_active = true
 	h.event_active = true
-	show_card("Send %s out" % p.name,"They'll take a little food and water. No telling when they'll be back.")
+	show_card("Send %s out" % p.name,"They'll take 2 food and 2 bottles of water. What should they look for? No telling when they'll be back.")
 	result_title = "Send %s out" % p.name
-	add_choice({"label":"Send them","cost":{"food":2,"water":2},
-		"reasons":["helps: %s" % p.trait_text] if p.trait in ["scout","guard"] else [],
-		"win":func():
-			var r: float = h.rng.randf()
-			var d := 1 if r < 0.4 else (2 if r < 0.75 else (3 if r < 0.95 else 4))
-			p.away = d
-			p.away_days = d
-			p.away_where = TRIP_PLACES[h.rng.randi() % TRIP_PLACES.size()]
-			p.away_stop = h.stop_number
-			set_seat()
-			return "%s packs a bag and heads for %s. \"Don't leave without me.\"" % [p.name,p.away_where]})
+	for target in ["food","water","medicine","anything"]:
+		add_choice({"label":target.capitalize(),"cost":{"food":2,"bottle":2},"hide_cost":true,
+			"hint":"Look for %s. No promises." % target if target != "anything" else "Bring back whatever they find.",
+			"reasons":["helps: %s" % p.trait_text] if p.trait in ["scout","guard"] else [],
+			"win":send_out.bind(target)})
 	add_choice({"label":"Not now","win":func():
 		continue_night()
 		return null})
@@ -1540,24 +1553,36 @@ func expedition_return(lines: Array) -> void:
 		return
 	var got := []
 	var d: int = trip.days
-	var food: int = h.rng.randi_range(1,2)+d-1 + (1 if p.trait == "trapper" else 0)
-	var water: int = h.rng.randi_range(1,3)+d-1 + (2 if p.trait == "scout" else 0)
-	give("food",food)
-	give("water",water)
-	got.append("%d food" % food)
-	got.append("%d L water" % water)
+	# v51: what they looked for tilts what they bring, but guarantees nothing.
+	var target: String = str(p.get("away_target","anything"))
+	var mul := {"food":1.0,"water":1.0,"medicine":1.0}
+	if target in mul:
+		for k in mul: mul[k] = 1.7 if k == target else 0.55
+	var food: int = int(round((h.rng.randi_range(0,2)+d-1 + (1 if p.trait == "trapper" else 0))*mul.food))
+	var water: int = int(round((h.rng.randi_range(0,3)+d-1 + (2 if p.trait == "scout" else 0))*mul.water))
+	if food > 0:
+		give("food",food)
+		got.append("%d food" % food)
+	if water > 0:
+		give("water",water)
+		got.append("%d L water" % water)
+	if roll(25+10*d): 
+		give("empty_bottle",1)
+		got.append("an empty bottle")
 	if d >= 2:
 		for id in ["batteries","tape"]:
-			if roll(60):
+			if roll(int(55*(0.6 if target in mul else 1.0))):
 				give(id,1)
 				got.append(ITEM_NAMES.get(id,id))
-	if d >= 3:
-		var meds := 1 + (1 if p.trait == "pharmacist" else 0)
+	var med_chance := int((20*d + (20 if p.trait == "pharmacist" else 0))*mul.medicine)
+	if roll(mini(med_chance,90)):
+		var meds := 1 + (1 if d >= 3 and roll(50) else 0)
 		give("medicine",meds)
 		got.append("%d medicine" % meds)
-		if roll(50):
+		if roll(40):
 			give("bandages",1)
 			got.append("bandages")
+	if got.is_empty(): got.append("nothing at all")
 	var line := "%s is back from %s with %s." % [p.name,trip.where,", ".join(got)]
 	if moved: line += " They followed your tire tracks for miles."
 	if d >= 3 and roll(25):
@@ -2072,10 +2097,10 @@ func search(which: int) -> String:
 	h.update_status()
 	return " ".join(lines)
 
-const SNAP_IDS := ["food","water","batteries","tape","bandages","medicine","matches","raw_meat","dog_food","blankets","wood"]
+const SNAP_IDS := ["food","water","bottle","empty_bottle","batteries","tape","bandages","medicine","matches","raw_meat","dog_food","blankets","wood"]
 
 func snapshot() -> Dictionary:
-	var snap := {"health":h.health,"mood":mood,"fuel":jobs.fuel,"passenger":str(passenger.get("name","")),"dog":h.has_dog}
+	var snap := {"day":h.day,"health":h.health,"mood":mood,"fuel":jobs.fuel,"passenger":str(passenger.get("name","")),"dog":h.has_dog}
 	for id in SNAP_IDS: snap[id] = amount(id)
 	var owned := []
 	for entry in h.stage.DECOR:
@@ -2118,6 +2143,21 @@ func road_event() -> bool:
 	return true
 
 var last_ending := ""
+
+func death_chain() -> String:
+	var parts := []
+	if satiety < 25: parts.append("You hadn't eaten properly for days.")
+	if hydration < 25: parts.append("You were badly dehydrated.")
+	if sick > 0: parts.append("You were sick.")
+	if wound > 0: parts.append("A wound never healed.")
+	if mood < 20: parts.append("You had stopped hoping.")
+	var recent := []
+	for i in range(diary.size()-1,maxi(-1,diary.size()-4),-1):
+		var page: Dictionary = diary[i]
+		var hurt: int = int(page.delta.get("health",0))
+		if hurt < 0: recent.append("Day %d, %s (health %d)" % [int(page.get("day",0)),str(page.title).to_lower(),hurt])
+	if not recent.is_empty(): parts.append("The last nights: " + "; ".join(recent) + ".")
+	return " ".join(parts)
 
 func end_run(reason: String, ending: String = "death", title: String = "") -> void:
 	game_over = true
@@ -2164,6 +2204,10 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 	mk.call("THE JOURNEY IS OVER" if dead else "ENDING",18,Color("9b8b70"))
 	mk.call(("Day %d" % h.day) if dead else title.to_upper(),56,Color("c9563f") if dead else Color("e6d6aa"))
 	mk.call(reason,22,Color("e8dcc0"))
+	# v51: the death report: how it came to this, so the next run can learn.
+	if dead:
+		var chain := death_chain()
+		if chain != "": mk.call(chain,17,Color("b8a888"))
 	mk.call("You lasted %d days. %s Endings found: %d of %d." % [h.day,record,found,goals.ENDINGS.size()],18,Color("a89878"))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

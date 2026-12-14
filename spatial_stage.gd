@@ -260,6 +260,7 @@ func load_picture(name_value: String) -> Texture2D:
 	var tex: Texture2D = null
 	if ResourceLoader.exists(path): tex = load(path) as Texture2D
 	elif FileAccess.file_exists(path): tex = ImageTexture.create_from_image(Image.load_from_file(path))
+	if tex == null: tex = preload("res://art_fallback.gd").make(name_value)
 	if tex != null and ROLL.has(name_value):
 		if not rolled.has(name_value):
 			# Rotate the source picture itself, so the import cache can't differ.

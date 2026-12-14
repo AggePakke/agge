@@ -38,6 +38,7 @@ const SUPPLIES := {
 	"Canteen": ["canteen","water",2,1,0.24],
 	"First aid pouch": ["first_aid_pouch","bandages",2,1,0.18],
 	"Antiseptic": ["antiseptic_bottle","medicine",1,1,0.14],
+	"Empty bottle": ["water_bottle_empty","empty_bottle",1,1,0.2],
 }
 # Camper belongings you can bring: label -> [slots, height]
 const BELONGINGS := {
@@ -1668,7 +1669,7 @@ func art_for(key: String) -> Texture2D:
 	if h.stage != null and h.stage.art.has(key) and h.stage.art[key] != null: return h.stage.art[key]
 	var path := "res://art/%s.png" % key
 	if ResourceLoader.exists(path): return load(path) as Texture2D
-	return null
+	return preload("res://art_fallback.gd").make(key)
 
 func decor_height(label: String) -> float:
 	for entry in h.stage.DECOR:
@@ -1763,6 +1764,8 @@ func build_items() -> void:
 	put("Canned food","counter_south",0.05,-0.3); put("Canned food","counter_south",-0.05,0.05)
 	put("Peaches","plate_shelf",-0.2); put("Sardines","kitchen_table",-0.15,-0.25)
 	put("Matches","counter_mid",0.0,0.25)
+	# v51: empty bottles to carry water in.
+	put("Empty bottle","counter_south",0.2,0.4); put("Empty bottle","ushelf_2",0,0.6); put("Empty bottle","bin",0.2,0.1)
 	# The pot is usually on the stove, but sometimes it was put away.
 	var pot_spots := [Vector3(11.55,0.955,3.3),Vector3(11.55,0.955,3.3),Vector3(11.55,0.955,3.3),Vector3(14.1,0.77,6.65),Vector3(7.88,0.72,6.4),Vector3(9.5,0.785,2.9)]
 	var pot_at: Vector3 = pot_spots[randi() % pot_spots.size()]

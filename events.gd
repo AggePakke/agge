@@ -78,7 +78,7 @@ func lit() -> bool:
 	return h.stage.lantern_light.visible and not s.painted
 
 func random_loot(n: int) -> String:
-	var pool := ["food","water","bandages","batteries","matches","tape","medicine","blankets"]
+	var pool := ["food","water","bandages","batteries","matches","tape","medicine","blankets","empty_bottle"]
 	var counts := {}
 	for i in n:
 		var id: String = pool[h.rng.randi_range(0,pool.size()-1)]
@@ -1076,7 +1076,7 @@ func hitchhiker() -> void:
 			s.visitor = s.new_visitor()
 			return "They walk to the next stop behind you. They'll knock when you're parked."
 		return "They share some news and a cigarette, then walk on. \"Nobody goes south any more.\""})
-	choice({"label":"Trade through the window","cost":{"water":2},"win":func(): return "They hand over %s for the water." % random_loot(1)})
+	choice({"label":"Trade through the window","cost":{"bottle":2},"win":func(): return "They hand over %s for the water." % random_loot(1)})
 	choice({"label":"Drive past","win":func():
 		s.change_mood(-2)
 		return "In the mirror they lower the sign. Mood -2."})

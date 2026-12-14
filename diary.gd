@@ -90,7 +90,7 @@ static func compose(s, event: String, choice: Dictionary, before: Dictionary, no
 		if not g in now.gear: lost.append(g)
 	for g in now.gear:
 		if not g in before.gear: found.append(g)
-	return {"title":str(s.EVENT_TITLES.get(event,"The night")),"text":" ".join(lines),"delta":delta,"lost":lost,"found":found}
+	return {"day":int(before.get("day",s.h.day)),"title":str(s.EVENT_TITLES.get(event,"The night")),"text":" ".join(lines),"delta":delta,"lost":lost,"found":found}
 
 # ---------- The page ----------
 
@@ -154,6 +154,7 @@ func build() -> void:
 	else:
 		index = clampi(index,0,diary.size()-1)
 		var page: Dictionary = diary[index]
+		mk.call("DAY %d" % int(page.get("day",0)),18,Color("7a6342"),true)
 		mk.call(str(page.title).to_upper(),20,Color("7a3a2a"),true)
 		mk.call(str(page.text),25,ink())
 		var row := HFlowContainer.new()
@@ -193,6 +194,8 @@ func icon_for(k: String) -> Texture2D:
 		"water": return ui.icons.get("drop")
 		"fuel": return ui.icons.get("jerry")
 		"mood": return ui.face_cache.get(0, ui.icons.get("face"))
+		"bottle": return h.stage.load_picture("water_bottle_full")
+		"empty_bottle": return h.stage.load_picture("water_bottle_empty")
 	var art := {"batteries":"Batteries","tape":"Tape","bandages":"First aid","medicine":"Medicine","matches":"Matches",
 		"raw_meat":"","dog_food":"Dog food","blankets":"Emergency blanket","wood":""}
 	var label: String = art.get(k,"")
