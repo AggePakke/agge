@@ -18,7 +18,8 @@ var night := false
 var event_active := false
 var water := 8
 var food := 4
-var energy := 3
+var auto_evening_day := -1
+var energy := 4   # v61: daylight parts left; day 1 starts at Midday
 var health := 100
 var tape := 1
 var bandages := 1
@@ -703,7 +704,7 @@ func open_hatch_view() -> void:
 	t.tween_property(hatch,"rotation_degrees:x",62.0,0.6)
 	message.text = "You push the roof hatch open and look up at the sky and the treetops."
 	if not night:
-		var watch := button("Keep watch from the roof · 1 energy",func(): survival.jobs.keep_watch(),choices)
+		var watch := button("Keep watch from the roof · 1 daylight",func(): survival.jobs.keep_watch(),choices)
 		watch.disabled = energy <= 0 or survival.jobs.watch_day == day
 	button("Back [Esc]",close_detail,choices)
 
@@ -1641,7 +1642,7 @@ func spend_energy() -> bool:
 		message.text = "The journey is over. Restart to try again."
 		return false
 	if energy <= 0:
-		message.text = "You've used up today's energy."
+		message.text = "The light is gone for today."
 		return false
 	energy -= 1
 	survival.on_action()
@@ -1695,9 +1696,8 @@ func door_menu() -> void:
 		return
 	if event_active or animation_busy or turning or health <= 0: return
 	clear_choices()
-	message.text = "The side door. Look first, or open it."
+	message.text = "The side door. Look first, or go out."
 	button("Look through the peephole",open_peephole,choices)
-	button("Open the door",open_door,choices)
 	outdoor.door_buttons()
 	button("Close",clear_choices,choices)
 
@@ -1708,65 +1708,7 @@ func open_door() -> void:
 	var t := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	t.tween_property(hinge,"rotation_degrees:y",78.0,0.7)
 	message.text = "You open the door. Cold, wet air and the smell of pine. It's quiet out there, for now."
-	sync_door_water()
 	button("Close the door [Esc]",close_detail,choices)
-
-# v60 (Agge): you see the water yourself. Through the open door a lake or a
-# creek lies past the fence at some stops; click it to fetch water.
-var door_water: Node3D
-var door_water_area: Node3D
-func sync_door_water() -> void:
-	var kind: String = outdoor.kind_for_stop()
-	if door_water == null:
-		door_water = Node3D.new()
-		world.add_child(door_water)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.16,0.30,0.38)
-		mat.roughness = 0.05
-		mat.metallic = 0.55
-		var mud := StandardMaterial3D.new()
-		mud.albedo_color = Color(0.27,0.21,0.15)
-		for spec in [["lake",Vector3(6.75,0.03,1.0),Vector2(0.9,14)],["creek",Vector3(6.45,0.03,1.0),Vector2(0.7,16)]]:
-			var b := MeshInstance3D.new()
-			var bp := PlaneMesh.new()
-			bp.size = spec[2]
-			b.mesh = bp
-			b.material_override = mud
-			b.position = spec[1]
-			b.set_meta("kind",spec[0])
-			door_water.add_child(b)
-		for spec in [["lake",Vector3(12.0,0.035,1.0),Vector2(11,14)],["creek",Vector3(7.6,0.035,1.0),Vector2(2.0,16)]]:
-			var m := MeshInstance3D.new()
-			var pm := PlaneMesh.new()
-			pm.size = spec[2]
-			m.mesh = pm
-			m.material_override = mat
-			m.position = spec[1]
-			m.set_meta("kind",spec[0])
-			door_water.add_child(m)
-		var reeds: Texture2D = stage.load_picture("reeds")
-		var rock: Texture2D = stage.load_picture("mossy_rock")
-		for i in 7:
-			for spec in [["lake",6.7,reeds,0.9],["creek",6.4,rock,0.35]]:
-				var sp := Sprite3D.new()
-				sp.texture = spec[2]
-				sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-				sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-				sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-				if spec[2] != null: sp.pixel_size = float(spec[3]) / spec[2].get_height()
-				sp.offset.y = spec[2].get_height()*0.5 if spec[2] != null else 0.0
-				sp.position = Vector3(spec[1] + rng.randf_range(-0.3,0.4),0.0,-4.0 + i*1.5 + rng.randf_range(-0.4,0.4))
-				sp.set_meta("kind",spec[0])
-				door_water.add_child(sp)
-		door_water_area = hotspot("Lake",Vector3(10.0,0.3,1.0),Vector3(8.0,0.6,12.0))
-		door_water_area.set_meta("view","door")
-	var has: bool = kind in ["lake","mountains"]
-	door_water.visible = has
-	for c in door_water.get_children():
-		var want := "lake" if kind == "lake" else "creek"
-		c.visible = str(c.get_meta("kind","")) == want
-	door_water_area.visible = has
-	door_water_area.set_meta("label","Lake" if kind == "lake" else "Creek")
 
 func open_storage() -> void:
 	if event_active or animation_busy or turning or health <= 0:
@@ -1784,7 +1726,7 @@ func open_stop() -> void:
 		message.text = "You've already searched this stop."
 	else:
 		var tip := "The tool roll is packed." if tools_packed else "The rescue cabinet door is stuck and the glass is broken."
-		message.text = "Search one place for 1 energy, or fish and explore. " + tip
+		message.text = "Search one place for 1 daylight, or fish and explore. " + tip
 		button("Kiosk · food",func(): search_stop(0),choices)
 		button("Rain tank · water",func(): search_stop(1),choices)
 		button("Cabinet · gear",func(): search_stop(2),choices)
@@ -1792,12 +1734,12 @@ func open_stop() -> void:
 		message.text += " " + survival.jobs.fuel_word()
 	# v60 (Agge): water is seen, not announced. Open the door to look for it.
 	if survival.jobs.fuel < 8:
-		var walk := button("Walk for fuel · 3 energy",func(): survival.jobs.fuel_walk_card(),choices)
+		var walk := button("Walk for fuel · 3 daylight",func(): survival.jobs.fuel_walk_card(),choices)
 		walk.disabled = energy < 3
-		walk.tooltip_text = "Needs 3 energy."
-	var forest := button("Go out yourself · 3 energy",func(): survival.jobs.forest_card(),choices)
+		walk.tooltip_text = "Needs 3 daylight."
+	var forest := button("Go out yourself · 3 daylight",func(): survival.jobs.forest_card(),choices)
 	forest.disabled = energy < 3 or survival.jobs.forest_day == day
-	forest.tooltip_text = "Needs 3 energy."
+	forest.tooltip_text = "Needs 3 daylight."
 	button("Back",close_detail,choices)
 	if survival.jobs.pending_note != "":
 		message.text = survival.jobs.pending_note + " " + message.text
@@ -2119,6 +2061,12 @@ func _process(delta: float) -> void:
 	if ui != null and survival != null: ui.pulse_diary()
 	if intro_active: return
 	autosave()
+	# v61 (Agge): when the daylight is used up, the evening comes by itself.
+	if survival != null and energy <= 0 and not night and auto_evening_day != day and detail_mode == "" \
+		and not event_active and not animation_busy and not turning and not survival.morning_active and survival.evening.wanted():
+		auto_evening_day = day
+		message.text = "The light is going."
+		next_day()
 	if survival != null and message != null and message.text != last_message:
 		message.text = survival.words(message.text)
 		last_message = message.text
@@ -2280,7 +2228,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Matches": message.text = "%d boxes of matches. Used for cooking in the pot." % survival.matches
 			"Enamel mug", "Water jug": show_water_choice()
 			"Bottles": bottle_menu()
-			"Lake", "Creek": survival.jobs.water_card()
 			"Kitchen": open_kitchen()
 			"Lantern": toggle_lantern()
 			"Cutting board": survival.gear.click("Cutting board")

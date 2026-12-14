@@ -330,7 +330,7 @@ func bear(warned: bool) -> void:
 		"win":func():
 			s.jobs.wear = mini(100,s.jobs.wear+8)
 			s.energy_debt += 1
-			return "You drive blind for ten minutes and park on the shoulder. The camper groans. Wear up, 1 less energy tomorrow.",
+			return "You drive blind for ten minutes and park on the shoulder. The camper groans. Wear up, you'll sleep late tomorrow.",
 		"lose":func():
 			s.jobs.wear = mini(100,s.jobs.wear+15)
 			return "It hits the side as you pull out. Something under the floor snaps. The camper limps on. Wear up a lot."})
@@ -363,7 +363,7 @@ func woman() -> void:
 			woman_day = h.day
 			s.change_mood(-12)
 			s.energy_debt += 1
-			return "She leans in until her face fills the glass. You can't look away until the sky goes grey. Mood -12, 1 less energy tomorrow."})
+			return "She leans in until her face fills the glass. You can't look away until the sky goes grey. Mood -12, you'll sleep late tomorrow."})
 	if h.owns("Cassette player") or h.owns("Radio"):
 		var item := "Cassette player" if h.owns("Cassette player") else "Radio"
 		s.gear.offer(item)
@@ -461,7 +461,7 @@ func stag_three(warned: bool) -> void:
 	choice({"label":"Hold the door shut","pct":hold.pct,"reasons":hold.reasons,
 		"win":func():
 			s.energy_debt += 1
-			return "You hold the handle with both hands until it lets go. Then it's gone. 1 less energy tomorrow.",
+			return "You hold the handle with both hands until it lets go. Then it's gone. you'll sleep late tomorrow.",
 		"lose":func():
 			var dmg := hurt(18,28)
 			s.wound = maxi(s.wound,1)
@@ -516,7 +516,7 @@ func pointer(warned: bool) -> void:
 				return "He screams when you come close. Others answer. You get back inside. Health -%d. They'll come tomorrow night." % dmg})
 	choice({"label":"Drive on in the dark","pct":80,"win":func():
 		s.energy_debt += 1
-		return "You leave him pointing at an empty clearing. 1 less energy tomorrow.",
+		return "You leave him pointing at an empty clearing. you'll sleep late tomorrow.",
 		"lose":func():
 			s.jobs.wear = mini(100,s.jobs.wear+8)
 			return "You clip something in the dark. The camper pulls left now. Wear up."})

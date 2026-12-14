@@ -32,9 +32,9 @@ func morning(lines: Array) -> void:
 			dist = 4
 			lines.append(pick(START))
 		return
-	# A night closer, most nights.
-	if h.rng.randf() < 0.65: dist -= 1
-	if h.rng.randf() < 0.06: dist -= 1
+	# v61 (Agge): a gentle push, not a chase. A night closer, some nights.
+	# Staying two or three nights at a good place is safe; a week is not.
+	if h.rng.randf() < 0.42: dist -= 1
 	dist = maxi(dist,0)
 	if dist <= 3: lines.append(pick(NEAR[dist]))
 
@@ -55,7 +55,7 @@ func pick(a: Array) -> String:
 # After every drive, from goals.on_drive().
 func on_drive() -> void:
 	if not active: return
-	dist += 2 if h.rng.randf() < 0.6 else 1
+	dist += 2
 	if dist >= 6:
 		active = false
 		cooldown = h.rng.randi_range(6,14)

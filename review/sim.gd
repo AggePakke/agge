@@ -70,7 +70,7 @@ func play_run(i: int) -> Dictionary:
 	g.rng.seed = 1000 + i
 	seed(2000 + i)
 	var s = g.survival
-	var r := {"day":0,"end":"alive","drives":0,"cause":"","min_food":99,"min_water":99,"passenger_days":0,"jumps":0}
+	var r := {"why":"","day":0,"end":"alive","drives":0,"cause":"","min_food":99,"min_water":99,"passenger_days":0,"jumps":0}
 	var last_event := ""
 	while g.day <= max_days and not s.game_over:
 		await resolve(g)
@@ -78,7 +78,11 @@ func play_run(i: int) -> Dictionary:
 		eat_drink(g)
 		# Day: drive if there's fuel, search what's short.
 		var jobs = s.jobs
-		if g.energy > 0 and jobs.can_drive() and jobs.fuel >= 20:
+		# v61: with a day of daylight a player settles at a good stop for a
+		# night or two; the horde (or a used-up stop) moves them on.
+		var push: bool = s.horde.active and s.horde.dist <= 1
+		var want_drive: bool = push or g.searched_stop or randf() < 0.45
+		if want_drive and g.energy > 0 and jobs.can_drive() and jobs.fuel >= 20:
 			g.spend_energy()
 			g.stop_number += 1
 			g.searched_stop = false
@@ -86,6 +90,11 @@ func play_run(i: int) -> Dictionary:
 			if s.goals.on_drive() or s.road_event(): await resolve(g)
 			if s.game_over: break
 			# At the ferry: board if it can pay, else turn round.
+		# v61: out of fuel with daylight to spare: walk the road for it.
+		if jobs.fuel < 20 and g.energy >= 3 and randf() < 0.7:
+			for k in 3: g.spend_energy()
+			if randf() < 0.66: jobs.add_fuel(30)
+			else: s.ev.hurt(8,16)
 		var need := 0 if g.food < 4 else (1 if g.water < 6 else (3 if jobs.fuel < 35 else 0))
 		do_search(g, need)
 		# v59: water stops: carry it in the best vessel (1 energy), boil if it can.
@@ -102,11 +111,25 @@ func play_run(i: int) -> Dictionary:
 					g.spend_energy()
 					how = "boil"
 				jobs.pour(jobs.vessel_liters(own[0]),how,false,how == "raw" and randf() < 0.25)
-		# Spare energy: a second stop is not allowed, so fish (food) once.
-		if g.energy > 0 and g.food < 6 and g.outdoor.kind_for_stop() == "lake" and s.gear.has("Fishing rod"):
-			g.spend_energy()
-			if randf() < 0.42: s.give("food",1)
+		# Spare daylight: fish, go out yourself, cut wood.
+		for k in 2:
+			if g.energy > 0 and g.food < 8 and g.outdoor.kind_for_stop() == "lake" and s.gear.has("Fishing rod"):
+				g.spend_energy()
+				if randf() < 0.42: s.give("raw_meat",1)
+		if g.energy >= 3 and jobs.forest_day != g.day and (g.food < 5 or g.water < 8) and randf() < 0.6:
+			var target := "food" if g.food < 5 else "water"
+			for k in 3: g.spend_energy()
+			if randf() < 0.62: jobs.forest_win(3,target,false)
+			else: jobs.forest_lose(3,false)
+		if g.energy > 0 and s.wood < 2 and (s.gear.has("Hand saw") or s.gear.has("Hatchet")):
+			if not s.gear.has("Hatchet"): g.spend_energy()
+			s.give("wood",2)
+		if s.raw_meat > 0 and g.water > 0 and s.gear.can_light() and g.energy > 0:
+			s.gear.cook_meat()
 		if g.health < 60 and g.bandages > 0:
+			g.bandages -= 1
+			g.health = mini(100, g.health + s.bandage_heal())
+		if s.wound > 0 and g.bandages > 0 and g.health >= 60:
 			g.bandages -= 1
 			g.health = mini(100, g.health + s.bandage_heal())
 		if s.wound > 0 and s.medicine > 0:
@@ -117,8 +140,9 @@ func play_run(i: int) -> Dictionary:
 		r.min_food = mini(r.min_food, g.food)
 		r.min_water = mini(r.min_water, g.water)
 		if not s.passenger.is_empty(): r.passenger_days += 1
+		if s.stove_day != g.day and s.gear.can_light() and (s.wood > 0 or s.warmth < 45): s.light_stove()
 		# v58: the evening card offers a last drive when the horde is here.
-		if s.horde.active and s.horde.dist <= 0 and jobs.fuel >= 8 and randf() < 0.55:
+		if s.horde.active and s.horde.dist <= 0 and jobs.fuel >= 8 and randf() < 0.75:
 			jobs.after_drive()
 			s.horde.on_drive()
 			g.stop_number += 1
@@ -131,8 +155,10 @@ func play_run(i: int) -> Dictionary:
 		g.event_active = false
 		if g.night: g.toggle_night()
 		g.day += 1
-		s.overnight()
+		var hp_before: int = g.health
+		var night_text: String = str(s.overnight())
 		if g.health <= 0:
+			r.why = "hp %d wound %d warm %d sick %d: %s" % [hp_before,s.wound,s.warmth,s.sick,night_text.substr(0,220)]
 			r.cause = "night after " + last_event + (" (starving)" if s.satiety == 0 else "") + (" (thirst)" if s.hydration == 0 else "")
 			s.end_run("sim")
 			break
@@ -164,7 +190,7 @@ func run_all() -> void:
 	for i in runs:
 		var r: Dictionary = await play_run(i)
 		stats.append(r)
-		print("RUN %d day=%d drives=%d end=%s cause=%s food=%d water=%d fuel=%d minF=%d minW=%d pax=%d" % [i, r.day, r.drives, r.end, r.cause, r.food, r.water, r.fuel, r.min_food, r.min_water, r.passenger_days])
+		print("RUN %d day=%d drives=%d end=%s cause=%s food=%d water=%d fuel=%d minF=%d minW=%d pax=%d WHY %s" % [i, r.day, r.drives, r.end, r.cause, r.food, r.water, r.fuel, r.min_food, r.min_water, r.passenger_days, r.why])
 	var days := stats.map(func(x): return x.day)
 	days.sort()
 	var alive := stats.filter(func(x): return x.end == "alive").size()
@@ -190,7 +216,7 @@ func run_all() -> void:
 		elif t: groups.thirst += 1
 		elif f: groups.hunger += 1
 		elif c.contains("m_horde"): groups.horde += 1
-		elif c.contains("kulde") or c.contains("m_freeze") or int(x.get("warm",50)) < 15: groups.cold += 1
+		elif c.contains("kulde") or c.contains("m_freeze") or int(x.get("warm",50)) < 20: groups.cold += 1
 		else: groups.attack += 1
 	print("SIM groups ", groups)
 	sg.delete()

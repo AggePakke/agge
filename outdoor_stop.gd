@@ -21,10 +21,10 @@ const DOCK_END := 17.5
 const DOCK_Y := 0.26
 const KINDS := ["lake","mountains","house","woods"]
 const KIND_TEXT := {
-	"lake":"You set up camp on a grassy bank above a lake. Grey water, a sagging dock, reeds. Firewood lies under the spruces.",
-	"mountains":"You set up camp in a clearing below the mountains. A cold creek runs past, and the peaks disappear into cloud.",
-	"house":"You set up camp in the yard of an abandoned farmhouse. The door hangs open. Nobody has lit a fire here in a long time.",
-	"woods":"You set up camp in a gap in the woods. Spruce on every side, deadfall everywhere, and no sound but the wind.",
+	"lake":"Cold air. Water lapping somewhere.",
+	"mountains":"Cold air. Running water, close.",
+	"house":"Cold air. A door creaks in the wind.",
+	"woods":"Cold air. Only the wind in the spruce.",
 }
 
 var h
@@ -654,19 +654,40 @@ func has_water() -> bool:
 func camp_ready() -> bool:
 	return camp_day == h.day and camp_stop == h.stop_number
 
-# Buttons added to the door menu in the camper.
+# v61 (Agge): no more peeking. You step outside to see what this place is:
+# a door sound, a moment of black, and you're standing in it. Free; the work
+# out there is what takes daylight.
 func door_buttons() -> void:
+	var b: Button = h.button("Step outside",func(): step_outside(),h.choices)
+	b.disabled = h.night or closed_day == h.day
+	if closed_day == h.day: b.tooltip_text = "Something is still out there."
+	elif h.night: b.tooltip_text = "Not in the dark."
+
+func door_sound() -> void:
+	if h.sound == null: return
+	var p := AudioStreamPlayer.new()
+	p.stream = h.sound.get_sound("creak")
+	p.volume_db = -4.0
+	h.add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
+
+func step_outside() -> void:
+	if h.night or closed_day == h.day or active: return
+	if not built: build()
+	h.clear_choices()
+	door_sound()
+	var t := create_tween()
+	t.tween_property(fade,"color:a",1.0,0.35)
+	await t.finished
+	await get_tree().create_timer(0.5).timeout
 	if camp_ready():
-		var b: Button = h.button("Step out to the camp",func(): enter(),h.choices)
-		b.disabled = h.night or closed_day == h.day
-		if closed_day == h.day: b.tooltip_text = "Something is still out there."
+		enter()
 	else:
-		var b: Button = h.button("Set up camp outside · 1 energy",func(): set_up(),h.choices)
-		b.disabled = h.night or h.energy <= 0 or closed_day == h.day
-		b.tooltip_text = "A fire ring, firewood and whatever this place has: water, fish, shelter. Makes noise."
+		set_up()
 
 func set_up() -> void:
-	if h.night or closed_day == h.day or not h.spend_energy(): return
+	if h.night or closed_day == h.day: return
 	camp_day = h.day
 	camp_stop = h.stop_number
 	fire_lit = false
@@ -733,6 +754,7 @@ func camp_buttons() -> void:
 func on_close() -> void:
 	if not active: return
 	active = false
+	door_sound()
 	end_fishing()
 	returning = false
 	lapping.stop()
@@ -813,8 +835,8 @@ func fire_menu() -> void:
 	camp_buttons()
 	if not fire_lit:
 		h.message.text = "A ring of blackened stones. A fire needs 2 firewood and something to light it. Smoke will be seen from far away."
-		var b: Button = h.button("Build and light a fire (2 firewood, %s)" % g.fire_word(),light_fire,h.choices)
-		b.disabled = h.survival.wood < 2 or not g.can_light()
+		var b: Button = h.button("Build and light a fire (2 firewood, %s) · 1 daylight" % g.fire_word(),light_fire,h.choices)
+		b.disabled = h.survival.wood < 2 or not g.can_light() or h.energy <= 0
 		if h.survival.wood < 2: b.tooltip_text = "Pick up dry branches around the camp."
 		return
 	h.message.text = "The fire crackles. Warmth on your face, cold at your back."
@@ -826,11 +848,13 @@ func fire_menu() -> void:
 
 func light_fire() -> void:
 	var g = h.survival.gear
-	if h.survival.wood < 2 or not g.can_light(): return
+	if h.survival.wood < 2 or not g.can_light() or h.energy <= 0: return
 	if not g.light_fire():
+		h.spend_energy()
 		h.message.text = "The fire steel only throws sparks into the damp wood. Try again."
 		return
 	h.survival.give("wood",-2)
+	h.spend_energy()
 	fire_lit = true
 	fire_day = h.day
 	h.survival.noise += 1
@@ -877,7 +901,7 @@ func water_menu(label: String) -> void:
 	if own.is_empty(): h.message.text += " You have nothing to carry water in."
 	for i in mini(own.size(),3):
 		var v: Array = own[i]
-		var b: Button = h.button("Fill %s · 1 energy" % v[1],func(): fill(label,v),h.choices)
+		var b: Button = h.button("Fill %s · 1 daylight" % v[1],func(): fill(label,v),h.choices)
 		b.disabled = h.energy <= 0
 	h.button("Drink from your hands",func():
 		var text: String = j.drink_raw(h.survival.roll(25))
@@ -897,11 +921,11 @@ func fill(label: String, v: Array) -> void:
 	h.message.text = "You fill %s. Now what?" % v[1]
 	var g = h.survival.gear
 	if fire_lit and fire_day == h.day:
-		var bf: Button = h.button("Boil it over the fire · 1 energy",func():
+		var bf: Button = h.button("Boil it over the fire · 1 daylight",func():
 			if h.spend_energy(): treated(n,"fire"),h.choices)
 		bf.disabled = h.energy <= 0
 	elif g.can_light():
-		var bs: Button = h.button("Boil it on the stove · 1 energy",func():
+		var bs: Button = h.button("Boil it on the stove · 1 daylight",func():
 			if h.spend_energy(): treated(n,"boil"),h.choices)
 		bs.disabled = h.energy <= 0
 	if g.has("Gravity filter") or g.has("Water filter"):
@@ -927,7 +951,7 @@ func house_menu() -> void:
 		h.message.text = "You've already been through the house. You don't want to go back in."
 		return
 	h.message.text = "The door hangs open. Dark inside. Something could be there, or something useful."
-	var b: Button = h.button("Search the house · 1 energy",search_house,h.choices)
+	var b: Button = h.button("Search the house · 1 daylight",search_house,h.choices)
 	b.disabled = h.energy <= 0
 
 func search_house() -> void:
@@ -961,7 +985,7 @@ func snare_menu() -> void:
 		h.message.text = "The snare is set. Check it tomorrow morning, if you camp here again."
 		return
 	h.message.text = "A narrow game trail. Set the snare tonight and check it in the morning. You'll have to stay at this stop."
-	var b: Button = h.button("Set the snare · 1 energy",func():
+	var b: Button = h.button("Set the snare · 1 daylight",func():
 		if not h.spend_energy(): return
 		snare_set_day = h.day
 		h.message.text = "You set the snare across the trail and cover it with needles. Camp here again tomorrow to check it."
@@ -986,7 +1010,7 @@ func fish_menu() -> void:
 	var g = h.survival.gear
 	if g.has("Fishing rod"):
 		h.message.text = "The dock creaks. Out past the reeds, something rises now and then."
-		var b: Button = h.button("Fish with the rod · 1 energy",start_fishing,h.choices)
+		var b: Button = h.button("Fish with the rod · 1 daylight",start_fishing,h.choices)
 		b.disabled = h.energy <= 0
 	else:
 		h.message.text = "The dock creaks. Something rises out past the reeds. Without a rod, all you can do is watch."

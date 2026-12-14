@@ -27,13 +27,14 @@ func _initialize() -> void:
 	var labels := []
 	for b in g.choices.get_children(): if b is Button: labels.append(b.text)
 	print("STOP ", labels)
-	if "Water" in labels or not "Go out yourself · 3 energy" in labels: ok = false
+	if "Water" in labels or not "Go out yourself · 3 daylight" in labels: ok = false
 	g.close_detail(true)
 	g.door_menu()
-	g.open_door()
-	await shot("w01b_door_lake",1.2)
-	print("DOOR water ", g.door_water_area.visible, " ", g.door_water_area.get_meta("label"))
-	if not g.door_water_area.visible: ok = false
+	var dl := []
+	for b in g.choices.get_children(): if b is Button: dl.append(b.text)
+	print("DOOR ", dl)
+	if not "Step outside" in dl: ok = false
+	g.close_detail(true)
 	s.jobs.water_card()
 	await shot("w02_water_card",0.8)
 	var bucket = s.gear.area_for("Bucket")
@@ -80,7 +81,7 @@ func _initialize() -> void:
 	await shot("w05_forest",0.6)
 	var food = choice_named(s,"Food")
 	print("FOREST ", food.label if food != null else "none")
-	if food == null or not str(food.label).contains("3 energy"): ok = false
+	if food == null or not str(food.label).contains("3 daylight"): ok = false
 	s.pick(food)
 	await create_timer(0.4).timeout
 	print("FOREST energy left ", g.energy)
@@ -95,7 +96,11 @@ func _initialize() -> void:
 	var lines := []
 	var ill: int = s.morning_energy(lines)
 	print("MORNING well ", well, " sick ", ill, " ", lines)
-	if ill >= well: ok = false
+	s.sick = 0; s.satiety = 10; s.warmth = 20
+	var late: int = s.morning_energy(lines)
+	print("MORNING hungry+cold ", late, " ", lines)
+	if late != well - 2: ok = false
+	s.satiety = 80; s.warmth = 70
 	# Camp outside: free to set up, same vessels.
 	s.sick = 0
 	g.energy = 3
@@ -104,7 +109,7 @@ func _initialize() -> void:
 	g.outdoor.set_up()
 	await create_timer(0.8).timeout
 	print("CAMP energy ", e1, " -> ", g.energy)
-	if g.energy != e1 - 1: ok = false
+	if g.energy != e1: ok = false
 	g.survival.jobs.water_day = -1
 	g.outdoor.water_menu("Lake shore")
 	await shot("w06_camp_water",0.6)

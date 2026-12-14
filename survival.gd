@@ -214,8 +214,8 @@ var run_salt := 0   # v58: decides which stops have water
 # Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
 var satiety := 70
 var hydration := 75
-const NIGHT_HUNGER := 14
-const NIGHT_THIRST := 26
+const NIGHT_HUNGER := 26
+const NIGHT_THIRST := 32
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
 var visitor := {}
@@ -875,7 +875,7 @@ func zombie_fight(dmg: int) -> int:
 		"Hatchet": lines.append(("The hatchet does the work. " + gear.wear("Hatchet")).strip_edges())
 		"Pocketknife": lines.append(("You stab at hands and faces with the pocketknife. " + gear.wear("Pocketknife")).strip_edges())
 		_: lines.append("You fight it off with your bare hands.")
-	if roll(45):
+	if roll(30):
 		wound = maxi(wound,1)
 		lines.append("Teeth miss you, nails don't: a long scratch down your arm. Clean it.")
 	if bite_pct > 0 and roll(bite_pct):
@@ -1201,7 +1201,7 @@ func night_walkers(warned: bool) -> void:
 				noise += 1
 				if roll(4):
 					energy_debt += 1
-					return "The flare lands in dry grass. The walkers scatter from the flames, and so do you: you drive until the glow is gone. 1 less energy tomorrow."
+					return "The flare lands in dry grass. The walkers scatter from the flames, and so do you: you drive until the glow is gone. you'll sleep late tomorrow."
 				return "Red light floods the clearing. The figures stagger away from it, into the trees. The noise will carry, though.",
 			"lose":func():
 				gear.use_up("Flare")
@@ -1220,11 +1220,11 @@ func night_walkers(warned: bool) -> void:
 				return "You hold the doorway until there are no more of them. You don't sleep after that. Mood -5.",
 			"lose":func(): return walkers_break_in()})
 	ev.flash_choice(60,"The first one")
-	add_choice({"label":"Drive away","hint":"Costs 1 energy tomorrow","pct":-1,"win":func():
+	add_choice({"label":"Drive away","hint":"You'll sleep late tomorrow","pct":-1,"win":func():
 		energy_debt += 1
 		change_mood(-4)
 		noise = 0
-		return "The engine roars. You drive into the dark until the steps are far behind. 1 less energy tomorrow. Mood -4."})
+		return "The engine roars. You drive into the dark until the steps are far behind. you'll sleep late tomorrow. Mood -4."})
 
 func walkers_break_in() -> String:
 	var dmg: int = ev.hurt(8,16)
@@ -1347,7 +1347,7 @@ func night_turned(warned: bool) -> void:
 		h.health = maxi(0,h.health-10)
 		change_mood(-12)
 		energy_debt += 1
-		return "You wait in the cold by the road. By morning the camper is empty. Health -10, mood -12, 1 less energy tomorrow."})
+		return "You wait in the cold by the road. By morning the camper is empty. Health -10, mood -12, you'll sleep late tomorrow."})
 
 # ---------- Overnight bookkeeping ----------
 
@@ -1461,32 +1461,44 @@ func tank_word() -> String:
 	return "full"
 
 # Energy for a new day, built from the body's state.
+# v61 (Agge): daylight instead of energy. The day has six parts, Dawn to
+# Dusk. Your body doesn't take parts away, it makes you sleep late: hungry,
+# thirsty, cold, hurt or after a bad night you wake further into the day.
+# Winter takes the light from the end of the day.
+const DAY_PARTS := ["Dawn","Morning","Midday","Afternoon","Evening","Dusk"]
+var day_len := 6
+var slept_late := 0
+var dark_work_day := -1
+
+func daylight_today() -> int:
+	if not seasons.winter: return 6
+	return 4 if h.day >= seasons.winter_day + 14 else 5
+
+func part_now() -> String:
+	var i: int = day_len - h.energy
+	if h.energy <= 0 or i >= day_len: return "Night" if h.night else "Dark"
+	return DAY_PARTS[clampi(i,0,5)]
+
 func morning_energy(lines: Array) -> int:
-	var e := 3
-	var good: bool = satiety >= 60 and hydration >= 60 and h.health >= 60 and warmth >= 50 and energy_debt == 0 and not bad_night and sick <= 0
-	if good:
-		e += 1
-		lines.append("You slept well, fed, warm and rested. An extra stone of energy today.")
-	if satiety < 25:
-		e -= 1
-		lines.append("Hunger drags at you (-1 energy).")
-	if hydration < 25:
-		e -= 1
-		lines.append("Your head pounds from thirst (-1 energy).")
-	if h.health < 30:
-		e -= 1
-		lines.append("Your injuries slow you down (-1 energy).")
-	if warmth < 35:
-		e -= 1
-		lines.append("The cold is in your bones (-1 energy).")
-	if sick > 0:
-		e -= 1
-		lines.append("You're sick. Everything takes twice the effort (-1 energy).")
+	day_len = daylight_today()
+	var late := 0
+	var why := []
+	if satiety < 25: why.append("hunger kept waking you")
+	if hydration < 25: why.append("your head pounds from thirst")
+	if warmth < 35: why.append("the cold was in your bones")
+	if h.health < 30: why.append("your injuries ache")
+	late += why.size()
 	if bad_night: energy_debt = maxi(energy_debt,1)
 	if energy_debt > 0:
-		e -= energy_debt
-		lines.append("The night kept you awake (-%d energy)." % energy_debt)
-	return clampi(e,1,4)
+		late += energy_debt
+		why.append("the night kept you awake")
+	late = mini(late,day_len-2)
+	slept_late = late
+	if late > 0:
+		lines.append("You sleep until %s: %s." % [DAY_PARTS[late].to_lower(),", ".join(why)])
+	if day_len < 6: lines.append("Winter: the light goes early.")
+	if sick > 0: lines.append("You're sick. Big jobs take longer today.")
+	return day_len - late
 
 func overnight() -> String:
 	var lines := []
@@ -1517,7 +1529,7 @@ func overnight() -> String:
 	elif hydration < 55:
 		lines.append("Your mouth is dry when you wake.")
 	overnight_warmth(lines)
-	if satiety >= 45 and hydration >= 45 and energy_debt == 0 and warmth >= 35:
+	if satiety >= 45 and hydration >= 45 and energy_debt == 0 and warmth >= 25:
 		heal = 8 if h.stage.lantern_light.visible or mood >= 60 else 5
 	if h.stage.lantern_light.visible: change_mood(3)
 	if stove_day == h.day:
@@ -1553,11 +1565,14 @@ func overnight() -> String:
 	if mood == 0:
 		harm += 6
 		lines.append("You struggle to find a reason to get up.")
-	if harm == 0 and heal > 0 and h.health < 100:
-		var healed: int = mini(heal,100-h.health)
+	# v61: a fed, watered, warm-enough night still mends you a little, even
+	# when the night also took something.
+	if heal > harm and h.health < 100:
+		var healed: int = mini(heal-harm,100-h.health)
 		h.health += healed
 		lines.append("Rest heals you. Health +%d." % healed)
-	h.health = maxi(0,h.health-harm)
+	elif harm > heal:
+		h.health = maxi(0,h.health-(harm-heal))
 	h.energy = morning_energy(lines)
 	energy_debt = 0
 	bad_night = false
@@ -2159,7 +2174,7 @@ func passenger_menu() -> void:
 	# v60 (Agge): a real conversation costs 1 energy; once paid, the rest of
 	# today's talk is free.
 	var paid: bool = talk_paid_day == h.day
-	var talk: Button = h.button("Talk" if paid else "Talk · 1 energy",func():
+	var talk: Button = h.button("Talk" if paid else "Talk · 1 daylight",func():
 		if talk_paid_day != h.day:
 			if not h.spend_energy(): return
 			talk_paid_day = h.day
@@ -2173,9 +2188,9 @@ func passenger_menu() -> void:
 	send.disabled = p.trust < 50 or is_lift(p)
 	send.tooltip_text = "They don't trust you enough yet." if p.trust < 50 else "No telling how long."
 	if is_lift(p): send.tooltip_text = "They only want a lift to %s." % p.lift_to
-	var afternoon: Button = h.button("Spend the afternoon together · 1 energy",func(): jobs.afternoon(),h.choices)
+	var afternoon: Button = h.button("Spend the afternoon together · 1 daylight",func(): jobs.afternoon(),h.choices)
 	afternoon.disabled = jobs.afternoon_day == h.day or h.energy <= 0
-	h.button("Check for bites · 1 energy",func(): inspect_passenger(),h.choices)
+	h.button("Check for bites · 1 daylight",func(): inspect_passenger(),h.choices)
 	h.button("Ask them to leave",func(): ask_to_leave(),h.choices)
 	if h.detail_mode == "passenger": h.button("Back [Esc]",h.close_detail,h.choices)
 	else: h.button("Close",h.clear_choices,h.choices)

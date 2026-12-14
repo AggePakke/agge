@@ -17,6 +17,15 @@ func setup(survival) -> void:
 func wanted() -> bool:
 	return enabled and done_day != h.day and not s.game_over and h.health > 0
 
+func close_card(text: String) -> void:
+	s.after_card = Callable()
+	s.hide_card()
+	s.morning_active = false
+	h.event_active = false
+	h.clear_choices()
+	h.update_status()
+	if text != "": h.message.text = text
+
 func show() -> void:
 	var lines := []
 	var lit: bool = h.stage.lantern_light.visible
@@ -40,7 +49,7 @@ func show() -> void:
 	s.jobs.open_card("Before you sleep"," ".join(lines),func(): h.next_day())
 	# v58 (sim): the horde never comes without a last chance to leave.
 	if coming and s.jobs.fuel >= 8 and s.jobs.wear < 100:
-		var go = s.chance(55,[[s.jobs.wear >= 60,-15,"the engine is tired"],[h.has_dog and s.dog_ready(),5,"the dog heard them early"]])
+		var go = s.chance(75,[[s.jobs.wear >= 60,-15,"the engine is tired"],[h.has_dog and s.dog_ready(),5,"the dog heard them early"]])
 		s.add_choice({"label":"Drive off into the dark","pct":go.pct,"reasons":go.reasons,"hint":"No headlights for the first mile.","win":func():
 			s.jobs.after_drive()
 			s.horde.on_drive()
@@ -73,7 +82,7 @@ func show() -> void:
 			show()
 			return null})
 	if s.reinforced_night != h.day and h.tape > 0:
-		var b: Button = s.add_choice({"label":"Brace the door · 1 energy","hint":"Tape and a board. It holds better against hands.","win":func():
+		var b: Button = s.add_choice({"label":"Brace the door · 1 daylight","hint":"Tape and a board. It holds better against hands.","win":func():
 			s.jobs.reinforce()
 			show()
 			return null})
@@ -88,6 +97,19 @@ func show() -> void:
 			s.watch_night = h.day
 			s.trust_change(-2 if int(p.trust) < 50 else 0)
 			show()
+			return null})
+	# v61 (Agge): one more job in the dark, at a price.
+	if h.energy <= 0 and s.dark_work_day != h.day and not coming:
+		s.add_choice({"label":"Work into the dark","hint":"One more thing by flashlight. Noise, and a worse night.","win":func():
+			h.energy = 1
+			s.dark_work_day = h.day
+			s.noise += 1
+			if s.roll(40): s.bad_night = true
+			close_card("You light the lantern low and keep going. Out there, the dark gets closer.")
+			return null})
+	elif h.energy > 0:
+		s.add_choice({"label":"Not yet","hint":"There's still light.","win":func():
+			close_card("")
 			return null})
 	s.add_choice({"label":"Sleep","win":func():
 		done_day = h.day

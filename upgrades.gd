@@ -57,7 +57,7 @@ func menu() -> void:
 		var need: String = u.get("needs","")
 		if need != "" and not s.gear.has(need): continue
 		var need_e := energy_cost()
-		var b: Button = s.add_choice({"label":"%s · %d energy" % [u.name,need_e],"cost":cost_of(id),"hint":u.text,"pct":odds.pct,"reasons":odds.reasons,
+		var b: Button = s.add_choice({"label":"%s · %d daylight" % [u.name,need_e],"cost":cost_of(id),"hint":u.text,"pct":odds.pct,"reasons":odds.reasons,
 			"win":func():
 				for i in need_e: h.spend_energy()
 				s.upgrades[id] = true

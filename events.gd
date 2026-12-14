@@ -159,7 +159,7 @@ func wolf(warned: bool) -> void:
 		"lose":func():
 			s.energy_debt += 1
 			s.change_mood(-6)
-			return "It scratches and whines at the door until the sky goes grey. You don't sleep. 1 less energy tomorrow, mood -6."})
+			return "It scratches and whines at the door until the sky goes grey. You don't sleep. you'll sleep late tomorrow, mood -6."})
 
 	flash_choice(75,"The wolf")
 func wolf_attack() -> String:
@@ -339,7 +339,7 @@ func storm() -> void:
 			s.energy_debt += 1
 			var lost = s.give("water",-2)
 			s.change_mood(-4)
-			return "The jug tips over in the dark and nobody sleeps. Water %d, mood -4, 1 less energy tomorrow." % lost})
+			return "The jug tips over in the dark and nobody sleeps. Water %d, mood -4, you'll sleep late tomorrow." % lost})
 
 func boar(warned: bool) -> void:
 	card("Wild boar","Grunting and snapping branches. A wild boar is tearing up the ground by the wheels. It's enormous.")
@@ -416,7 +416,7 @@ func window_face(warned: bool) -> void:
 	choice({"label":"Drive away","win":func():
 		s.energy_debt += 1
 		s.change_mood(-3)
-		return "You drive until the face is far behind. 1 less energy tomorrow, mood -3."})
+		return "You drive until the face is far behind. you'll sleep late tomorrow, mood -3."})
 
 	flash_choice(70,"The face")
 func stars() -> void:
@@ -466,7 +466,7 @@ func sleepless() -> void:
 		"lose":func():
 			s.energy_debt += 1
 			s.change_mood(-3)
-			return "You see the window go grey. 1 less energy tomorrow, mood -3."})
+			return "You see the window go grey. you'll sleep late tomorrow, mood -3."})
 
 func radio_voice() -> void:
 	card("A voice on the radio","The speaker crackles by itself. A voice: \"...anyone receiving... we have food... grid reference...\" Then static.")
@@ -765,7 +765,7 @@ func wanderer() -> void:
 		if r < 0.9: return "They come back at noon with nothing but wet boots and a sketch of a heron."
 		s.trust_change(-5)
 		return "They come back limping, a deep scratch down one arm. \"A dog. Just a dog.\" You hope so. Trust -5."})
-	choice({"label":"Go and look for them","hint":"Costs 1 energy","win":func():
+	choice({"label":"Go and look for them","hint":"Takes 1 daylight","win":func():
 		if not h.spend_energy(): return "You're too tired to look. They come back on their own at noon."
 		s.trust_change(8)
 		return "You find them sketching by a stream. They're touched that you came. Trust +8, water +%d." % s.give("water",2)})
@@ -819,19 +819,19 @@ func flat_tyre() -> void:
 				return "Plug, glue, pump. Good as new, and it cost you nothing but a plug." + (" The pressure gauge says it's perfect." if s.gear.has("Pressure gauge") else ""),
 			"lose":func():
 				s.gear.use_up("Patch kit")
-				return "The first plug won't hold. The second does. It costs you the morning. %s" % ("Energy -1." if h.spend_energy() else "")})
+				return "The first plug won't hold. The second does. It costs you the morning. %s" % ("Daylight -1." if h.spend_energy() else "")})
 	var fix = s.chance(60,[[h.owns("Tool roll"),15,"you have tools"],[s.has_trait("mechanic"),20,"Tess knows how"]])
-	choice({"label":"Change it by hand","hint":"Costs 1 energy","pct":fix.pct,"reasons":fix.reasons,
+	choice({"label":"Change it by hand","hint":"Takes 1 daylight","pct":fix.pct,"reasons":fix.reasons,
 		"win":func():
 			h.spend_energy()
-			return "You change the wheel. Your back hurts, but you can drive. Energy -1.",
+			return "You change the wheel. Your back hurts, but you can drive. Daylight -1.",
 		"lose":func():
 			h.spend_energy()
-			return "The jack slips and the wheel crushes your fingers. Health -%d, energy -1." % hurt(4,7)})
+			return "The jack slips and the wheel crushes your fingers. Health -%d, daylight -1." % hurt(4,7)})
 	choice({"label":"Drive slowly on it","win":func():
 		s.change_mood(-4)
 		s.energy_debt += 1
-		return "The rim grinds all day. Your nerves are shot. Mood -4, and 1 less energy tomorrow."})
+		return "The rim grinds all day. Your nerves are shot. Mood -4, and you'll sleep late tomorrow."})
 
 func fallen_tree() -> void:
 	card("A fallen tree","A pine has come down across the road in the night, right in front of the bonnet.")
@@ -845,14 +845,14 @@ func fallen_tree() -> void:
 			"win":func(): return "The rope creaks, the tree slides. You're through.",
 			"lose":func():
 				s.energy_debt += 1
-				return "The rope snaps and whips the side mirror. You get round in the end. 1 less energy tomorrow."})
+				return "The rope snaps and whips the side mirror. You get round in the end. you'll sleep late tomorrow."})
 	var around = s.chance(60,[])
 	choice({"label":"Drive around through the ditch","pct":around.pct,"reasons":around.reasons,
 		"win":func(): return "Two wheels in the ditch, then back on the road. Your heart is pounding.",
 		"lose":func():
 			h.spend_energy()
 			s.change_mood(-3)
-			return "You get stuck and dig yourself out. Energy -1, mood -3."})
+			return "You get stuck and dig yourself out. Daylight -1, mood -3."})
 
 func frost() -> void:
 	card("Frost","There's ice on the inside of the windows and your water bottle is frozen. Your fingers won't bend.")
@@ -918,7 +918,7 @@ func roof() -> void:
 		"lose":func():
 			s.change_mood(-6)
 			s.energy_debt += 1
-			return "It paces up there until dawn. Nobody sleeps. Mood -6, 1 less energy tomorrow."})
+			return "It paces up there until dawn. Nobody sleeps. Mood -6, you'll sleep late tomorrow."})
 	choice({"label":"Tape the hatch shut","cost":{"tape":1},"pct":85,"win":func(): return "You tape the hatch frame from below. It tests it once, then gives up.",
 		"lose":func():
 			var dmg := hurt(6,10)
@@ -937,7 +937,7 @@ func smoke() -> void:
 	card("Smoke","You wake coughing. The smell of smoke. Orange light flickers behind the trees: a farm is burning, and the wind is coming this way.")
 	choice({"label":"Drive away now","win":func():
 		s.energy_debt += 1
-		return "You drive with the windows shut until the glow is behind a hill. 1 less energy tomorrow."})
+		return "You drive with the windows shut until the glow is behind a hill. you'll sleep late tomorrow."})
 	var stay = s.chance(55,[[s.gear.has("Inhaler"),15,"the inhaler helps"]])
 	choice({"label":"Wet a cloth and wait it out","cost":{"water":2},"pct":stay.pct,"reasons":stay.reasons,
 		"win":func(): return "The wind turns before dawn. Your throat hurts, but you're fine.",
@@ -1072,7 +1072,7 @@ func roadblock() -> void:
 	card("A roadblock","Cars parked nose to tail across the road. Doors open, luggage on the asphalt. Nobody in sight.")
 	var tool: bool = h.owns("Tool roll") or s.gear.has("Pocketknife")
 	var search = s.chance(55,[[tool,15,"you can force the boots"],[s.gear.has("Binoculars"),10,"you checked first with the binoculars"]])
-	choice({"label":"Search the cars","hint":"Costs 1 energy","pct":search.pct,"reasons":search.reasons,
+	choice({"label":"Search the cars","hint":"Takes 1 daylight","pct":search.pct,"reasons":search.reasons,
 		"win":func():
 			h.spend_energy()
 			if s.roll(4): return "In the last car, a cool box nobody opened. Food +%d, water +%d." % [s.give("food",3),s.give("water",4)]
@@ -1083,13 +1083,13 @@ func roadblock() -> void:
 			return "One of the drivers is still in his seat. He isn't dead enough. Health -%d." % hurt(8,14)})
 	if s.gear.offer_any(["Jumper cables", "Rope"]):
 		choice({"label":"Tow a car out of the way","pct":85,"win":func(): return "The hook bites, the camper strains, and the gap opens. Easy.",
-			"lose":func(): return "The bumper tears off. You go round the slow way. Energy -%d." % (1 if h.spend_energy() else 0)})
+			"lose":func(): return "The bumper tears off. You go round the slow way. Daylight -%d." % (1 if h.spend_energy() else 0)})
 	var around = s.chance(65,[[s.gear.has("Road map"),15,"the map shows a farm track"],[s.gear.has("Compass"),5,"the compass keeps you right"]])
 	choice({"label":"Go round through the fields","pct":around.pct,"reasons":around.reasons,
 		"win":func(): return "Mud to the axles, but you get back on the road.",
 		"lose":func():
 			s.energy_debt += 1
-			return "You get bogged down and dig for an hour. 1 less energy tomorrow."})
+			return "You get bogged down and dig for an hour. you'll sleep late tomorrow."})
 
 func hitchhiker() -> void:
 	card("A hitchhiker","Someone stands at the verge with a thumb out and a sign: ANYWHERE.")
@@ -1116,7 +1116,7 @@ func herd() -> void:
 	choice({"label":"Push through","pct":60,"win":func(): return "Thuds against the bumper. You don't stop.",
 		"lose":func():
 			s.energy_debt += 1
-			return "The wheels slip on what's under them. You get through, shaking. Health -%d, 1 less energy tomorrow." % hurt(4,8)})
+			return "The wheels slip on what's under them. You get through, shaking. Health -%d, you'll sleep late tomorrow." % hurt(4,8)})
 	if s.gear.offer("Flare"):
 		choice({"label":"Throw a flare to lead them off","pct":90,"win":func():
 			s.gear.use_up("Flare")
@@ -1128,7 +1128,7 @@ func herd() -> void:
 func truck() -> void:
 	card("A crashed supply truck","A semi on its side in the ditch. The cargo door is jammed, and something is moving inside.")
 	var open_it = s.chance(45,[[h.owns("Tool roll"),20,"the pry bar"],[s.gear.has("Hand saw"),10,"the saw cuts the strap"],[s.has_trait("mechanic"),10,"Tess finds the latch"]])
-	choice({"label":"Force the cargo door","hint":"Costs 1 energy","pct":open_it.pct,"reasons":open_it.reasons,
+	choice({"label":"Force the cargo door","hint":"Takes 1 daylight","pct":open_it.pct,"reasons":open_it.reasons,
 		"win":func():
 			h.spend_energy()
 			if s.roll(4): return "Pallets of bottled water and ration packs. You take all you can fit. Water +%d, food +%d." % [s.give("water",10),s.give("food",4)]
@@ -1143,7 +1143,7 @@ func truck() -> void:
 func pharmacy() -> void:
 	card("A pharmacy sign","A green cross on a sign, pointing down a side road. A mile.")
 	var go = s.chance(50,[[s.has_trait("pharmacist"),20,"Doris knows where to look"],[s.has_trait("nurse"),10,"Asha knows what to take"]])
-	choice({"label":"Take the detour","hint":"Costs 1 energy","pct":go.pct,"reasons":go.reasons,
+	choice({"label":"Take the detour","hint":"Takes 1 daylight","pct":go.pct,"reasons":go.reasons,
 		"win":func():
 			h.spend_energy()
 			return "Shelves stripped, but the back room wasn't. Medicine +%d, bandages +%d." % [s.give("medicine",1),s.give("bandages",1)],
@@ -1168,7 +1168,7 @@ func bridge() -> void:
 		"lose":func():
 			s.energy_debt += 1
 			s.change_mood(-3)
-			return "Two hours of dead ends. 1 less energy tomorrow, mood -3."})
+			return "Two hours of dead ends. you'll sleep late tomorrow, mood -3."})
 	choice({"label":"Ford the river","pct":55,"win":func(): return "Water to the wheel arches. The engine coughs, but holds.",
 		"lose":func(): return "Water pours in under the door. Food %d and the floor is soaked." % s.give("food",-1)})
 
@@ -1177,7 +1177,7 @@ func lake() -> void:
 	var line: bool = s.gear.has("Paracord") or s.gear.has("Rope")
 	if line:
 		var fish = s.chance(50,[[s.gear.has("Pocketknife"),10,"you carve a hook"],[s.has_trait("trapper"),20,"Walt knows fish"]])
-		choice({"label":"Fish with a cord line","hint":"Costs 1 energy","pct":fish.pct,"reasons":fish.reasons,
+		choice({"label":"Fish with a cord line","hint":"Takes 1 daylight","pct":fish.pct,"reasons":fish.reasons,
 			"win":func():
 				h.spend_energy()
 				return "Two perch, fat and gold. Raw meat +%d. Cook them in the pot." % s.give("raw_meat",2),
@@ -1196,7 +1196,7 @@ func lake() -> void:
 func farm() -> void:
 	card("A burning farm","A farmhouse burns beside the road. Someone has painted HELP on the barn roof, but the paint looks old.")
 	var go = s.chance(40,[[s.gear.has("Inhaler"),10,"you can breathe in there"],[s.has_trait("guard"),10,"Marcus covers you"]])
-	choice({"label":"Search the barn","hint":"Costs 1 energy","pct":go.pct,"reasons":go.reasons,
+	choice({"label":"Search the barn","hint":"Takes 1 daylight","pct":go.pct,"reasons":go.reasons,
 		"win":func():
 			h.spend_energy()
 			if s.roll(4): return "A chicken coop, untouched. Food +%d, and a dozen eggs." % s.give("food",4)

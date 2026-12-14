@@ -74,6 +74,8 @@ func job(d: Dictionary) -> void:
 	var need: int = d.get("energy",1)
 	var all_of_it := need < 0
 	if all_of_it: need = 2
+	# v61: sick, the big jobs take a part of the day longer.
+	if need >= 2 and s.sick > 0: need += 1
 	var win: Callable = d.win
 	var lose: Callable = d.get("lose",d.win)
 	d.win = func():
@@ -82,12 +84,12 @@ func job(d: Dictionary) -> void:
 	d.lose = func():
 		var spent := spend(-1 if all_of_it else need)
 		return lose.call(spent)
-	var cost_word := "all energy" if all_of_it else ("%d energy" % need)
+	var cost_word := "all daylight" if all_of_it else ("%d daylight" % need)
 	if not str(d.label).contains("energy"): d.label = "%s · %s" % [d.label,cost_word]
 	var b: Button = s.add_choice(d)
 	if h.energy < need:
 		b.disabled = true
-		b.text = d.label + "  · too tired"
+		b.text = d.label + "  · not enough daylight"
 
 func spend(n: int) -> int:
 	var spent := 0
@@ -117,7 +119,7 @@ func water_card() -> void:
 	open_card("The creek" if creek else "The lake",body,func(): pass)
 	water_jobs()
 	if not creek and s.gear.offer("Fishing rod"):
-		s.add_choice({"label":"Go fishing","pct":-1,"hint":"1 energy a try.","win":func():
+		s.add_choice({"label":"Go fishing","pct":-1,"hint":"1 daylight a try.","win":func():
 			fish_card()
 			return null})
 	back_choice("Leave it")
@@ -346,7 +348,7 @@ func fuel_walk_card() -> void:
 	var mods := [[h.energy > 3,6,"you'll have strength left"],[h.has_dog and s.dog_hurt == 0,8,"the dog walks with you"],[h.health < 50,-10,"you're weak"],[s.danger_tier() >= 2,-10,"things move in daylight now"]]
 	var go: Dictionary = s.chance(66,mods)
 	job({"label":"Walk the road with the can","energy":3,"pct":go.pct,"reasons":go.reasons,
-		"hint":"3 energy.",
+		"hint":"3 daylight.",
 		"win":func(spent): return "A few kilometers up the road, a pickup in the ditch with half a tank. You carry it back in three trips. %s" % fuel_after(12+spent*6),
 		"lose":func(spent):
 			var dmg: int = s.ev.hurt(8,16)
@@ -440,7 +442,7 @@ func box_card() -> void:
 	var pry: Dictionary = s.chance(62,mods)
 	# v60 (Agge): the crowbar opens it in one go, for free, and bends doing it.
 	if s.gear.offer("Crowbar"):
-		s.add_choice({"label":"Crowbar it open","hint":"No energy. The crowbar won't survive it.",
+		s.add_choice({"label":"Crowbar it open","hint":"No daylight. The crowbar won't survive it.",
 			"win":func():
 				s.gear.lose("Crowbar")
 				locked_box = false
@@ -479,9 +481,9 @@ func tools_menu() -> void:
 	h.clear_choices()
 	var box := " There's a locked box on the floor." if locked_box else ""
 	h.message.text = "The tool roll. %s%s" % [wear_word(),box]
-	var fix: Button = h.button("Work on the camper · 1 energy",func(): repair_card(),h.choices)
+	var fix: Button = h.button("Work on the camper · 1 daylight",func(): repair_card(),h.choices)
 	fix.disabled = h.energy <= 0 or wear <= 0
-	var door: Button = h.button("Reinforce the door · 1 energy",func(): reinforce(),h.choices)
+	var door: Button = h.button("Reinforce the door · 1 daylight",func(): reinforce(),h.choices)
 	door.disabled = h.energy <= 0 or h.tape <= 0 or s.reinforced_night == h.day
 	door.tooltip_text = "Needs a roll of tape."
 	if locked_box:
@@ -570,7 +572,7 @@ func after_drive() -> void:
 			pending_note = "The engine dies on a hill. You clamp the cables to a wreck's battery and it catches. %sWork on the camper soon." % s.gear.wear("Jumper cables")
 		else:
 			var lost := spend(1)
-			pending_note = "The engine coughs and dies on a hill. You get it going again, but it costs you%s. Work on the camper soon." % (" an hour of energy" if lost > 0 else " your nerves")
+			pending_note = "The engine coughs and dies on a hill. You get it going again, but it costs you%s. Work on the camper soon." % (" part of the day" if lost > 0 else " your nerves")
 	elif wear >= 50: pending_note = "The engine sounds rough. The tool roll could help."
 
 func can_drive() -> bool:

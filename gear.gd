@@ -250,7 +250,7 @@ func click(label: String) -> bool:
 	h.message.text = INFO[label]
 	match label:
 		"Snare":
-			var b: Button = h.button("Set the snare · 1 energy",func():
+			var b: Button = h.button("Set the snare · 1 daylight",func():
 				if not h.spend_energy(): return
 				s.snare_set = true
 				done(("You set the wire where a path crosses the ditch. Check it in the morning. " + wear("Snare")).strip_edges()),h.choices)
@@ -293,7 +293,7 @@ func click(label: String) -> bool:
 				done("Cold water and soap. You feel almost human. Mood +5.%s" % extra),h.choices)
 			b.disabled = s.wash_day == h.day or h.water <= 0
 		"Hand saw":
-			var b: Button = h.button("Cut firewood · 1 energy",func():
+			var b: Button = h.button("Cut firewood · 1 daylight",func():
 				if not h.spend_energy(): return
 				done(("You saw dead branches into stove lengths. Firewood +%d. " % s.give("wood",2)) + wear("Hand saw")),h.choices)
 			b.disabled = s.wood >= 4 or h.energy <= 0
@@ -306,7 +306,7 @@ func click(label: String) -> bool:
 			b.pressed.connect(func(): s.set_meta("chop_day",h.day))
 			if s.wood >= 4: b.tooltip_text = "The wood box is full."
 		"Pocketknife":
-			var b: Button = h.button("Whittle kindling · 1 energy",func():
+			var b: Button = h.button("Whittle kindling · 1 daylight",func():
 				if not h.spend_energy(): return
 				done(("Slow work with a small blade. Firewood +%d. " % s.give("wood",1)) + wear("Pocketknife")),h.choices)
 			b.disabled = s.wood >= 4 or h.energy <= 0

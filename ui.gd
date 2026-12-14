@@ -383,12 +383,15 @@ func draw_hud() -> void:
 	tip_rects["Warmth · %s. %s" % [s.warmth_word(),s.warmth_hint()]] = Rect2(Vector2(x,y),Vector2(64,64))
 	if s.warmth < 25: warn(Vector2(x+60,y+10))
 	x += step + 8
-	var bolts := maxi(3,h.energy)
-	for i in bolts:
-		icon("bolt",Vector2(x+i*44,y),1.0 if i < h.energy else 0.0)
-	tip_rects["Energy · each action costs one stone and makes you hungrier and thirstier. Sleep refills it."] = Rect2(Vector2(x,y),Vector2(44*bolts+20,64))
+	# v61 (Agge): daylight. Six parts of the day on an arc, Dawn to Dusk; the
+	# sun sits on the part you're in. Sleeping late and winter dark show too.
+	var arc_w := 236.0
+	draw_daylight(Vector2(x,y),arc_w)
+	var left: int = h.energy
+	var left_word: String = "No daylight left" if left <= 0 else ("One part of the day left" if left == 1 else "%s parts of the day left" % ["","","Two","Three","Four","Five","Six"][mini(left,6)])
+	tip_rects["Daylight · %s. %s. Most things take a part of the day. Eating and drinking don't." % [s.part_now(),left_word]] = Rect2(Vector2(x,y),Vector2(arc_w,64))
 	# v37: fuel, same reading as the needle on the dashboard.
-	x += 44*bolts + 28
+	x += arc_w + 16
 	var fuel: int = s.jobs.fuel
 	icon("jerry",Vector2(x,y),fuel/100.0)
 	tip_rects["Fuel · %s %s Siphon from wrecked cars at a stop." % [s.jobs.fuel_word(),s.jobs.drives_word()]] = Rect2(Vector2(x,y),Vector2(64,64))
@@ -400,6 +403,35 @@ func draw_hud() -> void:
 	var label := "DAY %d" % h.day
 	hud.draw_string_outline(font_bold,plaque.position+Vector2(0,35),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,26,4,Color(0,0,0,0.8))
 	hud.draw_string(font_bold,plaque.position+Vector2(0,35),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,26,INK)
+
+func draw_daylight(at: Vector2, w: float) -> void:
+	var s = h.survival
+	var cx := at.x + w*0.5
+	var cy := at.y + 56.0
+	var rx := w*0.5 - 14.0
+	var ry := 40.0
+	var now: int = s.day_len - h.energy
+	# Faint horizon line under the arc.
+	hud.draw_rect(Rect2(Vector2(at.x+4,cy+12),Vector2(w-8,3)),Color(0,0,0,0.45))
+	for i in 6:
+		var a := deg_to_rad(168.0 - i*31.2)
+		var c := Vector2(cx + rx*cos(a), cy - ry*sin(a))
+		var col: Color = PAL["y"]
+		if i >= s.day_len: col = Color("26354a")          # winter dark
+		elif i < s.slept_late: col = Color("4a4658")      # slept through it
+		elif i < now: col = Color("3a2c22")               # used
+		var r := Rect2(c-Vector2(10,10),Vector2(20,20))
+		hud.draw_rect(Rect2(r.position+Vector2(3,3),r.size),Color(0,0,0,0.5))
+		hud.draw_rect(r.grow(2),PAL["o"])
+		hud.draw_rect(r,col)
+		if i == now and h.energy > 0 and not h.night:
+			# The sun: a bigger warm block with short rays.
+			var sun := Rect2(c-Vector2(14,14),Vector2(28,28))
+			for d in [Vector2(0,-20),Vector2(0,20),Vector2(-20,0),Vector2(20,0)]:
+				hud.draw_rect(Rect2(c+d-Vector2(3,3),Vector2(6,6)),Color("f0c45a"))
+			hud.draw_rect(sun.grow(2),PAL["o"])
+			hud.draw_rect(sun,Color("f0c45a"))
+			hud.draw_rect(Rect2(sun.position+Vector2(4,4),Vector2(8,8)),Color("fbe7a8"))
 
 # v57: a red exclamation mark on the icon's right edge.
 func warn(c: Vector2) -> void:

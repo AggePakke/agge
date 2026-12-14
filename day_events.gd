@@ -98,7 +98,7 @@ func roadkill() -> void:
 func cache() -> void:
 	ev.card("A locked box","A steel box is bolted to the wall of a ranger's shed. EMERGENCY, it says, in faded letters. Someone padlocked it.")
 	var pry = s.chance(30,[[h.owns("Tool roll"),45,"the tool roll"],[s.gear.has("Hand saw"),25,"the hand saw"],[s.gear.has("Pocketknife"),10,"the pocketknife"]])
-	ev.choice({"label":"Break it open","hint":"Costs 1 energy","pct":pry.pct,"reasons":pry.reasons,
+	ev.choice({"label":"Break it open","hint":"Takes 1 daylight","pct":pry.pct,"reasons":pry.reasons,
 		"win":func():
 			h.spend_energy()
 			return "Blankets, a first aid tin, and a sealed jug: %s." % ev.random_loot(3),
@@ -110,7 +110,7 @@ func cache() -> void:
 func garden() -> void:
 	ev.card("A garden","Behind an empty house: a vegetable patch gone wild. Potatoes, maybe, under the weeds.")
 	var dig = s.chance(55,[[s.has_trait("farmer"),25,"Earl knows where to dig"],[ev.dog_ok(),5,"the dog digs too"]])
-	ev.choice({"label":"Dig","hint":"Costs 1 energy","pct":dig.pct,"reasons":dig.reasons,
+	ev.choice({"label":"Dig","hint":"Takes 1 daylight","pct":dig.pct,"reasons":dig.reasons,
 		"win":func():
 			h.spend_energy()
 			return "Potatoes and carrots, a whole sackful. Food +%d." % s.give("food",h.rng.randi_range(2,3)),
@@ -147,7 +147,7 @@ func rain_barrel() -> void:
 func trapped() -> void:
 	ev.card("A voice in a wreck","A pickup on its roof in the ditch. Someone inside is calling for help, weak and hoarse.")
 	var free = s.chance(45,[[s.gear.has("Hand saw"),20,"the hand saw"],[s.gear.has("Jumper cables") or s.gear.has("Rope"),15,"you can pull the door"],[ev.has_p(),10,"%s helps" % ev.pname()]])
-	ev.choice({"label":"Get them out","hint":"Costs 1 energy","pct":free.pct,"reasons":free.reasons,
+	ev.choice({"label":"Get them out","hint":"Takes 1 daylight","pct":free.pct,"reasons":free.reasons,
 		"win":func():
 			h.spend_energy()
 			if s.passenger.is_empty() and s.visitor.is_empty():
@@ -174,7 +174,7 @@ func gas_can() -> void:
 func church_bell() -> void:
 	ev.card("A bell","Somewhere across the fields, a church bell rings. Three times. Then nothing.")
 	var go = s.chance(40,[[s.gear.has("Binoculars"),20,"you scout first with the binoculars"]])
-	ev.choice({"label":"Go and see","hint":"Costs 1 energy","pct":go.pct,"reasons":go.reasons,
+	ev.choice({"label":"Go and see","hint":"Takes 1 daylight","pct":go.pct,"reasons":go.reasons,
 		"win":func():
 			h.spend_energy()
 			s.change_mood(8)

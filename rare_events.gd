@@ -45,7 +45,7 @@ func white_moose() -> void:
 func helicopter() -> void:
 	ev.card("A crashed helicopter","Smoke from a clearing. An army helicopter lies on its side, tail snapped off. The crew didn't make it. The cargo bay is open.")
 	var search = s.chance(65,[[s.gear.has("Binoculars"),10,"you checked the clearing first"],[ev.dog_ok(),10,"the dog stays close"]])
-	ev.choice({"label":"Search the cargo bay","hint":"Costs 1 energy","pct":search.pct,"reasons":search.reasons,
+	ev.choice({"label":"Search the cargo bay","hint":"Takes 1 daylight","pct":search.pct,"reasons":search.reasons,
 		"win":func():
 			h.spend_energy()
 			var part: String = s.goals.find_part()
