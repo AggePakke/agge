@@ -147,7 +147,7 @@ func lake_water_jobs() -> void:
 
 func lake_water(boil: bool, frozen: bool) -> String:
 	water_day = h.day
-	var n: int = s.rng_int(2,3) if frozen else s.rng_int(4,6)
+	var n: int = s.rng_int(1,2) if frozen else s.rng_int(2,4)
 	if boil and s.stove_day != h.day:
 		if not s.gear.light_fire(): boil = false
 	var got: int = s.give("water",n)
