@@ -1394,7 +1394,7 @@ func tank_word() -> String:
 # Energy for a new day, built from the body's state.
 func morning_energy(lines: Array) -> int:
 	var e := 3
-	var good: bool = satiety >= 60 and hydration >= 60 and h.health >= 60 and warmth >= 50 and energy_debt == 0
+	var good: bool = satiety >= 60 and hydration >= 60 and h.health >= 60 and warmth >= 50 and energy_debt == 0 and sick <= 0
 	if good:
 		e += 1
 		lines.append("You slept well, fed, warm and rested. An extra stone of energy today.")
@@ -1410,6 +1410,9 @@ func morning_energy(lines: Array) -> int:
 	if warmth < 35:
 		e -= 1
 		lines.append("The cold is in your bones (-1 energy).")
+	if sick > 0:
+		e -= 1
+		lines.append("You're sick. Everything takes twice the effort (-1 energy).")
 	if energy_debt > 0:
 		e -= energy_debt
 		lines.append("The night kept you awake (-%d energy)." % energy_debt)

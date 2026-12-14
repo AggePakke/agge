@@ -1736,18 +1736,22 @@ func open_stop() -> void:
 	# v58: only some stops have a lake or a creek.
 	var wk: String = outdoor.kind_for_stop()
 	if wk in ["lake","mountains"]:
-		var fish := button("Lake · fish, water" if wk == "lake" else "Creek · water",func(): survival.jobs.fish_card(),choices)
-		fish.disabled = energy <= 0
-		fish.tooltip_text = "1 energy each"
+		message.text = ("There's water here: a lake behind the trees. " if wk == "lake" else "There's water here: a creek beside the road. ") + message.text
+		var wb := button("Water",func(): survival.jobs.water_card(),choices)
+		wb.tooltip_text = "Fetching it costs 1 energy. Drinking is free."
+		if wk == "lake":
+			var fish := button("Fish",func(): survival.jobs.fish_card(),choices)
+			fish.disabled = energy <= 0
+			fish.tooltip_text = "1 energy each"
 	else:
 		message.text += " No lake or creek here."
 	if survival.jobs.fuel < 8:
-		var walk := button("Walk for fuel",func(): survival.jobs.fuel_walk_card(),choices)
-		walk.disabled = energy < 2
-		walk.tooltip_text = "All your energy (at least 2)"
-	var forest := button("Go out yourself · all energy",func(): survival.jobs.forest_card(),choices)
-	forest.disabled = energy < 2 or survival.jobs.forest_day == day
-	forest.tooltip_text = "Needs at least 2 energy."
+		var walk := button("Walk for fuel · 3 energy",func(): survival.jobs.fuel_walk_card(),choices)
+		walk.disabled = energy < 3
+		walk.tooltip_text = "Needs 3 energy."
+	var forest := button("Go out yourself · 3 energy",func(): survival.jobs.forest_card(),choices)
+	forest.disabled = energy < 3 or survival.jobs.forest_day == day
+	forest.tooltip_text = "Needs 3 energy."
 	button("Back",close_detail,choices)
 	if survival.jobs.pending_note != "":
 		message.text = survival.jobs.pending_note + " " + message.text

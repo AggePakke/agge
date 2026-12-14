@@ -2,7 +2,7 @@ extends RefCounted
 # Still Here v33: things to spend the day's energy on, so no energy is left over
 # for lack of anything to do. Inspired by the daily choices in Don't Sleep With
 # The Fishes (fish, dive, talk, repair), with our own places and items.
-#   Stop:      fish from the shore (with or without bait), go deep into the forest (all energy)
+#   Stop:      fish from the shore (with or without bait), go deep into the forest (3 energy)
 #   Tool roll: work on the camper (wear), reinforce the door
 #   Passenger: spend the afternoon together
 #   Roof hatch: keep watch from the roof
@@ -108,12 +108,18 @@ func back_to_stop() -> Callable:
 
 # ---------- Fishing (stop) ----------
 
+func water_card() -> void:
+	# Close the stop view so what you can carry water in is seen in the camper.
+	if h.detail_mode != "": h.close_detail(true)
+	var creek: bool = h.outdoor.kind_for_stop() == "mountains"
+	var body := "There's a creek here, cold water over stones coming down from the hills. You can't see what's upstream." if creek else "There's a lake here, grey water behind the reeds."
+	if s.seasons.winter: body += " Ice along the edge."
+	if owned_vessels().is_empty(): body += "\nYou have nothing to carry water in."
+	open_card("Water",body,back_to_stop())
+	water_jobs()
+	back_choice("Leave it")
+
 func fish_card() -> void:
-	if h.outdoor.kind_for_stop() == "mountains":
-		open_card("The creek","Cold water over stones, coming down from the hills. You can't see what's upstream.",back_to_stop())
-		lake_water_jobs()
-		back_choice("Leave the creek")
-		return
 	var tries := "" if fished_today == 0 else " The fish have gone quiet where you already tried."
 	open_card("The lake","Grey water behind the reeds. Something rises now and then.%s" % tries,back_to_stop())
 	var tired := fished_today*8
@@ -131,43 +137,129 @@ func fish_card() -> void:
 		job({"label":"Fish with bait","cost":bait_cost,"pct":baited.pct,"reasons":baited.reasons,
 			"hint":"Bait brings the bigger ones.",
 			"win":func(_n): return catch(true),"lose":func(_n): return miss()})
-	lake_water_jobs()
 	back_choice("Leave the lake")
 
 # v58 (Agge, sim): there's a lake behind every stop. Water is never the
 # lottery it was, it's work: carry it, then boil it or gamble on your gut.
-func lake_water_jobs() -> void:
-	if water_day == h.day or h.water >= h.WATER_CAPACITY: return
-	var frozen: bool = s.seasons.winter
-	var hot: bool = s.stove_day == h.day
-	var boil_hint := "The stove is already lit." if hot else ("Boil it with %s." % s.gear.fire_word() if s.gear.can_light() else "Nothing to light a fire with.")
-	var b_label := "Chop through the ice and boil it" if frozen else "Carry lake water back and boil it"
-	job({"label":b_label,"pct":-1,"hint":boil_hint,
-		"win":func(_n): return lake_water(true,frozen)})
-	if not hot and not s.gear.can_light():
-		for c in s.card_choices.get_children():
-			if c is Button and c.text.begins_with(b_label): c.disabled = true
-	job({"label":"Drink it as it comes","pct":-1,"hint":"Most lakes up here are clean. Most.",
-		"win":func(_n): return lake_water(false,frozen)})
+# v59 (Agge): water is a place you arrive at. Carrying it costs 1 energy,
+# and what you carry it in decides how much. Whether you drink it as it is,
+# boil it or filter it is a choice you make after, and costs nothing.
+const VESSELS := [
+	["Water bladder","the folding bladder",6],
+	["Bucket","the bucket",5],
+	["Pot","the pot",3],
+	["Bottles","your empty bottles",0],
+	["Canteen","the canteen",2],
+	["Enamel mug","the mug",1],
+]
 
-func lake_water(boil: bool, frozen: bool) -> String:
-	water_day = h.day
-	var n: int = s.rng_int(1,3) if frozen else s.rng_int(3,5)
-	if boil and s.stove_day != h.day:
-		if not s.gear.light_fire(): boil = false
-	var got: int = s.give("water",n)
+func vessel_liters(v: Array) -> int:
+	var n: int = mini(s.bottles_empty,4) if v[0] == "Bottles" else int(v[2])
+	if s.seasons.winter: n = maxi(1,n/2)
+	return n
+
+func has_vessel(v: Array) -> bool:
+	if v[0] == "Bottles": return s.bottles_empty > 0
+	return s.gear.has(v[0])
+
+func owned_vessels() -> Array:
+	var out := []
+	for v in VESSELS:
+		if has_vessel(v): out.append(v)
+	return out
+
+# Kept for old callers: the lake and creek cards now add the water choices.
+func lake_water_jobs() -> void:
+	water_jobs()
+
+func water_jobs() -> void:
+	if water_day == h.day:
+		s.add_choice({"label":"You've carried all the water you can today","pct":-1,"win":func():
+			s.continue_night()
+			return null})
+		return
+	var own := owned_vessels()
+	var shown := 0
+	for v in own:
+		if shown >= 3: break
+		shown += 1
+		s.gear.pending_item = v[0]
+		var liters := vessel_liters(v)
+		job({"label":"Fill %s" % v[1],"energy":1,
+			"hint":"%s. Then boil it, filter it or drink it as it is." % ("A lot of water, heavy going" if liters >= 5 else ("A few liters" if liters >= 2 else "Not much, but it's something")),
+			"win":func(_n): return fetched(v,liters),
+			"lose":func(_n): return fetched(v,maxi(1,liters/2),true)})
+	if own.is_empty():
+		for label in ["Bucket","Pot","Water bladder"]: s.gear.offer(label)
+	# Drinking is free. With nothing to carry it in, you can still drink here.
+	s.add_choice({"label":"Drink from your hands","pct":75,
+		"hint":"Free. It fills you up, but you can't take any with you, and it isn't clean.",
+		"win":func(): return drink_raw(false),"lose":func(): return drink_raw(true)})
+
+func drink_raw(sick: bool) -> String:
+	var got: int = s.hydrate(45)
 	h.update_status()
-	var where := "You chop a hole in the ice and haul the slush back in the pot." if frozen else "You carry the pot and every bottle down to the water and back, twice."
-	if boil: return "%s It bubbles on the stove until it's safe. Water +%d." % [where,got]
-	if s.gear.has("Water filter") or s.gear.has("Gravity filter"):
-		return "%s You run it through the filter. Safe. Water +%d." % [where,got]
-	if s.gear.has("Water tablets"):
-		s.gear.use_up("Water tablets")
-		return "%s A tablet in each bottle, and a half hour wait. Safe. Water +%d." % [where,got]
-	if s.roll(25):
+	var text := "You kneel at the edge and drink until your teeth ache. Thirst +%d." % got
+	if sick:
 		s.sick = maxi(s.sick,2)
-		return "%s It tastes fine. An hour later your stomach says otherwise. Water +%d, and you'll be sick for a night or two." % [where,got]
-	return "%s Cold and clean, as far as you can tell. Water +%d." % [where,got]
+		text += " An hour later your stomach turns. You'll be sick for a night or two."
+	return text
+
+func fetched(v: Array, n: int, slipped: bool = false) -> Variant:
+	water_day = h.day
+	var frozen: bool = s.seasons.winter
+	var where: String = "You chop a hole in the ice and fill %s with slush." % v[1] if frozen else "You carry %s down to the water and back." % v[1]
+	if slipped: where += " The bank gives way under you and half of it goes back in."
+	treat_card(where,n)
+	return null
+
+func treat_card(where: String, n: int) -> void:
+	open_card("Water",where + "\nIt looks clear enough. Most water up here is clean. Most.",back_to_stop())
+	var g = s.gear
+	var hot: bool = s.stove_day == h.day
+	if hot or g.can_light():
+		s.add_choice({"label":"Boil it first","pct":-1,
+			"hint":"The stove is already lit." if hot else "Light the stove with %s." % g.fire_word(),
+			"win":func(): return pour(n,"boil")})
+	if g.offer_any(["Gravity filter","Water filter"]):
+		s.add_choice({"label":"Run it through the filter","pct":-1,"win":func(): return pour(n,"filter")})
+	if g.offer("Water tablets"):
+		s.add_choice({"label":"Drop in a tablet","pct":-1,"win":func(): return pour(n,"tablet")})
+	s.add_choice({"label":"Drink your fill, pour the rest in as it is","pct":75,
+		"hint":"Saves a match. Your stomach takes the gamble.",
+		"win":func(): return pour(n,"raw",true),"lose":func(): return pour(n,"raw",true,true)})
+	s.add_choice({"label":"Pour it in as it is","pct":75,
+		"hint":"Saves a match. Drink it later.",
+		"win":func(): return pour(n,"raw"),"lose":func(): return pour(n,"raw",false,true)})
+
+func pour(n: int, how: String, drink: bool = false, sick: bool = false) -> String:
+	var lines := []
+	if how == "boil" and s.stove_day != h.day:
+		if s.gear.light_fire():
+			s.stove_day = h.day
+		else:
+			lines.append("The fire won't take, so it goes in as it is.")
+			how = "raw"
+			sick = s.roll(25)
+	match how:
+		"boil": lines.append("It bubbles on the stove until it's safe.")
+		"fire": lines.append("It boils over the fire until it's safe.")
+		"filter": lines.append("You run it through the filter. Safe.")
+		"tablet":
+			s.gear.use_up("Water tablets")
+			lines.append("A tablet, and a half hour wait. Safe.")
+		_: lines.append("Cold, and clean as far as you can tell.")
+	if drink and n > 0:
+		n -= 1
+		lines.append("You drink your fill right there. Thirst +%d." % s.hydrate(45))
+	var got: int = s.give("water",n)
+	if got > 0: lines.append("Water +%d." % got)
+	elif n > 0: lines.append("The tank is full. The rest goes back in the lake.")
+	if sick:
+		s.sick = maxi(s.sick,2)
+		lines.append("An hour later your stomach says otherwise. You'll be sick for a night or two.")
+	h.update_status()
+	return " ".join(lines)
 
 func pname_or(fallback: String) -> String:
 	return s.passenger.name if not s.passenger.is_empty() and not s.away() else fallback
@@ -198,7 +290,7 @@ func miss() -> String:
 		return "Nothing bites, but the quiet does you good. Mood +2."
 	return "The line goes slack again and again. Nothing today."
 
-# ---------- The forest (stop, all energy) ----------
+# ---------- The forest (stop, 3 energy) ----------
 
 var take_dog := true
 
@@ -206,15 +298,14 @@ func forest_card() -> void:
 	if forest_day == h.day:
 		h.message.text = "You've been into the forest today. Your legs won't take it again."
 		return
-	open_card("Go out yourself","An old logging track goes up into the trees, away from the road. Farms and cabins further in. People left things behind. Things also live there.\nIt takes the rest of the day, and you may come back hurt. The more energy you bring, the further you get. What do you look for?",back_to_stop())
+	open_card("Go out yourself","An old logging track goes up into the trees, away from the road. Farms and cabins further in. People left things behind. Things also live there.\nIt takes most of the day, and you may come back hurt. What do you look for?",back_to_stop())
 	var dog: bool = take_dog and h.has_dog and s.dog_hurt == 0
-	var n: int = h.energy
-	var mods := [[n >= 3,10,"a long day out"],[n >= 4,8,"fresh legs"],[dog,8,"the dog scouts ahead"],
+	var mods := [[h.energy > 3,6,"you'll have strength left"],[dog,8,"the dog scouts ahead"],
 		[s.has_trait("scout"),10,"%s knows the trail" % pname_or("someone")],[s.gear.has("Compass") or s.gear.has("Road map") or s.gear.has("Map case"),6,"you won't get lost"],
 		[s.wound > 0,-12,"your wound slows you down"],[h.health < 50,-10,"you're weak"]]
-	var go: Dictionary = s.chance(52,mods+s.seasons.mods())
+	var go: Dictionary = s.chance(64,mods+s.seasons.mods())
 	for target in ["food","water","medicine","anything"]:
-		job({"label":target.capitalize(),"energy":-1,"pct":go.pct,"reasons":go.reasons,
+		job({"label":target.capitalize(),"energy":3,"pct":go.pct,"reasons":go.reasons,
 			"hint":("Look for %s. More of it, less of the rest. No promises." % target) if target != "anything" else "Take whatever you find. Big finds, real danger.",
 			"win":func(spent): return forest_win(spent,target,dog),"lose":func(spent): return forest_lose(spent,dog)})
 	if h.has_dog and s.dog_hurt == 0:
@@ -228,11 +319,11 @@ func forest_card() -> void:
 
 # v37: out of fuel and no wrecks worth siphoning: walk the road with a can.
 func fuel_walk_card() -> void:
-	open_card("Walk for fuel","The tank is dry. Somewhere down the road there must be a car with something in it. It's a long walk, and you'll be out in the open the whole way.\nIt takes the rest of the day.",back_to_stop())
-	var mods := [[h.energy >= 3,10,"a long day"],[h.has_dog and s.dog_hurt == 0,8,"the dog walks with you"],[h.health < 50,-10,"you're weak"],[s.danger_tier() >= 2,-10,"things move in daylight now"]]
-	var go: Dictionary = s.chance(60,mods)
-	job({"label":"Walk the road with the can","energy":-1,"pct":go.pct,"reasons":go.reasons,
-		"hint":"Uses all your energy.",
+	open_card("Walk for fuel","The tank is dry. Somewhere down the road there must be a car with something in it. It's a long walk, and you'll be out in the open the whole way.\nIt takes most of the day.",back_to_stop())
+	var mods := [[h.energy > 3,6,"you'll have strength left"],[h.has_dog and s.dog_hurt == 0,8,"the dog walks with you"],[h.health < 50,-10,"you're weak"],[s.danger_tier() >= 2,-10,"things move in daylight now"]]
+	var go: Dictionary = s.chance(66,mods)
+	job({"label":"Walk the road with the can","energy":3,"pct":go.pct,"reasons":go.reasons,
+		"hint":"3 energy.",
 		"win":func(spent): return "A few kilometers up the road, a pickup in the ditch with half a tank. You carry it back in three trips. %s" % fuel_after(12+spent*6),
 		"lose":func(spent):
 			var dmg: int = s.ev.hurt(8,16)

@@ -43,17 +43,19 @@ func menu() -> void:
 		var u: Dictionary = LIST[id]
 		var need: String = u.get("needs","")
 		if need != "" and not s.gear.has(need): continue
-		var b: Button = s.add_choice({"label":u.name,"cost":u.cost,"hint":u.text + " Costs 1 energy.","pct":odds.pct,"reasons":odds.reasons,
+		var b: Button = s.add_choice({"label":"%s · 2 energy" % u.name,"cost":u.cost,"hint":u.text + " A day's work: 2 energy.","pct":odds.pct,"reasons":odds.reasons,
 			"win":func():
+				h.spend_energy()
 				h.spend_energy()
 				s.upgrades[id] = true
 				apply(id)
 				return "Hours of work, scraped knuckles, and then it's done. %s" % u.text,
 			"lose":func():
 				h.spend_energy()
+				h.spend_energy()
 				s.give("scrap",1)
 				return "It won't fit. You've cut the wrong piece and wasted half the scrap. Some of it can be saved."})
-		if h.energy <= 0: b.disabled = true
+		if h.energy < 2: b.disabled = true
 	s.add_choice({"label":"Not now","win":func():
 		s.continue_night()
 		return null})

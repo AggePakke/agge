@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var labels := []
 	for c in g.choices.get_children(): labels.append(c.text)
 	print("STOP ", labels)
-	assert("Wrecks · fuel" in labels and "Walk for fuel" in labels)
+	assert("Wrecks · fuel" in labels and "Walk for fuel · 3 energy" in labels)
 	g.search_stop(3)
 	print("SIPHON ", g.message.text, " fuel=", j.fuel)
 	assert(j.fuel > 6)

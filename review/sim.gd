@@ -88,10 +88,16 @@ func play_run(i: int) -> Dictionary:
 			# At the ferry: board if it can pay, else turn round.
 		var need := 0 if g.food < 4 else (1 if g.water < 6 else (3 if jobs.fuel < 35 else 0))
 		do_search(g, need)
-		# v58: lake water at every stop, boiled if it can light a fire.
-		if g.energy > 0 and g.water < 12 and jobs.water_day != g.day and g.outdoor.has_water():
-			g.spend_energy()
-			jobs.lake_water(s.gear.can_light(),s.seasons.winter)
+		# v59: water stops: carry it in the best vessel (1 energy), boil if it can.
+		if g.water < 12 and jobs.water_day != g.day and g.outdoor.has_water():
+			var own: Array = jobs.owned_vessels()
+			if own.is_empty():
+				jobs.drink_raw(randf() < 0.25)
+			elif g.energy > 0:
+				g.spend_energy()
+				jobs.water_day = g.day
+				var how := "boil" if s.gear.can_light() else "raw"
+				jobs.pour(jobs.vessel_liters(own[0]),how,false,how == "raw" and randf() < 0.25)
 		# Spare energy: a second stop is not allowed, so fish (food) once.
 		if g.energy > 0 and g.food < 6 and g.outdoor.kind_for_stop() == "lake":
 			g.spend_energy()

@@ -17,13 +17,13 @@ func _initialize() -> void:
 	await shot("k01_hylde",0.8)
 	# Lake water card at a stop.
 	g.close_detail(true)
-	s.jobs.fish_card()
+	s.jobs.water_card()
 	await shot("k02_soe",0.5)
 	var labels := []
 	for c in s.live_choices: labels.append(c.label)
 	print("LAKE ", labels)
 	g.water = 4
-	print(s.jobs.lake_water(true,false))
-	print(s.jobs.lake_water(false,true))
+	print(s.jobs.pour(3,"boil"))
+	print(s.jobs.pour(2,"raw",true,true))
 	print("SHELF_OK")
 	quit()

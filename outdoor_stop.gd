@@ -661,12 +661,12 @@ func door_buttons() -> void:
 		b.disabled = h.night or closed_day == h.day
 		if closed_day == h.day: b.tooltip_text = "Something is still out there."
 	else:
-		var b: Button = h.button("Set up camp outside · 1 energy",func(): set_up(),h.choices)
-		b.disabled = h.night or h.energy <= 0 or closed_day == h.day
+		var b: Button = h.button("Set up camp outside",func(): set_up(),h.choices)
+		b.disabled = h.night or closed_day == h.day
 		b.tooltip_text = "A fire ring, firewood and whatever this place has: water, fish, shelter. Makes noise."
 
 func set_up() -> void:
-	if h.night or closed_day == h.day or not h.spend_energy(): return
+	if h.night or closed_day == h.day: return
 	camp_day = h.day
 	camp_stop = h.stop_number
 	fire_lit = false
@@ -823,10 +823,6 @@ func fire_menu() -> void:
 	var sit: Button = h.button("Sit by the fire",sit_by_fire,h.choices)
 	sit.disabled = sat_day == h.day
 	if sit.disabled: sit.tooltip_text = "You've already rested by the fire today."
-	if h.owns("Pot"):
-		var boil: Button = h.button("Boil water in the pot · 1 energy",boil_water,h.choices)
-		boil.disabled = h.energy <= 0 or h.water >= h.WATER_CAPACITY or not (kind in ["lake","mountains"]) or h.survival.jobs.water_day == h.day
-		boil.tooltip_text = ("You've carried all the water you can today." if h.survival.jobs.water_day == h.day else "Fetch and boil a few liters of clean water.") if kind in ["lake","mountains"] else "No water here to boil."
 
 func light_fire() -> void:
 	var g = h.survival.gear
@@ -868,58 +864,57 @@ func sit_by_fire() -> void:
 	report.append("Rested by the fire.")
 	camp_buttons()
 
-func boil_water() -> void:
-	if h.survival.jobs.water_day == h.day or not h.spend_energy(): return
-	h.survival.jobs.water_day = h.day
-	var got: int = h.survival.give("water",h.survival.rng_int(2,4))
-	steam_puff()
-	splash.play()
-	noise(0.6)
-	h.message.text = "You fill the pot at the water and boil it over the fire. Clean water +%d." % got
-	report.append("Boiled water: +%d L." % got)
-	camp_buttons()
-
-func vessel() -> Array:
-	if h.owns("Bucket"): return ["the bucket",6]
-	if h.owns("Water jug"): return ["the jug",8]
-	if h.survival.gear.has("Water bladder"): return ["the water bladder",4]
-	if h.survival.gear.has("Canteen"): return ["the canteen",2]
-	return ["",0]
-
+# v59: same rule as the stop menu. 1 energy to carry it, in whatever you
+# have; boiling, filtering or drinking it raw is a free choice after.
 func water_menu(label: String) -> void:
 	camp_buttons()
-	var v := vessel()
-	var g = h.survival.gear
-	var clean: bool = g.has("Water filter") or g.has("Gravity filter") or g.has("Water tablets")
-	h.message.text = ("Cold water over stones. Mountain water, but you can't see what's upstream." if label == "Creek" else "Brown-grey lake water. It smells of weeds.") + (" Your filter will clean it." if clean else " Boil it over the fire, or risk it.")
-	if v[0] == "":
-		h.message.text += " You have nothing to carry water in."
+	var j = h.survival.jobs
+	h.message.text = "Cold water over stones. You can't see what's upstream." if label == "Creek" else "Brown-grey lake water. It smells of weeds."
+	if j.water_day == h.day:
+		h.message.text += " You've carried all the water you can today."
 		return
-	var b: Button = h.button("Fill %s · 1 energy" % v[0],func(): fill(label,v,clean),h.choices)
-	b.disabled = h.energy <= 0 or h.water >= h.WATER_CAPACITY or h.survival.jobs.water_day == h.day
-	if h.survival.jobs.water_day == h.day: b.tooltip_text = "You've carried all the water you can today."
+	var own: Array = j.owned_vessels()
+	if own.is_empty(): h.message.text += " You have nothing to carry water in."
+	for i in mini(own.size(),3):
+		var v: Array = own[i]
+		var b: Button = h.button("Fill %s · 1 energy" % v[1],func(): fill(label,v),h.choices)
+		b.disabled = h.energy <= 0
+	h.button("Drink from your hands",func():
+		var text: String = j.drink_raw(h.survival.roll(25))
+		h.message.text = text
+		report.append(text)
+		camp_buttons(),h.choices)
 
-func fill(label: String, v: Array, clean: bool) -> void:
-	if h.survival.jobs.water_day == h.day or not h.spend_energy(): return
-	h.survival.jobs.water_day = h.day
+func fill(label: String, v: Array) -> void:
+	var j = h.survival.jobs
+	if j.water_day == h.day or not h.spend_energy(): return
+	j.water_day = h.day
 	splash.play()
 	ripple(Vector3(-1.6 if label != "Creek" else 1.2,0,(SHORE_Z if label != "Creek" else 10.2)+0.8),1.4)
-	var got: int = h.survival.give("water",mini(int(v[1]),h.survival.rng_int(2,4)))
-	var text_value := "You fill %s. Water +%d." % [v[0],got]
-	var g = h.survival.gear
-	if clean:
-		if g.has("Water tablets") and not g.has("Water filter") and not g.has("Gravity filter"): g.use_up("Water tablets")
-		text_value += " Filtered."
-	else:
-		var risk := 20 if label == "Creek" else 35
-		if h.survival.roll(risk):
-			h.survival.sick = maxi(h.survival.sick,1)
-			text_value += " An hour later your stomach turns. You're sick."
-		else:
-			text_value += " Unboiled, but it seems fine."
 	noise(0.5)
-	h.message.text = text_value
-	report.append(text_value)
+	var n: int = j.vessel_liters(v)
+	camp_buttons()
+	h.message.text = "You fill %s. Now what?" % v[1]
+	var g = h.survival.gear
+	if fire_lit and fire_day == h.day:
+		h.button("Boil it over the fire",func(): treated(n,"fire"),h.choices)
+	elif g.can_light():
+		h.button("Boil it on the stove",func(): treated(n,"boil"),h.choices)
+	if g.has("Gravity filter") or g.has("Water filter"):
+		h.button("Run it through the filter",func(): treated(n,"filter"),h.choices)
+	if g.has("Water tablets"):
+		h.button("Drop in a tablet",func(): treated(n,"tablet"),h.choices)
+	h.button("Drink your fill, keep the rest as it is",func(): treated(n,"raw",true),h.choices)
+	h.button("Keep it as it is",func(): treated(n,"raw"),h.choices)
+
+func treated(n: int, how: String, drink: bool = false) -> void:
+	var j = h.survival.jobs
+	if how == "fire":
+		steam_puff()
+	var sick: bool = how == "raw" and h.survival.roll(25)
+	var text: String = j.pour(n,how,drink,sick)
+	h.message.text = text
+	report.append(text)
 	camp_buttons()
 
 func house_menu() -> void:
