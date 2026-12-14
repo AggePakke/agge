@@ -127,7 +127,7 @@ func run_checks() -> void:
 	assert(game.event_active and s.current_event == "vandrere")
 	await create_timer(0.6).timeout
 	await shot("10_nat_vandrere")
-	await choose("Lights out")
+	await choose("Kill the lights")
 	await shot("11_nat_resultat")
 	s.continue_night()
 	await wake_up()

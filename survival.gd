@@ -120,6 +120,34 @@ const ROSTER := [
 	 "wants":["music","water","hot_meal"],
 	 "trait":"painter","trait_text":"Painter: can black out the windows so lights don't draw anything in, and lifts your mood.",
 	 "weak":"wanderer","weak_text":"Wanders: sometimes slips out at dawn and comes back hours later.","honest":0.7},
+	# v57: Codex' new visitors. They only show up once their sprite is in art/.
+	{"id":"dale","name":"Dale","sprite":"passenger_trucker",
+	 "intro":"Easy. I drove a rig for thirty years. I know what a sick engine sounds like, and yours is sick.",
+	 "story":"I was hauling paper to Thunder Bay when the radio went strange. I left the truck on the highway with the keys in it.",
+	 "story2":"I used to sleep in the cab at truck stops. Every one of them is dark now. I counted eleven.",
+	 "story3":"My daughter lives in Winnipeg. Lived. I keep saying it wrong.",
+	 "help":"fix","help_text":"Ask Dale to look at the engine",
+	 "wants":["hot_meal","food","stove"],
+	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, and rescue cabinets open without broken glass.",
+	 "weak":"snorer","weak_text":"Snorer: the dead hear him some nights.","honest":0.8},
+	{"id":"kenzie","name":"Kenzie","sprite":"passenger_teen_reframed",
+	 "intro":"Don't shoot. I'm fast and I'm quiet and I don't eat much. Mostly true.",
+	 "story":"Our hockey team was on a bus to a tournament in Fort Frances. I was the only one who ran the right way.",
+	 "story2":"I kept the stick. I don't know why. It's not even a good stick.",
+	 "story3":"Coach said if we ever got split up, meet at the rink. I don't think anyone's at the rink.",
+	 "help":"water","help_text":"Ask Kenzie to scout for water",
+	 "wants":["music","food","hot_meal"],
+	 "trait":"scout","trait_text":"Scout: more water from tanks and better at keeping quiet at night.",
+	 "weak":"impatient","weak_text":"Impatient: loses trust twice as fast.","honest":0.7},
+	{"id":"tom","name":"Father Tom","sprite":"passenger_priest",
+	 "intro":"Peace be with you. Or at least, quiet. I'd settle for quiet.",
+	 "story":"I had a small parish outside Ely. At the end, people came to the church because it had a bell, and the bell drew them in.",
+	 "story2":"I rang it every hour for three days so people could find us. So could they.",
+	 "story3":"I don't know what I believe anymore. I still say the words at night. It helps me, if nothing else.",
+	 "help":"cheer","help_text":"Sit with Father Tom for a while",
+	 "wants":["blanket","hot_meal","music"],
+	 "trait":"optimist","trait_text":"Optimist: mood rises every night.",
+	 "weak":"frail","weak_text":"Frail: needs twice the water.","honest":0.95}
 ]
 
 const EVENT_TITLES := {
@@ -1048,7 +1076,7 @@ func night_walkers(warned: bool) -> void:
 	show_card("Something at the door",intro)
 	var helper := not passenger.is_empty()
 	var quiet := chance(55,[[warned,15,"the dog warned you"],lit_mod(),[has_trait("scout"),10,"Jun is good at keeping quiet"],[has_trait("guard"),10,"Marcus keeps watch"],[has_weakness("loud"),-10,"Mira whispers too loudly"],[has_weakness("snorer"),-10,"Gus snores"],[painted,10,"the windows are painted black"]])
-	add_choice({"label":"Lights out, stay quiet","sleep":true,"pct":quiet.pct,"reasons":quiet.reasons,
+	add_choice({"label":"Kill the lights, stay quiet","sleep":true,"pct":quiet.pct,"reasons":quiet.reasons,
 		"win":func():
 			h.stage.set_lantern(false)
 			change_mood(-3)
@@ -1301,7 +1329,7 @@ func overnight() -> String:
 	var harm := 0
 	var heal := 0
 	satiety = maxi(0,satiety-NIGHT_HUNGER-seasons.night_hunger())
-	hydration = maxi(0,hydration-NIGHT_THIRST)
+	hydration = maxi(0,hydration-NIGHT_THIRST-seasons.night_thirst())
 	if satiety == 0:
 		harm += 12
 		change_mood(-8)
@@ -1487,13 +1515,19 @@ func new_visitor() -> Dictionary:
 	run_stats.met = int(run_stats.met) + 1
 	var pool := []
 	for i in ROSTER.size():
-		if i not in seen: pool.append(i)
+		if i not in seen and roster_ok(i): pool.append(i)
 	if pool.is_empty():
 		seen.clear()
-		for i in ROSTER.size(): pool.append(i)
+		for i in ROSTER.size():
+			if roster_ok(i): pool.append(i)
 	var index: int = pool[h.rng.randi_range(0,pool.size()-1)]
 	seen.append(index)
 	return person(index)
+
+# v57: a person can only come to the door once there's a picture of them.
+func roster_ok(i: int) -> bool:
+	var sp: String = ROSTER[i].sprite
+	return ResourceLoader.exists("res://art/%s.png" % sp) or FileAccess.file_exists("res://art/%s.png" % sp)
 
 # v44: one person from the roster, ready to be a visitor or a passenger.
 func person(index: int) -> Dictionary:
@@ -1668,7 +1702,7 @@ func invite() -> void:
 const GIFTS := {"asha":[["bandages",1,1],["medicine",1,1]],"bent":[["raw_meat",1,2],["food",1,2]],
 	"sofie":[["tape",1,1],["scrap",1,3]],"karsten":[["batteries",1,2],["food",1,1]],"jun":[["bottle",1,2],["empty_bottle",1,2]],
 	"mira":[["food",1,2],["matches",1,2]],"henning":[["food",2,3],["wood",1,2]],"inger":[["medicine",1,1],["bandages",1,1]],
-	"preben":[["raw_meat",2,3]],"viggo":[["matches",1,2],["batteries",1,1]],"ejnar":[["wood",1,2],["scrap",1,2]],"tove":[["blankets",1,1],["food",1,1]]}
+	"preben":[["raw_meat",2,3]],"dale":[["scrap",2,3],["tape",1,1]],"kenzie":[["food",1,1],["matches",1,2]],"tom":[["blankets",1,1],["food",1,2]],"viggo":[["matches",1,2],["batteries",1,1]],"ejnar":[["wood",1,2],["scrap",1,2]],"tove":[["blankets",1,1],["food",1,1]]}
 const GIFT_LINES := ["%s digs in a coat pocket and puts %s on the table. \"For the ride.\"","%s empties a backpack onto the floor: %s. \"It's all I've got.\"","%s hands you %s without a word."]
 
 func boarding_gift() -> String:
@@ -2149,20 +2183,20 @@ func ask_help() -> void:
 			if h.owns("Tool roll") and h.tool_charges < 2 and roll(60):
 				h.tool_charges += 1
 				h.stage.sync_stock()
-				text = "Tess straightens the bent pry bar. The tool roll has another use."
+				text = "%s straightens the bent pry bar. The tool roll has another use." % passenger.name
 			else:
-				text = "Tess strips wire from the dashboard and winds it into tape. Tape +%d." % give("tape",1)
+				text = "%s strips wire from the dashboard and winds it into tape. Tape +%d." % [passenger.name,give("tape",1)]
 		"watch":
 			watch_night = h.day
 			text = "Marcus sits by the door with the lights off. \"Sleep. I'll wake you.\" Threats tonight are easier."
 		"water":
-			if roll(80): text = "Jun comes back from a ditch with the canteen full. Water +%d." % give("water",3)
+			if roll(80): text = "%s comes back from a ditch with the canteen full. Water +%d." % [passenger.name,give("water",3)]
 			else:
 				noise += 1
-				text = "Jun finds only a trickle and slips on the way back. Water +%d. That was loud." % give("water",1)
+				text = "%s finds only a trickle and slips on the way back. Water +%d. That was loud." % [passenger.name,give("water",1)]
 		"cheer":
 			change_mood(10)
-			text = "Mira does impressions of people you both have never met. You laugh until it hurts. Mood +10."
+			text = "Father Tom tells you about the worst wedding he ever did, with a goat in it. You laugh until it hurts. Mood +10." if passenger.id == "tom" else "%s does impressions of people you both have never met. You laugh until it hurts. Mood +10." % passenger.name
 		"forage":
 			var r: float = h.rng.randf()
 			if r < 0.65: text = "Earl comes back with an apron full of crab apples and nettles. Food +%d." % give("food",1)

@@ -50,7 +50,7 @@ func maybe_stranger() -> String:
 	if state != "" or h.day < 6 or not s.roll(8): return ""
 	var pool := []
 	for i in s.ROSTER.size():
-		if not i in s.seen: pool.append(i)
+		if not i in s.seen and s.roster_ok(i): pool.append(i)
 	if pool.is_empty(): return ""
 	var i: int = pool[h.rng.randi() % pool.size()]
 	s.seen.append(i)

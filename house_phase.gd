@@ -2175,6 +2175,7 @@ var survivor_called := false
 func build_survivor() -> void:
 	if h.survival == null: return
 	var index := rng.randi_range(0,h.survival.ROSTER.size()-1)
+	while not h.survival.roster_ok(index): index = rng.randi_range(0,h.survival.ROSTER.size()-1)
 	survivor_person = h.survival.person(index)
 	survivor_person.bitten = rng.randf() < 0.2
 	survivor_person.trust = 45

@@ -128,7 +128,7 @@ func bees() -> void:
 				s.change_mood(5)
 				return "The bees drowse in the smoke. A whole frame of honey. Food +%d, mood +5." % s.give("food",2),
 			"lose":func(): return "The smoke wakes them instead. Health -%d." % ev.hurt(4,9)})
-	ev.choice({"label":"Just grab a frame","pct":30,
+	ev.choice({"label":"Grab a frame and run","pct":30,
 		"win":func(): return "You're quicker than them. Food +%d." % s.give("food",1),
 		"lose":func(): return "They're quicker than you. Health -%d." % ev.hurt(6,11)})
 	ev.choice({"label":"Leave them","win":func(): return "You leave the bees be."})

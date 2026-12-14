@@ -247,7 +247,7 @@ func rats() -> void:
 func headlights() -> void:
 	card("Headlights on the road","Headlights crawl along the road and slow down by the camper. An engine idles. Nobody gets out. Yet.")
 	var hide = s.chance(72,[[lit(),-20,"the lantern is lit"],[s.painted,10,"the windows are painted black"],[s.has_trait("scout"),8,"Jun knows how to keep still"]])
-	choice({"label":"Lights out, stay down","sleep":true,"pct":hide.pct,"reasons":hide.reasons,
+	choice({"label":"Kill the lights, stay down","sleep":true,"pct":hide.pct,"reasons":hide.reasons,
 		"win":func():
 			h.stage.set_lantern(false)
 			return "After a long minute, the car rolls on.",
@@ -365,7 +365,7 @@ func boar(warned: bool) -> void:
 	flash_choice(65,"The boar")
 func deer() -> void:
 	card("A deer by the camper","A deer steps out of the mist and grazes right below the window. It hasn't seen you.")
-	choice({"label":"Just watch it","sleep":true,"win":func():
+	choice({"label":"Watch it","sleep":true,"win":func():
 		s.change_mood(6)
 		if s.roll(4):
 			s.change_mood(4)
@@ -943,7 +943,7 @@ func smoke() -> void:
 func gunshots() -> void:
 	card("Gunshots","Three shots, far off. Then two more, closer. Then nothing. Somebody out there has a gun and is using it.")
 	var dark = s.chance(80,[[lit(),-25,"the lantern is lit"],[s.painted,10,"the windows are dark"]])
-	choice({"label":"Lights out and lie flat","sleep":true,"pct":dark.pct,"reasons":dark.reasons,
+	choice({"label":"Kill the lights and lie flat","sleep":true,"pct":dark.pct,"reasons":dark.reasons,
 		"win":func():
 			h.stage.set_lantern(false)
 			s.change_mood(-3)
@@ -1096,7 +1096,7 @@ func hitchhiker() -> void:
 func herd() -> void:
 	card("A herd on the road","Dozens of them, shuffling across the road in a slow grey river. Some turn towards the engine.")
 	var wait = s.chance(70,[[s.has_trait("scout"),10,"Jun knows how to wait"],[s.gear.has("Binoculars"),10,"you saw them from far off"]])
-	choice({"label":"Engine off, wait","pct":wait.pct,"reasons":wait.reasons,
+	choice({"label":"Cut the engine and wait","pct":wait.pct,"reasons":wait.reasons,
 		"win":func():
 			s.change_mood(-3)
 			return "Twenty minutes of grey faces at the windscreen. Then they pass. Mood -3.",

@@ -51,7 +51,11 @@ func first_snow_card() -> bool:
 
 # Extra hunger and thirst every night in winter.
 func night_hunger() -> int:
-	return (6 if winter else 0) + (3 if weather == "heat" else 0)
+	return 6 if winter else 0
+
+# v57: a hot day dries you out by night.
+func night_thirst() -> int:
+	return 5 if weather == "heat" else 0
 
 func cold_weight(w: Dictionary) -> void:
 	if not winter: return

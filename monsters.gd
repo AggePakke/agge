@@ -122,6 +122,7 @@ func at_window(key: String, height: float, hold: float, ghost := false, x := 0.1
 	while is_instance_valid(sp) and h.event_active:
 		await h.get_tree().create_timer(0.1).timeout
 		clock += 0.1
+		if not is_instance_valid(sp): return
 		sp.position.x += sin(clock*1.3)*0.0015
 		if ghost: sp.modulate.a = 0.62 + 0.22*sin(clock*2.0)
 	if not is_instance_valid(sp): return
@@ -262,7 +263,7 @@ func wolf(warned: bool) -> void:
 	sound("growl",-4.0)
 	card("Digging at the door",dog_line(warned,"Something low runs along the camper, then claws at the ground under the door. Panting. Wet. A wolf, but the smell is rot, and it doesn't stop to breathe."))
 	var dark = s.chance(55,[[warned,10,"the dog warned you"],[lit(),-15,"the lantern shows you"],[s.reinforced_night == h.day,15,"the door is reinforced"]])
-	choice({"label":"Lights out, keep still","sleep":true,"pct":dark.pct,"reasons":dark.reasons,
+	choice({"label":"Kill the lights, keep still","sleep":true,"pct":dark.pct,"reasons":dark.reasons,
 		"win":func(): return "The digging stops near three. You find the hole in the morning, half a meter deep.",
 		"lose":func(): return wolf_bite()})
 	if s.raw_meat > 0:
@@ -442,7 +443,7 @@ func stag_two(warned: bool) -> void:
 			s.reinforced_night = h.day
 			return "You tie it off three times. Near four, the handle turns, and the rope holds."})
 	if s.gear.offer("Flare"):
-		choice({"label":"Flare at the window","pct":80,"win":func():
+		choice({"label":"Fire a flare at the window","pct":80,"win":func():
 			s.gear.use_up("Flare")
 			stag_stage = 0
 			return "It shields its face from the red light, the first thing you've seen it do that looks afraid. It leaves for good.",
@@ -483,7 +484,7 @@ func stag_three(warned: bool) -> void:
 			"lose":func():
 				s.wound = maxi(s.wound,1)
 				return "It's so much stronger. Health -%d. You get the door shut on its arm." % hurt(20,30)})
-	choice({"label":"Drive. Now.","pct":75,"hint":"In the dark, with it on the step.",
+	choice({"label":"Drive, now","pct":75,"hint":"In the dark, with it on the step.",
 		"win":func():
 			s.jobs.wear = mini(100,s.jobs.wear+6)
 			return "It falls off at the first bend. You drive till you're shaking too hard to steer. Wear up.",
@@ -499,7 +500,7 @@ func pointer(warned: bool) -> void:
 	sound("growl",-6.0)
 	card("The one who points",dog_line(warned,"A dead man in a flannel shirt stands behind the camper with one arm out, pointing at it. His mouth is open. Somewhere in the trees, something answers him."))
 	var hide = s.chance(55,[[not lit(),10,"it's dark inside"],[s.painted,10,"the windows are blacked out"],[warned,5,"the dog warned you"]])
-	choice({"label":"Lights out and hope he loses interest","sleep":true,"pct":hide.pct,"reasons":hide.reasons,
+	choice({"label":"Kill the lights and hope","sleep":true,"pct":hide.pct,"reasons":hide.reasons,
 		"win":func(): return "After an hour his arm drops. He wanders off. The answers in the trees stop.",
 		"lose":func():
 			pointer_called = h.day
@@ -530,7 +531,7 @@ func horde(warned: bool) -> void:
 	sound("growl",0.0)
 	card("They came",dog_line(warned,("The horde from the road caught up with you. " if from_road else "They followed the pointing. ") + "Shapes pass the curtains one after another. Hands on the walls. Too many to count."))
 	var dark = s.chance(45,[[s.reinforced_night == h.day,20,"the door is reinforced"],[warned,10,"the dog warned you"],[lit(),-15,"light leaks out"]])
-	choice({"label":"Silent and dark until they pass","sleep":true,"pct":dark.pct,"reasons":dark.reasons,
+	choice({"label":"Go dark until they pass","sleep":true,"pct":dark.pct,"reasons":dark.reasons,
 		"win":func():
 			s.change_mood(-6)
 			return "It takes hours. They push and lean and move on. Mood -6.",
