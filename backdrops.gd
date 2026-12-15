@@ -72,8 +72,9 @@ static func peaks(img: Image, seed_value: int, top: float, amp: float, rock: Col
 			var depth := (y - line[x])/(H*amp + 1.0)
 			# Broad faces: compare the ridge a little way to each side, wider
 			# the further down the slope, so light falls in planes, not stripes.
-			var d := 3 + int(depth*40.0)
-			var face := line[mini(x+d,W)] - line[maxi(x-d,0)]
+			var d := 4 + int(depth*45.0)
+			var ridge := clampi(x + int(depth*22.0 + detail.get_noise_2d(x,y)*depth*24.0),0,W)
+			var face := line[mini(ridge+d,W)] - line[maxi(ridge-d,0)]
 			var c := rock
 			if face < -2.0: c = lit
 			elif face > 2.0: c = dark
@@ -81,7 +82,7 @@ static func peaks(img: Image, seed_value: int, top: float, amp: float, rock: Col
 			var g := detail.get_noise_2d(x*0.8 + y*0.6,y*1.4)
 			if g > 0.3: c = c.darkened(0.1)
 			# Snow on the upper slopes, breaking into patches lower down.
-			var soft_line := snow_line + detail.get_noise_1d(x*1.0)*22.0
+			var soft_line := snow_line + 10.0 + detail.get_noise_1d(x*1.0)*18.0 - g*12.0
 			if y < soft_line and (depth < snow_depth or g > 0.15 and depth < snow_depth*1.8):
 				c = snow if face <= 1.0 else snow_dark
 			# Haze toward the foot of the range.
@@ -104,6 +105,7 @@ static func forest_line(img: Image, seed_value: int, top: float, amp: float, col
 	var n := noise(seed_value,0.008,false)
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_value
+	var grain := noise(seed_value + 73,0.055,false)
 	var ground := PackedFloat32Array()
 	ground.resize(W)
 	for x in W: ground[x] = H*(top + amp*(0.5 + n.get_noise_1d(x)*0.8))
@@ -128,4 +130,8 @@ static func forest_line(img: Image, seed_value: int, top: float, amp: float, col
 		for y in range(maxi(y0,0),H):
 			var t := clampf((y - ground[px])/(H*0.22),0,1)*0.5 + haze*0.5
 			var c := lit if edge_lit and y - y0 < 3 else col
+			if y - y0 > 3:
+				var patch := grain.get_noise_2d(px*1.8,y*0.68)
+				if patch > 0.22: c = col.lightened(0.045)
+				elif patch < -0.22: c = col.darkened(0.15)
 			img.set_pixel(px,y,dither(c,c.lerp(fog,0.5),t,px,y) if t > 0.05 else c)

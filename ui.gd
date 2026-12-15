@@ -421,7 +421,7 @@ func draw_hud() -> void:
 	# v61 (Agge): daylight. Six parts of the day, Dawn to Dusk. v66: Codex'
 	# arc lights one more part as the day goes; dimmed when the light is gone.
 	var left: int = h.energy
-	var now: int = clampi(s.day_len - left,0,5)
+	var now: int = s.daylight_index(left)
 	var left_word: String = "No daylight left" if left <= 0 else ("One part of the day left" if left == 1 else "%s parts of the day left" % ["","","Two","Three","Four","Five","Six"][mini(left,6)])
 	var day_tex := stage_icon("daylight",(now+1)/6.0)
 	var arc_w := STAGE_PX
@@ -604,7 +604,7 @@ func update() -> void:
 func process_hover() -> void:
 	var tag: Label = h.hover_label
 	var mouse: Vector2 = h.get_global_mouse_position()
-	if tag.text.is_empty():
+	if tag.text.is_empty() and hud.visible:
 		for key in tip_rects:
 			if tip_rects[key].has_point(mouse):
 				tag.text = key
@@ -620,6 +620,7 @@ func process_hover() -> void:
 	tag.position = at
 
 func show_hud(visible: bool) -> void:
+	visible = visible and not (h.nightfx != null and h.nightfx.focused)
 	hud.visible = visible
 	var free: bool = h.detail_mode.is_empty() and not h.event_active and not h.animation_busy
 	sign.visible = visible and free

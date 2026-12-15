@@ -180,9 +180,29 @@ func clear_marks() -> void:
 # rises slowly and only stares, then lunges; or it comes, goes, and comes
 # back on the other side when you think it's over.
 
+func glass_strike() -> void:
+	if h.detail_mode != "rear" or h.dusk.face == null: return
+	var face: Sprite3D = h.dusk.face
+	face.visible = true
+	face.scale = Vector3.ONE*0.76
+	h.sound.slam()
+	h.sound.sting(0.0)
+	var t: Tween = h.create_tween()
+	t.tween_property(face,"scale",Vector3.ONE,0.075).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_interval(0.28)
+	t.tween_property(face,"scale",Vector3.ONE*0.84,0.09)
+	await t.finished
+	face.visible = false
+	if h.detail_mode == "rear":
+		mark(Vector3(-0.3,1.9,-4.49),0,false)
+		mark(Vector3(0.3,1.84,-4.49),0,true)
+
 func rear() -> void:
 	await lead_in()
 	if h.detail_mode != "rear": return
+	if rng.randf() < 0.38 and h.dusk.face != null:
+		await glass_strike()
+		return
 	var p := figure(h.world)
 	var root: Node3D = p.holder
 	root.rotation_degrees.y = 180

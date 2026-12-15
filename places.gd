@@ -164,25 +164,48 @@ func lake_plate() -> Texture2D:
 	var sky_low := Color("a4adb0")
 	for y in H:
 		for x in W: img.set_pixel(x,y,sky_top.lerp(sky_low,clampf(y/150.0,0,1)))
-	var far: Image = preload("res://backdrops.gd").make("lake",23).get_image()
-	far.resize(W*2,int(far.get_height()*W*2.0/far.get_width()),Image.INTERPOLATE_NEAREST)
-	var horizon := 170
-	img.blend_rect(far,Rect2i(W/2,0,W,far.get_height()),Vector2i(0,horizon-far.get_height()))
+	# Use the same shoreline as the clearing. Only the middle of the plate
+	# is visible between the visor and dashboard.
+	var far := preload("res://backdrops.gd").make("lake",11).get_image()
+	far.resize(720,112,Image.INTERPOLATE_NEAREST)
+	var horizon := 137
+	img.blend_rect(far,Rect2i(120,0,W,112),Vector2i(0,horizon-112))
 	var r := RandomNumberGenerator.new()
 	r.seed = 9
 	for y in range(horizon,H):
-		var t := float(y - horizon)/(H - horizon)
-		var c := Color("7d8e94").lerp(Color("3c4a4c"),t)
+		var depth := y - horizon
+		var reflected_y := horizon - 1 - mini(105,depth*2)
+		var water := Color("778c92").lerp(Color("35464c"),floorf(depth/14.0)/12.0)
+		var offset := r.randi_range(-2,2)
 		for x in W:
-			var cc := c
-			if r.randf() < 0.05 + t*0.04: cc = c.lightened(0.18)
-			img.set_pixel(x,y,cc)
-	# Reeds along the near edge.
-	for i in 70:
-		var x := r.randi_range(0,W-1)
-		var hgt := r.randi_range(10,34)
-		for k in hgt:
-			var yy := H - 1 - k
-			if yy >= 0: img.set_pixel(x,yy,Color("2e3a2b") if k < hgt-3 else Color("6b5a3a"))
+			if x % 9 == 0: offset = r.randi_range(-3,3)
+			var reflected := img.get_pixel(clampi(x+offset,0,W-1),reflected_y)
+			var color := water.lerp(reflected,0.52*clampf(1.0-depth/59.0,0,1))
+			img.set_pixel(x,y,color)
+		for stripe in 12:
+			var start := r.randi_range(0,W-1)
+			var length := r.randi_range(2,12)
+			var ripple := water.lightened(0.19) if stripe % 3 == 0 else water.darkened(0.12)
+			img.fill_rect(Rect2i(start,y,mini(length,W-start),1),ripple)
+	# A broken timber jetty at the left of the driver's view.
+	for row in 11:
+		var y := 153 + row*3
+		var x := 170 - row*8
+		var width := 24 + row*3
+		img.fill_rect(Rect2i(x,y,width,3),Color("322f2c"))
+		img.fill_rect(Rect2i(x,y,width,2),Color("796c57") if row%3 else Color("695e50"))
+		if row % 4 == 0:
+			for post in [x,x+width-3]:
+				img.fill_rect(Rect2i(post,y-7,3,14),Color("35312d"))
+				img.fill_rect(Rect2i(post,y-7,3,1),Color("a0967f"))
+	for i in 150:
+		var x := r.randi_range(0,104)
+		if i % 2: x = W-1-x
+		var height := r.randi_range(10,38)
+		var foot := 193 + r.randi_range(0,9)
+		var lean := r.randi_range(-7,7)
+		for k in height:
+			var px := clampi(x + roundi(float(lean)*k/height),0,W-1)
+			img.set_pixel(px,foot-k,Color("303a2b") if k < height-3 else Color("786243"))
 	_lake = ImageTexture.create_from_image(img)
 	return _lake

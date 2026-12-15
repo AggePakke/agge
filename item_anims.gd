@@ -194,6 +194,42 @@ func cat_purr() -> void:
 	t.tween_property(c,"scale",Vector3(0.96,1.06,1.0),0.3).set_trans(Tween.TRANS_SINE)
 	t.tween_property(c,"scale",Vector3.ONE,0.3).set_trans(Tween.TRANS_SINE)
 
+var water_frames: Array[Texture2D] = []
+var pours := {}
+
+func bottle_change(first: int, count: int, filling: bool) -> void:
+	if count <= 0 or first >= h.bottle_sprites.size(): return
+	var empty: Texture2D = h.stage.load_picture("water_bottle_empty")
+	var full: Texture2D = h.stage.load_picture("water_bottle_full")
+	if empty == null or full == null or empty.get_size() != full.get_size(): return
+	if water_frames.is_empty():
+		var dry := empty.get_image()
+		var wet := full.get_image()
+		if dry == null or wet == null: return
+		dry.convert(Image.FORMAT_RGBA8)
+		wet.convert(Image.FORMAT_RGBA8)
+		for i in range(1,10):
+			var frame := dry.duplicate() as Image
+			var y := roundi(dry.get_height()*(0.96 - i*0.075))
+			frame.blit_rect(wet,Rect2i(0,y,wet.get_width(),wet.get_height()-y),Vector2i(0,y))
+			water_frames.append(ImageTexture.create_from_image(frame))
+	for index in range(maxi(0,first),mini(first+count,h.bottle_sprites.size())):
+		var bottle: Sprite3D = h.bottle_sprites[index]
+		if pours.has(index): pours[index].kill()
+		var action := bottle.create_tween()
+		pours[index] = action
+		bottle.texture = empty if filling else full
+		if index > first: action.tween_interval(0.13*(index-first))
+		for step in water_frames.size():
+			var frame := water_frames[step if filling else water_frames.size()-1-step]
+			action.tween_callback(bottle.set.bind("texture",frame))
+			action.tween_interval(0.065)
+		action.tween_callback(finish_pour.bind(index))
+
+func finish_pour(index: int) -> void:
+	pours.erase(index)
+	h.sync_bottles()
+
 # ---------- Radio ----------
 
 func radio_tune() -> void:
@@ -202,11 +238,13 @@ func radio_tune() -> void:
 	var l := OmniLight3D.new()
 	l.position = a.global_position + Vector3(-0.05,0.02,0.12)
 	l.light_color = Color("ffcf7a")
-	l.omni_range = 0.9
+	l.omni_range = 0.65
+	l.light_specular = 0.12
+	l.light_energy = 0.0
 	h.world.add_child(l)
 	var t := tw()
 	for i in 10:
-		t.tween_property(l,"light_energy",randf_range(0.2,1.2),0.08)
+		t.tween_property(l,"light_energy",0.30+0.20*sin(i*2.7),0.08)
 	t.tween_property(l,"light_energy",0.6,0.2)
 	t.tween_interval(1.6)
 	t.tween_property(l,"light_energy",0.0,0.6)

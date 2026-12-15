@@ -86,6 +86,10 @@ var pause_menu
 var sound
 var outdoor
 
+var nightfall := preload("res://nightfall.gd").new()
+var hollow := preload("res://hollow.gd").new()
+var dusk := preload("res://dusk.gd").new()
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rng.seed = 42019
@@ -121,6 +125,7 @@ func _ready() -> void:
 	interaction_visuals.setup(self)
 	stage = preload("res://spatial_stage.gd").new()
 	stage.setup(self)
+	dusk.setup(self)
 	ui = preload("res://ui.gd").new()
 	ui.setup(self)
 	pause_menu = preload("res://pause_menu.gd").new()
@@ -129,6 +134,7 @@ func _ready() -> void:
 	sound.setup(self)
 	survival = preload("res://survival.gd").new()
 	survival.setup(self)
+	hollow.setup(self,container)
 	update_fuel_gauge()
 	survival.gear.sync()
 	survival.jobs.build_box()
@@ -525,6 +531,7 @@ func curtain_panel(x: float, z: float, width: float, height: float, y: float) ->
 		cloth_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		cloth.material_override = cloth_material
 		world.add_child(cloth)
+		dusk.cloths.append(cloth)
 		for ring in 6:
 			var ring_z := start_z+panel_width*(float(ring)+0.5)/6.0
 			box(Vector3(face_x,y+height/2.0+0.031,ring_z),Vector3(0.039,0.083,0.036),"trim")
@@ -950,6 +957,11 @@ func build_stove() -> void:
 	box(Vector3(0,0.30,0),Vector3(0.52,0.04,0.46),"trim",root)
 	box(Vector3(0,0.02,0.215),Vector3(0.30,0.26,0.012),"trim",root)
 	var glow := box(Vector3(0,0.0,0.222),Vector3(0.22,0.16,0.006),"black",root)
+	# A BoxMesh splits UVs across six faces. Give the fire its whole frame.
+	var pane := QuadMesh.new()
+	pane.size = Vector2(0.22,0.16)
+	glow.mesh = pane
+	glow.position.z = 0.226
 	glow.name = "StoveGlow"
 	box(Vector3(0.12,0.02,0.232),Vector3(0.03,0.06,0.02),"metal",root)
 	var pipe := cylinder(Vector3(0.05,1.03,-0.08),0.065,1.42,"black",root)
@@ -975,19 +987,30 @@ func build_stove() -> void:
 	root.add_child(light)
 	set_meta("stove_light",light)
 
+const Hearth := preload("res://hearth.gd")
+var stove_cycle: Tween
+
 func set_stove(lit: bool) -> void:
 	if not has_meta("stove"): return
 	var glow: MeshInstance3D = get_meta("stove").get_node("StoveGlow")
+	var light: OmniLight3D = get_meta("stove_light")
+	if stove_cycle != null and stove_cycle.is_valid(): stove_cycle.kill()
 	if lit:
+		Hearth.build()
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color("ff9a3c")
-		m.emission_enabled = true
-		m.emission = Color("ff7a24")
-		m.emission_energy_multiplier = 2.2
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m.albedo_texture = Hearth.frames[0]
 		glow.material_override = m
+		light.light_specular = 0.08
+		light.light_energy = 0.53
+		stove_cycle = create_tween().set_loops()
+		for i in Hearth.frames.size():
+			stove_cycle.tween_callback(m.set.bind("albedo_texture",Hearth.frames[i]))
+			stove_cycle.tween_property(light,"light_energy",0.52+0.12*sin(i*2.6),0.105)
 	else:
 		glow.material_override = materials.black
-	get_meta("stove_light").light_energy = 0.9 if lit else 0.0
+		light.light_energy = 0.0
 
 func build_sideboard() -> void:
 	build_stove()
@@ -1323,6 +1346,7 @@ func fill_bottles(n: int) -> void:
 		done += 1
 	update_status()
 	message.text = "You fill %d %s from the jug. %d L left in the jug." % [done,"bottle" if done == 1 else "bottles",water]
+	if done > 0: anims.bottle_change(survival.bottles_full-done,done,true)
 	clear_choices()
 	if detail_mode == "kitchen": button("Back [Esc]",close_detail,choices)
 
@@ -1337,6 +1361,7 @@ func bottle_menu() -> void:
 		var got: int = s.hydrate(40)
 		update_status()
 		message.text = "You drink a bottle. You're %s now." % survival.need_word(survival.hydration,"water").to_lower()
+		anims.bottle_change(s.bottles_full,1,false)
 		clear_choices(),choices).disabled = s.bottles_full == 0
 	button("Pour back into the jug",func():
 		var n: int = mini(s.bottles_full,WATER_CAPACITY-water)
@@ -1345,6 +1370,7 @@ func bottle_menu() -> void:
 		s.bottles_empty += n
 		update_status()
 		message.text = "You pour it back into the jug."
+		anims.bottle_change(s.bottles_full,n,false)
 		clear_choices(),choices).disabled = s.bottles_full == 0 or water >= WATER_CAPACITY
 	button("Close",clear_choices,choices)
 
@@ -1416,6 +1442,7 @@ func sync_bottles() -> void:
 	for i in 6:
 		var sp: Sprite3D = bottle_sprites[i]
 		sp.visible = i < full+empty
+		if anims != null and anims.pours.has(i): continue
 		sp.texture = stage.load_picture("water_bottle_full" if i < full else "water_bottle_empty")
 		if sp.texture != null: sp.pixel_size = 0.21/sp.texture.get_height()
 
@@ -1599,8 +1626,8 @@ func toggle_night() -> void:
 	sun.light_energy = 0.09 if night else 0.85
 	lamp.light_energy = 0.24 if night else 0.85
 	if stage != null and stage.cap_lamp != null: stage.cap_lamp.light_energy = 0.22 if night else 0.66
-	env.environment.ambient_light_energy = 0.11 if night else 0.56
-	env.environment.ambient_light_color = Color("7384a3") if night else Color("b8bcc1")
+	env.environment.ambient_light_energy = 0.165 if night else 0.68
+	env.environment.ambient_light_color = Color("8293ae") if night else Color("d6c7ad")
 	env.environment.background_color = Color("172431") if night else Color("73878d")
 	env.environment.fog_light_color = env.environment.background_color
 	if stage != null: stage.set_sky(night)
@@ -1713,7 +1740,7 @@ func show_water_choice() -> void:
 
 func open_stove() -> void:
 	if event_active or animation_busy or turning or health <= 0: return
-	look_view("stove",Vector3(0.45,1.60,-2.55),Vector3(1.50,1.05,-4.0),56)
+	look_view("stove",Vector3(0.84,1.74,-2.94),Vector3(1.46,1.10,-3.85),52)
 	survival.stove_menu()
 
 func door_menu() -> void:
@@ -1960,6 +1987,7 @@ func play_rain() -> void:
 	audio.play()
 
 func target_under_mouse() -> Dictionary:
+	if nightfx != null and nightfx.focused: return {}
 	if get_viewport().gui_get_hovered_control() is BaseButton: return {}
 	return target_at_viewport_point(get_global_mouse_position() / size * Vector2(viewport.size))
 
@@ -2070,6 +2098,9 @@ func _process(delta: float) -> void:
 		survival.log_text("MSG",message.text)
 	if camera == null or not is_instance_valid(companion): return
 	ticks += delta
+	nightfall.tick(self,delta)
+	dusk.tick(self,delta)
+	hollow.tick(self,delta)
 	if v4 != null: v4.animate(delta)
 	update_head(delta)
 	var show_hud: bool = stage == null or not stage.cinematic

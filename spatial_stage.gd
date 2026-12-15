@@ -226,7 +226,7 @@ func setup(host) -> void:
 	weather.background_color = Color("73878d")
 	weather.fog_enabled = true
 	weather.fog_light_color = Color("73878d")
-	weather.fog_density = 0.023
+	weather.fog_density = 0.008
 	weather.fog_sky_affect = 0.0
 	var sky_resource := Sky.new()
 	sky = ProceduralSkyMaterial.new()
@@ -249,7 +249,17 @@ func setup(host) -> void:
 	cap_lamp.omni_range = 4.65
 	h.world.add_child(cap_lamp)
 
+var grove := preload("res://grove.gd").new()
+
+func sync_grove(night: bool) -> void:
+	if h.survival == null or h.survival.seasons == null:
+		grove.expose(0.65,true,"clear",false,night)
+		return
+	var phase := clampf(1.0-float(h.energy-1)/maxi(1,h.survival.day_len-1),0,1)
+	grove.expose(sin(phase*PI),phase<0.5,h.survival.seasons.weather,h.survival.seasons.winter,night)
+
 func set_sky(night: bool) -> void:
+	sync_grove(night)
 	sky.sky_top_color = Color("101a2d") if night else Color("50636e")
 	sky.sky_horizon_color = Color("293642") if night else Color("a6b0a9")
 	sky.ground_horizon_color = sky.sky_horizon_color
@@ -404,6 +414,8 @@ func prop(parent: Node3D, label: String, foot: Vector3, height: float) -> Sprite
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sprite.double_sided = true
+	if label.begins_with("scenery_") or label in ["door_spruce","hatch_spruce","door_fern","door_dry_grass"]:
+		grove.register(sprite,label)
 	parent.add_child(sprite)
 	return sprite
 
@@ -563,7 +575,7 @@ func build_decor() -> void:
 	h.hotspot("Left shelf",Vector3(-1.62,1.15,2.02),Vector3(0.64,0.80,1.0))
 	h.hotspot("Right shelf",Vector3(1.86,1.42,2.40),Vector3(0.34,1.02,1.02))
 	# Treetops that show through the open roof hatch.
-	var spruce := load_picture("spruce")
+	var spruce := load_picture("forest_tree_spruce_tall")
 	if spruce != null:
 		art["hatch_spruce"] = spruce
 		for spot in [Vector3(1.6,2.9,-3.2),Vector3(-2.2,2.9,-1.6),Vector3(-0.6,2.9,-4.4),Vector3(2.4,2.9,0.6)]:
@@ -635,6 +647,7 @@ func set_lantern(lit: bool) -> void:
 	lantern_sprite.shaded = not lit
 
 func sync_stock() -> void:
+	sync_grove(h.night)
 	toolkit.visible = h.tool_charges > 0
 	if h.has_meta("shelf_matches") and h.survival != null: h.get_meta("shelf_matches").visible = h.survival.matches > 0
 	for slot in stock:
@@ -644,6 +657,14 @@ func sync_stock() -> void:
 	for i in fridge_stock.size(): fridge_stock[i].visible = i < h.food
 
 func fir(root: Node3D, base: Vector3, height: float, width: float, variant: int) -> void:
+	var key: String = ["forest_tree_spruce_dense","forest_tree_spruce_tall","forest_tree_pine_bent","forest_tree_spruce_dense"][variant%4]
+	if not art.has(key): art[key] = load_picture(key)
+	if art[key] != null:
+		var pine := prop(root,key,base,height)
+		pine.flip_h = variant%3 == 1
+		pine.scale.x = clampf(3.2*width/height,0.68,1.05)
+		grove.register(pine,key)
+		return
 	h.cylinder(base+Vector3.UP*height*0.28,width*0.10,height*0.56,"bark",root)
 	for i in 4:
 		var mesh := CylinderMesh.new()
@@ -764,7 +785,7 @@ func build_door_scenery() -> void:
 			for y in [0.39,0.84]:
 				var slat: Node3D = h.box(Vector3((x+next_x)*0.50,y,z+0.76),Vector3(0.075,0.105,1.58),"wood")
 				slat.rotation.y = atan2(next_x-x,1.52)
-	var spruce := load_picture("spruce")
+	var spruce := load_picture("forest_tree_spruce_dense")
 	for i in 12:
 		var x := 12.0 + float(i%3)*2.0
 		var z := -9.5+float(i)*1.6

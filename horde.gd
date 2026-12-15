@@ -117,6 +117,7 @@ func horde_sprite() -> bool:
 	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sp.shaded = false
 	sp.modulate = Color(0.68,0.68,0.72) if dist >= 3 else Color(0.82,0.82,0.85)
+	if h.night: sp.modulate *= Color("93a8c0")
 	sp.position = Vector3(h.rng.randf_range(-0.1,0.1),float(a[2]),-6.1)
 	sp.flip_h = h.rng.randf() < 0.5
 	h.world.add_child(sp)

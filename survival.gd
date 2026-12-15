@@ -1785,6 +1785,8 @@ func damage(points: int) -> void:
 # Where the night pulls you: the season, the weather, what happened, the
 # holes in the camper; and what you did about it: stove, blankets, animals.
 func overnight_warmth(lines: Array) -> void:
+	# Both the game and the simulator advance the calendar before overnight().
+	var evening := int(h.day) - 1
 	var target := 68
 	var why := []
 	if seasons.winter:
@@ -1801,12 +1803,12 @@ func overnight_warmth(lines: Array) -> void:
 	if up != null and up.has("insulation"):
 		target += 12
 		why.append("insulation")
-	if stove_day == h.day:
+	if stove_day == evening:
 		# v67: kindling burns out in an hour. Wood lasts the night.
-		target += 30 if stove_wood_day == h.day else 10
+		target += 30 if stove_wood_day == evening else 10
 		why.append("stove")
-	if fire_warm_day == h.day: target += 10
-	if meal_day == h.day: target += 8
+	if fire_warm_day == evening: target += 10
+	if meal_day == evening: target += 8
 	target += 7*mini(h.blankets,2)
 	if h.has_dog and dog_hurt == 0: target += 5
 	if h.has_cat: target += 3
@@ -1873,10 +1875,14 @@ func daylight_today() -> int:
 	if not seasons.winter: return 6
 	return 4 if h.day >= seasons.winter_day + 14 else 5
 
+func daylight_index(remaining: int) -> int:
+	# Spread shorter winter days over the same six positions on the sun arc.
+	return clampi(roundi(5.0 * (day_len - remaining) / maxi(1,day_len - 1)),0,5)
+
 func part_now() -> String:
-	var i: int = day_len - h.energy
-	if h.energy <= 0 or i >= day_len: return "Night" if h.night else "Dark"
-	return DAY_PARTS[clampi(i,0,5)]
+	if h.night: return "Night"
+	if h.energy <= 0: return "Dark"
+	return DAY_PARTS[daylight_index(h.energy)]
 
 func morning_energy(lines: Array) -> int:
 	day_len = daylight_today()
@@ -1895,7 +1901,7 @@ func morning_energy(lines: Array) -> int:
 	slept_late = late
 	if late > 0:
 		# v63: the morning line stays short; the reasons go in the diary.
-		lines.append("You sleep until %s." % DAY_PARTS[late].to_lower())
+		lines.append("You sleep until %s." % DAY_PARTS[daylight_index(day_len - late)].to_lower())
 		var mine := {"hunger kept waking you":"Hunger kept waking me.","your head pounds from thirst":"My head pounds from thirst.",
 			"the cold was in your bones":"The cold got into my bones.","your injuries ache":"Everything aches.","the night kept you awake":"The night kept me awake."}
 		var said := []
@@ -1941,10 +1947,10 @@ func overnight() -> String:
 	if satiety >= 45 and hydration >= 45 and energy_debt == 0 and warmth >= 25:
 		heal = 8 if h.stage.lantern_light.visible or mood >= 60 else 5
 	if h.stage.lantern_light.visible: change_mood(3)
-	if stove_day == h.day:
+	if stove_day == h.day - 1:
 		change_mood(2)
 		if heal > 0: heal += 3
-		lines.append("The stove kept the cold out.")
+		if warmth >= 35: lines.append("The stove kept the cold out.")
 		h.set_stove(false)
 	if wound > 0:
 		wound += 1
@@ -2199,12 +2205,17 @@ func open_door_view() -> void:
 	h.peephole_picture.get_node("Background").modulate = tint
 	figure.modulate = tint
 	if visitor.is_empty():
+		h.clear_choices()
 		figure.texture = null
 		h.stage.hide_visitor_dialogue()
 		h.message.text = "No one is outside. Just the wind in the trees."
 		h.button("Back [Esc]",h.close_detail,h.choices)
 		return
 	figure.texture = visitor_texture(visitor)
+	# The wide coat and luggage shrink the trucker in the fixed lens crop.
+	var lift := 68.0 if visitor.sprite == "passenger_trucker" else 0.0
+	figure.offset_top = -95.0 - lift
+	figure.offset_bottom = 735.0 - lift
 	var speaker: String = visitor.name if visitor.asked_who else "Stranger"
 	h.stage.show_visitor_dialogue(speaker,visitor.intro)
 	door_buttons()
@@ -3218,7 +3229,7 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 	var found: int = (sg.records().endings as Array).size()
 	# v66: the last thing you saw, as a faded polaroid (Codex' frame).
 	var photo: Image = null
-	if h.get_viewport() != null and ResourceLoader.exists("res://art/death_polaroid_frame.png"):
+	if DisplayServer.get_name() != "headless" and h.get_viewport() != null and ResourceLoader.exists("res://art/death_polaroid_frame.png"):
 		var vt: ViewportTexture = h.get_viewport().get_texture()
 		if vt != null: photo = vt.get_image()
 	# v42: a full-screen ending, faded in over the last view.

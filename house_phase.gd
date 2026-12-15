@@ -1159,20 +1159,22 @@ func build_surroundings() -> void:
 	for spec in [[Vector3(-4,0,-23.5),Vector3(4.5,0,-23.5)],[Vector3(10,0,-23.5),Vector3(20,0,-23.5)],[Vector3(24,0,-23.5),Vector3(34,0,-23.5)]]:
 		fence(spec[0],spec[1])
 	# Woods all around and behind.
-	var spruce := load("res://art/spruce.png") as Texture2D
-	var birch := load("res://art/birch.png") as Texture2D
+	var spruce := load("res://art/forest_tree_spruce_dense.png") as Texture2D
+	var birch := load("res://art/forest_tree_birch_cluster.png") as Texture2D
+	var yard := preload("res://grove.gd").new()
 	if spruce != null:
 		for i in 80:
 			var ang := float(i)/80.0*TAU
 			var r := 30.0+rng.randf_range(0,14)
 			var spot := Vector3(8+cos(ang)*r*1.1,0,2+sin(ang)*r)
 			if spot.z < -14 and spot.z > -36: spot.z -= 16
-			sprite_at(spruce,spot,rng.randf_range(6.5,10.5))
+			yard.register(sprite_at(spruce,spot,rng.randf_range(6.5,10.5)),"spruce")
 		for spot in [Vector3(-3,0,8),Vector3(19.5,0,9),Vector3(20,0,-8),Vector3(-3,0,-10),Vector3(16,0,11.5),Vector3(25,0,4),Vector3(27,0,-6),Vector3(-8,0,12)]:
-			sprite_at(spruce,spot,rng.randf_range(6,8))
+			yard.register(sprite_at(spruce,spot,rng.randf_range(6,8)),"spruce")
 	if birch != null:
 		for spot in [Vector3(-2,0,-4),Vector3(19,0,1),Vector3(2,0,12)]:
-			sprite_at(birch,spot,5.5)
+			yard.register(sprite_at(birch,spot,5.5),"birch")
+	yard.expose(0.0,false,"clear",false,true)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38,152,0)
 	sun.light_color = Color("9fb3d9")
@@ -1899,7 +1901,7 @@ func pulse_items() -> void:
 				var base_e: float = area.get_meta("lamp_e",1.0)
 				var ratio := clampf((lamp as Light3D).light_energy/maxf(base_e,0.01),0.0,1.2)
 				lit *= 0.72+0.28*ratio
-			var lift := lit*(0.94+0.08*w)
+			var lift := clampf(lit*(0.94+0.08*w),0.38,1.0)
 			var tint := Color(0.78,0.84,1.0).lerp(Color(1.0,0.97,0.9),clampf((lit-0.55)/0.35,0.0,1.0))
 			sprite.modulate = Color(lift*tint.r,lift*tint.g,lift*tint.b)
 
@@ -2264,7 +2266,7 @@ func update_focus() -> void:
 	if target != focus:
 		if focus != null and is_instance_valid(focus): focus.get_meta("sprite").modulate = Color.WHITE
 		focus = target
-		if focus != null: focus.get_meta("sprite").modulate = Color(1.45,1.3,0.95)
+		if focus != null: focus.get_meta("sprite").modulate = Color(1.06,1.04,0.94)
 
 # Forgiving aim: the closest pickup near the centre of the view, not hidden by a wall.
 # v33: items low in a shelf or on top of tall furniture sit behind the board the ray

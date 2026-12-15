@@ -184,9 +184,9 @@ func sound_at(t: float, kind: String, db: float, pitch := 1.0) -> void:
 
 func later(t: float, f: Callable) -> void:
 	# v54: never call back into a game that was restarted (or freed) meanwhile.
-	var host = h
-	h.get_tree().create_timer(t).timeout.connect(func():
-		if is_instance_valid(host) and host.is_inside_tree(): f.call())
+	var delay: Tween = h.create_tween()
+	delay.tween_interval(t)
+	delay.tween_callback(f)
 
 func tw() -> Tween:
 	return h.create_tween()
@@ -195,6 +195,7 @@ func tw() -> Tween:
 
 # A dark shape slides along the outside of the curtains, as if someone (or
 # something) walks past in the light of the lantern.
+var curtain_shadows: Array[Sprite3D] = []
 func shadows_pass(count: int, sprite: String, height: float, speed: float = 0.7) -> void:
 	var tex: Texture2D = h.stage.load_picture(sprite)
 	if tex == null: return
@@ -228,8 +229,9 @@ func shadows_pass(count: int, sprite: String, height: float, speed: float = 0.7)
 		# In front of the deepest pleats (x -1.92) so the folds do not hide it.
 		s.position = Vector3(-1.905,y,-4.0)
 		h.world.add_child(s)
+		curtain_shadows.append(s)
 		var dur := 7.5/speed
-		var t := tw()
+		var t := s.create_tween()
 		t.tween_interval(float(i)*2.2)
 		t.tween_property(s,"position:z",3.6,dur).from(-4.0)
 		t.parallel().tween_method(func(v): s.position.y = y + 0.025*sin(v*18.0),0.0,1.0,dur)
@@ -621,31 +623,72 @@ func rain() -> void:
 	for i in 4: sound_at(0.4+i*0.7,"drip",-8.0)
 
 # Two eyes outside the rear window, catching the light, blinking once.
+var eye_pair: Node3D
+var eye_motion: Tween
+
+func clear_eyes() -> void:
+	if eye_motion != null and eye_motion.is_valid():
+		eye_motion.kill()
+	eye_motion = null
+	if is_instance_valid(eye_pair):
+		eye_pair.queue_free()
+		eye_pair = null
+		close_rear()
+
+func eye_texture(color: Color) -> Texture2D:
+	var pattern := [
+		"....dddddd...",
+		"..ddaaaaiidd.",
+		".daawwiiaiidd",
+		"daaiwpPpiiiid",
+		".daiiPPpiiid.",
+		"..daiippidd..",
+		"....ddddd...."
+	]
+	var inks := {"d": Color("121817"), "a": color.darkened(0.42), "i": color,
+		"p": Color("463b24"), "P": Color("121510"), "w": Color("fffde1")}
+	var image := Image.create(13,7,false,Image.FORMAT_RGBA8)
+	image.fill(Color.TRANSPARENT)
+	for y in pattern.size():
+		for x in pattern[y].length():
+			var pixel: String = pattern[y][x]
+			if pixel != ".": image.set_pixel(x,y,inks[pixel])
+	return ImageTexture.create_from_image(image)
+
 func eyes(color: Color, height: float) -> void:
+	clear_eyes()
 	h.set_rear_curtains(true)
+	var texture := eye_texture(color)
 	var root := Node3D.new()
 	# v67: at the glass, where you can't miss them (they used to sit below
 	# the window, behind the wall).
-	root.position = Vector3(randf_range(-0.3,0.3),1.86 + (height-1.2)*0.1,-5.4)
+	eye_pair = root
+	root.position = Vector3(randf_range(-0.24,0.24),1.89 + (height-1.2)*0.1,-5.4)
 	h.world.add_child(root)
 	for side in [-1,1]:
 		var q := MeshInstance3D.new()
 		var mesh := QuadMesh.new()
-		mesh.size = Vector2(0.075,0.05)
+		mesh.size = Vector2(0.117,0.063)
 		var m := StandardMaterial3D.new()
-		m.albedo_color = color
+		m.albedo_texture = texture
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.emission_enabled = true
-		m.emission = color
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.scale.x = -side
 		mesh.material = m
 		q.mesh = mesh
 		q.position = Vector3(side*0.1,0,0)
 		root.add_child(q)
 	root.scale = Vector3(1,0.01,1)
 	var t := tw()
+	eye_motion = t
 	t.tween_interval(0.6)
 	t.tween_property(root,"scale:y",1.0,0.15)
-	t.tween_interval(1.6)
+	t.tween_interval(0.92)
+	t.tween_property(root,"position:x",root.position.x+0.052,0.26).set_trans(Tween.TRANS_SINE)
+	t.tween_interval(0.42)
 	t.tween_property(root,"scale:y",0.05,0.08)
 	t.tween_property(root,"scale:y",1.0,0.08)
 	t.tween_interval(1.8)
@@ -672,6 +715,10 @@ func outcome(ok: bool, hostile: bool, hurt: bool) -> void:
 		if h.sound != null: h.sound.play_fx("steps",-16.0,0.85)
 
 func clear() -> void:
+	for shadow in curtain_shadows:
+		if is_instance_valid(shadow): shadow.queue_free()
+	curtain_shadows.clear()
+	clear_eyes()
 	settle()
 	release()
 	if raining and h.stage.rain_mesh != null: h.stage.rain_mesh.emitting = false
