@@ -125,7 +125,7 @@ func light_mods(kind: String) -> Array:
 # ---------- night events ----------
 
 func wolf(warned: bool) -> void:
-	var body := "A grey shape circles the camper in the moonlight. A wolf, thin and alone. It stops by the door and sniffs at the gap."
+	var body := "A gray shape circles the camper in the moonlight. A wolf, thin and alone. It stops by the door and sniffs at the gap."
 	if warned: body = "The dog's hackles rise. " + body
 	card("A wolf in the clearing",body)
 	var throw_food = s.chance(76,[[s.has_trait("butcher"),8,"Frank throws it far"],[warned,4,"you saw it coming"]])
@@ -144,7 +144,7 @@ func wolf(warned: bool) -> void:
 	if h.dog_food > 0:
 		var df = s.chance(80,[])
 		choice({"label":"Throw dog food","cost":{"dog_food":1},"pct":df.pct,"reasons":df.reasons,
-			"win":func(): return "It eats the dog food from the frozen grass and wanders off. The dog sulks.",
+			"win":func(): return "It eats the dog food from the frozen grass and wanders off." + (" The dog sulks." if h.has_dog else ""),
 			"lose":func(): return wolf_attack()})
 	if s.matches > 0:
 		var torch = s.chance(68,[[s.gear.has("Rope"),5,"rope wrapped round a stick burns longer"]])
@@ -159,7 +159,7 @@ func wolf(warned: bool) -> void:
 		"lose":func():
 			s.energy_debt += 1
 			s.change_mood(-6)
-			return "It scratches and whines at the door until the sky goes grey. You don't sleep. you'll sleep late tomorrow, mood -6."})
+			return "It scratches and whines at the door until the sky goes gray. You don't sleep. you'll sleep late tomorrow, mood -6."})
 
 	flash_choice(75,"The wolf")
 func wolf_attack() -> String:
@@ -387,7 +387,7 @@ func deer() -> void:
 				return "The dog comes back at dawn, muddy and empty-mouthed."})
 
 func window_face(warned: bool) -> void:
-	card("A face at the rear window","Something taps against the rear window. A grey face presses against the glass, mouth moving, eyes milky.")
+	card("A face at the rear window","Something taps against the rear window. A gray face presses against the glass, mouth moving, eyes milky.")
 	var hide = s.chance(65,[[s.painted,10,"it can't see in"],[lit(),-15,"it sees the light"],[s.has_trait("scout"),10,"Jun keeps you still"],[warned,5,"the dog went quiet in time"]])
 	choice({"label":"Draw the curtain and keep still","sleep":true,"pct":hide.pct,"reasons":hide.reasons,
 		"win":func(): return "After a long time the tapping stops, and it slides away along the side of the camper.",
@@ -463,7 +463,7 @@ func sleepless() -> void:
 		"lose":func():
 			s.energy_debt += 1
 			s.change_mood(-3)
-			return "You see the window go grey. you'll sleep late tomorrow, mood -3."})
+			return "You see the window go gray. you'll sleep late tomorrow, mood -3."})
 
 func radio_voice() -> void:
 	card("A voice on the radio","The speaker crackles by itself. A voice: \"...anyone receiving... we have food... grid reference...\" Then static.")
@@ -591,10 +591,6 @@ func confession() -> void:
 		s.change_mood(5)
 		s.trust_change(6)
 		var r: float = h.rng.randf()
-		if r < 0.03 and not s.charm:
-			s.charm = true
-			s.gear.sync()
-			return "\"My father carved this. I want you to have it.\" A small wooden bird. Trust +6, mood +5."
 		if r < 0.13:
 			s.stop_bonus = 2
 			return "\"There's a cache. Under the sign at the next rest stop. I buried it the first week.\" Trust +6, mood +5."
@@ -628,17 +624,17 @@ func fog(warned: bool) -> void:
 				return "It's one of them, and now it has seen the light. You slam the door just in time. Health -%d." % hurt(6,10)})
 
 func owl() -> void:
-	card("Eyes in the dark","Two yellow eyes on the bonnet. An owl stares at you through the windscreen, completely still.")
+	card("Eyes in the dark","Two yellow eyes on the hood. An owl stares at you through the windshield, completely still.")
 	choice({"label":"Stare back","sleep":true,"win":func():
 		s.change_mood(4)
-		if s.roll(4): return "It drops something on the bonnet before it flies: a mouse. And a shiny ring it must have found. Your mood lifts. Mood +4."
+		if s.roll(4): return "It drops something on the hood before it flies: a mouse. And a shiny ring it must have found. Your mood lifts. Mood +4."
 		return "It blinks first. Then it's gone without a sound. Mood +4."})
 	choice({"label":"Tap the glass","win":func():
 		if s.roll(30): s.noise += 1
 		return "It flaps off, screeching. Something in the trees answers."})
 
 func abandoned_car() -> void:
-	card("An abandoned car","You noticed an abandoned car twenty meters back. Now its hazard lights are blinking in the dark. Someone, or something, turned them on.")
+	card("An abandoned car","You noticed an abandoned car twenty yards back. Now its hazard lights are blinking in the dark. Someone, or something, turned them on.")
 	var kind := light_label()
 	if kind != "":
 		var go = s.chance(55,[[dog_ok(),10,"the dog sniffs it first"]]+light_mods(kind))
@@ -678,8 +674,10 @@ func morning() -> bool:
 	if s.fortune.morning(): return true
 	if s.snare_set:
 		s.snare_set = false
-		snare_check()
-		return true
+		# v68: a snare left at the last place stays there.
+		if s.snare_stop == h.stop_number:
+			snare_check()
+			return true
 	if s.trader_coming:
 		s.trader_coming = false
 		trader()
@@ -690,9 +688,11 @@ func morning() -> bool:
 	if not s.roll(s.day_rate) or day < 2: return false
 	# v48: half the time, one of the newer day events instead.
 	if s.roll(50):
-		days.start(days.pick())
+		days.start(days.pick("camp"))
 		return true
-	var pool := ["mushrooms","stream","tire","tree","frost","note","tracks"]
+	var pool := ["mushrooms","tire","tree","frost","note","tracks"]
+	# v68: running water only where the place has none of its own: the woods.
+	if s.place != null and s.place.kind == "woods": pool.append("stream")
 	if dog_ok(): pool.append("dog")
 	if s.roll(10): pool.append("trader")
 	match pool[h.rng.randi_range(0,pool.size()-1)]:
@@ -710,7 +710,8 @@ func morning() -> bool:
 func snare_check() -> void:
 	var r: float = h.rng.randf()*100.0
 	var good := 50.0 + (15.0 if s.has_trait("trapper") else 0.0) + (10.0 if s.has_trait("butcher") else 0.0)
-	card("The snare","You walk out to the snare in the grey light.")
+	if s.place.left("game") <= 0: good = 0.0
+	card("The snare","You walk out to the snare in the gray light.")
 	if r < 4.0:
 		choice({"label":"Look closer","win":func():
 			s.change_mood(-3)
@@ -718,13 +719,17 @@ func snare_check() -> void:
 	elif r < 4.0 + good:
 		choice({"label":"Take the catch","win":func():
 			var n := 2 if s.roll(15) else 1
-			return "A %s, still warm. Raw meat +%d. Cook it in the pot with a flame." % ["fat hare" if n == 2 else "rabbit",s.give("raw_meat",n)]})
+			s.place.take("game")
+			return "A %s, still warm. Raw meat +%d." % ["fat hare" if n == 2 else "rabbit",s.give("raw_meat",n)]})
 	else:
 		choice({"label":"Reset it","win":func():
 			if s.gear.has("Snare") and s.roll(8):
 				s.gear.lose("Snare")
 				return "The snare is gone. Something chewed through the wire and took it."
-			return "Empty. A few tufts of fur on the wire. Better luck tomorrow."})
+			if s.place.left("game") <= 0: return "Empty. No fresh tracks on the trail any more. Whatever lived here is gone."
+			s.snare_set = true
+			s.snare_stop = h.stop_number
+			return "Empty. A few tufts of fur on the wire. You set it again for tomorrow."})
 
 func trader() -> void:
 	card("A trader","A woman on a cargo bike with a trailer of jars and boxes rolls up to the camper. \"Morning. I trade. Fair deals only.\"")
@@ -765,7 +770,8 @@ func wanderer() -> void:
 	choice({"label":"Go and look for them","hint":"Takes 1 daylight","win":func():
 		if not h.spend_energy(): return "You're too tired to look. They come back on their own at noon."
 		s.trust_change(8)
-		return "You find them sketching by a stream. They're touched that you came. Trust +8, water +%d." % s.give("water",2)})
+		if s.place.has_water() and s.jobs.carry() > 0: return "You find them sketching by the water. They're touched that you came. You fill up on the way back. Trust +8, water +%d." % s.give("water",mini(2,s.jobs.carry()))
+		return "You find them on a stump, sketching. They're touched that you came. Trust +8."})
 
 func mushrooms() -> void:
 	card("Mushrooms","A ring of brown mushrooms has come up by the back wheel overnight. A few of them have white spots.")
@@ -776,7 +782,7 @@ func mushrooms() -> void:
 	choice({"label":"Pick and eat them","pct":pick.pct,"reasons":pick.reasons,
 		"win":func():
 			s.feed(20)
-			return "Earthy and good, fried in the pot lid. Hunger eased, and food +%d for later." % s.give("food",1),
+			return "Earthy and good. Hunger eased, and food +%d for later." % s.give("food",1),
 		"lose":func():
 			s.sick = 2
 			return "An hour later your stomach turns over. Some of them were the wrong kind. Health -%d. You're sick for a couple of days." % hurt(5,7)})
@@ -843,7 +849,7 @@ func flat_tyre() -> void:
 		return "The rim grinds all day. Your nerves are shot. Mood -4, and you'll sleep late tomorrow."})
 
 func fallen_tree() -> void:
-	card("A fallen tree","A pine has come down across the road in the night, right in front of the bonnet.")
+	card("A fallen tree","A pine has come down across the road in the night, right in front of the hood.")
 	if s.gear.offer_any(["Hatchet","Hand saw"]):
 		var tool: String = "Hatchet" if s.gear.has("Hatchet") else "Hand saw"
 		choice({"label":"Cut through it","win":func():
@@ -881,11 +887,12 @@ func frost() -> void:
 		return "You rub your hands and get going. Mood -3."})
 
 func note() -> void:
-	card("A note on the windscreen","Someone left a note under the wiper in the night. Neat handwriting: \"Farm 2 km north. Water pump works. Do NOT trust the man with the grey dog.\"")
+	card("A note on the windshield","Someone left a note under the wiper in the night. Neat handwriting: \"Farm a mile north. Rain barrel's full. Do NOT trust the man with the gray dog.\"")
 	choice({"label":"Keep the note","win":func():
 		s.stop_bonus = 1
+		s.next_kind = "house"
 		s.change_mood(3)
-		return "Someone out here is still looking out for strangers. The next stop will be better. Mood +3."})
+		return "Someone out here is still looking out for strangers. Next time you drive, you'll know where to go. Mood +3."})
 
 func tracks() -> void:
 	card("Tracks","Paw prints in the frost circle the camper twice, then lead into the trees. Big ones.")
@@ -899,6 +906,8 @@ func dog_find() -> void:
 		var r: float = h.rng.randf()*100.0
 		if r < 3.0:
 			s.stop_bonus = 2
+			s.next_kind = "house"
+			s.pharmacy_keys = true
 			return "A ring of keys with a tag: PHARMACY - BACK DOOR. The next stop will be a lot better."
 		if r < 55.0: return "A rabbit. Good dog. Raw meat +%d." % s.give("raw_meat",1)
 		if r < 85.0:
@@ -1028,7 +1037,7 @@ func under() -> void:
 	choice({"label":"Wait for it to crawl out","sleep":true,"pct":wait.pct,"reasons":wait.reasons,
 		"win":func(): return "It drags itself out the other side and off into the ditch.",
 		"lose":func(): return "It tears at the water pipe. By morning the jug has leaked. Water %d." % s.give("water",-3)})
-	choice({"label":"Drive forward a few meters","win":func():
+	choice({"label":"Drive forward a few feet","win":func():
 		s.noise += 1
 		s.change_mood(-4)
 		return "The wheels bump over something. You don't look. Mood -4."})
@@ -1113,12 +1122,12 @@ func hitchhiker() -> void:
 		return "In the mirror they lower the sign. Mood -2."})
 
 func herd() -> void:
-	card("A herd on the road","Dozens of them, shuffling across the road in a slow grey river. Some turn towards the engine.")
+	card("A herd on the road","Dozens of them, shuffling across the road in a slow gray river. Some turn towards the engine.")
 	var wait = s.chance(70,[[s.has_trait("scout"),10,"Jun knows how to wait"],[s.gear.has("Binoculars"),10,"you saw them from far off"]])
 	choice({"label":"Cut the engine and wait","pct":wait.pct,"reasons":wait.reasons,
 		"win":func():
 			s.change_mood(-3)
-			return "Twenty minutes of grey faces at the windscreen. Then they pass. Mood -3.",
+			return "Twenty minutes of gray faces at the windshield. Then they pass. Mood -3.",
 		"lose":func():
 			var dmg := hurt(6,12)
 			return "They surround the camper and rock it. Glass cracks. You floor it in the end. Health -%d." % dmg})
@@ -1183,13 +1192,14 @@ func bridge() -> void:
 
 func lake() -> void:
 	card("A lake","A still lake right by the road. Fish rising in the reeds.")
-	var line: bool = s.gear.has("Paracord") or s.gear.has("Rope")
-	if line:
-		var fish = s.chance(50,[[s.gear.has("Pocketknife"),10,"you carve a hook"],[s.has_trait("trapper"),20,"Walt knows fish"]])
-		choice({"label":"Fish with a cord line","hint":"Takes 1 daylight","pct":fish.pct,"reasons":fish.reasons,
+	# v60 rule: no fishing without the rod.
+	if s.gear.has("Fishing rod"):
+		var fish = s.chance(50,[[s.has_trait("trapper"),20,"Walt knows fish"]])
+		choice({"label":"Fish from the bank · 1 daylight","pct":fish.pct,"reasons":fish.reasons,
 			"win":func():
 				h.spend_energy()
-				return "Two perch, fat and gold. Raw meat +%d. Cook them in the pot." % s.give("raw_meat",2),
+				var worn: String = s.jobs.rod_wear()
+				return "Two perch, fat and gold. Raw meat +%d.%s" % [s.give("raw_meat",2),worn],
 			"lose":func():
 				h.spend_energy()
 				return "Nothing bites. But the quiet was nice."})

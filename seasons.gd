@@ -61,7 +61,9 @@ const WEATHER_TEXT := {
 	"fog":["Fog this morning, thick enough to lose the hood in. Things out there won't see you either.","A white fog sits on the road. Sounds come from nowhere."],
 	"heat":["It's hot already at dawn. Everything will be thirstier today, you too.","No wind, no cloud, a white sun. A thirsty day."],
 	"wind":["A hard wind from behind, carrying every sound and smell down the road.","The wind is up. The camper creaks on its springs."],
-	"drizzle":["A thin drizzle. You set the pot out and get a little water. Water +1.","Grey drizzle all morning. A little runs off the roof into the pot. Water +1."]}
+	"drizzle":["A thin drizzle. You set the %s out and get a little water. Water +1.","Gray drizzle all morning. A little runs off the roof into the %s. Water +1."]}
+# v68 (continuity): with nothing to catch it in, the rain just falls.
+const DRIZZLE_DRY := ["A thin drizzle on the roof. Nothing to catch it in.","Gray drizzle all morning. It runs off the roof into the mud."]
 
 func roll_weather(lines: Array) -> void:
 	var r: float = h.rng.randf()
@@ -72,8 +74,17 @@ func roll_weather(lines: Array) -> void:
 	else: weather = "drizzle" if not winter else "fog"
 	if weather == "clear": return
 	var t: Array = WEATHER_TEXT[weather]
+	if weather == "drizzle":
+		var vessel := ""
+		for v in ["Bucket","Pot"]:
+			if h.owns(v): vessel = v.to_lower(); break
+		if vessel == "":
+			lines.append(DRIZZLE_DRY[h.rng.randi() % DRIZZLE_DRY.size()])
+			return
+		lines.append(t[h.rng.randi() % t.size()] % vessel)
+		s.give("water",1)
+		return
 	lines.append(t[h.rng.randi() % t.size()])
-	if weather == "drizzle": s.give("water",1)
 
 # For odds: hunting, fishing, foraging and water.
 func mods() -> Array:

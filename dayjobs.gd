@@ -114,7 +114,7 @@ func water_card() -> void:
 	# Close the door so what you can carry water in is seen in the camper.
 	if h.detail_mode != "": h.close_detail(true)
 	var creek: bool = h.outdoor.kind_for_stop() == "mountains"
-	var body := "Cold water over stones." if creek else "Grey water behind the reeds."
+	var body := "Cold water over stones." if creek else "Gray water behind the reeds."
 	if s.seasons.winter: body += " Ice along the edge."
 	open_card("The creek" if creek else "The lake",body,func(): pass)
 	water_jobs()
@@ -311,8 +311,8 @@ func catch(baited: bool) -> String:
 	if got == 0:
 		s.give("food",1)
 		return "A fat trout. No room for raw fish, so you eat half on the shore. Food +1. Mood +4."
-	if big: return "A big pike, heavy and furious. Raw meat +%d. Cook it in the pot. Mood +4." % got
-	return "A small perch. Raw meat +%d. Cook it in the pot. Mood +4." % got
+	if big: return "A big pike, heavy and furious. Raw meat +%d. Mood +4." % got
+	return "A small perch. Raw meat +%d. Mood +4." % got
 
 func miss() -> String:
 	fished_today += 1
@@ -370,19 +370,6 @@ func forest_card() -> void:
 				return null})
 	back_choice("Stay near the camper")
 
-# v37: out of fuel and no wrecks worth siphoning: walk the road with a can.
-func fuel_walk_card() -> void:
-	open_card("Walk for fuel","The tank is dry. Somewhere down the road there must be a car with something in it. It's a long walk, and you'll be out in the open the whole way.\nIt takes most of the day.",back_to_stop())
-	var mods := [[h.energy > 3,6,"you'll have strength left"],[h.has_dog and s.dog_hurt == 0,8,"the dog walks with you"],[h.health < 50,-10,"you're weak"],[s.danger_tier() >= 2,-10,"things move in daylight now"]]
-	var go: Dictionary = s.chance(66,mods)
-	job({"label":"Walk the road with the can","energy":3,"pct":go.pct,"reasons":go.reasons,
-		"hint":"3 daylight.",
-		"win":func(spent): return "A few kilometers up the road, a pickup in the ditch with half a tank. You carry it back in three trips. %s" % fuel_after(12+spent*6),
-		"lose":func(spent):
-			var dmg: int = s.ev.hurt(8,16)
-			return "Something follows you from the second farm. You drop the can and run. Health -%d. You keep a splash of fuel." % [dmg] if add_fuel(4) >= 0 else ""})
-	back_choice("Stay with the camper")
-
 func forest_win(spent: int, target: String = "anything", dog: bool = false) -> String:
 	forest_day = h.day
 	var r: float = h.rng.randf()
@@ -426,7 +413,7 @@ func forest_win(spent: int, target: String = "anything", dog: bool = false) -> S
 	if dog: lines.append("The dog found the best of it.")
 	var tool := find_gear()
 	if tool != "" and h.rng.randf() < 0.25 + 0.1*spent:
-		lines.append("Hanging from a branch: a %s. You take it." % tool.to_lower())
+		lines.append("In a shed on the way back: a %s. You take it." % tool.to_lower())
 	if not locked_box and h.rng.randf() < 0.3:
 		locked_box = true
 		sync_box()
@@ -495,10 +482,6 @@ func box_card() -> void:
 		"win":func(_n):
 			locked_box = false
 			sync_box()
-			if h.rng.randf() < 0.08:
-				s.charm = true
-				s.gear.sync()
-				return "Inside, wrapped in a sock: a small carved bird, and a photo of a family by a lake. You keep the bird. " + s.goals.find_page("box")
 			return ("The lid gives. Inside: %s. " % s.ev.random_loot(3)) + s.goals.find_page("box"),
 		"lose":func(_n): return "The padlock holds and the screwdriver slips. Your knuckles bleed. Try again another day."})
 	if h.energy >= 2:

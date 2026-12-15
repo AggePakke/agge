@@ -64,7 +64,7 @@ const ROSTER := [
 	 "intro":"I'm too old to sleep in a ditch. Have you got room on the floor?",
 	 "story":"I had a farm outside Brainerd. I know how to keep warm and catch rainwater.",
 	 "story2":"I buried my dog behind the barn the second week. Best friend I ever had.",
-	 "story3":"Rain comes from the west here. Put the bucket on the west side and you'll get twice as much.",
+	 "story3":"Rain comes from the west here. Anything that holds water, set it out before dark.",
 	 "help":"forage","help_text":"Ask Earl to forage by the road",
 	 "wants":["blanket","stove","water"],
 	 "trait":"farmer","trait_text":"Farmer: no cold damage from leaks, and more water from rain.",
@@ -184,7 +184,7 @@ const RADIO_HINTS := {
 	"hagl":"... heavy showers with hail ...",
 	"lys":"... vehicles moving at night ... not all of them are friendly ...",
 	"vildsvin":"... wild boar in the fields ... do not approach ...",
-	"taage":"... dense fog tonight ... visibility under ten meters ...",
+	"taage":"... dense fog tonight ... visibility under thirty feet ...",
 	"stjerner":"... clear skies, a cold and quiet night ...",
 	"m_wolf":"... sick animals reported along the logging roads ... do not let them bite ...",
 	"m_bear":"... bears coming down to the camps ... keep food sealed ...",
@@ -248,12 +248,16 @@ var wound := 0          # nights an untreated wound has festered (0 = none)
 var talk_paid_day := -1
 var sick := 0           # nights of stomach sickness left
 var snare_set := false
+var snare_stop := -1
 var charm := false
 var painted := false
 var watch_night := -1
 var reinforced_night := -1
 var rain_bonus := 0
 var stop_bonus := 0
+# v68: a tip names the kind of place ahead ("house" for the farm note).
+var next_kind := ""
+var pharmacy_keys := false
 var trader_coming := false
 var dog_hurt := 0
 var last_events := []
@@ -1195,6 +1199,12 @@ func bias_for(k: String) -> float:
 		event_bias[k] = 0.0 if r < 0.15 else h.rng.randf_range(0.4,1.8)
 	return float(event_bias[k])
 
+# v68 (continuity): what you can cut meat with. Nothing else will do.
+func blade() -> String:
+	for b in ["Pocketknife","Hatchet","Hand saw"]:
+		if gear.has(b): return b
+	return ""
+
 func pick_first_night() -> String:
 	# v67 (Agge): the first night is always rain. It teaches the night.
 	return "regn"
@@ -1450,10 +1460,11 @@ func rain_collect(item: String, liters: int, tipped: bool) -> String:
 	rain_bonus = 0
 	if tipped: liters = 1
 	var got := give("water",liters)
-	if tipped: return "The wind knocks the bucket over. You save only %d liters." % got
+	var word := item.to_lower()
+	if tipped: return "The wind knocks the %s over. You save only %d liters." % [word,got]
 	if roll(3):
 		give("food",1)
-		return "You pour %d liters of rainwater into the jug. A fat frog sits in the bucket. Food +1." % got
+		return "You pour %d liters of rainwater into the jug. A fat frog sits in the %s. Food +1." % [got,word]
 	return "You pour %d liters of rainwater into the jug." % got
 
 func night_leak() -> void:
@@ -1558,7 +1569,8 @@ func walkers_break_in() -> String:
 	return "The door gives. You shove and hit until they pull back. Health -%d, mood -12, and the jug lost %d liters.%s" % [dmg,-lost,extra]
 
 func night_animal(warned: bool) -> void:
-	show_card("Rummaging outside",("The dog is already at the door, growling. " if warned else "") + "Something is rooting through the bucket and boxes outside. It sounds like a large animal.")
+	var outside := "the bucket and boxes" if h.owns("Bucket") else "the boxes by the step"
+	show_card("Rummaging outside",("The dog is already at the door, growling. " if warned else "") + "Something is rooting through %s outside. It sounds like a large animal." % outside)
 	var light := chance(70,[[warned,10,"the dog barks at it"]])
 	add_choice({"label":"Shine the flashlight","cost":{"flashlight":1},"pct":light.pct,"reasons":light.reasons,
 		"win":func():
@@ -1592,7 +1604,8 @@ func night_animal(warned: bool) -> void:
 		"win":func(): return "After a while it goes quiet. Nothing seems to be missing.",
 		"lose":func():
 			var lost := give("water",-2)
-			return "In the morning the bucket is knocked over and a water bag is torn open. Water %d." % lost})
+			if h.owns("Bucket"): return "In the morning the bucket is knocked over and a water bag is torn open. Water %d." % lost
+			return "In the morning a water bag by the step is torn open. Water %d." % lost})
 
 func night_quiet() -> void:
 	var lit: bool = h.stage.lantern_light.visible
@@ -1651,7 +1664,7 @@ func night_argument() -> void:
 
 func night_turned(warned: bool) -> void:
 	var p := passenger
-	show_card("The passenger has changed",("The dog suddenly barks at %s. " % p.name if warned else "") + "%s is breathing heavily, skin grey. Their eyes follow you without blinking. The bite was there all along." % p.name)
+	show_card("The passenger has changed",("The dog suddenly barks at %s. " % p.name if warned else "") + "%s is breathing heavily, skin gray. Their eyes follow you without blinking. The bite was there all along." % p.name)
 	var push := chance(50,[[warned,15,"the dog gave you a head start"],[h.flashlight.visible,5,"you can see"]])
 	add_choice({"label":"Push %s out the door" % p.name,"pct":push.pct,"reasons":push.reasons,
 		"win":func():
@@ -1768,8 +1781,12 @@ func warmth_word() -> String:
 
 func warmth_hint() -> String:
 	if warmth > 85: return "You'll get thirsty faster."
-	if warmth < 35: return "Light the stove, use blankets, keep the dog close."
-	return "Nights take it, the stove and blankets give it back."
+	if warmth < 35:
+		var tips := ["Light the stove"]
+		if h.blankets > 0: tips.append("use a blanket")
+		if h.has_dog: tips.append("keep the dog close")
+		return ", ".join(tips) + "."
+	return "Nights take it, the stove gives it back."
 
 func count_word(n: int, what: String) -> String:
 	if n <= 0: return "No %ss" % what
@@ -1988,7 +2005,7 @@ func overnight_passenger(lines: Array) -> void:
 	if p.bitten:
 		p.infection += 1
 		if p.infection == 1: lines.append("%s is sweating and says it's just a cold." % p.name)
-		elif p.infection >= 2: lines.append("%s is grey and shaking. Something is very wrong." % p.name)
+		elif p.infection >= 2: lines.append("%s is gray and shaking. Something is very wrong." % p.name)
 	elif has_weakness("cough"):
 		lines.append("%s was coughing again last night." % p.name)
 	people.overnight(lines)
@@ -2627,7 +2644,7 @@ func talk_need() -> void:
 		say("Nothing. Just... keep driving.",after_talk(1,0))
 		h.button("Back",func(): talk_menu(),h.choices)
 		return
-	say("If you can, I'd really like %s." % WANT_TEXT.get(want,"something"),"(%d days left)" % p.get("want_days",3))
+	say("If you can, I'd really like %s." % WANT_TEXT.get(want,"something"),"Soon, if you can." if int(p.get("want_days",3)) <= 1 else "")
 	var b: Button = h.button("Give it to them",func(): fulfil_want(),h.choices)
 	b.disabled = not want_met(want)
 	if WANT_COST.has(want): b.text += "  (" + cost_text(WANT_COST[want]) + ")"
@@ -2714,30 +2731,39 @@ func ask_help() -> void:
 			text = "Asha cleans and dresses your cuts properly. Health +%d, wounds treated." % healed
 		"snare":
 			snare_set = true
-			text = "Walt sets a snare by the tree line. Check it in the morning."
+			snare_stop = h.stop_number
+			text = "Walt sets a snare by the tree line. Check it in the morning, if you're still here."
 		"fix":
-			if h.owns("Tool roll") and h.tool_charges < 2 and roll(60):
-				h.tool_charges += 1
-				h.stage.sync_stock()
-				text = "%s straightens the bent pry bar. The tool roll has another use." % passenger.name
+			# v68: the tool roll never runs out; what wears is the camper.
+			if jobs.wear > 0 and roll(70):
+				jobs.wear = maxi(0,jobs.wear-15)
+				text = "%s spends an hour under the hood with the tool roll. The engine sounds better for it." % passenger.name
 			else:
-				text = "%s strips wire from the dashboard and winds it into tape. Tape +%d." % [passenger.name,give("tape",1)]
+				text = "%s finds a half roll of tape behind a loose dash panel. Tape +%d." % [passenger.name,give("tape",1)]
 		"watch":
 			watch_night = h.day
 			text = "Marcus sits by the door with the lights off. \"Sleep. I'll wake you.\" Threats tonight are easier."
 		"water":
-			if roll(80): text = "%s comes back from a ditch with the canteen full. Water +%d." % [passenger.name,give("water",3)]
+			# v68 (continuity): only where there is water, in something to carry it.
+			var can: int = jobs.carry()
+			if not place.has_water(): text = "%s walks the ditches for an hour. \"Nothing. Not a puddle.\"" % passenger.name
+			elif can <= 0: text = "%s finds the water, but there's nothing to carry it back in." % passenger.name
+			elif roll(80): text = "%s comes back from the water with all you could carry. Water +%d." % [passenger.name,give("water",mini(can,3))]
 			else:
 				noise += 1
-				text = "%s finds only a trickle and slips on the way back. Water +%d. That was loud." % [passenger.name,give("water",1)]
+				text = "%s slips on the bank and spills most of it. Water +%d. That was loud." % [passenger.name,give("water",1)]
 		"cheer":
 			change_mood(10)
 			text = "Father Tom tells you about the worst wedding he ever did, with a goat in it. You laugh until it hurts. Mood +10." if passenger.id == "tom" else "%s does impressions of people you both have never met. You laugh until it hurts. Mood +10." % passenger.name
 		"forage":
 			var r: float = h.rng.randf()
-			if r < 0.65: text = "Earl comes back with an apron full of crab apples and nettles. Food +%d." % give("food",1)
-			elif r < 0.9: text = "Earl comes back empty-handed. \"Too early in the year.\""
-			else: text = "Earl comes back with a hare from someone's old trap. Raw meat +%d." % give("raw_meat",1)
+			if place.left("forage") > 0 and r < 0.65:
+				place.take("forage")
+				text = "Earl comes back with an apron full of crab apples and nettles. Food +%d." % give("food",1)
+			elif place.left("game") > 0 and r > 0.9:
+				place.take("game")
+				text = "Earl comes back with a hare from someone's old trap. Raw meat +%d." % give("raw_meat",1)
+			else: text = "Earl comes back empty-handed. \"Somebody's been through here already.\"" if place.left("forage") <= 0 else "Earl comes back empty-handed. \"Not today.\""
 		"pills":
 			if roll(35): text = "Doris finds a strip of good pills in the lining of her bag. Medicine +%d." % give("medicine",1)
 			else: text = "Doris sorts her pills by color and date. \"None of these are worth taking.\""
@@ -2747,7 +2773,9 @@ func ask_help() -> void:
 				give("raw_meat",-n)
 				var got := give("food",n*2)
 				text = "Frank salts and smokes the meat over the stove pipe. %d raw meat becomes %d portions of food." % [n,got]
-			elif roll(45): text = "Frank comes back from the hedgerow with a pigeon and a grin. Raw meat +%d." % give("raw_meat",1)
+			elif place.left("game") > 0 and roll(45):
+				place.take("game")
+				text = "Frank comes back from the hedgerow with a pigeon and a grin. Raw meat +%d." % give("raw_meat",1)
 			else: text = "Frank comes back with nothing. \"They know a butcher when they see one.\""
 		"study":
 			stop_bonus = 1
@@ -2836,7 +2864,7 @@ func cook_meal() -> void:
 		return
 	var cost := {"food":1,"water":1}
 	if not can_pay(cost) or not gear.can_light():
-		h.message.text = "A hot meal needs 1 food, 1 liter of water and a flame (%s)." % gear.fire_word()
+		h.message.text = "A hot meal needs food, water and a flame."
 		if h.detail_mode == "kitchen": h.button("Back [Esc]",h.close_detail,h.choices)
 		return
 	if not gear.light_fire():
@@ -2865,10 +2893,10 @@ func stove_menu() -> void:
 	if stove_day == h.day:
 		h.message.text = "The little stove ticks as it heats. It will keep the cold out tonight."
 	else:
-		h.message.text = "A small wood stove with a pile of dry branches. Light it with %s: mood +8 now, and a warmer, better night's rest.%s" % [gear.fire_word()," Firewood: %d (burns all night, mood +4 more)." % wood if wood > 0 else ""]
+		h.message.text = "A small wood stove." + (" Firewood stacked beside it. It would burn all night." if wood > 0 else " No firewood. Kindling alone won't last the night.") + ("" if gear.can_light() else " Nothing to light it with.")
 	h.button("Light the stove",func(): light_stove(),h.choices).disabled = stove_day == h.day or not gear.can_light()
 	# v56: in winter, snow on the stove is water.
-	if seasons.winter and seasons.melt_day != h.day:
+	if seasons.winter and seasons.melt_day != h.day and h.owns("Pot"):
 		var melt: Button = h.button("Melt snow in the pot",func():
 			seasons.melt_day = h.day
 			var w := give("water",3)
@@ -2907,7 +2935,7 @@ func light_stove() -> void:
 
 func pot_menu() -> void:
 	h.clear_choices()
-	h.message.text = "The pot. A hot meal costs 1 food, 1 liter of water and a flame (%s). Raw meat must be cooked here before it's food. Raw meat: %d." % [gear.fire_word(),raw_meat]
+	h.message.text = "The pot. A hot meal takes food, water and a flame." + (" Raw meat is cooked here before it's food." if raw_meat > 0 else "")
 	h.button("Cook a hot meal",func(): cook_meal(),h.choices).disabled = meal_day == h.day or not can_pay({"food":1,"water":1}) or not gear.can_light()
 	var meat: Button = h.button("Cook the raw meat",func(): gear.cook_meat(),h.choices)
 	meat.disabled = raw_meat <= 0 or h.water <= 0 or not gear.can_light()
@@ -2958,82 +2986,6 @@ func bandage_heal() -> int:
 	return heal
 
 # ---------- Stop search (loot tables) ----------
-
-func search(which: int) -> String:
-	var lines := []
-	hydration = maxi(0,hydration-4)
-	var noise_pct := 0
-	match which:
-		0:
-			var r: float = h.rng.randf()
-			var n := 1 if r < 0.15 else (2 if r < 0.55 else (3 if r < 0.9 else 4))
-			if h.dog_search_bonus:
-				n += 1
-				h.dog_search_bonus = false
-				lines.append("The dog sniffs out an extra portion.")
-			if has_trait("trapper"): n += 1
-			n += stop_bonus
-			# v56: in the first days the shelves aren't picked clean yet.
-			if h.day <= 10 and roll(35): n += 1
-			n = maxi(0,n - danger_tier()/3)
-			if rival.stop_looted(): n = maxi(0,n-2)
-			var got := give("food",n)
-			lines.push_front("You put %d portions of food in the fridge." % got)
-			if roll(30): lines.append("Matches +%d." % give("matches",1))
-			if roll(12 + (15 if has_trait("pharmacist") else 0)): lines.append("A bottle of medicine behind the counter! Medicine +%d." % give("medicine",1))
-			noise_pct = 30
-		1:
-			var liters: int = maxi(1,h.rng.randi_range(3,5) - danger_tier()/2) + (2 if has_trait("scout") else 0) + (3 if gear.has("Water bladder") else 0) + stop_bonus*2
-			if seasons.winter: liters = maxi(1,int(round(liters*seasons.water_scale())))
-			var got := give("water",liters)
-			lines.append("You fill %d liters into the water jug.%s" % [got," The tank was half frozen." if seasons.winter else ""])
-			if roll(20) and (gear.has("Water filter") or gear.has("Gravity filter")):
-				lines.append("The water is rusty, but the filter takes care of it.")
-			elif roll(20):
-				h.health = maxi(1,h.health-4)
-				lines.append("The water tastes of rust. Health -4.")
-			noise_pct = 15
-		2:
-			var table := [["tape",70],["bandages",60],["batteries",40],["dog_food",35],["blankets",25],["medicine",20 + (25 if has_trait("pharmacist") else 0)],["medkit",7 + (8 if has_trait("nurse") else 0)]]
-			var found := []
-			for entry in table:
-				if roll(entry[1] + stop_bonus*15 - danger_tier()*10) and give(entry[0],1) > 0: found.append(ITEM_NAMES[entry[0]])
-			lines.append("Found: " + (", ".join(found) if not found.is_empty() else "nothing useful") + ".")
-			if h.tools_packed and h.tool_charges > 0:
-				h.tool_charges -= 1
-				h.tools_packed = false
-				lines.append("You get the door open with the packed tools.")
-			elif has_trait("mechanic"):
-				lines.append("Tess gets the door open without breaking more glass.")
-			elif roll(35):
-				var injury := mini(8,h.health-1)
-				h.health -= injury
-				lines.append("You cut yourself on the glass. Health -%d." % injury)
-			noise_pct = 45
-		3:
-			# v37: siphon fuel from the wrecks.
-			var amount: int = h.rng.randi_range(14,28) - danger_tier()*3 + (8 if gear.has("Jumper cables") or h.owns("Tool roll") else 0) + stop_bonus*8
-			if roll(18):
-				lines.append("The first car is dry. The second has a body in it. You leave.")
-				amount = amount/3
-			var got: int = jobs.add_fuel(amount)
-			lines.push_front(("You siphon %s from the wrecks. %s" % ["a little fuel" if got < 15 else ("a good amount of fuel" if got < 30 else "a lot of fuel"),jobs.fuel_word()]) if got > 0 else "The wrecks are dry.")
-			if roll(25):
-				sick = maxi(sick,1)
-				lines.append("A mouthful of gasoline. Your stomach turns.")
-			noise_pct = 50
-	if stop_bonus > 0: lines.append("The tip paid off: there was more here than it looked.")
-	stop_bonus = 0
-	if has_weakness("loud"): noise_pct += 20
-	if has_weakness("wanderer"): noise_pct += 10
-	if roll(noise_pct):
-		noise += 1
-		lines.append("That was loud. Something may have heard you.")
-	if passenger.is_empty() and visitor.is_empty() and roll(30):
-		visitor = new_visitor()
-		lines.append("Someone saw you and follows you back to the camper.")
-	h.update_status()
-	return " ".join(lines)
 
 const SNAP_IDS := ["food","water","bottle","empty_bottle","scrap","batteries","tape","bandages","medicine","medkit","matches","raw_meat","dog_food","blankets","wood"]
 

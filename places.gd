@@ -13,6 +13,7 @@ var stop := -999
 var kind := "lake"
 var stock := {}
 var arrived_day := 0
+var boost := 0.0
 
 const KIND_NAMES := {"lake":"a lake","mountains":"a creek under the mountains","house":"an empty farm","woods":"a logging road in the woods"}
 # What you see from the driver's seat when you pull in.
@@ -26,7 +27,7 @@ func setup(survival) -> void:
 func richness() -> float:
 	var r := 1.15 - 0.016*float(h.day - 1)
 	if s.seasons != null and s.seasons.winter: r -= 0.2
-	return clampf(r,0.35,1.15)
+	return clampf(r + boost,0.35,1.5)
 
 func n(lo: int, hi: int) -> int:
 	return maxi(0,int(round(h.rng.randi_range(lo,hi)*richness())))
@@ -37,7 +38,16 @@ func ensure() -> void:
 func arrive() -> void:
 	stop = h.stop_number
 	arrived_day = h.day
-	kind = h.outdoor.kind_for_stop() if h.outdoor != null else "lake"
+	kind = h.outdoor.roll_kind() if h.outdoor != null else "lake"
+	# v68 (continuity): what you learned on the road is true. A tip about a
+	# better place (smoke on the horizon, a map route, pharmacy keys, a note
+	# about a farm) makes the next place richer, or a certain kind of place.
+	boost = 0.25*float(s.stop_bonus)
+	s.stop_bonus = 0
+	var told: String = s.next_kind
+	if told != "":
+		kind = told
+		s.next_kind = ""
 	var winter: bool = s.seasons != null and s.seasons.winter
 	stock = {"wood":n(3,6),"fish":0,"game":0,"forage":0,"rooms":[],"barrel":0,"wreck":0}
 	match kind:
@@ -57,6 +67,10 @@ func arrive() -> void:
 			stock.wood = n(5,8)
 			stock.game = n(2,4)
 			stock.forage = 0 if winter else n(1,3)
+	if told == "house":
+		# The tip was right: the barrel is there, and the cellar is too.
+		stock.barrel = 2
+		if not "cellar" in stock.rooms: stock.rooms.append("cellar")
 	if h.rng.randf() < 0.5: stock.wreck = n(14,30)
 	set_windshield()
 
@@ -78,7 +92,7 @@ func describe() -> String:
 	var bits := []
 	match kind:
 		"lake":
-			bits.append("A lake behind a strip of reeds." if left("fish") > 0 else "A flat grey lake. Nothing rises any more.")
+			bits.append("A lake behind a strip of reeds." if left("fish") > 0 else "A flat gray lake. Nothing rises any more.")
 		"mountains":
 			bits.append("A creek runs cold and fast under the mountains.")
 		"house":

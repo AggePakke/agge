@@ -229,7 +229,7 @@ func deer(warned: bool) -> void:
 			"win":func():
 				var got: int = s.give("raw_meat",3)
 				tainted += got
-				return "It doesn't fight. It just lies down. You carry %d raw portions to the fridge. The meat is grey near the wound." % got,
+				return "It doesn't fight. It just lies down. You carry the meat to the fridge. Raw meat +%d. It is gray near the wound." % got,
 			"lose":func():
 				var dmg := hurt(8,14)
 				s.wound = maxi(s.wound,1)
@@ -264,7 +264,7 @@ func wolf(warned: bool) -> void:
 	card("Digging at the door",dog_line(warned,"Something low runs along the camper, then claws at the ground under the door. Panting. Wet. A wolf, but the smell is rot, and it doesn't stop to breathe."))
 	var dark = s.chance(55,[[warned,10,"the dog warned you"],[lit(),-15,"the lantern shows you"],[s.reinforced_night == h.day,15,"the door is reinforced"]])
 	choice({"label":"Kill the lights, keep still","sleep":true,"pct":dark.pct,"reasons":dark.reasons,
-		"win":func(): return "The digging stops near three. You find the hole in the morning, half a meter deep.",
+		"win":func(): return "The digging stops near three. You find the hole in the morning, two feet deep.",
 		"lose":func(): return wolf_bite()})
 	if s.raw_meat > 0:
 		choice({"label":"Throw out raw meat","cost":{"raw_meat":1},"pct":85,"hint":"Away from the door.",
@@ -363,7 +363,7 @@ func woman() -> void:
 			woman_day = h.day
 			s.change_mood(-12)
 			s.energy_debt += 1
-			return "She leans in until her face fills the glass. You can't look away until the sky goes grey. Mood -12, you'll sleep late tomorrow."})
+			return "She leans in until her face fills the glass. You can't look away until the sky goes gray. Mood -12, you'll sleep late tomorrow."})
 	if h.owns("Cassette player") or h.owns("Radio"):
 		var item := "Cassette player" if h.owns("Cassette player") else "Radio"
 		s.gear.offer(item)

@@ -73,7 +73,7 @@ func show() -> void:
 			h.stage.set_lantern(false)
 			show()
 			return null})
-	elif h.batteries > 0 or h.lantern_charge_day == h.day:
+	elif h.owns("Lantern") and (h.batteries > 0 or h.lantern_charge_day == h.day):
 		s.add_choice({"label":"Leave the lantern on","hint":"Comfort, but it can be seen.","win":func():
 			if h.lantern_charge_day != h.day:
 				h.batteries -= 1
@@ -100,13 +100,16 @@ func show() -> void:
 			show()
 			return null})
 	# v61 (Agge): one more job in the dark, at a price.
-	if h.energy <= 0 and s.dark_work_day != h.day and not coming:
-		s.add_choice({"label":"Work into the dark","hint":"One more thing by flashlight. Noise, and a worse night.","win":func():
+	# v68: only with a light to work by.
+	var work_light := "lantern" if h.owns("Lantern") and (h.batteries > 0 or h.lantern_charge_day == h.day) else ("flashlight" if h.has_flashlight and h.flashlight_uses > 0 else "")
+	if h.energy <= 0 and s.dark_work_day != h.day and not coming and work_light != "":
+		s.add_choice({"label":"Work into the dark","hint":"One more thing by %s light. Noise, and a worse night." % work_light,"win":func():
 			h.energy = 1
 			s.dark_work_day = h.day
 			s.noise += 1
+			if work_light == "flashlight": h.flashlight_uses = maxi(0,h.flashlight_uses-1)
 			if s.roll(40): s.bad_night = true
-			close_card("You light the lantern low and keep going. Out there, the dark gets closer.")
+			close_card(("You light the lantern low and keep going." if work_light == "lantern" else "You hold the flashlight in your teeth and keep going.") + " Out there, the dark gets closer.")
 			return null})
 	elif h.energy > 0:
 		s.add_choice({"label":"Not yet","hint":"There's still light.","win":func():

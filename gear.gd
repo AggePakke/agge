@@ -55,7 +55,7 @@ const INFO := {
 	"Bird charm":"A carved wooden bird. Somehow, things go a little better with it.",
 	"Canteen":"A canteen. Fill it at streams for extra water.",
 	"Cutting board":"The cutting board. Meat prepared on it goes further when you cook it.",
-	"Solar charger":"A folding solar charger. Leave it in the windscreen: on a good day it charges a set of batteries.",
+	"Solar charger":"A folding solar charger. Leave it in the windshield: on a good day it charges a set of batteries.",
 	"Disposable camera":"A disposable camera. The flash scares wolves, boars and worse at night. Or keep a memory.",
 	"Splint":"A folding splint. One use: set a bad sprain or fracture properly (+15 health).",
 	"Tourniquet":"A tourniquet kit. Takes the worst out of one heavy injury, automatically.",
@@ -270,13 +270,10 @@ func click(label: String) -> bool:
 	h.clear_choices()
 	h.message.text = INFO[label]
 	match label:
+		# v68 (continuity): the snare goes on a game trail outside, where the
+		# place decides if there is game. Nothing happens from the shelf.
 		"Snare":
-			var b: Button = h.button("Set the snare · 1 daylight",func():
-				if not h.spend_energy(): return
-				s.snare_set = true
-				done(("You set the wire where a path crosses the ditch. Check it in the morning. " + wear("Snare")).strip_edges()),h.choices)
-			b.disabled = s.snare_set
-			if s.snare_set: h.message.text = "The snare is already set. Check it in the morning."
+			h.message.text = INFO[label] + " It goes on a game trail, outside."
 		"Binoculars":
 			var b: Button = h.button("Scan the area",func(): scan(),h.choices)
 			b.disabled = s.scout_day == h.day
@@ -313,27 +310,10 @@ func click(label: String) -> bool:
 					extra = " You scrub the wound clean. It looks better already."
 				done("Cold water and soap. You feel almost human. Mood +5.%s" % extra),h.choices)
 			b.disabled = s.wash_day == h.day or h.water <= 0
-		"Hand saw":
-			var b: Button = h.button("Cut firewood · 1 daylight",func():
-				if not h.spend_energy(): return
-				s.sfx("chop")
-				done(("Firewood +%d. " % s.give("wood",2)) + wear("Hand saw")),h.choices)
-			b.disabled = s.wood >= 4 or h.energy <= 0
-			if s.wood >= 4: b.tooltip_text = "The wood box is full."
-		# v60 (Agge): the hatchet makes firewood free, until it breaks.
-		"Hatchet":
-			var b: Button = h.button("Split firewood",func():
-				s.sfx("chop")
-				done(("Firewood +%d. " % s.give("wood",2)) + wear("Hatchet")),h.choices)
-			b.disabled = s.wood >= 4 or s.get_meta("chop_day",-1) == h.day
-			b.pressed.connect(func(): s.set_meta("chop_day",h.day))
-			if s.wood >= 4: b.tooltip_text = "The wood box is full."
-		"Pocketknife":
-			var b: Button = h.button("Whittle kindling · 1 daylight",func():
-				if not h.spend_energy(): return
-				s.sfx("chop",-10.0)
-				done(("Firewood +%d. " % s.give("wood",1)) + wear("Pocketknife")),h.choices)
-			b.disabled = s.wood >= 4 or h.energy <= 0
+		# v68 (continuity): firewood comes from the place you're at, outside,
+		# and the cutting costs daylight there. The tool just lives here.
+		"Hand saw", "Hatchet", "Pocketknife":
+			h.message.text = INFO[label] + " Firewood is cut outside, from what the place has."
 		"Wool socks":
 			var b: Button = h.button("Put on dry socks",func():
 				s.set_meta("socks_day",h.day)
@@ -398,7 +378,7 @@ func click(label: String) -> bool:
 				if h.night or s.roll(40):
 					done("Clouds, or night. The little light never goes green.")
 				else:
-					done("A full day in the windscreen. Batteries +%d." % s.give("batteries",1)),h.choices)
+					done("A full day in the windshield. Batteries +%d." % s.give("batteries",1)),h.choices)
 			b.disabled = s.get_meta("solar_day",-1) == h.day
 		"Disposable camera":
 			var b: Button = h.button("Take a picture  (%s)" % left_word(uses["Disposable camera"]),func():
@@ -421,12 +401,13 @@ func click(label: String) -> bool:
 func scan() -> void:
 	s.scout_day = h.day
 	var r: float = h.rng.randf()
-	if r < 0.6 and s.EVENT_TITLES.has(s.tonight):
-		var hint: String = s.RADIO_HINTS.get(s.tonight,"")
-		done("Through the binoculars you watch the tree line. Tonight: %s" % (s.EVENT_TITLES[s.tonight].to_lower() if hint == "" else "signs of " + s.EVENT_TITLES[s.tonight].to_lower() + "."))
-	elif r < 0.9:
+	# v68: what you see are signs, the same ones you'd see from the roof.
+	if r < 0.6 and s.jobs.WATCH_SIGHTS.has(s.tonight):
+		done("Through the binoculars you watch the tree line. " + s.jobs.WATCH_SIGHTS[s.tonight])
+	elif r < 0.85:
 		s.stop_bonus = maxi(s.stop_bonus,1)
-		done("A farmhouse with an unbroken window, a mile on. The next stop will be better.")
+		s.next_kind = "house"
+		done("A farmhouse with an unbroken window, a mile on. Next time you drive, that's where you'll go.")
 	else:
 		done("Fields, crows, an empty road. Nothing.")
 

@@ -1639,9 +1639,9 @@ func use_flashlight() -> void:
 		flashlight_uses -= 1
 		flashlight.show()
 		anims.flashlight_on()
-		message.text = "The flashlight is on. %d uses left." % flashlight_uses
+		message.text = "The flashlight is on." + (" The beam is going yellow." if flashlight_uses == 0 else "")
 	else:
-		message.text = "The flashlight is dead. Find batteries on the shelf."
+		message.text = "The flashlight is dead." + (" There are batteries on the shelf." if batteries > 0 else "")
 
 func replace_batteries() -> void:
 	if batteries <= 0 or flashlight_uses == 3: return
@@ -1649,7 +1649,7 @@ func replace_batteries() -> void:
 	flashlight_uses = 3
 	clear_choices()
 	button("Back [Esc]",close_detail,choices)
-	message.text = "You change the batteries. The flashlight has three uses again."
+	message.text = "You change the batteries. The beam is bright again."
 	update_status()
 
 func feed_dog() -> void:
@@ -1769,12 +1769,6 @@ func open_stop() -> void:
 # Old saves and tests still call this; there is nothing to search now.
 func search_stop(_which: int) -> void:
 	open_stop()
-
-func toggle_tools() -> void:
-	if tool_charges <= 0 or event_active or animation_busy: return
-	clear_choices()
-	tools_packed = not tools_packed
-	message.text = "The tools are packed for the next rescue cabinet. %d uses left." % tool_charges if tools_packed else "You hang the tool roll back on the end of the counter."
 
 func use_bandage() -> void:
 	if bandages <= 0 or (health == 100 and survival.wound == 0):
@@ -2258,7 +2252,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Cat": survival.pet_cat()
 			"Radio": survival.listen_radio()
 			"Medicine": survival.medicine_menu()
-			"Matches": message.text = "%d boxes of matches. Used for cooking in the pot." % survival.matches
+			"Matches": message.text = "Matches: %s. For the stove, the pot and a fire outside." % few_word(survival.matches)
 			"Enamel mug", "Water jug": show_water_choice()
 			"Bottles": bottle_menu()
 			"Kitchen": open_kitchen()
@@ -2274,20 +2268,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Storage shelf": open_storage()
 			"First aid": survival.medkit_menu()
 			"Bandages":
-				message.text = "Bandages (%s). For cuts, bites and scrapes." % amount_word("Bandages")
+				message.text = "Bandages (%s). For cuts and scrapes." % amount_word("Bandages")
 				clear_choices()
 				if bandages > 0 and (health < 100 or survival.wound > 0): button("Use bandage",use_bandage,choices)
 				if detail_mode.is_empty(): button("Close",clear_choices,choices)
 				else: button("Back [Esc]",close_detail,choices)
-			"Tape": message.text = "%d rolls of tape. For leaks and barricades at night." % tape
+			"Tape": message.text = "Tape: %s. For leaks and bracing the door." % few_word(tape)
 			"Flashlight": use_flashlight()
 			"Batteries":
-				show_supply_action("%d sets of batteries. The flashlight has %d uses left." % [batteries,flashlight_uses],"Change batteries",replace_batteries)
-				choices.get_child(0).disabled = flashlight_uses == 3
+				if has_flashlight:
+					show_supply_action("Batteries: %s. For the flashlight and the lantern." % few_word(batteries),"Change the flashlight batteries",replace_batteries)
+					choices.get_child(0).disabled = flashlight_uses == 3
+				else: message.text = "Batteries: %s. For the lantern." % few_word(batteries) if owns("Lantern") else "Batteries: %s. Nothing here takes them yet." % few_word(batteries)
 			"Dog food":
-				show_supply_action("%d bags of dog food." % dog_food,"Feed the dog",feed_dog)
-				choices.get_child(0).disabled = dog_search_bonus
-			"Emergency blanket": message.text = "%d emergency blankets. Use one when the cold gets in." % blankets
+				if has_dog:
+					show_supply_action("Dog food: %s." % few_word(dog_food),"Feed the dog",feed_dog)
+					choices.get_child(0).disabled = dog_search_bonus
+				else: message.text = "Dog food. No dog to give it to."
+			"Emergency blanket": message.text = "Emergency blankets: %s. For the cold nights." % few_word(blankets)
 			"Windshield": open_stop()
 			_:
 				if not survival.gear.click(name_value):

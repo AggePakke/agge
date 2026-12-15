@@ -14,9 +14,21 @@ func setup(events) -> void:
 	s = events.s
 	h = events.h
 
-func pick() -> String:
+# v68 (continuity): some of these only happen on the road (you drive past
+# them), and some only fit certain places when you wake up in camp.
+const ROAD_ONLY := ["mailbox","power_lines","rain_barrel","trapped"]
+const CAMP_KINDS := {"garden":["house"],"bees":["house","mountains"],"cache":["house","woods","mountains"]}
+
+func pick(where: String = "road") -> String:
 	var pool: Array = IDS.duplicate()
-	for id in s.last_day_events: pool.erase(id)
+	if where == "camp":
+		var kind: String = s.place.kind if s.place != null else ""
+		for id in ROAD_ONLY: pool.erase(id)
+		for id in CAMP_KINDS:
+			if not kind in CAMP_KINDS[id]: pool.erase(id)
+	var fresh := pool.duplicate()
+	for id in s.last_day_events: fresh.erase(id)
+	if not fresh.is_empty(): pool = fresh
 	return pool[h.rng.randi() % pool.size()]
 
 func start(id: String) -> void:
@@ -87,17 +99,23 @@ func power_lines() -> void:
 
 func roadkill() -> void:
 	ev.card("Roadkill","A deer lies on the shoulder. Hit by a car, and not long ago. The meat is still good, if you're quick.")
-	var cut = s.chance(55,[[s.gear.has("Pocketknife"),15,"the pocketknife"],[s.gear.has("Hand saw"),5,"the hand saw"],[s.has_trait("butcher"),20,"Frank knows how"]])
+	if s.blade() == "":
+		ev.choice({"label":"Leave it","win":func(): return "Nothing to cut with. You leave it to the flies."})
+		return
+	var cut = s.chance(70,[[s.has_trait("butcher"),20,"Frank knows how"]])
 	ev.choice({"label":"Butcher it","hint":"Raw meat must be cooked","pct":cut.pct,"reasons":cut.reasons,
 		"win":func(): return "Two good cuts, wrapped in a shirt. Raw meat +%d." % s.give("raw_meat",2),
 		"lose":func():
 			s.give("raw_meat",1)
-			return "Your hands shake and it takes far too long. Something watched from the trees the whole time. Raw meat +1." if s.roll(50) else "The meat by the wound is already grey. One cut is all you trust. Raw meat +1."})
+			return "Your hands shake and it takes far too long. Something watched from the trees the whole time. Raw meat +1." if s.roll(50) else "The meat by the wound is already gray. One cut is all you trust. Raw meat +1."})
 	ev.choice({"label":"Leave it","win":func(): return "The flies are already there."})
 
 func cache() -> void:
-	ev.card("A locked box","A steel box is bolted to the wall of a ranger's shed. EMERGENCY, it says, in faded letters. Someone padlocked it.")
-	var pry = s.chance(30,[[h.owns("Tool roll"),45,"the tool roll"],[s.gear.has("Crowbar"),25,"the crowbar"],[s.gear.has("Pocketknife"),10,"the pocketknife"]])
+	ev.card("A locked box","A steel box is bolted to a post by the trail. EMERGENCY, it says, in faded letters. Someone padlocked it.")
+	if not h.owns("Tool roll") and not s.gear.has("Crowbar"):
+		ev.choice({"label":"Leave it","win":func(): return "Nothing to break it with."})
+		return
+	var pry = s.chance(60,[[s.gear.has("Crowbar"),25,"the crowbar"]])
 	ev.choice({"label":"Break it open","hint":"Takes 1 daylight","pct":pry.pct,"reasons":pry.reasons,
 		"win":func():
 			h.spend_energy()

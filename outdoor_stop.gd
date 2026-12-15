@@ -816,6 +816,12 @@ func build_overlay() -> void:
 var force_kind := ""   # tests only
 func kind_for_stop() -> String:
 	if force_kind != "": return force_kind
+	# v68: the place decides (a tip can have chosen it).
+	if h.survival != null and h.survival.place != null and h.survival.place.stop == h.stop_number: return h.survival.place.kind
+	return roll_kind()
+
+func roll_kind() -> String:
+	if force_kind != "": return force_kind
 	var salt: int = int(h.survival.run_salt) if h.survival != null else 0
 	var r: int = posmod(hash("%d:%d" % [salt,h.stop_number]),100)
 	if r < 25: return "lake"
@@ -1132,7 +1138,7 @@ func take_branch(area: Node3D) -> void:
 	camp_buttons()
 	var tool := cutting_tool()
 	if tool == "":
-		h.message.text = "Dead branches, grey and dry. Too thick to snap by hand. A hatchet would do it. A saw. Even a knife."
+		h.message.text = "Dead branches, gray and dry. Too thick to snap by hand. A hatchet would do it. A saw. Even a knife."
 		return
 	if h.survival.wood >= 4:
 		h.message.text = "Dry branches. You already have all the firewood you can store."
@@ -1248,7 +1254,7 @@ func sit_by_fire() -> void:
 func water_menu(label: String) -> void:
 	camp_buttons()
 	var j = h.survival.jobs
-	h.message.text = "Cold water over stones. You can't see what's upstream." if label == "Creek" else "Brown-grey lake water. It smells of weeds."
+	h.message.text = "Cold water over stones. You can't see what's upstream." if label == "Creek" else "Brown-gray lake water. It smells of weeds."
 	if label == "Rain barrel":
 		if h.survival.place.left("barrel") <= 0:
 			h.message.text = "The barrel is down to sludge and drowned leaves."
@@ -1353,7 +1359,10 @@ func search_room(room: String) -> void:
 			if s.roll(35) and s.give("matches",1) > 0: found.append("a box of matches")
 		"cellar":
 			if s.give("water",maxi(1,int(round(rng.randi_range(2,4)*rich)))) > 0: found.append("sealed jugs of water")
-			if s.roll(30) and s.give("medicine",1) > 0: found.append("a bottle of pills")
+			if s.pharmacy_keys:
+				s.pharmacy_keys = false
+				if s.give("medicine",2) > 0: found.append("a locked steel cabinet the pharmacy keys open, pills inside")
+			elif s.roll(30) and s.give("medicine",1) > 0: found.append("a bottle of pills")
 			if s.roll(25) and s.give("food",1) > 0: found.append("a jar of preserves")
 		"barn":
 			if s.roll(60) and s.give("scrap",rng.randi_range(1,2)) > 0: found.append("scrap metal")
@@ -1433,19 +1442,6 @@ func animate_fire(delta: float) -> void:
 		fire_sprite.frame = int(fire_frame) % 4
 
 # ---------------------------------------------------------------- fishing
-
-func hand_line() -> void:
-	if not h.spend_energy(): return
-	var jobs = h.survival.jobs
-	var s = h.survival
-	var odds: Dictionary = s.chance(40-jobs.fished_today*8,[[s.has_trait("trapper"),10,"trapper"],[s.has_weakness("loud"),-8,"loud"]])
-	splash.play()
-	ripple(Vector3(3.1,0,18.5),1.0)
-	noise(0.6)
-	var text_value: String = jobs.catch(false) if s.roll(odds.pct) else jobs.miss()
-	h.message.text = text_value
-	report.append(text_value)
-	camp_buttons()
 
 func start_fishing() -> void:
 	if not h.spend_energy(): return

@@ -167,12 +167,12 @@ func roadkill(warned: bool) -> void:
 	var wolves: bool = s.roll(25 + 5*s.danger_tier())
 	card(TITLES.f_roadkill,"Brakes on the road, a heavy thud, a car that doesn't stop. Out on the asphalt something big kicks once and lies still. A deer." + (" The dog won't stop whining at the dark beyond it." if warned and wolves else ""))
 	var kind: String = ev.light_label()
-	var go = s.chance(75 if not wolves else 40,[[ev.dog_ok(),10,"the dog comes along"],[kind != "",10,"you have a light"],[s.gear.has("Pocketknife") or h.owns("Kitchen knife"),5,"you have a knife"]])
-	choice({"label":"Butcher it on the road","pct":go.pct,"reasons":go.reasons,"hint":"Meat for days. You'll be out there a while.",
+	var go = s.chance(75 if not wolves else 40,[[ev.dog_ok(),10,"the dog comes along"],[kind != "",10,"you have a light"]])
+	if s.blade() != "": choice({"label":"Butcher it on the road","pct":go.pct,"reasons":go.reasons,"hint":"Meat for days. You'll be out there a while.",
 		"win":func():
 			if kind != "": ev.spend_light(kind)
 			var m: int = s.give("raw_meat",s.rng_int(2,4))
-			return "Twenty cold minutes with a knife, every sound in the trees too loud. Raw meat +%d. Cook it before it turns." % m,
+			return "Twenty cold minutes with the %s, every sound in the trees too loud. Raw meat +%d. Cook it before it turns." % [s.blade().to_lower(),m],
 		"lose":func():
 			if kind != "": ev.spend_light(kind)
 			var dmg: int = ev.hurt(8,15)

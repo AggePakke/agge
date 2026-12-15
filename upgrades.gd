@@ -84,7 +84,7 @@ func guard_mods() -> Array:
 func morning(lines: Array, night_event: String) -> void:
 	if has("rain") and night_event in ["regn","storm","hagl","laek"]:
 		var got: int = s.give("water",3)
-		if got > 0: lines.append("The rain catcher put %d L in the tank." % got)
+		if got > 0: lines.append("The rain catcher ran all night. Water +%d." % got)
 	if has("insulation"):
 		s.change_mood(1)
 	if has("solar") and s.gear.has("Solar charger") and s.roll(30):
