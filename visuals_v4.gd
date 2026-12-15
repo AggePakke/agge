@@ -300,6 +300,17 @@ func engine_sound() -> void:
 func drive() -> void:
 	if h.animation_busy or h.turning or h.event_active: return
 	if not h.survival.jobs.can_drive(): return
+	if h.energy <= 0:
+		h.spend_energy()
+		return
+	# v69 (C): every drive starts at a fork. You see what lies down each
+	# road and choose; the place you arrive at is the one you picked.
+	if h.survival.place != null and h.survival.place.forks_enabled:
+		h.survival.place.fork_card(func(): drive_now())
+		return
+	drive_now()
+
+func drive_now() -> void:
 	if not h.spend_energy(): return
 	if h.detail_mode != "": h.close_detail()
 	if not h.looking_forward:

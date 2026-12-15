@@ -98,6 +98,18 @@ func play_run(i: int) -> Dictionary:
 		var want_drive: bool = push or (worn and randf() < 0.8) or randf() < 0.15
 		if want_drive and g.energy > 0 and jobs.can_drive() and jobs.fuel >= 16:
 			g.spend_energy()
+			# v69: the fork. Water if short of water, a farm if short of food.
+			# The bot can't see what's down a road either: the clue is right
+			# two times in three, so it guesses well two times in three.
+			if place.fork_here() and s.next_kind == "":
+				var pair: Array = place.fork_kinds()
+				var pickk: String = pair[randi() % 2]
+				var want := []
+				if g.water < 8: want = ["lake","mountains"]
+				elif g.food < 5: want = ["house","woods"]
+				for k in pair:
+					if k in want and randf() < 0.65: pickk = k
+				s.next_kind = pickk
 			g.stop_number += 1
 			g.searched_stop = false
 			place.arrive()

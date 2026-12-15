@@ -138,5 +138,29 @@ func _initialize() -> void:
 	print("RETURN: ",lines)
 	var back: bool = s.gear.has("Hatchet") or str(lines).contains("without")
 	check(back or s.passenger.is_empty(),"the hatchet comes back with them, or the line says why not")
+	# 5. The fork: you see two roads and arrive where you chose.
+	s.passenger = {}
+	s.set_seat()
+	g.energy = 4
+	s.jobs.fuel = 60
+	s.hide_card(); s.morning_active = false; g.event_active = false
+	if not g.looking_forward:
+		g.turn_seat()
+		await create_timer(0.9).timeout
+	# Find a stop where the road splits.
+	while not s.place.fork_here(): g.stop_number += 1
+	s.place.ensure()
+	var pair: Array = s.place.fork_kinds()
+	g.v4.drive()
+	await create_timer(0.3).timeout
+	check(s.card.visible and s.card_title.text == "THE ROAD SPLITS","a fork before the drive")
+	print("FORK: ",s.card_body.text," ",pair)
+	await shot("v69_09_fork",0.2)
+	var stop_before: int = g.stop_number
+	await s.pick(choice_named(s,"Take the right road"))
+	await create_timer(4.2).timeout
+	check(g.stop_number == stop_before+1,"the drive happened")
+	check(s.place.kind == pair[1],"arrived where the right road led (%s)" % s.place.kind)
+	await shot("v69_10_arrived",0.3)
 	print("V69_OK" if ok else "V69_FAIL")
 	quit()

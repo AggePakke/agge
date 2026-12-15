@@ -48,6 +48,71 @@ func roll_kind() -> String:
 	if r < 72: return "house"
 	return "woods"
 
+# v69 (C, Agge 14:32): sometimes the road splits. You never know what's at
+# the end of either road; you get a sign, a few roofs, birds, and guess.
+# Clues are right more often than not, never always.
+var forks_enabled := true
+const FORK_CHANCE := 45
+const CLUES := {
+	"lake":["a faded sign with a fish on it","gulls circling low over the trees","a boat trailer abandoned on the shoulder"],
+	"mountains":["a sign for a scenic overlook","the road starting to climb","rocks fallen on the shoulder"],
+	"house":["power lines running along it","a mailbox, the name half gone","fences, and a gate left open"],
+	"woods":["a logging company sign","sawdust on the asphalt","the trees growing close and dark"],
+}
+const TRUE_CLUE := 65
+
+func fork_gen(extra: int) -> RandomNumberGenerator:
+	var gen := RandomNumberGenerator.new()
+	gen.seed = int(s.run_salt) * 31 + h.stop_number * 977 + extra
+	return gen
+
+func fork_here() -> bool:
+	return fork_gen(1).randi_range(0,99) < FORK_CHANCE
+
+func fork_kinds() -> Array:
+	var gen := fork_gen(5)
+	var kinds := ["lake","mountains","house","woods"]
+	var a: String = roll_kind()
+	var rest := kinds.filter(func(k): return k != a)
+	var b: String = rest[gen.randi_range(0,rest.size()-1)]
+	if gen.randf() < 0.5: return [b,a]
+	return [a,b]
+
+func clue_for(kind_value: String, gen: RandomNumberGenerator) -> String:
+	var k := kind_value
+	if gen.randi_range(0,99) >= TRUE_CLUE:
+		var others := CLUES.keys().filter(func(x): return x != kind_value)
+		k = others[gen.randi_range(0,others.size()-1)]
+	var list: Array = CLUES[k]
+	return list[gen.randi_range(0,list.size()-1)]
+
+func fork_card(go: Callable) -> void:
+	var told: String = s.next_kind
+	if not fork_here() and told == "":
+		go.call()
+		return
+	var pair := fork_kinds()
+	if told != "" and not told in pair: pair[0] = told
+	var gen := fork_gen(9)
+	var left_seen := clue_for(pair[0],gen)
+	var right_seen := clue_for(pair[1],gen)
+	if left_seen == right_seen: right_seen = "nothing much at all"
+	if told != "":
+		if pair[0] == told: left_seen += ", the way the note said"
+		else: right_seen += ", the way the note said"
+	s.jobs.open_card("The road splits","To the left, %s. To the right, %s." % [left_seen,right_seen],func(): pass)
+	for i in 2:
+		var k: String = pair[i]
+		s.add_choice({"label":"Take the left road" if i == 0 else "Take the right road","no_home":true,"win":func():
+			s.next_kind = k
+			s.hide_card()
+			s.morning_active = false
+			h.event_active = false
+			s.after_card = Callable()
+			go.call()
+			return null})
+	s.jobs.back_choice("Not yet")
+
 func arrive() -> void:
 	stop = h.stop_number
 	arrived_day = h.day

@@ -111,6 +111,7 @@ func run_checks() -> void:
 	# Drive and search
 	game.turn_seat()
 	await create_timer(0.85).timeout
+	game.survival.place.forks_enabled = false
 	game.v4.drive()
 	await create_timer(3.6).timeout
 	if s.morning_active: s.continue_night()
