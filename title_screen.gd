@@ -59,8 +59,9 @@ func build() -> void:
 	var info: Dictionary = preload("res://save_game.gd").peek()
 	for b in [
 		button("Continue  ·  Day %d" % int(info.day),continue_run) if not info.is_empty() else null,
-		button("New run",new_run),
+		button("New run",pick_road),
 		button("Journal",func(): preload("res://journal.gd").open_for(h)),
+		button("Achievements",show_achievements),
 		button("Settings",func(): h.pause_menu.open_settings()),
 		button("Quit",func(): get_tree().quit()),
 	]:
@@ -101,7 +102,74 @@ func continue_run() -> void:
 	# The save could not be read: start fresh.
 	h.start_intro(true)
 
-func new_run() -> void:
+func new_run(mode: String = "normal") -> void:
+	preload("res://runs.gd").pending_mode = mode
 	preload("res://save_game.gd").delete()
 	close()
 	h.start_intro(true)
+
+# v69 (E): a page in place of the main buttons.
+func clear_page() -> void:
+	for c in box.get_children():
+		if c == title_label: continue
+		c.queue_free()
+
+func row(b: Control) -> void:
+	var r := CenterContainer.new()
+	r.add_child(b)
+	box.add_child(r)
+
+func back_button() -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0,14)
+	box.add_child(gap)
+	var b := button("Back",func(): clear_page(); build_again())
+	row(b)
+	b.grab_focus.call_deferred()
+
+func build_again() -> void:
+	dim.queue_free()
+	build()
+
+func pick_road() -> void:
+	var runs = preload("res://runs.gd")
+	clear_page()
+	box.add_child(label("Which road?",26,Color("cfa75a")))
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0,10)
+	box.add_child(gap)
+	var first := button(runs.MODES.normal,new_run.bind("normal"))
+	row(first)
+	box.add_child(label("A road nobody has driven before.",16,Color("8a7a60")))
+	row(button(runs.MODES.daily,new_run.bind("daily")))
+	var best: int = runs.daily_best()
+	box.add_child(label("Everyone drives the same road today." + ("   Your best today: day %d" % best if best > 0 else ""),16,Color("8a7a60")))
+	var hard := button(runs.MODES.hard,new_run.bind("hard"))
+	hard.disabled = not runs.hard_open()
+	row(hard)
+	box.add_child(label("Less food, less water, more of them." if not hard.disabled else "Opens once you have lasted a while.",16,Color("8a7a60")))
+	back_button()
+	first.grab_focus.call_deferred()
+
+func show_achievements() -> void:
+	var runs = preload("res://runs.gd")
+	var got: Array = runs.unlocked()
+	clear_page()
+	box.add_child(label("Achievements  %d / %d" % [got.size(),runs.ACH.size()],26,Color("cfa75a")))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation",40)
+	grid.add_theme_constant_override("v_separation",4)
+	for a in runs.ACH:
+		var on: bool = a[0] in got
+		var n := label(("\u25c6  " if on else "\u25c7  ") + str(a[1]),19,Color("e8dcc0") if on else Color("6f6250"))
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		n.custom_minimum_size = Vector2(300,0)
+		grid.add_child(n)
+		var d := label(str(a[2]),16,Color("a89878") if on else Color("5f5444"))
+		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		grid.add_child(d)
+	var c := CenterContainer.new()
+	c.add_child(grid)
+	box.add_child(c)
+	back_button()

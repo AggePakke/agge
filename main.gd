@@ -2046,6 +2046,9 @@ func start_intro(force: bool = false) -> void:
 	if not force:
 		if get_tree().current_scene != self: return
 		if "--skip-intro" in OS.get_cmdline_user_args(): return
+	# v69 (E): every real run gets its own world (the seed was fixed before,
+	# so Cal's fate and the winter were the same every time).
+	if survival != null: survival.begin_run(preload("res://runs.gd").pending_mode)
 	house = preload("res://house_phase.gd").new()
 	add_child(house)
 	house.setup(self)

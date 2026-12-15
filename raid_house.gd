@@ -376,6 +376,7 @@ func spawn_zombies() -> void:
 	var day: int = h.day
 	if rng.randf() < 0.45 + day*0.01: n += 1
 	if day >= 12 and rng.randf() < 0.3 + day*0.008: n += 1
+	if h.survival.hard(): n += 1
 	n = mini(n,3)
 	var far: Array = rooms.keys().filter(func(c): return c != entry)
 	far.sort_custom(func(a,b): return (a-entry).length() > (b-entry).length())

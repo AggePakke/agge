@@ -6,6 +6,7 @@ extends SceneTree
 var runs := 40
 var max_days := 70
 var policy := "careful"
+var mode := "normal"   # mode=hard: the long dark
 var mixed := false   # mixed=1: the camper starts with a random half of what the house had
 var stats := []
 
@@ -18,6 +19,7 @@ func _initialize() -> void:
 				"days": max_days = int(kv[1])
 				"policy": policy = kv[1]
 				"mixed": mixed = kv[1] == "1"
+				"mode": mode = kv[1]
 	Engine.time_scale = 60.0
 	call_deferred("run_all")
 
@@ -76,6 +78,7 @@ func play_run(i: int) -> Dictionary:
 	g.rng.seed = 1000 + i
 	seed(2000 + i)
 	var s = g.survival
+	s.mode = mode
 	if mixed:
 		var owned := {}
 		for k in ["Radio","Lantern","Flashlight","Dog","Cat","Pot","Bucket","Fishing rod","Pocketknife","Hatchet","Hand saw","Crowbar","Snare","Rope","Binoculars","Water filter","Water tablets"]:

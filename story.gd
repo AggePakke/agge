@@ -46,7 +46,8 @@ func prologue() -> void:
 		return null})
 	# v69 (B): the first page holds the first note to self, so day 1 has
 	# something to go on before the first night.
-	add_page("Cal","Cal left a message. North on 71, to an island with a fire tower. He'll leave marks: C and an arrow. I'm going.\n\n" + " ".join(s.diary_hints(0)))
+	var start_line: String = s.apply_start()
+	add_page("Cal","Cal left a message. North on 71, to an island with a fire tower. He'll leave marks: C and an arrow. I'm going." + ((" " + start_line) if start_line != "" else "") + "\n\n" + " ".join(s.diary_hints(0)))
 
 func add_page(title: String, text: String) -> void:
 	s.diary.append({"day":h.day,"title":title,"text":text,"delta":{},"lost":[],"found":[]})
@@ -90,6 +91,7 @@ func on_drive() -> bool:
 		"camp":
 			# v69 (D): the fish camp, at last. What you find there is his fate,
 			# told before the end so the end can land.
+			s.ach("fish_camp")
 			match fate:
 				"alive":
 					s.jobs.pending_note = "A track off the road leads to the old fish camp. Cold fire pit, a tarp folded neatly. On the door, in orange paint: a C, and an arrow pointing out over the water. He found a boat."

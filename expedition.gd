@@ -272,6 +272,8 @@ func raid_text(got: Dictionary, pack: Array) -> String:
 			gave.append("a " + label.to_lower())
 	lines.append(["A farmhouse behind a row of poplars, door ajar.","A cabin by the trail with its curtains drawn.","A house at the end of a gravel drive, one window broken."][h.rng.randi()%3])
 	var dead: int = int(got.get("downed",0))
+	if dead > 0: s.ach("put_down")
+	if carried.size() >= 3 + int(bonus_of(pack,"carry")) and str(got.get("how","")) != "caught": s.ach("full_hands")
 	if dead > 0: lines.append("You put %s down with the %s." % ["one of them" if dead == 1 else "some of them",str(got.get("weapon","hands")).to_lower()])
 	if gave.is_empty(): lines.append("You came out with nothing.")
 	else: lines.append("You came out with %s." % ", ".join(gave))

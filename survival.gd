@@ -1920,8 +1920,9 @@ func overnight() -> String:
 	morning_notes.clear()
 	var harm := 0
 	var heal := 0
-	satiety = maxi(0,satiety-NIGHT_HUNGER-seasons.night_hunger())
-	hydration = maxi(0,hydration-NIGHT_THIRST-seasons.night_thirst())
+	var hard_extra := 8 if hard() else 0
+	satiety = maxi(0,satiety-NIGHT_HUNGER-seasons.night_hunger()-hard_extra)
+	hydration = maxi(0,hydration-NIGHT_THIRST-seasons.night_thirst()-hard_extra)
 	# v57: hunger weakens you for days before it starts to really hurt.
 	if satiety == 0:
 		starving_nights += 1
@@ -2147,6 +2148,7 @@ func person(index: int) -> Dictionary:
 	v.bitten = h.rng.randf() < 0.3
 	v.asked_who = false
 	v.asked_bite = false
+	v.asked_need = false
 	v.looked = false
 	v.clue = false
 	v.want = ""
@@ -2223,6 +2225,8 @@ func door_buttons() -> void:
 	who.disabled = v.asked_who
 	var bite: Button = h.button("Have you been bitten?",func(): ask_bite(),h.choices)
 	bite.disabled = v.asked_bite
+	var need: Button = h.button("What do you need?",func(): ask_need(),h.choices)
+	need.disabled = v.get("asked_need",false)
 	var look: Button = h.button("Look closer",func(): look_closer(),h.choices)
 	look.disabled = v.looked
 	if str(v.get("wound","")) != "" and v.looked:
@@ -2248,6 +2252,13 @@ func ask_who() -> void:
 	h.message.text = "%s · %s" % [visitor.name,visitor.trait_text]
 	door_buttons()
 	h.message.text = "%s · %s" % [visitor.name,visitor.trait_text]
+
+func ask_need() -> void:
+	visitor.asked_need = true
+	var speaker: String = visitor.name if visitor.asked_who else "Stranger"
+	h.stage.show_visitor_dialogue(speaker,people.need_line(visitor))
+	door_buttons()
+	h.message.text = ""
 
 func ask_bite() -> void:
 	visitor.asked_bite = true
@@ -2342,6 +2353,7 @@ func refuse() -> void:
 		give("food",1)
 		text += " Later you find a tin left by the door. Food +1."
 	rival.on_refused(visitor)
+	people.remember_refused(visitor)
 	visitor = {}
 	finish_door(text)
 
@@ -2938,10 +2950,81 @@ func pet_cat() -> void:
 	change_mood(6)
 	h.message.text = "The cat purrs in your lap for a while. Mood +6."
 
+# v69 (E): the road you chose at the title, and how this run began.
+var mode := "normal"
+var start_kind := "plain"
+const RUNS := preload("res://runs.gd")
+
+# Called by main.start_intro for a real run (tests keep the fixed seed).
+func begin_run(m: String) -> void:
+	mode = m
+	h.rng.seed = RUNS.seed_for(m)
+	story.setup(self)
+	seasons.setup(self)
+	horde.setup(self)
+	run_salt = h.rng.randi()
+	start_kind = str(RUNS.STARTS[h.rng.randi() % RUNS.STARTS.size()][0])
+
+# From the prologue: the start's effect, and its line for the first page.
+func apply_start() -> String:
+	match start_kind:
+		"frost": seasons.winter_day = maxi(12,seasons.winter_day - 7)
+		"cut":
+			wound = maxi(wound,1)
+			h.health = maxi(40,h.health - 12)
+		"low": jobs.fuel = maxi(1,int(jobs.fuel * 0.5))
+		"dry": h.water = mini(h.water,4)
+	for st in RUNS.STARTS:
+		if st[0] == start_kind: return str(st[1])
+	return ""
+
+func hard() -> bool: return mode == "hard"
+
+# A quiet line in the corner, once per achievement, ever.
+func ach(id: String) -> void:
+	if not RUNS.unlock(id): return
+	log_text("ACH",id)
+	if h.get_viewport() == null: return
+	var layer := CanvasLayer.new()
+	layer.layer = 60
+	h.add_child(layer)
+	var l := Label.new()
+	l.text = "\u25c6  " + RUNS.title_of(id)
+	l.add_theme_font_size_override("font_size",20)
+	l.add_theme_color_override("font_color",Color("ead28f"))
+	l.add_theme_color_override("font_outline_color",Color(0.04,0.02,0.02))
+	l.add_theme_constant_override("outline_size",6)
+	if h.ui != null and h.ui.font != null: l.add_theme_font_override("font",h.ui.font)
+	l.position = Vector2(h.get_viewport_rect().size.x - 380,96 + 30*toasts)
+	toasts += 1
+	layer.tree_exiting.connect(toast_gone)
+	l.size = Vector2(360,30)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.modulate.a = 0.0
+	layer.add_child(l)
+	var tw := layer.create_tween()
+	tw.tween_property(l,"modulate:a",1.0,0.6)
+	tw.tween_interval(3.0)
+	tw.tween_property(l,"modulate:a",0.0,1.2)
+	tw.tween_callback(layer.queue_free)
+
+var toasts := 0
+func toast_gone() -> void: toasts = maxi(0,toasts-1)
+
+func day_achievements() -> void:
+	if h.day >= 2: ach("first_night")
+	if h.day >= 7: ach("week")
+	if h.day >= 30: ach("month")
+	if h.day >= 60: ach("sixty")
+	if h.day >= seasons.winter_day + 10: ach("winter")
+	if mode == "daily" and h.day >= 10: ach("today")
+
 # v69 (D): a piece of what happened, remembered across runs (lore.gd).
 var lore_notes := []
 func find_lore(where: String, kind: String = "note") -> String:
-	var frag: Array = preload("res://lore.gd").next_fragment(h.rng,kind)
+	var lore = preload("res://lore.gd")
+	var frag: Array = lore.next_fragment(h.rng,kind)
+	if lore.seen().size() >= lore.FRAGMENTS.size(): ach("whole_story")
 	var line := "%s: \"%s\"" % [where,frag[1]]
 	lore_notes.append(line)
 	return line
@@ -3132,6 +3215,7 @@ func write_diary() -> void:
 # After waking up: maybe something happens in the camper.
 func morning_event() -> void:
 	if game_over or h.health <= 0: return
+	day_achievements()
 	result_title = ""
 	if wanderer_out: wanderer_out = false
 	morning_active = true
@@ -3257,6 +3341,10 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 	sg.delete()
 	var best_before: int = int(sg.records().best)
 	var beat: bool = sg.record_run(h.day,ending)
+	if mode == "daily": RUNS.record_daily(h.day)
+	if ending != "death":
+		ach("away")
+		if hard(): ach("long_dark")
 	var record := "A new record." if beat and best_before > 0 else ("Longest run: %d days." % maxi(best_before,h.day))
 	var found: int = (sg.records().endings as Array).size()
 	# v66: the last thing you saw, as a faded polaroid (Codex' frame).

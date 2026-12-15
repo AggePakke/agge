@@ -90,6 +90,7 @@ func on_drive() -> bool:
 	s.rival.on_drive()
 	var stranger: String = s.rival.maybe_stranger()
 	if stranger != "" and s.jobs.pending_note == "": s.jobs.pending_note = stranger
+	if s.jobs.pending_note == "": s.jobs.pending_note = s.people.on_drive()
 	s.lift_drive()
 	if not ferry_heard and not sign_seen and drives >= 8:
 		sign_seen = true

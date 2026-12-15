@@ -196,6 +196,69 @@ func overnight(lines: Array) -> void:
 		lines.append("%s couldn't do any of the things they said. \"I needed the seat. I'm sorry.\" Mood -3." % p.name)
 	p.aboard = int(p.get("aboard",0)) + 1
 
+# ---------- v69 (F): what they need, and what became of them ----------
+
+# What a visitor says they need. It comes from their weakness, so a careful
+# player starts to hear who will cost what. A liar borrows someone else's.
+const NEED_LINES := {
+	"worrier":["\"A door that locks. Just one night where I'm not listening.\"","\"Somewhere quiet. I can't sleep out here, I keep hearing things.\""],
+	"hungry":["\"Food. Anything. I haven't eaten since Tuesday.\"","\"I'd kill for a hot meal. Not literally. You know what I mean.\""],
+	"impatient":["\"A ride north, and quick. Are you going or not?\"","\"Can we do this fast? They're never far behind.\""],
+	"temper":["\"A ride. And don't look at me like that.\"","\"Just open the door. I'm not asking twice.\""],
+	"cough":["\"Just a ride. Don't mind the cough, it's an old one.\"","\"Somewhere dry. This cold got into my chest weeks ago.\""],
+	"loud":["\"A ride, a meal, someone to talk to, honestly, it's been days, you have no idea-\"","\"Company! God, it's good to hear a voice. Do you have room?\""],
+	"frail":["\"Water, mostly. I get so thirsty these days.\"","\"Somewhere to rest. I'm not as strong as I used to be.\""],
+	"knees":["\"Somewhere to sit down. My knees are finished.\"","\"A ride. I can't walk much further on these legs.\""],
+	"grief":["\"I lost my wife on the road. I just can't be alone tonight.\"","\"Nothing. Someone to sit with. That's all.\""],
+	"snorer":["\"Just somewhere to sleep. Fair warning, I'm told I snore like a chainsaw.\"","\"A bed, or a floor. My wife used to kick me awake. Sorry, that's a joke. Sort of.\""],
+	"wanderer":["\"A ride, for a while. I don't stay anywhere long.\"","\"Just a ride. I get restless. I walk at dawn, it clears my head.\""],
+	"clumsy":["\"A ride, please. Sorry, I- I dropped my- never mind.\"","\"Anything. I lost my pack in a creek. Fell in.\""],
+}
+
+func need_line(v: Dictionary) -> String:
+	var weak := str(v.get("weak",""))
+	if v.get("liar",false):
+		var others: Array = NEED_LINES.keys().filter(func(k): return k != weak)
+		weak = str(others[h.rng.randi() % others.size()])
+	var lines: Array = NEED_LINES.get(weak,["\"A ride. That's all.\""])
+	return str(lines[h.rng.randi() % lines.size()])
+
+# People you turned away stay on the same road. Now and then you pass what
+# became of them. Nothing here is a reward; it's the cost, made visible.
+var turned := []       # [{name, sprite, bitten, day, seen}]
+
+func remember_refused(v: Dictionary) -> void:
+	if v.is_empty() or not v.get("asked_who",false): return
+	turned.append({"name":str(v.get("name","")),"bitten":bool(v.get("bitten",false)),"day":h.day,"seen":false})
+
+# From goals.on_drive. Returns a roadside line or "".
+func on_drive() -> String:
+	for t in turned:
+		if t.seen or h.day < int(t.day) + 2 or not s.roll(30): continue
+		t.seen = true
+		var name := str(t.name)
+		var line := ""
+		if t.bitten:
+			line = ["On the shoulder, walking the wrong way, a figure in %s's coat. It doesn't look up as you pass." % name,
+				"In a ditch by the road, %s. What's left of them gets up when it hears the engine." % name][h.rng.randi() % 2]
+			s.story.add_page(name,"I saw %s by the road. I was right not to open the door. It doesn't feel like it." % name)
+		else:
+			var r: int = h.rng.randi() % 3
+			match r:
+				0:
+					line = "%s's pack lies torn open on the shoulder. No sign of %s." % [name,"them"]
+					s.story.add_page(name,"%s's pack, torn open by the road. Maybe they got away. Maybe." % name)
+					s.change_mood(-4)
+				1:
+					line = "A pickup going the other way, and in the back, %s. They see you. They don't wave." % name
+					s.story.add_page(name,"%s found someone else. Someone who opened the door." % name)
+				_:
+					line = "A cross of two sticks by the road, and %s's cap on it. Someone buried them." % name
+					s.story.add_page(name,"Someone buried %s by the road. I keep thinking about the door." % name)
+					s.change_mood(-6)
+		return line
+	return ""
+
 # ---------- nights ----------
 
 func add_weights(w: Dictionary) -> void:
