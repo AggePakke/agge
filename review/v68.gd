@@ -112,6 +112,8 @@ func _initialize() -> void:
 	s.ask_help()
 	check(g.food == f0, "Earl finds nothing where there is nothing")
 	s.passenger = {}
+	# 10b. Wants only what the camper can give (no radio: no music).
+	check(not s.want_possible("music") and not s.want_possible("hot_meal"), "no wishes for music or a hot meal without radio and pot")
 	# 11. Bare berry bushes at a stripped place.
 	var o = g.outdoor
 	o.threat_limit = 999.0

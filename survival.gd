@@ -2005,7 +2005,7 @@ func overnight_passenger(lines: Array) -> void:
 		lines.append("%s sat awake staring at an old photo." % p.name)
 	if has_weakness("clumsy") and h.water > 0 and roll(12):
 		give("water",-1)
-		lines.append("%s knocked the mug over in the dark. Water -1." % p.name)
+		lines.append("%s knocked a cup over in the dark. Water -1." % p.name)
 	if has_trait("painter"): change_mood(2)
 	if p.has("want") and p.want != "":
 		p.want_days -= 1
@@ -2014,9 +2014,11 @@ func overnight_passenger(lines: Array) -> void:
 			lines.append("%s gave up waiting for what they asked for. Trust -6." % p.name)
 			p.want = ""
 	elif p.trust >= 35 and roll(35):
-		var wants: Array = p.get("wants",["food"])
-		p.want = wants[h.rng.randi_range(0,wants.size()-1)]
-		p.want_days = 3
+		# v68 (continuity): only ask for what this camper can give.
+		var wants: Array = p.get("wants",["food"]).filter(func(w): return want_possible(w))
+		if not wants.is_empty():
+			p.want = wants[h.rng.randi_range(0,wants.size()-1)]
+			p.want_days = 3
 	if p.bitten:
 		p.infection += 1
 		if p.infection == 1: lines.append("%s is sweating and says it's just a cold." % p.name)
@@ -2573,6 +2575,12 @@ const WANT_TEXT := {
 }
 const WANT_COST := {"blanket":{"blankets":1},"food":{"food":1},"water":{"water":2},"medicine":{"medicine":1},"batteries":{"batteries":1}}
 
+func want_possible(id: String) -> bool:
+	match id:
+		"music": return h.owns("Radio")
+		"hot_meal": return h.owns("Pot")
+	return true
+
 func want_met(id: String) -> bool:
 	match id:
 		"hot_meal": return meal_day == h.day
@@ -2862,6 +2870,7 @@ func listen_radio() -> void:
 		h.message.text = "The radio only hisses. Try again tomorrow."
 		return
 	radio_day = h.day
+	music_day = h.day
 	h.anims.radio_tune()
 	change_mood(3)
 	var goal_line: String = goals.radio_line()
