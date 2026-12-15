@@ -120,7 +120,9 @@ func play(event: String) -> void:
 			sound_at(0.3,"bell",-8.0)
 		"mareridt": sound_at(0.3,"shriek",-18.0,1.4)
 		"roeg": smoke()
-		"hund": for i in 3: sound_at(0.4+i*0.55,"growl",-10.0,2.4)
+		"hund":
+			for i in 3: sound_at(0.4+i*0.55,"growl",-10.0,2.4)
+			later(0.3,func(): alert(true))
 		"stjerner": moonlight()
 		# v68: the luck nights are seen and heard too, not only told.
 		"f_roadkill":
@@ -134,6 +136,7 @@ func play(event: String) -> void:
 			later(2.2,func(): h.anims.rattle(0.02))
 		"f_stranger":
 			sound_at(0.3,"steps",-12.0)
+			later(0.6,func(): shadows_pass(1,"passenger_older_man",1.8,0.4))
 			sound_at(2.4,"steps",-16.0)
 		"f_barrel": rain()
 		"f_farm": lamp_glow()
@@ -159,7 +162,12 @@ func play(event: String) -> void:
 			sound_at(0.3,"steps",-4.0)
 			for i in 4: later(1.5+i*0.7,func(): h.play_door_rattle())
 			sound_at(1.5,"knock",-2.0,0.8)
-		"forvandling": sound_at(0.4,"growl",-12.0,0.8)
+		"forvandling":
+			# v69: seen, not only heard: the lights die and something moves.
+			power_cut()
+			sound_at(0.4,"growl",-12.0,0.8)
+			later(1.6,func(): h.anims.rattle(0.03))
+			sound_at(1.6,"thump",-6.0,0.7)
 		"r_door", "r_final":
 			later(0.4,func(): h.play_door_rattle())
 			sound_at(0.3,"knock",-4.0)
@@ -167,8 +175,37 @@ func play(event: String) -> void:
 			sound_at(0.3,"scrape",-12.0,1.4)
 			later(0.9,func(): h.anims.rattle(0.012))
 			later(1.2,func(): shadows_pass(1,"hund",0.6,1.6))
-		"mareridt", "soevnloes":
-			pass
+		"mareridt":
+			# v69: a nightmare leaves a face at the glass for a heartbeat.
+			later(1.0,func(): eyes(Color("d24a3a"),1.5))
+			later(2.4,func(): clear_eyes())
+		# v69 (Agge: nights are seen): the talking nights and the quiet
+		# luck nights get a small thing to look at too.
+		"skaenderi":
+			lamp_glow()
+			later(1.1,func(): h.anims.thud())
+			sound_at(1.1,"thump",-6.0,1.1)
+		"betro", "p_arc":
+			lamp_glow()
+			sound_at(0.5,"breath",-18.0,1.1)
+		"koeleskab":
+			later(0.4,func(): thumps("floor",1))
+			sound_at(0.4,"creak",-10.0,1.2)
+			lamp_glow()
+		"p_hoard":
+			lamp_glow()
+			sound_at(0.6,"tear",-12.0)
+		"p_fever":
+			lamp_glow()
+			sound_at(0.3,"breath",-10.0,0.85)
+			later(0.5,func(): h.anims.heartbeat())
+		"p_mother":
+			sound_at(0.3,"knock",-8.0,1.2)
+			later(0.8,func(): shadows_pass(2,"passenger_teen",1.3,0.5))
+		"f_cat":
+			sound_at(0.3,"squeak",-10.0,1.3)
+			later(1.0,func(): thumps("floor",1))
+
 
 # How long the night plays before anything is written on the screen.
 func lead_time(event: String) -> float:
