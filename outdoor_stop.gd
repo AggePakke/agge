@@ -1404,7 +1404,7 @@ func snare_menu() -> void:
 	if snare_set_day == h.day:
 		h.message.text = "The snare is set. Check it tomorrow morning, if you camp here again."
 		return
-	h.message.text = "A narrow game trail. Set the snare tonight and check it in the morning. You'll have to stay at this stop."
+	h.message.text = "A narrow game trail. Set the snare tonight and check it in the morning. You'll have to stay here."
 	var b: Button = h.button("Set the snare · 1 daylight",func():
 		if not h.spend_energy(): return
 		snare_set_day = h.day

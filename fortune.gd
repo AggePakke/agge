@@ -256,9 +256,12 @@ func morning() -> bool:
 				s.sick = maxi(s.sick,2)
 				return "One of the tins is blown. You find out after eating it. Food +%d. Sick." % f
 			return "Food +%d.%s" % [f," A bottle of water, too." if w > 0 else ""]})
-	else:
-		card("Berry bushes","Behind the stop, bushes heavy with dark berries the birds haven't stripped.")
-		choice({"label":"Pick them","win":func():
+	elif s.place.left("forage") > 0:
+		# v68: the place's own bushes, and picking takes time.
+		card("Berry bushes","Behind the camper, bushes heavy with dark berries the birds haven't stripped.")
+		choice({"label":"Pick them · 1 daylight","win":func():
+			if not h.spend_energy(): return "Too tired. You leave them for later."
+			s.place.take("forage")
 			var f: int = s.give("food",s.rng_int(1,3))
 			if s.roll(10) and not s.has_trait("scholar"):
 				s.sick = maxi(s.sick,2)
@@ -266,4 +269,8 @@ func morning() -> bool:
 			s.change_mood(3)
 			return "Sweet and sour, and they stain your hands. Food +%d. Mood +3." % f})
 		choice({"label":"Leave them","win":func(): return "Better not."})
+	else:
+		s.morning_active = false
+		h.event_active = false
+		return false
 	return true

@@ -417,7 +417,7 @@ func stars() -> void:
 			s.change_mood(5)
 			if s.roll(50):
 				s.stop_bonus = 1
-				return "Far to the north: a thin line of chimney smoke. Someone still lives there. The next stop will be better. Mood +5."
+				return "Far to the north: a thin line of chimney smoke. Someone still lives there. The next place you stop will be better. Mood +5."
 			return "Only dark fields. But the moon, through the lenses, is beautiful. Mood +5."})
 
 func sleepless() -> void:
@@ -448,7 +448,7 @@ func radio_voice() -> void:
 		choice({"label":"Write down the grid reference","pct":note.pct,"reasons":note.reasons,
 			"win":func():
 				s.stop_bonus = 1
-				return "You mark it on the map. A supply point near the next stop.",
+				return "You mark it on the map. A supply point on the road ahead.",
 			"lose":func(): return "You get half the numbers. They lead into a lake."})
 	choice({"label":"Turn it off and sleep","sleep":true,"win":func(): return "You turn the dial to off. The silence is heavier now."})
 
@@ -559,7 +559,7 @@ func confession() -> void:
 		var r: float = h.rng.randf()
 		if r < 0.13:
 			s.stop_bonus = 2
-			return "\"There's a cache. Under the sign at the next rest stop. I buried it the first week.\" Trust +6, mood +5."
+			return "\"There's a cache. Under the sign where the road forks north. I buried it the first week.\" Trust +6, mood +5."
 		if r < 0.40:
 			return "They talk about the one they left behind. In the morning they leave you a gift: %s. Trust +6, mood +5." % random_loot(1)
 		return "They talk about the one they left behind. You just listen. Trust +6, mood +5."})
@@ -656,7 +656,9 @@ func morning() -> bool:
 	if s.roll(50):
 		days.start(days.pick("camp"))
 		return true
-	var pool := ["mushrooms","tire","tree","frost","note","tracks"]
+	var pool := ["mushrooms","tire","tree","frost","tracks"]
+	# v68: the note about the farm is one person's kindness, once.
+	if not s.note_seen: pool.append("note")
 	# v68: running water only where the place has none of its own: the woods.
 	if s.place != null and s.place.kind == "woods": pool.append("stream")
 	if dog_ok(): pool.append("dog")
@@ -847,6 +849,7 @@ func frost() -> void:
 		return "You rub your hands and get going. Mood -3."})
 
 func note() -> void:
+	s.note_seen = true
 	card("A note on the windshield","Someone left a note under the wiper in the night. Neat handwriting: \"Farm a mile north. Rain barrel's full. Do NOT trust the man with the gray dog.\"")
 	choice({"label":"Keep the note","win":func():
 		s.stop_bonus = 1
@@ -868,7 +871,7 @@ func dog_find() -> void:
 			s.stop_bonus = 2
 			s.next_kind = "house"
 			s.pharmacy_keys = true
-			return "A ring of keys with a tag: PHARMACY - BACK DOOR. The next stop will be a lot better."
+			return "A ring of keys with a tag: PHARMACY - BACK DOOR. The next place you stop will be a lot better."
 		if r < 55.0: return "A rabbit. Good dog. Raw meat +%d." % s.give("raw_meat",1)
 		if r < 85.0:
 			s.change_mood(3)

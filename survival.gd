@@ -258,6 +258,7 @@ var stop_bonus := 0
 # v68: a tip names the kind of place ahead ("house" for the farm note).
 var next_kind := ""
 var pharmacy_keys := false
+var note_seen := false
 var trader_coming := false
 var dog_hurt := 0
 var last_events := []
@@ -1187,6 +1188,9 @@ const BITE_LINE := "Then you see it on your forearm, under the torn sleeve: the 
 const HOSTILE_EVENTS := ["vandrere","ulv","tyv","tag","under","vildsvin","raab","vindue","skud","m_deer","m_wolf","m_bear","m_woman","m_stag1","m_pointer","m_child","r_door","r_final"]
 
 func roll_run_mix() -> void:
+	note_seen = false
+	pharmacy_keys = false
+	next_kind = ""
 	event_bias = {}
 	peace_weight = h.rng.randi_range(8,30)
 	visitor_rate = h.rng.randi_range(8,32)
@@ -1549,7 +1553,7 @@ func night_walkers(warned: bool) -> void:
 			"lose":func():
 				gear.use_up("Flare")
 				return "The flare fizzles in the wet. " + walkers_break_in()})
-	if gear.offer_any(["Hand saw","Pocketknife"]) or h.owns("Tool roll"):
+	if gear.offer_any(["Hatchet","Crowbar","Hand saw","Pocketknife"]) or h.owns("Tool roll"):
 		var fight := chance(35,[[has_trait("guard"),15,"Marcus fights with you"],[has_trait("carpenter"),5,"Gus swings a mean plank"],[gear.has("Hand saw"),5,"the saw has reach"],[warned,5,"you were ready"]])
 		add_choice({"label":"Fight at the door","hint":"Risky","pct":fight.pct,"reasons":fight.reasons,
 			"win":func():
@@ -2790,7 +2794,7 @@ func ask_help() -> void:
 			else: text = "Frank comes back with nothing. \"They know a butcher when they see one.\""
 		"study":
 			stop_bonus = 1
-			text = "Ellis pores over the map. \"The next stop has a back room. And tonight: %s\"" % RADIO_HINTS.get(tonight,"... calm, I think ...")
+			text = "Ellis pores over the map. \"The next place has a back room. And tonight: %s\"" % RADIO_HINTS.get(tonight,"... calm, I think ...")
 		"reinforce":
 			reinforced_night = h.day
 			text = "Gus braces the door with a cut seat slat and two hinges from the cupboards. It will hold better tonight."

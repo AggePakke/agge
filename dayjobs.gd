@@ -650,7 +650,7 @@ func keep_watch() -> void:
 		lines.append("Nothing moves out there. For now.")
 	if s.roll(40):
 		s.stop_bonus = maxi(s.stop_bonus,1)
-		lines.append("Further down the road you spot a shed with an intact roof. The next stop looks promising.")
+		lines.append("Further down the road you spot a shed with an intact roof. The next place could be a good one.")
 	lines.append("You'll sleep lighter tonight, ready.")
 	h.message.text = " ".join(lines)
 	h.button("Back [Esc]",h.close_detail,h.choices)

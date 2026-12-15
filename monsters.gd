@@ -222,7 +222,7 @@ func deer(warned: bool) -> void:
 	choice({"label":"Close the curtains and leave it","sleep":true,"win":func():
 		s.change_mood(-3)
 		return "You hear it breathing against the glass for an hour. Then hooves, slow, into the trees. Mood -3."})
-	if s.gear.offer_any(["Hand saw","Pocketknife"]):
+	if s.gear.offer_any(["Hatchet","Pocketknife","Hand saw"]):
 		var kill = s.chance(70,[[warned,5,"the dog keeps it still"],[s.has_trait("butcher"),15,"Frank knows where to cut"]])
 		choice({"label":"Put it down for the meat","pct":kill.pct,"reasons":kill.reasons,
 			"hint":"Meat is meat. Is this meat?",
@@ -272,7 +272,7 @@ func wolf(warned: bool) -> void:
 				thrown_out(1)
 				return "It tears into the meat and drags it off into the dark. You hear it eating for a long time.",
 			"lose":func(): return wolf_bite()})
-	if s.gear.offer_any(["Hand saw","Pocketknife"]):
+	if s.gear.offer_any(["Hatchet","Crowbar","Hand saw","Pocketknife"]):
 		var fight = s.chance(45,[[s.has_trait("guard"),15,"Marcus holds the door"],[warned,5,"you saw it coming"]])
 		choice({"label":"Open the door and fight it","pct":fight.pct,"reasons":fight.reasons,
 			"win":func():
@@ -470,7 +470,7 @@ func stag_three(warned: bool) -> void:
 			"lose":func():
 				s.gear.use_up("Flare")
 				return "The flare falls in the wet grass. Health -%d before you get the door shut." % hurt(12,18)})
-	if s.gear.offer_any(["Hand saw","Pocketknife"]):
+	if s.gear.offer_any(["Hatchet","Crowbar","Hand saw","Pocketknife"]):
 		var fight = s.chance(30,[[s.has_trait("guard"),15,"Marcus fights with you"]])
 		choice({"label":"Fight it at the door","pct":fight.pct,"reasons":fight.reasons,
 			"win":func():
@@ -504,7 +504,7 @@ func pointer(warned: bool) -> void:
 			pointer_called = h.day
 			s.change_mood(-6)
 			return "He keeps pointing until dawn. When you look out, he's still there, arm up, and there are tracks of many feet in the frost. They'll be back tonight. Mood -6."})
-	if s.gear.offer_any(["Hand saw","Pocketknife"]):
+	if s.gear.offer_any(["Hatchet","Crowbar","Hand saw","Pocketknife"]):
 		var quick = s.chance(65,[[s.has_trait("guard"),15,"Marcus goes with you"]])
 		choice({"label":"Go out and silence him","pct":quick.pct,"reasons":quick.reasons,
 			"win":func(): return "He doesn't turn from the camper even when you're beside him. It's quiet after.",
@@ -641,7 +641,7 @@ func morning() -> bool:
 		bite_days += 1
 		if bite_days == 3:
 			bite_days = 0
-			card("The bite","The bite on your ankle has turned dark and hot. The skin around it is shiny and tight.")
+			card("Infected","Where the animal bit your ankle, it has turned dark and hot, the skin shiny and tight.")
 			if s.medicine > 0:
 				choice({"label":"Take the medicine","cost":{"medicine":1},"pct":85,"win":func(): return "By evening the heat has gone out of it. You were lucky.",
 					"lose":func():
