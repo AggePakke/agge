@@ -2174,7 +2174,7 @@ func door_buttons() -> void:
 	var look: Button = h.button("Look closer",func(): look_closer(),h.choices)
 	look.disabled = v.looked
 	if str(v.get("wound","")) != "" and v.looked:
-		var cw: Button = h.button("Check the wound  (Bandage -1)",func(): people.check_wound(),h.choices)
+		var cw: Button = h.button("Check the wound · 1 bandage",func(): people.check_wound(),h.choices)
 		cw.disabled = v.get("wound_checked",false) or h.bandages < 1
 		cw.tooltip_text = "Pass a bandage through the gap and watch them change the dressing."
 	var invite: Button = h.button("Give a lift" if is_lift(v) and v.asked_who else "Let in",func(): invite(),h.choices)

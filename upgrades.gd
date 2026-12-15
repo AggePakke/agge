@@ -6,9 +6,9 @@ extends RefCounted
 
 const LIST := {
 	"door":{"name":"Steel-plated door","cost":{"scrap":3,"tape":1},"text":"Bolt sheet steel over the side door. Every night attack is easier to hold off."},
-	"bars":{"name":"Bars on the windows","cost":{"scrap":3},"text":"Weld rebar across the windows. Hands at the glass get nowhere."},
+	"bars":{"name":"Bars on the windows","cost":{"scrap":3},"text":"Wire rebar across the windows. Hands at the glass get nowhere."},
 	"rain":{"name":"Rain catcher on the roof","cost":{"scrap":2,"tape":1},"text":"A tarp funnel into the tank. Rainy nights fill it by themselves."},
-	"rack":{"name":"Roof rack","cost":{"scrap":2},"text":"Room for four more cans of food and two more bottles."},
+	"rack":{"name":"Roof rack","cost":{"scrap":2},"text":"Room for more food and more bottles."},
 	"engine":{"name":"Tune the engine","cost":{"scrap":2},"text":"Less fuel per drive, and the engine wears slower."},
 	"insulation":{"name":"Insulate the walls","cost":{"scrap":1,"blankets":1},"text":"Foil and foam behind the panels. A little warmer every night, and the cold ones bite less."},
 	"solar":{"name":"Solar panel on the roof","cost":{"scrap":2},"needs":"Solar charger","text":"Wire the solar charger to the roof. Now and then it charges a set of batteries."},

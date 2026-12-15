@@ -63,7 +63,13 @@ func on_drive() -> bool:
 			s.change_mood(4)
 		"radio":
 			heard = false
-			s.jobs.pending_note = "The radio is quiet when you turn it on, but there's a new channel, very faint. Listen tonight."
+			# v68 (continuity): without a radio of your own, the voice finds you
+			# on someone else's.
+			if h.owns("Radio"):
+				s.jobs.pending_note = "The radio is quiet when you turn it on, but there's a new channel, very faint. Listen tonight."
+			else:
+				var line := radio_line(true)
+				s.jobs.pending_note = "On a picnic table by the road, someone's battery radio is still on, turned to a channel you've never heard. " + line
 		"car":
 			car_card()
 			advance()
@@ -83,8 +89,8 @@ func advance() -> void:
 		next_day = maxi(h.day + 2, h.rng.randi_range(int(b[0]),int(b[1])))
 
 # The radio beat: Cal's voice, once, on the new channel.
-func radio_line() -> String:
-	if step < 3 or heard: return ""
+func radio_line(now: bool = false) -> String:
+	if (step < 3 and not now) or heard: return ""
 	heard = true
 	add_page("His voice","Cal on the radio. Alive, or he was when he said it. He's waiting for a boat.")
 	s.change_mood(8)
