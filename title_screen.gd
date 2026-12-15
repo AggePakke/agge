@@ -63,6 +63,9 @@ func build() -> void:
 		button("Journal",func(): preload("res://journal.gd").open_for(h)),
 		button("Achievements",show_achievements),
 		button("Settings",func(): h.pause_menu.open_settings()),
+		button("Credits",func():
+			h.pause_menu.open_settings()
+			h.pause_menu.show_page("credits")),
 		button("Quit",func(): get_tree().quit()),
 	]:
 		if b == null: continue
@@ -146,8 +149,9 @@ func pick_road() -> void:
 	box.add_child(label("Everyone drives the same road today." + ("   Your best today: day %d" % best if best > 0 else ""),16,Color("8a7a60")))
 	var hard := button(runs.MODES.hard,new_run.bind("hard"))
 	hard.disabled = not runs.hard_open()
+	hard.visible = not h.survival.demo()
 	row(hard)
-	box.add_child(label("Less food, less water, more of them." if not hard.disabled else "Opens once you have lasted a while.",16,Color("8a7a60")))
+	if hard.visible: box.add_child(label("Less food, less water, more of them." if not hard.disabled else "Opens once you have lasted a while.",16,Color("8a7a60")))
 	back_button()
 	first.grab_focus.call_deferred()
 

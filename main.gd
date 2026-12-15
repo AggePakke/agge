@@ -2203,8 +2203,9 @@ func open_view_key(key: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if intro_active: return
 	if event is InputEventMouseMotion: mouse_seen = true
-	if event is InputEventKey and not event.echo and event.keycode in [KEY_A,KEY_D,KEY_LEFT,KEY_RIGHT]:
-		var dir := 1.0 if event.keycode in [KEY_A,KEY_LEFT] else -1.0
+	var keys = preload("res://keys.gd")
+	if event is InputEventKey and not event.echo and (event.keycode in [KEY_LEFT,KEY_RIGHT] or keys.is_key(event,"left") or keys.is_key(event,"right")):
+		var dir := 1.0 if (event.keycode == KEY_LEFT or keys.is_key(event,"left")) else -1.0
 		if event.pressed: head_key = dir
 		elif head_key == dir: head_key = 0.0
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode <= KEY_8 and detail_mode == "" and not looking_forward:
@@ -2216,13 +2217,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		close_detail()
 		return
 	if event is InputEventKey and event.pressed:
-		if event.keycode == KEY_K and not event.echo:
+		if keys.is_key(event,"kitchen") and not event.echo:
 			if detail_mode == "kitchen": close_detail()
 			else: open_kitchen()
-		if event.keycode == KEY_SPACE and not event.echo: turn_seat()
-		if event.keycode == KEY_L and not event.echo: use_flashlight()
-		if event.keycode == KEY_J and not event.echo: ui.open_diary()
-		if event.keycode == KEY_N and not animation_busy and not event_active: toggle_night()
+		if keys.is_key(event,"turn") and not event.echo: turn_seat()
+		if keys.is_key(event,"light") and not event.echo: use_flashlight()
+		if keys.is_key(event,"diary") and not event.echo: ui.open_diary()
+		# Developer keys: never in a release build.
+		if OS.is_debug_build() and event.keycode == KEY_N and not animation_busy and not event_active: toggle_night()
 		if event.keycode == KEY_ESCAPE and peeking: end_peek()
 		elif event.keycode == KEY_ESCAPE and detail_mode != "" and not animation_busy:
 			close_detail()
@@ -2230,7 +2232,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_ESCAPE and not event.echo:
 			# v40: Esc in the normal view opens the pause menu.
 			pause_menu.open()
-		if event.keycode == KEY_F12: get_viewport().get_texture().get_image().save_png("res://camper_manual.png")
+		if OS.is_debug_build() and event.keycode == KEY_F12: get_viewport().get_texture().get_image().save_png("res://camper_manual.png")
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if detail_mode == "camp" and outdoor.pull(): return
 		var hit := target_under_mouse()

@@ -637,7 +637,7 @@ func build_raid_overlay() -> void:
 	warn_label.position = Vector2(340,392)
 	warn_label.size = Vector2(600,36)
 	warn_label.modulate.a = 0.0
-	help_label = make_label("WASD move   Shift run   Mouse look   E take   Click strike   Q drop",14,Color(0.9,0.86,0.75,0.75))
+	help_label = make_label(raid_help(),14,Color(0.9,0.86,0.75,0.75))
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	help_label.position = Vector2(24,676)
 	help_label.size = Vector2(700,24)
@@ -844,7 +844,7 @@ func _process(delta: float) -> void:
 		leave("time")
 		return
 	move(delta)
-	if Input.is_key_pressed(KEY_SHIFT): make_noise(7.0)
+	if preload("res://keys.gd").down("run"): make_noise(7.0)
 	update_zombies(delta)
 	dog_guard()
 	update_focus()
@@ -853,9 +853,9 @@ func _process(delta: float) -> void:
 	timer_label.add_theme_color_override("font_color",Color("ff6a5a") if clock < 8.0 else Color("f2e6c4"))
 	var near_exit := Vector2(body.position.x-exit_at.x,body.position.z-exit_at.z).length() < 1.1
 	var near_lock := locked_body != null and is_instance_valid(locked_body) and body.position.distance_to(locked_body.position) < 1.4
-	if near_exit: prompt_label.text = "E  leave"
-	elif near_lock: prompt_label.text = "E  pry it open" if can_pry() else "Locked"
-	elif focus != null: prompt_label.text = "E  " + str(focus.get_meta("label")).to_lower()
+	if near_exit: prompt_label.text = preload("res://keys.gd").name_of("use") + "  leave"
+	elif near_lock: prompt_label.text = preload("res://keys.gd").name_of("use") + "  pry it open" if can_pry() else "Locked"
+	elif focus != null: prompt_label.text = preload("res://keys.gd").name_of("use") + "  " + str(focus.get_meta("label")).to_lower()
 	else: prompt_label.text = ""
 	# The swing.
 	if held_model != null:
@@ -885,12 +885,16 @@ func _input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT: strike()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
-			KEY_E: raid_interact()
-			KEY_Q: raid_drop()
-			KEY_ESCAPE:
-				if h.pause_menu != null: h.pause_menu.open()
+		var keys = preload("res://keys.gd")
+		if keys.is_key(event,"use"): raid_interact()
+		elif keys.is_key(event,"drop"): raid_drop()
+		elif event.keycode == KEY_ESCAPE:
+			if h.pause_menu != null: h.pause_menu.open()
 		get_viewport().set_input_as_handled()
+
+func raid_help() -> String:
+	var k = preload("res://keys.gd")
+	return "%s move   %s run   Mouse look   %s take   Click strike   %s drop" % [k.move_words(),k.name_of("run"),k.name_of("use"),k.name_of("drop")]
 
 func raid_interact() -> void:
 	if Vector2(body.position.x-exit_at.x,body.position.z-exit_at.z).length() < 1.1:

@@ -22,6 +22,13 @@ var sensitivity := 1.0     # multiplies mouse look in the house
 var brightness := 1.0      # 0.8..1.3 on the 3D image
 var fullscreen := false
 var shake := true          # camera rattles during events
+var window_size := 0       # v69: index in SIZES, used when not fullscreen
+const SIZES := [Vector2i(1280,720),Vector2i(1600,900),Vector2i(1920,1080),Vector2i(2560,1440)]
+var waiting_action := ""   # v69: the key being changed
+var key_buttons := {}
+var size_button: Button
+
+const CREDITS := "STILL HERE\n\nDesign and direction\nAgge\n\nArt\nAgge and Codex\n\nCode, systems and writing\nAgge, with Claude\n\nMade with Godot Engine\ngodotengine.org/license\n\nFonts: Pixelify Sans and VT323 (SIL Open Font License)\n\nThank you for playing."
 
 func setup(host) -> void:
 	h = host
@@ -105,6 +112,7 @@ func build() -> void:
 	m.add_child(button("Journal",func(): preload("res://journal.gd").open_for(h)))
 	m.add_child(button("Settings",show_page.bind("settings")))
 	m.add_child(button("Controls",show_page.bind("controls")))
+	m.add_child(button("Credits",show_page.bind("credits")))
 	m.add_child(button("Restart run",ask.bind("restart")))
 	m.add_child(button("Quit game",ask.bind("quit")))
 	# Settings.
@@ -115,20 +123,49 @@ func build() -> void:
 	slider(s,"Brightness",0.8,1.3,brightness,func(v): brightness = v; apply(); save_settings())
 	toggle_row(s,"Fullscreen",fullscreen,func(on): fullscreen = on; apply(); save_settings())
 	toggle_row(s,"Camera shake",shake,func(on): shake = on; save_settings())
+	size_button = button("",func():
+		window_size = (window_size + 1) % SIZES.size()
+		apply()
+		save_settings()
+		size_button.text = size_text())
+	size_button.text = size_text()
+	s.add_child(size_button)
+	var logs := button("Saves and error log",func(): OS.shell_open(ProjectSettings.globalize_path("user://")))
+	logs.tooltip_text = "Opens the folder with saves, settings and the logs folder. If something goes wrong, send us the newest file in logs."
+	s.add_child(logs)
 	s.add_child(button("Back",show_page.bind("main")))
-	# Controls.
+	# Controls (v69: the keys can be changed).
 	var c := page("controls")
 	c.add_child(label("CONTROLS",34,Color("ead28f")))
-	var lines := [
-		["In the house","WASD move · Shift run · Mouse look\nE take / load · Q drop · F drive off"],
-		["In the camper","Mouse to the edges or A/D: look around\nClick: use or look closer · Right-click: back\n1-8: fixed views · K kitchen · L flashlight"],
-		["Anywhere","Esc: this menu"],
-	]
-	for pair in lines:
-		c.add_child(label(pair[0],22,Color("cfa75a")))
-		var body := label(pair[1],18,Color("e8dcc0"))
-		c.add_child(body)
+	var keys = preload("res://keys.gd")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation",18)
+	grid.add_theme_constant_override("v_separation",1)
+	for a in keys.ACTIONS:
+		var l := label(str(a[1]),17,Color("e8dcc0"))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		grid.add_child(l)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(150,26)
+		b.add_theme_font_size_override("font_size",16)
+		b.focus_mode = Control.FOCUS_ALL
+		b.pressed.connect(func():
+			waiting_action = str(a[0])
+			key_buttons[a[0]].text = "Press a key")
+		key_buttons[a[0]] = b
+		grid.add_child(b)
+	c.add_child(grid)
+	c.add_child(label("Mouse: look and click · Right-click: back\n1-8: fixed views in the camper · Esc: this menu",15,Color("a89878")))
+	c.add_child(button("Reset keys",func():
+		keys.reset()
+		refresh_keys()))
 	c.add_child(button("Back",show_page.bind("main")))
+	refresh_keys()
+	# Credits.
+	var cr := page("credits")
+	cr.add_child(label(CREDITS,18,Color("e8dcc0")))
+	cr.add_child(button("Back",show_page.bind("main")))
 	# Are you sure?
 	var q := page("confirm")
 	confirm_label = label("",24)
@@ -202,8 +239,23 @@ func toggle() -> void:
 	if is_open: close()
 	else: open()
 
+func size_text() -> String:
+	var v: Vector2i = SIZES[clampi(window_size,0,SIZES.size()-1)]
+	return "Window: %d x %d" % [v.x,v.y]
+
+func refresh_keys() -> void:
+	var keys = preload("res://keys.gd")
+	for k in key_buttons: key_buttons[k].text = keys.name_of(k)
+
 func _input(event: InputEvent) -> void:
 	if not is_open: return
+	if waiting_action != "" and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode != KEY_ESCAPE:
+			preload("res://keys.gd").set_key(waiting_action,event.keycode)
+		waiting_action = ""
+		refresh_keys()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if pages.main.visible: close()
 		else: show_page("main")
@@ -223,6 +275,12 @@ func apply() -> void:
 	if DisplayServer.get_name() != "headless" and DisplayServer.window_get_mode() != want:
 		if not (want == DisplayServer.WINDOW_MODE_WINDOWED and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MAXIMIZED):
 			DisplayServer.window_set_mode(want)
+	if DisplayServer.get_name() != "headless" and not fullscreen and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
+		var want_size: Vector2i = SIZES[clampi(window_size,0,SIZES.size()-1)]
+		var screen: Vector2i = DisplayServer.screen_get_size()
+		if want_size.x <= screen.x and want_size.y <= screen.y and DisplayServer.window_get_size() != want_size:
+			DisplayServer.window_set_size(want_size)
+			DisplayServer.window_set_position(DisplayServer.screen_get_position() + (screen - want_size)/2)
 
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -232,12 +290,15 @@ func load_settings() -> void:
 	brightness = cfg.get_value("video","brightness",brightness)
 	fullscreen = cfg.get_value("video","fullscreen",fullscreen)
 	shake = cfg.get_value("video","shake",shake)
+	window_size = cfg.get_value("video","window_size",window_size)
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(PATH)   # keeps the [keys] section
 	cfg.set_value("audio","volume",volume)
 	cfg.set_value("input","sensitivity",sensitivity)
 	cfg.set_value("video","brightness",brightness)
 	cfg.set_value("video","fullscreen",fullscreen)
 	cfg.set_value("video","shake",shake)
+	cfg.set_value("video","window_size",window_size)
 	cfg.save(PATH)

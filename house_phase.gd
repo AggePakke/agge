@@ -1524,7 +1524,7 @@ func update_zombie(delta: float) -> void:
 		var target := Vector2(body.position.x,body.position.z)
 		var dist := me.distance_to(target)
 		# Senses
-		if Input.is_key_pressed(KEY_SHIFT) and body.velocity.length() > 0.5: make_noise(8.0)
+		if preload("res://keys.gd").down("run") and body.velocity.length() > 0.5: make_noise(8.0)
 		var sees := zombie_sees(me,target)
 		if sees:
 			zknown = target
@@ -2031,7 +2031,7 @@ func build_overlay() -> void:
 	warn_label.position = Vector2(340,392)
 	warn_label.size = Vector2(600,36)
 	warn_label.modulate.a = 0.0
-	help_label = make_label("WASD move   Shift run   Mouse look   E take / load   Q drop",14,Color(0.9,0.86,0.75,0.75))
+	help_label = make_label(help_words(),14,Color(0.9,0.86,0.75,0.75))
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	help_label.position = Vector2(24,676)
 	help_label.size = Vector2(600,24)
@@ -2151,11 +2151,12 @@ func _process(delta: float) -> void:
 func move(delta: float) -> void:
 	if phase == "leaving": return
 	var input := Vector2.ZERO
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): input.y -= 1
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): input.y += 1
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): input.x -= 1
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): input.x += 1
-	var speed := RUN if Input.is_key_pressed(KEY_SHIFT) else WALK
+	var keys = preload("res://keys.gd")
+	if keys.down("forward") or Input.is_key_pressed(KEY_UP): input.y -= 1
+	if keys.down("back") or Input.is_key_pressed(KEY_DOWN): input.y += 1
+	if keys.down("left") or Input.is_key_pressed(KEY_LEFT): input.x -= 1
+	if keys.down("right") or Input.is_key_pressed(KEY_RIGHT): input.x += 1
+	var speed := RUN if keys.down("run") else WALK
 	if slots_used() >= HANDS: speed *= 0.85
 	var dir := Basis(Vector3.UP,deg_to_rad(look_yaw)) * Vector3(input.x,0,input.y)
 	if dir.length() > 0.01: dir = dir.normalized()
@@ -2325,14 +2326,14 @@ func update_hud() -> void:
 		timer_label.add_theme_color_override("font_color",Color("ff6a4a") if clock < 15 else Color("f2e6c4"))
 	var prompt := ""
 	if phase == "pack" and in_zone():
-		if held.size() > 0: prompt = "[E] Put it in the camper"
-		else: prompt = "[F] Drive away now"
+		if held.size() > 0: prompt = "[%s] Put it in the camper" % preload("res://keys.gd").name_of("use")
+		else: prompt = "[%s] Drive away now" % preload("res://keys.gd").name_of("drive")
 	elif focus != null:
 		var name_value: String = focus.get_meta("label")
-		if name_value == "Survivor": prompt = survivor_person.name if phase == "look" else "[E] \"Come with me.\""
+		if name_value == "Survivor": prompt = survivor_person.name if phase == "look" else "[%s] \"Come with me.\"" % preload("res://keys.gd").name_of("use")
 		elif phase == "look": prompt = name_value
 		elif slots_used() + int(focus.get_meta("slots")) > HANDS: prompt = name_value + "  -  no space"
-		else: prompt = "[E] Take " + ("the " if name_value in ["Dog","Cat","Radio"] else "") + name_value.to_lower()
+		else: prompt = "[%s] Take " % preload("res://keys.gd").name_of("use") + ("the " if name_value in ["Dog","Cat","Radio"] else "") + name_value.to_lower()
 	prompt_label.text = prompt
 	prompt_label.add_theme_color_override("font_color",Color("ff6a5a") if prompt.ends_with("no space") else Color("ffe08a"))
 	for i in HANDS:
@@ -2362,15 +2363,19 @@ func _input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
-			KEY_E: interact()
-			KEY_Q: drop()
-			KEY_F:
-				if phase == "pack" and in_zone(): finish(true)
-			KEY_ESCAPE:
-				if h.pause_menu != null: h.pause_menu.open()
-				else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		var keys = preload("res://keys.gd")
+		if keys.is_key(event,"use"): interact()
+		elif keys.is_key(event,"drop"): drop()
+		elif keys.is_key(event,"drive"):
+			if phase == "pack" and in_zone(): finish(true)
+		elif event.keycode == KEY_ESCAPE:
+			if h.pause_menu != null: h.pause_menu.open()
+			else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_viewport().set_input_as_handled()
+
+func help_words() -> String:
+	var k = preload("res://keys.gd")
+	return "%s move   %s run   Mouse look   %s take / load   %s drop" % [k.move_words(),k.name_of("run"),k.name_of("use"),k.name_of("drop")]
 
 func interact() -> void:
 	if phase == "look":

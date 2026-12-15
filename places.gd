@@ -27,7 +27,8 @@ func setup(survival) -> void:
 func richness() -> float:
 	var r := 1.15 - 0.016*float(h.day - 1)
 	if s.seasons != null and s.seasons.winter: r -= 0.2
-	return clampf(r + boost,0.35,1.5)
+	if s.hard(): r -= 0.2   # v69: the long dark has less to find
+	return clampf(r + boost,0.3,1.5)
 
 func n(lo: int, hi: int) -> int:
 	return maxi(0,int(round(h.rng.randi_range(lo,hi)*richness())))

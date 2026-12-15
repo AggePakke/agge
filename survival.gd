@@ -3008,6 +3008,56 @@ func ach(id: String) -> void:
 	tw.tween_property(l,"modulate:a",0.0,1.2)
 	tw.tween_callback(layer.queue_free)
 
+# v69 (I): the Steam demo is the first week. Export with the "demo" feature
+# (or run with -- demo) and the road ends there.
+const DEMO_DAYS := 7
+func demo() -> bool:
+	return OS.has_feature("demo") or "demo" in OS.get_cmdline_user_args()
+
+func demo_end() -> void:
+	game_over = true
+	h.event_active = true
+	hide_card()
+	h.clear_choices()
+	preload("res://save_game.gd").delete()
+	var layer := CanvasLayer.new()
+	layer.layer = 45
+	h.add_child(layer)
+	var dark := ColorRect.new()
+	dark.color = Color(0.01,0.008,0.012,0.0)
+	dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dark.theme = h.ui.base_theme
+	layer.add_child(dark)
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation",14)
+	dark.add_child(box)
+	for pair in [["A WEEK ON THE ROAD",46,Color("ead28f")],["The road goes on, north, toward the lake. Cal is still out there.",20,Color("e8dcc0")],["This is the end of the demo. Thank you for playing Still Here.",18,Color("a89878")]]:
+		var l := Label.new()
+		l.text = pair[0]
+		l.add_theme_font_override("font",h.ui.font)
+		l.add_theme_font_size_override("font_size",pair[1])
+		l.add_theme_color_override("font_color",pair[2])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(l)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation",20)
+	box.add_child(row)
+	var again := Button.new()
+	again.text = "Title screen"
+	again.custom_minimum_size = Vector2(220,46)
+	again.pressed.connect(func(): h.get_tree().reload_current_scene())
+	row.add_child(again)
+	var quit_b := Button.new()
+	quit_b.text = "Quit"
+	quit_b.custom_minimum_size = Vector2(220,46)
+	quit_b.pressed.connect(func(): h.get_tree().quit())
+	row.add_child(quit_b)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	layer.create_tween().tween_property(dark,"color:a",0.94,1.6)
+
 var toasts := 0
 func toast_gone() -> void: toasts = maxi(0,toasts-1)
 
@@ -3216,6 +3266,9 @@ func write_diary() -> void:
 func morning_event() -> void:
 	if game_over or h.health <= 0: return
 	day_achievements()
+	if demo() and h.day > DEMO_DAYS:
+		demo_end()
+		return
 	result_title = ""
 	if wanderer_out: wanderer_out = false
 	morning_active = true
