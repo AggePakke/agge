@@ -128,9 +128,33 @@ func play_run(i: int) -> Dictionary:
 		if g.energy >= 4 and jobs.forest_day != g.day and (g.food < 4 or g.water < 5 or jobs.fuel < 22) and randf() < 0.6:
 			var target := "food" if g.food < 4 else ("water" if g.water < 5 else "fuel")
 			for k in 4: g.spend_energy()
-			var odds: Dictionary = s.chance(64,[[g.has_dog and s.dog_hurt == 0,8,"dog"],[s.wound > 0,-12,"wound"],[g.health < 50,-10,"weak"]])
-			if s.roll(odds.pct): jobs.forest_win(4,target,g.has_dog)
-			else: jobs.forest_lose(4,g.has_dog)
+			var odds: Dictionary = s.chance(64,[[s.wound > 0,-12,"wound"],[g.health < 50,-10,"weak"]])
+			# v69: the bot packs what helps most: a weapon, the dog, a water carrier.
+			var pack := []
+			for label in ["Crowbar","Hatchet","Dog","Water bladder","Bucket","Rope","Road map","Binoculars","Pocketknife"]:
+				if pack.size() < 3 and s.outing.owned(label): pack.append(label)
+			var extra: int = s.outing.bonus_of(pack,"odds")
+			s.outing.packed = pack
+			if s.roll(s.outing.house_odds()):
+				# The house, played by a careful bot: a few things, maybe a grab.
+				var pool := ["Canned food","Canned food","Water can","Medicine","Bandages","Batteries","Jam","Peaches","Emergency blanket","Matches"]
+				var carried := []
+				for k in randi_range(1,3 + s.outing.bonus_of(pack,"carry")): carried.append(pool[randi() % pool.size()])
+				var fight: int = s.outing.bonus_of(pack,"fight")
+				var grabs := 0
+				for k in randi_range(1,3):
+					if randf() < 0.45 - fight*0.07: grabs += 1
+				var fake := {"carried":carried.slice(0,maxi(0,carried.size()-grabs)),"hurt":grabs*7,"wound":grabs > 0 and randf() < 0.35,
+					"bitten":grabs > 0 and randf() < 0.015*grabs,"downed":0,"lost":[],"dropped":[]}
+				r.raids = r.get("raids",0) + 1
+				s.outing.raid_text(fake,pack)
+				if fake.bitten:
+					g.health = 0
+					s.end_run(s.BITE_LINE)
+					break
+			elif s.roll(odds.pct + extra): jobs.forest_win(4,target,"Dog" in pack,pack)
+			else: jobs.forest_lose(4,"Dog" in pack,pack)
+			s.outing.packed = []
 		# The farm, room by room.
 		while g.energy > 0 and place.left("rooms") > 0 and (g.food < 10 or g.water < 12):
 			o.search_room(place.stock.rooms[0])

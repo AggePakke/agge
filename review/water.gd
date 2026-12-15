@@ -81,9 +81,15 @@ func _initialize() -> void:
 	await shot("w05_forest",0.6)
 	var food = choice_named(s,"Food")
 	print("FOREST ", food.label if food != null else "none")
-	if food == null or not str(food.label).contains("4 daylight"): ok = false
-	s.pick(food)
-	await create_timer(0.4).timeout
+	if food == null: ok = false
+	await s.pick(food)
+	await create_timer(0.2).timeout
+	# v69: then what you take along, and "Set out · 4 daylight".
+	s.outing.raids_enabled = false
+	var go = choice_named(s,"Set out")
+	if go == null or not str(go.label).contains("4 daylight"): ok = false
+	s.pick(go)
+	await create_timer(4.5).timeout
 	print("FOREST energy left ", g.energy)
 	if g.energy != 1: ok = false
 	s.hide_card()

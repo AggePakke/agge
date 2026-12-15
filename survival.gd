@@ -275,6 +275,7 @@ var walkie_day := -1
 var wanderer_out := false
 var log_lines := []
 var jobs
+var outing   # v69: packing and going out (expedition.gd)
 var place   # v67: where you are, and what's left of it
 var camp_fire_day := -1    # v67: a fire outside tonight keeps animals off
 var fire_warm_day := -1    # v67: sat by it before bed
@@ -331,6 +332,9 @@ func setup(host) -> void:
 	up.setup(self)
 	jobs = preload("res://dayjobs.gd").new()
 	jobs.setup(self)
+	outing = preload("res://expedition.gd").new()
+	h.add_child(outing)
+	outing.setup(self)
 	fortune = preload("res://fortune.gd").new()
 	fortune.setup(self)
 	seasons = preload("res://seasons.gd").new()
@@ -2410,14 +2414,13 @@ func expedition_card() -> void:
 	result_title = "Send %s out" % p.name
 	var skill: String = trip_skill_text(p)
 	for target in ["food","water","medicine","anything"]:
-		add_choice({"label":target.capitalize(),"cost":{"food":2,"bottle":2},"hide_cost":true,
+		add_choice({"label":target.capitalize(),"no_home":true,
 			"hint":"Look for %s. No promises." % target if target != "anything" else "Bring back whatever they find.",
 			"reasons":["helps: %s" % skill] if skill != "" else [],
 			"win":func():
-				if dog_free():
-					dog_card(target)
-					return null
-				return send_out(target,false)})
+				# v69 (Agge): then what they take along, the dog included.
+				outing.pack_card("passenger",target)
+				return null})
 	add_choice({"label":"Not now","win":func():
 		continue_night()
 		return null})
@@ -2473,6 +2476,9 @@ func trip_risk(trip: Dictionary) -> int:
 	r += int(trip_skill(passenger,"risk"))
 	if dog_with == "passenger": r -= 4
 	r -= int(passenger.get("trust",50))/20
+	# v69: a weapon, a map, binoculars: they come home more often.
+	var pack: Array = passenger.get("away_pack",[])
+	r -= outing.bonus_of(pack,"fight") + outing.bonus_of(pack,"odds")/3 + (3 if outing.bonus_of(pack,"escape") > 0 else 0)
 	return maxi(2,r)
 
 func expedition_return(lines: Array) -> void:
@@ -2484,12 +2490,16 @@ func expedition_return(lines: Array) -> void:
 	var moved: bool = h.stop_number != int(p.get("away_stop",h.stop_number))
 	if moved and not roll(80 if p.trait == "scout" else (75 if dog else 55)):
 		lines.append("%s never found the camper again. You moved on, and they went back to an empty road." % p.name)
+		var gone_with: String = outing.passenger_back(p,false)
+		if gone_with != "": lines.append(gone_with)
 		dog_lost(lines)
 		remove_passenger()
 		change_mood(-10)
 		return
 	if roll(trip_risk(trip)):
 		lines.append("%s never came back from %s." % [p.name,trip.where])
+		var gone_with: String = outing.passenger_back(p,false)
+		if gone_with != "": lines.append(gone_with)
 		dog_lost(lines)
 		remove_passenger()
 		change_mood(-12)
@@ -2507,14 +2517,14 @@ func expedition_return(lines: Array) -> void:
 	var water: int = int(round((rng_int(2,4)+d)*(2.0 if target == "water" else maxf(mul.water,0.8))*trip_skill(p,"water")))
 	if food > 0:
 		food = give("food",food)
-		if food > 0: got.append("%d food" % food)
+		if food > 0: got.append("food")
 	if water > 0:
 		water = give("water",water)
-		if water > 0: got.append("%d L water" % water)
+		if water > 0: got.append("water")
 	var meat_odds := int((15 + 10*d + (25 if dog else 0))*trip_skill(p,"meat")*(1.3 if target == "food" else 1.0))
 	if roll(mini(meat_odds,92)):
 		var meat := give("raw_meat",rng_int(1,2) + (1 if trip_skill(p,"meat") > 2.0 else 0))
-		if meat > 0: got.append("%d raw meat" % meat)
+		if meat > 0: got.append("raw meat")
 	if roll(25+10*d):
 		if give("empty_bottle",1) > 0: got.append("an empty bottle")
 	if d >= 2:
@@ -2523,17 +2533,34 @@ func expedition_return(lines: Array) -> void:
 				if give(id,1) > 0: got.append(ITEM_NAMES.get(id,id))
 	if roll(int((20+10*d)*trip_skill(p,"scrap"))):
 		var sc := give("scrap",rng_int(1,2))
-		if sc > 0: got.append("%d scrap" % sc)
+		if sc > 0: got.append("scrap")
 	var med_chance := int((20*d)*mul.medicine*trip_skill(p,"medicine"))
 	if roll(mini(med_chance,90)):
 		var meds := 1 + (1 if d >= 3 and roll(50) else 0)
 		give("medicine",meds)
-		got.append("%d medicine" % meds)
+		got.append("medicine")
 		if roll(40):
 			give("bandages",1)
 			got.append("bandages")
+	# v69: what you gave them pays off.
+	var pack: Array = p.get("away_pack",[])
+	var wood: int = outing.bonus_of(pack,"wood")
+	if wood > 0 and give("wood",wood) > 0: got.append("firewood")
+	var jugs: int = outing.bonus_of(pack,"water")
+	if jugs > 0 and give("water",jugs) > 0: got.append("extra water")
+	if outing.bonus_of(pack,"meat") + outing.bonus_of(pack,"fish") > 0 and roll(50):
+		if give("raw_meat",1) > 0: got.append("raw meat")
+	if outing.bonus_of(pack,"medicine") > 0 and roll(40):
+		if give("medicine",1) > 0: got.append("pills from a cellar")
+	if outing.bonus_of(pack,"pry") > 0 and roll(50):
+		if give("food",1) > 0: got.append("tins from a locked pantry")
+	if outing.bonus_of(pack,"carry") > 0:
+		var more: String = ev.random_loot(outing.bonus_of(pack,"carry"))
+		if more != "nothing you can carry": got.append(more)
 	if got.is_empty(): got.append("nothing at all")
 	var line := "%s is back from %s with %s." % [p.name,trip.where,", ".join(got)]
+	var gear_line: String = outing.passenger_back(p,true)
+	if gear_line != "": line += " " + gear_line
 	if moved: line += " They followed your tire tracks for miles."
 	if dog:
 		line += " The dog found half of it, they say."

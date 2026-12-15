@@ -1,0 +1,936 @@
+extends "res://house_phase.gd"
+# Still Here v69 (Agge): a house on the way, found now and then on a day out.
+# Thirty seconds inside. One to three of the dead are in there with you and
+# they come when they hear you. You hold what you packed: a crowbar or a
+# hatchet knocks one to the floor, a knife or a saw only buys a moment.
+# Never the same house twice (we're running from a horde): the rooms, what's
+# in them and where it lies are rolled new each time.
+#
+# Reuses the opening house's kit (materials, walls, windows, item sprites,
+# the zombie model and its sounds) but builds a small house of its own.
+
+const RAID_ORIGIN := Vector3(-400,0,0)
+const RW := 4.2            # room size
+const RAID_TIME := 30.0
+const Z_WALK := 1.55
+const Z_LUNGE := 4.4
+const GRAB_DIST := 0.72
+const BASE_SLOTS := 3
+
+var pack: Array = []
+var slots := BASE_SLOTS
+var cols := 3
+var rows := 2
+var rooms := {}            # Vector2i -> type
+var doors := {}            # "a|b" -> true (open passage between cells)
+var locked := ""           # edge key of the one locked door, if any
+var locked_body: StaticBody3D
+var locked_leaf: MeshInstance3D
+var entry := Vector2i.ZERO
+var exit_at := Vector3.ZERO
+var zombies: Array = []
+var raid_grid: AStarGrid2D
+var gmin := Vector2(-0.5,-0.5)
+var gsize := Vector2i.ZERO
+var held_model: Node3D
+var light_model: Node3D
+var weapon_label := ""
+var swing := 0.0
+var swing_cd := 0.0
+var grabs := 0
+var hurt := 0
+var downed := 0
+var dropped: Array = []
+var lost_gear: Array = []
+var wound := false
+var bitten := false
+var weapon_hits := 0
+var dog_used := false
+var result := {}
+var running := false
+var red: ColorRect
+var saved_cull := 0
+var env_saved := {}
+signal finished
+
+# ---------------------------------------------------------------- setup
+
+func setup(host) -> void:
+	h = host
+	rng.randomize()
+	font = load("res://fonts/PixelifySans.ttf")
+	tex = load("res://textures.gd")
+	view_tex = load("res://art/forrude.png") as Texture2D
+	build_materials()
+	build_raid_overlay()
+
+func clear_house() -> void:
+	if root != null and is_instance_valid(root):
+		root.queue_free()
+	root = Node3D.new()
+	root.name = "RaidHouse"
+	root.position = RAID_ORIGIN
+	h.world.add_child(root)
+	pickups.clear()
+	held.clear()
+	stowed.clear()
+	zombies.clear()
+	surfaces.clear()
+	rooms.clear()
+	doors.clear()
+	locked = ""
+	locked_body = null
+	focus = null
+
+# ---------------------------------------------------------------- layout
+
+func key_of(a: Vector2i, b: Vector2i) -> String:
+	var p := [a,b]
+	p.sort_custom(func(x,y): return x.x*10+x.y < y.x*10+y.y)
+	return "%d,%d|%d,%d" % [p[0].x,p[0].y,p[1].x,p[1].y]
+
+func plan_rooms() -> void:
+	cols = 3 if rng.randf() < 0.6 else 2
+	rows = 2
+	entry = Vector2i(rng.randi_range(0,cols-1),0)
+	var kinds := ["kitchen","living","bedroom","bath","pantry","bedroom"]
+	kinds.shuffle()
+	var i := 0
+	for c in cols:
+		for r in rows:
+			var cell := Vector2i(c,r)
+			if cell == entry: rooms[cell] = "hall"
+			else:
+				rooms[cell] = kinds[i % kinds.size()]
+				i += 1
+	# A kitchen always; the house would be strange without one.
+	if not "kitchen" in rooms.values():
+		for cell in rooms:
+			if cell != entry:
+				rooms[cell] = "kitchen"
+				break
+	# Doors: a random tree from the entry, plus one extra loop now and then.
+	var seen := {entry:true}
+	var edge_list := []
+	var frontier := [entry]
+	while seen.size() < rooms.size():
+		var from: Vector2i = frontier[rng.randi_range(0,frontier.size()-1)]
+		var dirs := [Vector2i(1,0),Vector2i(-1,0),Vector2i(0,1),Vector2i(0,-1)]
+		dirs.shuffle()
+		var grew := false
+		for d in dirs:
+			var to: Vector2i = from+d
+			if rooms.has(to) and not seen.has(to):
+				seen[to] = true
+				frontier.append(to)
+				doors[key_of(from,to)] = true
+				edge_list.append([from,to])
+				grew = true
+				break
+		if not grew: frontier.erase(from)
+	if rng.randf() < 0.5:
+		for c in cols:
+			for r in rows:
+				var a := Vector2i(c,r)
+				for d in [Vector2i(1,0),Vector2i(0,1)]:
+					var b: Vector2i = a+d
+					if rooms.has(b) and not doors.has(key_of(a,b)) and rng.randf() < 0.3:
+						doors[key_of(a,b)] = true
+	# One room behind a locked door (a leaf room, never the hall): the
+	# pantry with the good stuff. A crowbar or a hatchet opens it.
+	for cell in rooms:
+		if cell == entry: continue
+		var links := []
+		for k in doors:
+			if k.contains("%d,%d" % [cell.x,cell.y]): links.append(k)
+		if links.size() == 1 and rng.randf() < 0.55:
+			locked = links[0]
+			rooms[cell] = "pantry"
+			break
+
+func room_mat(kind: String) -> Material:
+	match kind:
+		"kitchen": return mats.kitchen
+		"living": return mats.living
+		"bedroom": return mats.bed
+		"bath": return mats.bath
+		"pantry": return mats.utility
+	return mats.hall
+
+func cell_origin(c: Vector2i) -> Vector3:
+	return Vector3(c.x*RW,0,c.y*RW)
+
+func build_raid_house() -> void:
+	var w := cols*RW
+	var d := rows*RW
+	bx(Vector3(w*0.5,-0.05,d*0.5),Vector3(w+0.4,0.1,d+0.4),mats.floor)
+	bx(Vector3(w*0.5,WALL_H+0.05,d*0.5),Vector3(w+0.4,0.1,d+0.4),mats.ceiling)
+	for cell in rooms:
+		var o := cell_origin(cell)
+		var kind: String = rooms[cell]
+		var mat := room_mat(kind)
+		if kind == "bath" or kind == "pantry":
+			bx(o+Vector3(RW*0.5,-0.04,RW*0.5),Vector3(RW-0.1,0.1,RW-0.1),mats.tile_floor if kind == "bath" else mats.concrete)
+		# Each room builds its own face of every wall; shared walls end up
+		# with a finish on both sides.
+		for side in ["s","n","w","e"]:
+			var nb: Vector2i = cell + {"s":Vector2i(0,-1),"n":Vector2i(0,1),"w":Vector2i(-1,0),"e":Vector2i(1,0)}[side]
+			var outer := not rooms.has(nb)
+			var gaps := []
+			if not outer and doors.has(key_of(cell,nb)): gaps = [[1.6,2.6]]
+			if outer and side == "s" and cell == entry: gaps = [[1.6,2.6]]
+			var t := 0.14 if outer else 0.07
+			var inset := t*0.5 if not outer else -0.0
+			match side:
+				"s": wall_x(o.z+inset,o.x,o.x+RW,gaps.map(func(g): return [o.x+g[0],o.x+g[1]]),mat,t)
+				"n": wall_x(o.z+RW-inset,o.x,o.x+RW,gaps.map(func(g): return [o.x+g[0],o.x+g[1]]),mat,t)
+				"w": wall_z(o.x+inset,o.z,o.z+RW,gaps.map(func(g): return [o.z+g[0],o.z+g[1]]),mat,t)
+				"e": wall_z(o.x+RW-inset,o.z,o.z+RW,gaps.map(func(g): return [o.z+g[0],o.z+g[1]]),mat,t)
+			if not gaps.is_empty() and (side == "s" or side == "w"):
+				if side == "s": jambs_x(o.z,[o.x+1.6,o.x+2.6],0.14)
+				else: jambs_z(o.x,[o.z+1.6,o.z+2.6],0.14)
+			# A window on outer walls, except the bath and the pantry.
+			if outer and kind != "bath" and kind != "pantry" and gaps.is_empty() and rng.randf() < 0.55:
+				match side:
+					"n": window(Vector3(o.x+RW*0.5,1.45,o.z+RW-0.08),Vector3(0,0,-1),1.1,mats.towel)
+					"w": window(Vector3(o.x+0.08,1.45,o.z+RW*0.5),Vector3(1,0,0),1.1,mats.towel)
+					"e": window(Vector3(o.x+RW-0.08,1.45,o.z+RW*0.5),Vector3(-1,0,0),1.1,mats.towel)
+		skirting(o.x+0.07,o.z+0.07,o.x+RW-0.07,o.z+RW-0.07)
+		furnish(cell,kind)
+		# Gray daylight through dirty glass; no power.
+		var l := OmniLight3D.new()
+		l.position = o+Vector3(RW*0.5,2.3,RW*0.5)
+		l.light_color = Color("aab4c4") if kind != "pantry" else Color("8a8670")
+		l.light_energy = 0.55 if kind in ["bath","pantry"] else 0.85
+		l.omni_range = 4.4
+		l.shadow_enabled = false
+		root.add_child(l)
+	# The front door stands open behind you; daylight in the frame.
+	var eo := cell_origin(entry)
+	exit_at = eo+Vector3(2.1,0,0.0)
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color("d8dccf")
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bx(eo+Vector3(2.1,DOOR_H*0.5,-0.12),Vector3(1.0,DOOR_H,0.02),glow)
+	door_leaf_open(eo+Vector3(1.6,0,0.0))
+	if locked != "": build_locked_door()
+
+func door_leaf_open(hinge: Vector3) -> void:
+	var leaf := bx(hinge+Vector3(0.05,DOOR_H*0.5,0.45),Vector3(0.05,DOOR_H-0.02,0.92),mats.door)
+	leaf.rotation_degrees.y = 0
+
+func build_locked_door() -> void:
+	var parts := locked.split("|")
+	var a := Vector2i(int(parts[0].split(",")[0]),int(parts[0].split(",")[1]))
+	var b := Vector2i(int(parts[1].split(",")[0]),int(parts[1].split(",")[1]))
+	var at: Vector3
+	var size: Vector3
+	if a.x != b.x:
+		at = Vector3(maxi(a.x,b.x)*RW,DOOR_H*0.5,a.y*RW+2.1)
+		size = Vector3(0.06,DOOR_H-0.02,1.0)
+	else:
+		at = Vector3(a.x*RW+2.1,DOOR_H*0.5,maxi(a.y,b.y)*RW)
+		size = Vector3(1.0,DOOR_H-0.02,0.06)
+	locked_leaf = bx(at,size,mats.door)
+	bx(at+Vector3(0.0,-0.05,0.0)+(Vector3(0.05,0,0.3) if a.x != b.x else Vector3(0.3,0,0.05)),Vector3(0.05,0.05,0.05),mats.metal)
+	locked_body = StaticBody3D.new()
+	locked_body.collision_layer = 2
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	locked_body.position = at
+	locked_body.add_child(shape)
+	root.add_child(locked_body)
+
+# Furniture in the corners (door gaps are always mid-wall), with flat tops
+# remembered as surfaces for things to lie on.
+func furnish(cell: Vector2i, kind: String) -> void:
+	var o := cell_origin(cell)
+	var tag := "%d_%d" % [cell.x,cell.y]
+	match kind:
+		"kitchen":
+			solid(o+Vector3(0.75,0.45,RW-0.38),Vector3(1.4,0.9,0.6),mats.white)
+			bx(o+Vector3(0.75,0.92,RW-0.38),Vector3(1.44,0.04,0.64),mats.counter)
+			surface(tag+"_counter",o+Vector3(0.75,0.94,RW-0.38),1.3,0.5)
+			solid(o+Vector3(RW-0.45,0.9,RW-0.42),Vector3(0.72,1.8,0.66),mats.enamel)
+			surface(tag+"_fridge",o+Vector3(RW-0.45,1.81,RW-0.42),0.6,0.5)
+			solid(o+Vector3(0.45,0.38,0.75),Vector3(0.8,0.04,0.8),mats.wood)
+			for p in [Vector2(0.12,0.42),Vector2(0.78,0.42),Vector2(0.12,1.08),Vector2(0.78,1.08)]:
+				bx(o+Vector3(p.x,0.18,p.y),Vector3(0.05,0.36,0.05),mats.wood)
+			surface(tag+"_table",o+Vector3(0.45,0.40,0.75),0.7,0.7)
+		"living":
+			solid(o+Vector3(0.45,0.25,RW-1.05),Vector3(0.8,0.5,1.7),mats.sofa)
+			bx(o+Vector3(0.18,0.55,RW-1.05),Vector3(0.2,0.6,1.7),mats.sofa)
+			surface(tag+"_sofa",o+Vector3(0.5,0.51,RW-1.05),0.5,1.4)
+			solid(o+Vector3(RW-0.28,0.9,0.85),Vector3(0.4,1.8,1.3),mats.wood)
+			for y in [0.45,1.05,1.6]:
+				bx(o+Vector3(RW-0.28,y,0.85),Vector3(0.42,0.03,1.32),mats.trim)
+				surface(tag+"_shelf%d" % int(y*10),o+Vector3(RW-0.48,y+0.02,0.85),0.12,1.1)
+			solid(o+Vector3(RW-1.2,0.2,RW-1.1),Vector3(0.9,0.4,0.6),mats.wood)
+			surface(tag+"_coffee",o+Vector3(RW-1.2,0.41,RW-1.1),0.8,0.5)
+		"bedroom":
+			solid(o+Vector3(0.8,0.25,RW-1.1),Vector3(1.4,0.5,2.0),mats.duvet)
+			bx(o+Vector3(0.8,0.55,RW-0.2),Vector3(1.4,0.6,0.08),mats.wood)
+			surface(tag+"_bed",o+Vector3(0.8,0.51,RW-1.4),1.2,1.0)
+			solid(o+Vector3(RW-0.35,0.45,0.75),Vector3(0.5,0.9,1.1),mats.wood)
+			surface(tag+"_dresser",o+Vector3(RW-0.35,0.91,0.75),0.4,1.0)
+			solid(o+Vector3(1.85,0.28,RW-0.3),Vector3(0.4,0.56,0.4),mats.wood)
+			surface(tag+"_stand",o+Vector3(1.85,0.57,RW-0.3),0.3,0.3)
+		"bath":
+			solid(o+Vector3(0.45,0.3,RW-0.95),Vector3(0.75,0.6,1.7),mats.enamel)
+			solid(o+Vector3(RW-0.35,0.42,RW-0.6),Vector3(0.5,0.84,0.8),mats.white)
+			surface(tag+"_sink",o+Vector3(RW-0.35,0.85,RW-0.6),0.4,0.7)
+			solid(o+Vector3(RW-0.25,1.5,0.7),Vector3(0.18,0.6,0.6),mats.white)
+			surface(tag+"_cabinet",o+Vector3(RW-0.25,1.81,0.7),0.14,0.5)
+		"pantry":
+			for side in [0.3,RW-0.3]:
+				solid(o+Vector3(side,1.0,1.0),Vector3(0.45,0.04,1.4),mats.metal)
+				solid(o+Vector3(side,0.45,1.0),Vector3(0.45,0.04,1.4),mats.metal)
+				for z in [0.32,1.68]: bx(o+Vector3(side,0.75,z),Vector3(0.04,1.5,0.04),mats.metal)
+				surface(tag+"_rack%d_hi" % int(side*10),o+Vector3(side,1.03,1.0),0.35,1.25)
+				surface(tag+"_rack%d_lo" % int(side*10),o+Vector3(side,0.48,1.0),0.35,1.25)
+			solid(o+Vector3(RW-0.4,0.45,RW-0.45),Vector3(0.6,0.9,0.6),mats.wood)
+			surface(tag+"_crate",o+Vector3(RW-0.4,0.91,RW-0.45),0.5,0.5)
+		_:
+			solid(o+Vector3(0.35,0.4,RW-0.7),Vector3(0.45,0.8,0.9),mats.wood)
+			surface(tag+"_bench",o+Vector3(0.35,0.81,RW-0.7),0.35,0.8)
+			bx(o+Vector3(RW-0.2,1.6,RW-0.6),Vector3(0.06,0.06,0.8),mats.metal)
+
+# ---------------------------------------------------------------- what lies around
+
+const ROOM_LOOT := {
+	"kitchen":["Canned food","Sardines","Jam","Peaches","Matches","Water can","Empty bottle"],
+	"pantry":["Canned food","Field ration","Peaches","Water can","Water can","Batteries","Tape","Canned food"],
+	"bath":["Medicine","Bandages","Medkit","Medicine"],
+	"bedroom":["Emergency blanket","Batteries","Medicine","Canteen"],
+	"living":["Batteries","Tape","Matches","Jam","Emergency blanket"],
+	"hall":["Tape","Batteries","Empty bottle"],
+}
+const FINDABLE_GEAR := ["Hatchet","Crowbar","Rope","Pocketknife","Water filter","Binoculars","Snare","Hand saw","Canteen","Water bladder","Pot","Bucket"]
+
+func spread_items() -> void:
+	var rich: float = 1.0
+	if h.survival != null and h.survival.place != null: rich = clampf(h.survival.place.richness(),0.5,1.3)
+	for cell in rooms:
+		var kind: String = rooms[cell]
+		var pool: Array = ROOM_LOOT.get(kind,[])
+		var tops := []
+		for name in surfaces:
+			if name.begins_with("%d_%d_" % [cell.x,cell.y]): tops.append(name)
+		if tops.is_empty() or pool.is_empty(): continue
+		var n := int(round(rng.randf_range(1.0,2.6)*rich)) + (2 if kind == "pantry" else 0)
+		for i in n:
+			put_on(tops[rng.randi_range(0,tops.size()-1)],pool[rng.randi_range(0,pool.size()-1)])
+	# Now and then a tool you don't have, somewhere in the house.
+	if h.survival != null and rng.randf() < 0.45:
+		var options := FINDABLE_GEAR.filter(func(l): return not h.survival.gear.has(l) and h.survival.gear.area_for(l) != null)
+		if not options.is_empty():
+			var names := surfaces.keys()
+			put_on(names[rng.randi_range(0,names.size()-1)],options[rng.randi_range(0,options.size()-1)])
+
+func put_on(surface_name: String, label: String) -> void:
+	var s: Array = surfaces[surface_name]
+	for tries in 8:
+		var foot: Vector3 = s[0]+Vector3(rng.randf_range(-s[1]*0.45,s[1]*0.45),0,rng.randf_range(-s[2]*0.45,s[2]*0.45))
+		var free := true
+		for a in pickups:
+			if is_instance_valid(a) and (a.position as Vector3).distance_to(foot) < 0.22: free = false
+		if free:
+			add_pickup(label,foot)
+			return
+
+# Items are seen by the gray light of the house, no lamp math here.
+func measure_light(area: Area3D) -> void:
+	area.set_meta("lit",0.86)
+
+# ---------------------------------------------------------------- the dead in the house
+
+func raid_cell(p: Vector3) -> Vector2i:
+	return Vector2i(clampi(int((p.x-gmin.x)/CELL),0,gsize.x-1),clampi(int((p.z-gmin.y)/CELL),0,gsize.y-1))
+
+func raid_pos(c: Vector2i) -> Vector2:
+	return Vector2(gmin.x+(c.x+0.5)*CELL,gmin.y+(c.y+0.5)*CELL)
+
+func build_raid_grid() -> void:
+	raid_grid = AStarGrid2D.new()
+	gsize = Vector2i(int((cols*RW+1.0)/CELL),int((rows*RW+1.0)/CELL))
+	raid_grid.region = Rect2i(Vector2i.ZERO,gsize)
+	raid_grid.cell_size = Vector2.ONE
+	raid_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	raid_grid.update()
+	var space := root.get_world_3d().direct_space_state
+	var probe := BoxShape3D.new()
+	probe.size = Vector3(0.4,0.8,0.4)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = probe
+	q.collision_mask = 2
+	for x in gsize.x:
+		for y in gsize.y:
+			var c := raid_pos(Vector2i(x,y))
+			q.transform = Transform3D(Basis.IDENTITY,root.global_position+Vector3(c.x,0.6,c.y))
+			if not space.intersect_shape(q,1).is_empty(): raid_grid.set_point_solid(Vector2i(x,y),true)
+
+func spawn_zombies() -> void:
+	var n := 1
+	var day: int = h.day
+	if rng.randf() < 0.45 + day*0.01: n += 1
+	if day >= 12 and rng.randf() < 0.3 + day*0.008: n += 1
+	n = mini(n,3)
+	var far: Array = rooms.keys().filter(func(c): return c != entry)
+	far.sort_custom(func(a,b): return (a-entry).length() > (b-entry).length())
+	var model = preload("res://zombie_model.gd").new(self)
+	for i in n:
+		var cell: Vector2i = far[mini(i,far.size()-1)] if i < far.size() else far[0]
+		# Not behind the locked door; nothing in there has moved for weeks.
+		if locked != "" and locked.contains("%d,%d" % [cell.x,cell.y]) and rooms[cell] == "pantry":
+			cell = far[(i+1) % far.size()]
+		var parts: Dictionary = model.build(rng.randi_range(0,2))
+		var node: Node3D = parts.root
+		parts.erase("root")
+		var spot := cell_origin(cell)+Vector3(rng.randf_range(1.4,2.8),0,rng.randf_range(1.4,2.8))
+		var c := raid_pos(raid_cell(spot))
+		node.position = Vector3(c.x,0,c.y)
+		node.rotation.y = rng.randf()*TAU
+		root.add_child(node)
+		var groan := AudioStreamPlayer3D.new()
+		groan.stream = groan_stream()
+		groan.unit_size = 3.0
+		groan.max_distance = 18.0
+		groan.volume_db = -6.0
+		groan.position = Vector3(0,1.6,0)
+		node.add_child(groan)
+		zombies.append({"node":node,"parts":parts,"state":"idle","wake":rng.randf_range(3.0,8.0),
+			"path":PackedVector2Array(),"repath":0.0,"stun":0.0,"down":false,"lunge":0.0,"recover":0.0,
+			"step":rng.randf()*TAU,"groan":groan,"next_groan":rng.randf_range(1.0,3.0),"reach":0.0})
+
+func wake_all_near(at: Vector3, radius: float) -> void:
+	for z in zombies:
+		if z.state == "idle" and (z.node.position as Vector3).distance_to(at) < radius: z.state = "hunt"
+
+func make_noise(radius: float) -> void:
+	if body == null: return
+	wake_all_near(body.position,radius)
+
+func update_zombies(delta: float) -> void:
+	var me := Vector2(body.position.x,body.position.z)
+	for z in zombies:
+		var node: Node3D = z.node
+		var pos := Vector2(node.position.x,node.position.z)
+		var moving := false
+		if z.stun > 0.0:
+			z.stun -= delta
+			if z.down:
+				node.rotation_degrees.x = lerpf(node.rotation_degrees.x,-82.0,minf(1.0,delta*10.0))
+				if z.stun <= 0.0: z.down = false
+			else:
+				node.rotation_degrees.x = lerpf(node.rotation_degrees.x,-12.0,minf(1.0,delta*8.0))
+			animate(z,delta,false)
+			continue
+		node.rotation_degrees.x = lerpf(node.rotation_degrees.x,0.0,minf(1.0,delta*5.0))
+		if z.state == "idle":
+			z.wake -= delta
+			if z.wake <= 0.0 or pos.distance_to(me) < 4.0: z.state = "hunt"
+			animate(z,delta,false)
+			continue
+		z.next_groan -= delta
+		if z.next_groan <= 0.0:
+			z.groan.pitch_scale = rng.randf_range(0.8,1.1)
+			z.groan.play()
+			z.next_groan = rng.randf_range(2.5,5.0)
+		var dist := pos.distance_to(me)
+		var speed := Z_WALK
+		if z.recover > 0.0:
+			z.recover -= delta
+			speed = 0.4
+		elif z.lunge > 0.0:
+			z.lunge -= delta
+			speed = Z_LUNGE
+			if z.lunge <= 0.0: z.recover = 0.7
+		elif dist < 2.0 and dist > 0.9:
+			z.lunge = 0.35
+		z.repath -= delta
+		if z.repath <= 0.0:
+			z.repath = 0.35
+			var ids := raid_grid.get_id_path(raid_cell(node.position),raid_cell(body.position),true)
+			var path := PackedVector2Array()
+			for id in ids: path.append(raid_pos(id))
+			if path.size() > 0: path.remove_at(0)
+			z.path = path
+		var goal := me
+		if dist > 1.4 and z.path.size() > 0:
+			goal = z.path[0]
+			if pos.distance_to(goal) < 0.12: z.path.remove_at(0)
+		var step := goal-pos
+		if step.length() > 0.05 and dist > GRAB_DIST*0.8:
+			var mv := step.normalized()*minf(speed*delta,step.length())
+			node.position += Vector3(mv.x,0,mv.y)
+			moving = true
+		var face := me-pos
+		node.rotation.y = lerp_angle(node.rotation.y,atan2(-face.x,-face.y),minf(1.0,delta*6.0))
+		z.reach = move_toward(z.reach,1.0 if dist < 2.2 else 0.0,delta*3.0)
+		animate(z,delta,moving)
+		if dist < GRAB_DIST: grabbed(z)
+
+func animate(z: Dictionary, delta: float, moving: bool) -> void:
+	z.step += delta*(3.4 if moving else 0.9)
+	var s := sin(z.step)
+	var c := cos(z.step)
+	var w := 1.0 if moving else 0.0
+	var p: Dictionary = z.parts
+	(p.hips as Node3D).position.y = 0.92-absf(s)*0.03*w
+	(p.torso as Node3D).rotation_degrees = Vector3(-20-3*absf(s)*w,-6*s*w,-6)
+	(p.head as Node3D).rotation_degrees = Vector3(16+4*sin(z.step*0.6),8*sin(z.step*0.31),-14+6*s)
+	(p.jaw as Node3D).rotation_degrees.x = -10-12*absf(sin(z.step*0.8))
+	(p.leg_l as Node3D).rotation_degrees.x = -32*s*w
+	(p.shin_l as Node3D).rotation_degrees.x = -maxf(0.0,42*s)*w-4
+	(p.leg_r as Node3D).rotation_degrees = Vector3(14+12*s*w,-12,6)
+	(p.shin_r as Node3D).rotation_degrees = Vector3(-16,0,-8)
+	var r: float = z.reach
+	(p.arm_l as Node3D).rotation_degrees = Vector3(lerpf(70+8*c,94+7*s,r),0,-4)
+	(p.fore_l as Node3D).rotation_degrees.x = lerpf(18+6*s,6+14*absf(c),r)
+	(p.arm_r as Node3D).rotation_degrees = Vector3(lerpf(14+16*s*w,78-10*sin(z.step*1.7),r),0,6)
+	(p.fore_r as Node3D).rotation_degrees.x = lerpf(25+10*c*w,14+12*absf(sin(z.step*1.3)),r)
+
+# It has you. It hurts, you lose what's in your hands, and you tear free.
+# Rarely, it bites.
+func grabbed(z: Dictionary) -> void:
+	z.stun = 1.4
+	z.down = false
+	z.lunge = 0.0
+	var back := (z.node.position as Vector3)-body.position
+	back.y = 0
+	if back.length() > 0.01: z.node.position += back.normalized()*0.9
+	grabs += 1
+	hurt += rng.randi_range(5,9)
+	if rng.randf() < 0.35: wound = true
+	if rng.randf() < 0.015: bitten = true
+	if h.sound != null: h.sound.play_fx("sting",-4.0,1.0)
+	flash_red()
+	if not held.is_empty():
+		var item: Array = held.pop_back()
+		dropped.append(item[0])
+	update_slots()
+	if bitten or grabs >= 3 or hurt >= 22:
+		leave("caught")
+
+# The dog goes for the first one that comes, once.
+func dog_guard() -> void:
+	if dog_used or not "Dog" in pack: return
+	for z in zombies:
+		if z.state == "hunt" and (z.node.position as Vector3).distance_to(body.position) < 5.0:
+			dog_used = true
+			z.stun = 3.5
+			if h.sound != null: h.sound.play_fx("growl",-2.0,1.15)
+			return
+
+# ---------------------------------------------------------------- what you hold
+
+func pick_weapon() -> void:
+	weapon_label = ""
+	var best := 0
+	for label in pack:
+		var f: int = int(h.survival.outing.PACK.get(label,{}).get("fight",0)) if h.survival != null else 0
+		if f > best and preload("res://weapon_models.gd").WEAPONS.has(label):
+			best = f
+			weapon_label = label
+	if held_model != null and is_instance_valid(held_model): held_model.queue_free()
+	if light_model != null and is_instance_valid(light_model): light_model.queue_free()
+	held_model = null
+	light_model = null
+	var wm = preload("res://weapon_models.gd")
+	if weapon_label != "":
+		held_model = wm.build(weapon_label)
+		camera.add_child(held_model)
+		held_model.position = Vector3(0.30,-0.34,-0.55)
+		held_model.rotation_degrees = Vector3(-28,-12,-14)
+	if "Flashlight" in pack:
+		light_model = wm.build("Flashlight")
+		camera.add_child(light_model)
+		light_model.position = Vector3(-0.26,-0.30,-0.48)
+		# Aimed a little in, so the beam lands where you look.
+		light_model.rotation_degrees = Vector3(-84,-14,0)
+		var beam := SpotLight3D.new()
+		beam.light_color = Color("fff0c8")
+		beam.light_energy = 3.2
+		beam.spot_range = 9.0
+		beam.spot_angle = 24.0
+		beam.shadow_enabled = true
+		beam.position = Vector3(0,0.21,0)
+		beam.rotation_degrees = Vector3(90,0,0)
+		light_model.add_child(beam)
+
+func strike() -> void:
+	if swing_cd > 0.0 or phase != "raid": return
+	swing_cd = 0.75
+	swing = 0.32
+	make_noise(6.0)
+	var info: Dictionary = preload("res://weapon_models.gd").WEAPONS.get(weapon_label,{"knock":0.7,"reach":1.25,"down":false})
+	var forward := -camera.global_transform.basis.z
+	forward.y = 0
+	forward = forward.normalized()
+	var best = null
+	var best_d := 99.0
+	for z in zombies:
+		var to := (z.node.global_position as Vector3)-body.global_position
+		to.y = 0
+		var d := to.length()
+		if d > float(info.reach) or d < 0.01: continue
+		if rad_to_deg(forward.angle_to(to/d)) > 50.0: continue
+		if d < best_d:
+			best_d = d
+			best = z
+	if best == null:
+		if h.sound != null: h.sound.play_fx("whistle",-16.0,2.2)
+		return
+	if h.sound != null: h.sound.play_fx("thump",-2.0,0.8 if info.down else 1.1)
+	best.stun = float(info.knock)
+	best.down = bool(info.down)
+	best.lunge = 0.0
+	var back := (best.node.position as Vector3)-body.position
+	back.y = 0
+	if back.length() > 0.01: best.node.position += back.normalized()*(0.7 if info.down else 0.45)
+	if info.down: downed += 1
+	if weapon_label != "": weapon_hits += 1
+
+# ---------------------------------------------------------------- HUD
+
+var slot_row: HBoxContainer
+func build_raid_overlay() -> void:
+	layer = CanvasLayer.new()
+	layer.layer = 7
+	layer.visible = false
+	h.add_child(layer)
+	var g := Gradient.new()
+	g.set_color(0,Color(0,0,0,0))
+	g.set_color(1,Color(0.01,0.0,0.02,0.8))
+	g.add_point(0.55,Color(0,0,0,0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5,0.5)
+	gt.fill_to = Vector2(1.08,0.5)
+	gt.width = 256
+	gt.height = 144
+	var vig := TextureRect.new()
+	vig.texture = gt
+	vig.stretch_mode = TextureRect.STRETCH_SCALE
+	vig.size = Vector2(1280,720)
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(vig)
+	red = ColorRect.new()
+	red.color = Color(0.6,0.0,0.0,0.0)
+	red.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	red.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(red)
+	timer_label = make_label("",34,Color("f2e6c4"))
+	timer_label.position = Vector2(540,16)
+	timer_label.size = Vector2(200,44)
+	title_label = make_label("",24,Color("f2e6c4"))
+	title_label.position = Vector2(140,66)
+	title_label.size = Vector2(1000,40)
+	prompt_label = make_label("",20,Color("ffe08a"))
+	prompt_label.position = Vector2(240,540)
+	prompt_label.size = Vector2(800,30)
+	warn_label = make_label("",36,Color("ff4b3e"))
+	warn_label.position = Vector2(340,392)
+	warn_label.size = Vector2(600,36)
+	warn_label.modulate.a = 0.0
+	help_label = make_label("WASD move   Shift run   Mouse look   E take   Click strike   Q drop",14,Color(0.9,0.86,0.75,0.75))
+	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	help_label.position = Vector2(24,676)
+	help_label.size = Vector2(700,24)
+	slot_row = HBoxContainer.new()
+	slot_row.position = Vector2(470,592)
+	slot_row.size = Vector2(340,56)
+	slot_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	slot_row.add_theme_constant_override("separation",6)
+	slot_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(slot_row)
+	var dot := ColorRect.new()
+	dot.color = Color(1,0.95,0.8,0.8)
+	dot.size = Vector2(4,4)
+	dot.position = Vector2(638,358)
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(dot)
+	fade = ColorRect.new()
+	fade.color = Color(0,0,0,1)
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(fade)
+
+func make_label(text_value: String, size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text_value
+	l.add_theme_font_override("font",font)
+	l.add_theme_font_size_override("font_size",size)
+	l.add_theme_color_override("font_color",color)
+	l.add_theme_color_override("font_outline_color",Color(0,0,0,0.9))
+	l.add_theme_constant_override("outline_size",6)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(l)
+	return l
+
+func build_slots() -> void:
+	for c in slot_row.get_children(): c.queue_free()
+	slot_panels.clear()
+	slot_icons.clear()
+	for i in slots:
+		var panel := Panel.new()
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.08,0.07,0.06,0.72)
+		style.border_color = Color("cdb98a")
+		style.set_border_width_all(2)
+		panel.add_theme_stylebox_override("panel",style)
+		panel.custom_minimum_size = Vector2(54,54)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_row.add_child(panel)
+		var icon := TextureRect.new()
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.position = Vector2(5,5)
+		icon.size = Vector2(44,44)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(icon)
+		slot_panels.append(panel)
+		slot_icons.append(icon)
+
+func update_slots() -> void:
+	var i := 0
+	for item in held:
+		for k in int(item[1]):
+			if i < slot_icons.size():
+				slot_icons[i].texture = item[2] if k == 0 else null
+				slot_icons[i].modulate = Color(1,1,1,1) if k == 0 else Color(1,1,1,0.4)
+			i += 1
+	while i < slot_icons.size():
+		slot_icons[i].texture = null
+		i += 1
+
+func flash_red() -> void:
+	red.color.a = 0.45
+	var t := create_tween()
+	t.tween_property(red,"color:a",0.0,0.6)
+
+# ---------------------------------------------------------------- flow
+
+func run(packed_items: Array) -> Dictionary:
+	pack = packed_items.duplicate()
+	slots = BASE_SLOTS + (h.survival.outing.bonus_of(pack,"carry") if h.survival != null else 0)
+	grabs = 0
+	hurt = 0
+	downed = 0
+	weapon_hits = 0
+	dropped.clear()
+	lost_gear.clear()
+	wound = false
+	bitten = false
+	dog_used = false
+	result = {}
+	clear_house()
+	plan_rooms()
+	build_raid_house()
+	build_player()
+	body.position = cell_origin(entry)+Vector3(2.1,0.02,0.7)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	build_raid_grid()
+	spread_items()
+	spawn_zombies()
+	build_slots()
+	update_slots()
+	enter_view()
+	phase = "raid"
+	clock = RAID_TIME
+	look_yaw = 180.0
+	look_pitch = -6.0
+	title_label.text = ""
+	running = true
+	var t := create_tween()
+	t.tween_property(fade,"color:a",0.0,0.6)
+	await finished
+	return result
+
+func enter_view() -> void:
+	h.intro_active = true
+	camera = h.camera
+	saved_transform = camera.transform
+	saved_fov = camera.fov
+	saved_cull = camera.cull_mask
+	camera.fov = 72
+	camera.cull_mask = 0xFFFFF
+	hidden_ui.clear()
+	for child in h.get_children():
+		if child is CanvasItem and child.visible and not child is SubViewportContainer:
+			child.visible = false
+			hidden_ui.append(child)
+	for child in h.get_children():
+		if child is CanvasLayer and child != layer and child.visible and child.layer < 7:
+			child.visible = false
+			hidden_ui.append(child)
+	layer.visible = true
+	fade.color.a = 1.0
+	var e: Environment = h.env.environment
+	env_saved = {"amb":e.ambient_light_color,"amb_e":e.ambient_light_energy,"fog":e.fog_light_color,"fog_d":e.fog_density,"bg":e.background_color,"sun":h.sun.visible}
+	e.ambient_light_color = Color("6a7280")
+	e.ambient_light_energy = 0.35 if not "Flashlight" in pack else 0.26
+	e.fog_light_color = Color("1a1e24")
+	e.fog_density = 0.02
+	e.background_color = Color("101418")
+	h.sun.visible = false
+	pick_weapon()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func leave(how: String) -> void:
+	if phase != "raid": return
+	phase = "leaving"
+	running = false
+	if how == "time":
+		# Out of time: you run, and some of it falls.
+		var keep := held.size()/2
+		while held.size() > keep: dropped.append(held.pop_back()[0])
+	if how == "caught":
+		while not held.is_empty(): dropped.append(held.pop_back()[0])
+	var carried: Array = stowed.duplicate()
+	for item in held: carried.append(item[0])
+	held.clear()
+	prompt_label.text = ""
+	title_label.text = ""
+	# Each hit wears the weapon; the house may keep it if you were caught.
+	if weapon_label != "" and how == "caught" and rng.randf() < 0.3: lost_gear.append(weapon_label)
+	result = {"carried":carried,"dropped":dropped.duplicate(),"hurt":hurt,"wound":wound,"bitten":bitten,
+		"downed":downed,"weapon":weapon_label if weapon_label != "" else "hands","lost":lost_gear.duplicate(),
+		"how":how,"hits":weapon_hits,"dog_hurt":dog_used and rng.randf() < 0.25}
+	var t := create_tween()
+	t.tween_property(fade,"color:a",1.0,0.5)
+	t.tween_callback(restore)
+
+func restore() -> void:
+	phase = "done"
+	if held_model != null and is_instance_valid(held_model): held_model.queue_free()
+	if light_model != null and is_instance_valid(light_model): light_model.queue_free()
+	held_model = null
+	light_model = null
+	if root != null and is_instance_valid(root): root.queue_free()
+	root = null
+	body = null
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	camera.transform = saved_transform
+	camera.fov = saved_fov
+	camera.cull_mask = saved_cull
+	var e: Environment = h.env.environment
+	if not env_saved.is_empty():
+		e.ambient_light_color = env_saved.amb
+		e.ambient_light_energy = env_saved.amb_e
+		e.fog_light_color = env_saved.fog
+		e.fog_density = env_saved.fog_d
+		e.background_color = env_saved.bg
+		h.sun.visible = env_saved.sun
+	for child in hidden_ui:
+		if is_instance_valid(child): child.visible = true
+	hidden_ui.clear()
+	layer.visible = false
+	h.intro_active = false
+	finished.emit()
+
+func _process(delta: float) -> void:
+	if phase != "raid": return
+	clock -= delta
+	swing_cd = maxf(0.0,swing_cd-delta)
+	if clock <= 0.0:
+		leave("time")
+		return
+	move(delta)
+	if Input.is_key_pressed(KEY_SHIFT): make_noise(7.0)
+	update_zombies(delta)
+	dog_guard()
+	update_focus()
+	pulse_items()
+	timer_label.text = "%d" % ceili(clock)
+	timer_label.add_theme_color_override("font_color",Color("ff6a5a") if clock < 8.0 else Color("f2e6c4"))
+	var near_exit := Vector2(body.position.x-exit_at.x,body.position.z-exit_at.z).length() < 1.1
+	var near_lock := locked_body != null and is_instance_valid(locked_body) and body.position.distance_to(locked_body.position) < 1.4
+	if near_exit: prompt_label.text = "E  leave"
+	elif near_lock: prompt_label.text = "E  pry it open" if can_pry() else "Locked"
+	elif focus != null: prompt_label.text = "E  " + str(focus.get_meta("label")).to_lower()
+	else: prompt_label.text = ""
+	# The swing.
+	if held_model != null:
+		if swing > 0.0:
+			swing -= delta
+			var k := 1.0-absf(swing-0.16)/0.16
+			held_model.rotation_degrees = Vector3(-28-70*k,-12+20*k,-14)
+			held_model.position = Vector3(0.30-0.12*k,-0.34+0.06*k,-0.55-0.1*k)
+		else:
+			var b := sin(bob)*0.012
+			held_model.rotation_degrees = Vector3(-28,-12,-14)
+			held_model.position = Vector3(0.30,-0.34+b,-0.55)
+
+func can_pry() -> bool:
+	return "Crowbar" in pack or "Hatchet" in pack
+
+func _input(event: InputEvent) -> void:
+	if phase != "raid": return
+	if event is InputEventMouseMotion:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		var sens: float = 0.16*(h.pause_menu.sensitivity if h.pause_menu != null else 1.0)
+		look_yaw -= event.relative.x*sens
+		look_pitch = clampf(look_pitch-event.relative.y*sens,-75,75)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if event.button_index == MOUSE_BUTTON_LEFT: strike()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_E: raid_interact()
+			KEY_Q: raid_drop()
+			KEY_ESCAPE:
+				if h.pause_menu != null: h.pause_menu.open()
+		get_viewport().set_input_as_handled()
+
+func raid_interact() -> void:
+	if Vector2(body.position.x-exit_at.x,body.position.z-exit_at.z).length() < 1.1:
+		leave("door")
+		return
+	if locked_body != null and is_instance_valid(locked_body) and body.position.distance_to(locked_body.position) < 1.4:
+		if can_pry():
+			make_noise(12.0)
+			if h.sound != null: h.sound.play_fx("slam",-4.0,0.9)
+			locked_body.queue_free()
+			locked_body = null
+			if locked_leaf != null: locked_leaf.rotation_degrees.y = 70
+		else:
+			warn("LOCKED")
+		return
+	if focus == null: return
+	var slots_needed: int = focus.get_meta("slots")
+	if slots_used() + slots_needed > slots:
+		warn("NO MORE SPACE")
+		return
+	held.append([focus.get_meta("label"),slots_needed,focus.get_meta("texture")])
+	make_noise(4.0)
+	pickups.erase(focus)
+	focus.queue_free()
+	focus = null
+	update_slots()
+
+func raid_drop() -> void:
+	if held.is_empty(): return
+	var item: Array = held.pop_back()
+	var forward := -Basis(Vector3.UP,deg_to_rad(look_yaw)).z
+	var spot := body.position+forward*0.6
+	spot.y = 0.0
+	add_pickup(item[0],spot)
+	make_noise(4.0)
+	update_slots()
+
+func warn(text_value: String) -> void:
+	warn_label.text = text_value
+	if warn_tween != null: warn_tween.kill()
+	warn_label.modulate.a = 1.0
+	warn_tween = create_tween()
+	warn_tween.tween_interval(0.9)
+	warn_tween.tween_property(warn_label,"modulate:a",0.0,0.4)

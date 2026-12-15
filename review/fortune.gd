@@ -87,7 +87,10 @@ func _initialize() -> void:
 	await choose("Food")
 	await create_timer(0.3).timeout
 	await shot("f31_hunden_med",0.2)
-	await choose("Send the dog along")
+	# v69: the dog is packed like a thing, then "Send them".
+	await choose("The dog comes along")
+	await create_timer(0.1).timeout
+	await choose("Send them")
 	assert(s.dog_with == "passenger" and not g.has_dog)
 	s.continue_night()
 	var meat := 0
@@ -125,6 +128,9 @@ func _initialize() -> void:
 	for c in s.live_choices: lbl.append(c.label)
 	print("SELF ", lbl)
 	await choose("Food")
+	s.outing.raids_enabled = false
+	await choose("Set out")
+	await create_timer(4.5).timeout
 	await shot("f41_selv_resultat",0.4)
 	print("SELF RESULT ", s.card_body.text)
 	print("FORTUNE_OK fails=", fails)

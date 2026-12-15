@@ -349,28 +349,17 @@ func siphon() -> void:
 
 func forest_card() -> void:
 	if forest_day == h.day:
-		h.message.text = "You've been into the forest today. Your legs won't take it again."
+		h.message.text = "You've been out today. Your legs won't take it again."
 		return
 	open_card("Go out yourself","An old track leads away from the road. Farms and cabins further in. People left things behind. Things also live there.\nIt takes most of the day, and you may not come back whole. What do you look for?",back_to_stop())
-	var dog: bool = take_dog and h.has_dog and s.dog_hurt == 0
-	var mods := [[h.energy > 3,6,"you'll have strength left"],[dog,8,"the dog scouts ahead"],
-		[s.has_trait("scout"),10,"%s knows the trail" % pname_or("someone")],[s.gear.has("Compass") or s.gear.has("Road map") or s.gear.has("Map case"),6,"you won't get lost"],
-		[s.wound > 0,-12,"your wound slows you down"],[h.health < 50,-10,"you're weak"]]
-	var go: Dictionary = s.chance(64,mods+s.seasons.mods())
-	# v67 (Agge): the big gamble of the day. 4 of the 6 parts of daylight.
+	# v69 (Agge): first what you look for, then what you take along.
 	for target in ["food","water","medicine","fuel","anything"]:
-		job({"label":target.capitalize(),"energy":4,"pct":go.pct,"reasons":go.reasons,
-			"win":func(spent): return forest_win(spent,target,dog),"lose":func(spent): return forest_lose(spent,dog)})
-	if h.has_dog and s.dog_hurt == 0:
-		s.add_choice({"label":"Dog: comes along" if take_dog else "Dog: stays here",
-			"hint":"Click to change. The dog finds food and smells trouble, but can get hurt.",
-			"win":func():
-				take_dog = not take_dog
-				forest_card()
-				return null})
+		s.add_choice({"label":target.capitalize(),"no_home":true,"win":func():
+			s.outing.pack_card("me",target)
+			return null})
 	back_choice("Stay near the camper")
 
-func forest_win(spent: int, target: String = "anything", dog: bool = false) -> String:
+func forest_win(spent: int, target: String = "anything", dog: bool = false, pack: Array = []) -> String:
 	forest_day = h.day
 	var r: float = h.rng.randf()
 	var lines := []
@@ -409,8 +398,32 @@ func forest_win(spent: int, target: String = "anything", dog: bool = false) -> S
 		lines.append("You find an abandoned camp under the spruces. You bring back %s." % s.ev.random_loot(spent+1))
 	else:
 		lines.append(["You work through two empty farmhouses and a root cellar.","A row of cabins along a creek. Most are picked over, not all.","A hunting stand, a trailer, a collapsed barn. You go through all of it."][h.rng.randi()%3])
+	# v69 (Agge): what you packed pays off out there.
+	var extra := []
+	var wood: int = s.outing.bonus_of(pack,"wood")
+	if wood > 0 and s.place != null:
+		if s.give("wood",s.place.take("wood",mini(wood,3))) > 0: extra.append("firewood")
+	var jugs: int = s.outing.bonus_of(pack,"water")
+	if jugs > 0 and s.give("water",jugs) > 0: extra.append("water from a farm pump")
+	if s.outing.bonus_of(pack,"meat") > 0 and s.roll(30*s.outing.bonus_of(pack,"meat")):
+		if s.give("raw_meat",1) > 0: extra.append("a rabbit")
+	if s.outing.bonus_of(pack,"fish") > 0 and s.place != null and s.place.has_water() and s.roll(55):
+		if s.give("raw_meat",1) > 0: extra.append("a fish")
+	if s.outing.bonus_of(pack,"medicine") > 0 and s.roll(35):
+		if s.give("medicine",1) > 0: extra.append("pills from a dark cellar")
+	if s.outing.bonus_of(pack,"pry") > 0 and s.roll(50):
+		if s.give("food",1) > 0: extra.append("tins from a locked pantry")
+	if s.outing.bonus_of(pack,"carry") > 0:
+		var more: String = s.ev.random_loot(s.outing.bonus_of(pack,"carry"))
+		if more != "nothing you can carry": extra.append(more)
+	if s.outing.bonus_of(pack,"drink") > 0: s.hydrate(25)
+	got += extra
 	if not got.is_empty(): lines.append("You carry home %s." % ", ".join(got))
 	if dog: lines.append("The dog found the best of it.")
+	for label in pack:
+		if label == "Dog": continue
+		var crack: String = s.gear.wear(label)
+		if crack != "": lines.append(crack)
 	var tool := find_gear()
 	if tool != "" and h.rng.randf() < 0.25 + 0.1*spent:
 		lines.append("In a shed on the way back: a %s. You take it." % tool.to_lower())
@@ -429,24 +442,37 @@ func forest_win(spent: int, target: String = "anything", dog: bool = false) -> S
 	lines.append("Mood +5.")
 	return " ".join(lines)
 
-func forest_lose(spent: int, dog: bool = false) -> String:
+func forest_lose(spent: int, dog: bool = false, pack: Array = []) -> String:
 	forest_day = h.day
 	var r: float = h.rng.randf()
 	var dog_line := ""
+	# v69: a weapon or a flare changes how a bad day ends; and you may lose things.
+	var fight: int = s.outing.bonus_of(pack,"fight")
+	var flare: bool = s.outing.bonus_of(pack,"escape") > 0
+	var gone: Array = s.outing.lose_some(pack,25)
+	var tail := ""
+	if not gone.is_empty(): tail = " You lost %s out there." % s.outing.bag_words(gone)
+	if flare and r < 0.45 and not "Flare" in gone:
+		s.gear.use_up("Flare")
+		return "They come out of the ferns, three of them. You strike the flare and they reel back from it, and you run.%s" % tail
 	if dog and s.roll(35):
 		s.dog_hurt = 2
 		dog_line = " The dog took a bite on the shoulder getting you out."
 	if r < 0.45:
-		var dmg: int = s.ev.hurt(12 if not dog else 9,22 if not dog else 16)
-		if h.rng.randf() < 0.5: s.wound = maxi(s.wound,1)
-		return "They come out of the ferns, three of them. You run until your lungs burn and lose the trail. Health -%d.%s%s" % [dmg," A gash on your leg needs cleaning." if s.wound > 0 else "",dog_line]
+		var lo := (12 if not dog else 9) - fight*2
+		var hi := (22 if not dog else 16) - fight*3
+		var dmg: int = s.ev.hurt(maxi(lo,3),maxi(hi,6))
+		if h.rng.randf() < (0.5 if fight == 0 else 0.3): s.wound = maxi(s.wound,1)
+		var held: String = s.outing.weapon(pack)
+		var how := "You run until your lungs burn and lose the trail." if held == "" else "You swing the %s at the first one and run until your lungs burn." % held.to_lower()
+		return "They come out of the ferns, three of them. %s Health -%d.%s%s%s" % [how,dmg," A gash on your leg needs cleaning." if s.wound > 0 else "",dog_line,tail]
 	if r < 0.75:
 		s.change_mood(-6)
 		var crumbs: int = s.give("food",1 if dog or s.roll(40) else 0)
-		return "Hours of wet moss and fallen trees, and every camp is already picked clean. Mood -6.%s" % (" One tin in a mailbox. Food +1." if crumbs > 0 else "")
+		return "Hours of wet moss and fallen trees, and every camp is already picked clean. Mood -6.%s%s" % [" One tin in a mailbox. Food +1." if crumbs > 0 else "",tail]
 	var loot: String = s.ev.random_loot(1)
 	var dmg: int = s.ev.hurt(4,9)
-	return "You twist an ankle on the way back but limp home with %s. Health -%d.%s" % [loot,dmg,dog_line]
+	return "You twist an ankle on the way back but limp home with %s. Health -%d.%s%s" % [loot,dmg,dog_line,tail]
 
 # Gives a piece of gear the camper doesn't have yet. Returns its label, or "".
 func find_gear() -> String:
