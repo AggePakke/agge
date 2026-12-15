@@ -88,6 +88,31 @@ func build() -> void:
 		l.clip_text = true
 		l.custom_minimum_size = Vector2(178,0)
 		grid.add_child(l)
+	# v69 (D): what you know about the world, gathered across runs.
+	var lore = preload("res://lore.gd")
+	var have: Array = lore.seen()
+	var pieces := 0
+	for i in lore.FRAGMENTS.size():
+		if i in have: pieces += 1
+	var lgap := Control.new()
+	lgap.custom_minimum_size = Vector2(0,10)
+	left.add_child(lgap)
+	left.add_child(label("What you know  %d / %d" % [pieces,lore.FRAGMENTS.size()],22,Color("cfa75a")))
+	var lgrid := GridContainer.new()
+	lgrid.columns = 2
+	lgrid.add_theme_constant_override("h_separation",14)
+	lgrid.add_theme_constant_override("v_separation",2)
+	left.add_child(lgrid)
+	for i in lore.FRAGMENTS.size():
+		var on: bool = i in have
+		var l := label(str(lore.FRAGMENTS[i][0]) if on else "???",14,Color("d8ccb0") if on else Color("5f5444"))
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.clip_text = true
+		l.custom_minimum_size = Vector2(178,0)
+		if on:
+			l.tooltip_text = str(lore.FRAGMENTS[i][1])
+			l.mouse_filter = Control.MOUSE_FILTER_PASS
+		lgrid.add_child(l)
 	var close_b := Button.new()
 	close_b.text = "Close"
 	close_b.custom_minimum_size = Vector2(200,42)

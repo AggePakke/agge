@@ -13,6 +13,8 @@ func run() -> void:
 	var sg = preload("res://save_game.gd")
 	for id in ["regn","ulv","m_woman","vandrere","stille","m_stag1","hjort"]: sg.note_event(id)
 	sg.record_run(19,"ferry")
+	var lr := RandomNumberGenerator.new()
+	for i in 5: preload("res://lore.gd").next_fragment(lr)
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await create_timer(0.6).timeout
@@ -26,5 +28,9 @@ func run() -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(out.path_join("d01_dagbog.png"))
 	assert("events" in sg.records() and (sg.records().events as Array).size() >= 7)
+	assert(preload("res://lore.gd").seen().size() >= 5)
+	# A raid note lands in the diary page the next morning.
+	var line: String = game.survival.find_lore("On the kitchen table, a letter")
+	assert(line.begins_with("On the kitchen table") and game.survival.lore_notes.size() == 1)
 	print("JOURNAL_OK")
 	quit(0)

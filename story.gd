@@ -22,6 +22,7 @@ const BEATS := [
 	[10,16,"radio"],
 	[15,22,"car"],
 	[22,40,"shore"],
+	[30,48,"camp"],
 ]
 
 func setup(survival) -> void:
@@ -82,9 +83,26 @@ func on_drive() -> bool:
 			return true
 		"shore":
 			var t := "Nailed to a pine by the road, a plastic sleeve with a note inside: \"Made it to the shore. The marina boats are gone. Waiting at the old fish camp for a way across. If you get here, three flashes. -C\""
+			if fate == "turned": t = "Nailed to a pine by the road, a plastic sleeve with a note inside: \"Made it to the shore. Boats are gone. Waiting at the old fish camp. Cut my hand on the ramp, it's nothing. Three flashes if you get here. -C\" The writing gets worse toward the end."
 			if fate == "gone": t = "Nailed to a pine by the road, a plastic sleeve. The note inside is soaked through; you can read only \"-C\" and a date three weeks old."
 			s.jobs.pending_note = t
-			add_page("The shore","Another note from Cal by the road." + (" He's waiting at a fish camp." if fate != "gone" else " Three weeks old. I don't know what that means."))
+			add_page("The shore","Another note from Cal by the road." + {"alive":" He's waiting at a fish camp.","turned":" He's waiting at a fish camp. He cut his hand. He says it's nothing.","gone":" Three weeks old. I don't know what that means."}[fate])
+		"camp":
+			# v69 (D): the fish camp, at last. What you find there is his fate,
+			# told before the end so the end can land.
+			match fate:
+				"alive":
+					s.jobs.pending_note = "A track off the road leads to the old fish camp. Cold fire pit, a tarp folded neatly. On the door, in orange paint: a C, and an arrow pointing out over the water. He found a boat."
+					add_page("The fish camp","The fish camp. He was here, and he left over the water. The arrow points at the islands. He's ahead of me.")
+					s.change_mood(10)
+				"turned":
+					s.jobs.pending_note = "A track off the road leads to the old fish camp. The door of the cabin is wired shut from the outside. A bandage in the grass, brown with old blood. On the door, in his handwriting: \"DON'T. Keep going. -C\" Something inside moves when it hears you. You don't open it."
+					add_page("The fish camp","I found the fish camp. I didn't open the door. He told me not to, and I did what he said for once.")
+					s.change_mood(-12)
+				_:
+					s.jobs.pending_note = "A track off the road leads to the old fish camp. Empty, and for a long time. No marks, no fire, no note. Whatever happened to Cal happened somewhere else."
+					add_page("The fish camp","The fish camp is empty. No C, no arrow. Maybe he never got this far. Maybe he went another way.")
+					s.change_mood(-4)
 	advance()
 	return false
 
@@ -128,8 +146,9 @@ func ending_line(id: String) -> String:
 		"island":
 			match fate:
 				"alive": return " On the dock, waving with both arms, is Cal." if step >= 3 else " Someone on the dock calls your name. It's Cal."
-				"turned": return " In the tower's logbook, near the end, in Cal's handwriting: \"Bitten at the fish camp. Didn't tell them. Going back out so I don't-\" You stop reading."
+				"turned": return (" You know where Cal is. You don't tell them about the cabin." if step >= 6 else " In the tower's logbook, near the end, in Cal's handwriting: \"Bitten at the fish camp. Didn't tell them. Going back out so I don't-\" You stop reading.")
 				_: return " You ask everyone for Cal. Nobody has seen him. You leave a C and an arrow on the dock, pointing at the tower, just in case."
 		"ferry", "ferry_alone", "convoy":
+			if step >= 6: return {"alive":" Somewhere out on the water, Cal made it across too. You're sure of it.","turned":" You don't talk about the fish camp. Not to anyone.","gone":" You never found out what happened to Cal."}[fate]
 			return " You never found out what happened to Cal." if fate != "alive" else " On the far side, a list of names on a board. Cal's isn't on it. Somewhere north, he is still waiting at a fish camp."
 	return ""

@@ -2938,6 +2938,14 @@ func pet_cat() -> void:
 	change_mood(6)
 	h.message.text = "The cat purrs in your lap for a while. Mood +6."
 
+# v69 (D): a piece of what happened, remembered across runs (lore.gd).
+var lore_notes := []
+func find_lore(where: String, kind: String = "note") -> String:
+	var frag: Array = preload("res://lore.gd").next_fragment(h.rng,kind)
+	var line := "%s: \"%s\"" % [where,frag[1]]
+	lore_notes.append(line)
+	return line
+
 func listen_radio() -> void:
 	if radio_day == h.day:
 		h.message.text = "The radio only hisses. Try again tomorrow."
@@ -2951,6 +2959,8 @@ func listen_radio() -> void:
 		h.message.text = "Radio: %s Mood +3." % goal_line
 	elif roll(65) and RADIO_HINTS.has(tonight):
 		h.message.text = "Radio: \"%s\" Mood +3." % RADIO_HINTS[tonight]
+	elif roll(35):
+		h.message.text = find_lore("Radio, a voice through the static","voice")
 	else:
 		h.message.text = "Radio: only static and a fragment of an old song. Mood +3."
 
@@ -3110,6 +3120,9 @@ func write_diary() -> void:
 	if not extra.is_empty():
 		page.text = str(page.text) + "\n\n" + " ".join(extra)
 	if not morning_notes.is_empty(): page.text = str(page.text) + "\n\nThis morning: " + " ".join(morning_notes)
+	if not lore_notes.is_empty():
+		page.text = str(page.text) + "\n\nI keep thinking about it. " + " ".join(lore_notes)
+		lore_notes.clear()
 	diary.append(page)
 	if diary.size() > 60: diary.pop_front()
 	diary_unread = true

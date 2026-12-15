@@ -438,6 +438,8 @@ func forest_win(spent: int, target: String = "anything", dog: bool = false, pack
 	if s.roll(25):
 		var dmg: int = s.ev.hurt(3,8)
 		lines.append("Scratched up on the way back. Health -%d." % dmg)
+	if s.roll(15):
+		lines.append(s.find_lore(["Nailed to a shed door, a page","In a mailbox by the road, a letter","Carved into a picnic table"][h.rng.randi()%3]))
 	s.change_mood(5)
 	lines.append("Mood +5.")
 	return " ".join(lines)

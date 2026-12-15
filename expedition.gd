@@ -275,6 +275,8 @@ func raid_text(got: Dictionary, pack: Array) -> String:
 	if dead > 0: lines.append("You put %s down with the %s." % ["one of them" if dead == 1 else "some of them",str(got.get("weapon","hands")).to_lower()])
 	if gave.is_empty(): lines.append("You came out with nothing.")
 	else: lines.append("You came out with %s." % ", ".join(gave))
+	if str(got.get("how","")) != "caught" and s.roll(40):
+		lines.append(s.find_lore(["Under a magnet on the fridge, a note","On the kitchen table, a letter","Written on the wall by the door"][h.rng.randi()%3]))
 	var dropped: Array = got.get("dropped",[])
 	if not dropped.is_empty(): lines.append("You dropped the rest getting out.")
 	var hurt: int = int(got.get("hurt",0))
