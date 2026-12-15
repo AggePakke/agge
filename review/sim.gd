@@ -102,7 +102,7 @@ func play_run(i: int) -> Dictionary:
 		if place.left("wreck") > 0 and jobs.fuel < 70 and g.energy > 0:
 			jobs.siphon()
 		# Water, if there's water here and something to carry it in.
-		if g.water < 9 and jobs.water_day != g.day and place.has_water() and g.energy > 0:
+		if g.water < 6 and jobs.water_day != g.day and place.has_water() and g.energy > 0:
 			var own: Array = jobs.owned_vessels()
 			if own.is_empty():
 				if s.hydration < 60: jobs.drink_raw(randf() < 0.4)
