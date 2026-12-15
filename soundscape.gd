@@ -20,6 +20,8 @@ var one: AudioStreamPlayer      # creaks
 var hit: AudioStreamPlayer      # stings and drones
 var bang: AudioStreamPlayer     # v54: the slam on the glass, on top of the sting
 var breath: AudioStreamPlayer   # v54: breathing on the other side
+var rain_loop: AudioStreamPlayer  # v69: rain on the roof
+var motor: AudioStreamPlayer      # v69: the engine while driving
 var fx: Array = []              # v65: night sounds that can overlap
 var hush := 0.0                 # v54: seconds of near-silence before a scare
 var cache := {}
@@ -40,6 +42,10 @@ func setup(host) -> void:
 	bang = player(0.0)
 	breath = player(-12.0)
 	for i in 3: fx.append(player(-6.0))
+	rain_loop = player(-80.0)
+	motor = player(-80.0)
+	rain_loop.stream = get_sound("rain")
+	motor.stream = get_sound("motor")
 	wind.stream = get_sound("wind")
 	heart.stream = get_sound("heart")
 	wind.play()
@@ -69,6 +75,11 @@ func _process(delta: float) -> void:
 	if away: life.volume_db = -80.0
 	elif hush > 0.0: life.volume_db = -60.0
 	elif life.volume_db < -40.0: life.volume_db = -26.0 if h.night else -30.0
+	# v69 (G): rain on the roof when it rains, the engine while driving.
+	var wet: bool = not away and h.nightfx != null and h.nightfx.raining
+	loop_to(rain_loop,-15.0 if wet else -80.0,delta)
+	var driving: bool = not away and h.v4 != null and h.v4.driving
+	loop_to(motor,-13.0 if driving else -80.0,delta)
 	# Heartbeat: in below 35 health, loud below 15.
 	var hp: float = h.health
 	var target := -80.0
@@ -84,6 +95,11 @@ func _process(delta: float) -> void:
 			one.pitch_scale = rng.randf_range(0.8,1.15)
 			one.volume_db = -20.0 if odd else -14.0
 			one.play()
+
+func loop_to(p: AudioStreamPlayer, target: float, delta: float) -> void:
+	if target > -79.0 and not p.playing: p.play()
+	p.volume_db = move_toward(p.volume_db,target,delta*(25.0 if target > p.volume_db else 18.0))
+	if p.volume_db <= -79.0 and p.playing: p.stop()
 
 func drone() -> void:
 	hit.stream = get_sound("drone")
@@ -163,11 +179,16 @@ func scare_ready(chance: float) -> bool:
 # v57: a real recording wins. Drop sounds/<kind>.ogg (or .wav/.mp3) into the
 # project and it replaces the made-up one, no code needed. The list of names
 # is in sounds/README.txt.
-const LOOPS := ["wind","crickets","birds","heart"]
+const LOOPS := ["wind","crickets","birds","heart","rain","motor"]
+
+# v69 (G): sounds that have their own name, so a recording can replace
+# them, but borrow a synthesised one until it exists.
+const STAND_INS := {"swing":"whistle","hit":"thump","door":"creak","pickup":"tear","lock":"knock","bag":"tear","toast":"bell"}
 
 func get_sound(kind: String) -> AudioStream:
 	if not cache.has(kind):
 		var real: AudioStream = recorded(kind)
+		if real == null and STAND_INS.has(kind): real = get_sound(STAND_INS[kind])
 		cache[kind] = real if real != null else make(kind)
 	return cache[kind]
 
@@ -188,7 +209,7 @@ static func recorded(kind: String) -> AudioStream:
 func make(kind: String) -> AudioStreamWAV:
 	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2,"steps":3.0,"scrape":2.2,"chop":1.8,"splash":1.6,"pour":1.4,"strike":0.9,"tear":0.7,
 		"knock":1.5,"growl":2.0,"howl":2.6,"thunder":3.0,"whistle":1.2,"hiss":2.2,"shutter":0.35,"glass":1.0,
-		"engine":3.4,"shot":1.4,"snore":2.4,"squeak":1.2,"yawn":2.0,"drip":1.6,"thump":0.6,"bell":2.0}[kind]
+		"engine":3.4,"shot":1.4,"snore":2.4,"squeak":1.2,"yawn":2.0,"drip":1.6,"thump":0.6,"bell":2.0,"rain":6.0,"motor":4.0}[kind]
 	var n := int(RATE*length)
 	var data := PackedByteArray()
 	data.resize(n*2)
@@ -204,6 +225,19 @@ func make(kind: String) -> AudioStreamWAV:
 		var t := float(i)/RATE
 		var v := 0.0
 		match kind:
+			"rain":
+				# Many small hits on a metal roof over a soft hiss.
+				lp += (r.randf_range(-1,1)-lp)*0.35
+				v = lp*0.25
+				if r.randf() < 0.004: lp2 = r.randf_range(0.3,0.8)
+				lp2 *= 0.992
+				v += lp2*r.randf_range(-1,1)*0.5
+			"motor":
+				# A tired engine at road speed: a low firing note and road noise.
+				var fire := 38.0 + 1.5*sin(t*TAU/4.0)
+				v = 0.30*sin(TAU*fire*t) + 0.15*sin(TAU*fire*2.0*t+0.4) + 0.06*sin(TAU*fire*3.0*t)
+				lp += (r.randf_range(-1,1)-lp)*0.04
+				v += lp*1.4
 			"wind":
 				# Brown noise, slowly swelling; seamless because both ends are quiet-equal.
 				lp += (r.randf_range(-1,1)-lp)*0.02

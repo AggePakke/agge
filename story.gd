@@ -92,6 +92,7 @@ func on_drive() -> bool:
 			# v69 (D): the fish camp, at last. What you find there is his fate,
 			# told before the end so the end can land.
 			s.ach("fish_camp")
+			if h.music != null: h.music.play("cal")
 			match fate:
 				"alive":
 					s.jobs.pending_note = "A track off the road leads to the old fish camp. Cold fire pit, a tarp folded neatly. On the door, in orange paint: a C, and an arrow pointing out over the water. He found a boat."
@@ -118,6 +119,7 @@ func advance() -> void:
 func radio_line(now: bool = false) -> String:
 	if (step < 3 and not now) or heard: return ""
 	heard = true
+	if h.music != null: h.music.play("cal")
 	add_page("His voice","Cal on the radio. Alive, or he was when he said it. He's waiting for a boat.")
 	s.change_mood(8)
 	return "On the new channel, through the hiss, a voice you'd know anywhere: \"...if anyone from Bemidji is listening, I'm at the fish camp north of the narrows. I'm OK. I'm waiting for a boat. If you- if you hear this, it's Cal. I'm still waiting.\" Then static. Mood +8."

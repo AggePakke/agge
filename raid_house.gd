@@ -395,7 +395,7 @@ func spawn_zombies() -> void:
 		node.rotation.y = rng.randf()*TAU
 		root.add_child(node)
 		var groan := AudioStreamPlayer3D.new()
-		groan.stream = groan_stream()
+		groan.stream = recorded_or("groan",groan_stream())
 		groan.unit_size = 3.0
 		groan.max_distance = 18.0
 		groan.volume_db = -6.0
@@ -582,9 +582,9 @@ func strike() -> void:
 			best_d = d
 			best = z
 	if best == null:
-		if h.sound != null: h.sound.play_fx("whistle",-16.0,2.2)
+		if h.sound != null: h.sound.play_fx("swing",-16.0,2.2 if h.sound.recorded("swing") == null else 1.0)
 		return
-	if h.sound != null: h.sound.play_fx("thump",-2.0,0.8 if info.down else 1.1)
+	if h.sound != null: h.sound.play_fx("hit",-2.0,0.8 if info.down else 1.1)
 	best.stun = float(info.knock)
 	best.down = bool(info.down)
 	best.lunge = 0.0

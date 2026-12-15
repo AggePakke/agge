@@ -84,6 +84,7 @@ var survival
 var ui
 var pause_menu
 var sound
+var music
 var outdoor
 
 func _ready() -> void:
@@ -127,6 +128,9 @@ func _ready() -> void:
 	pause_menu.setup(self)
 	sound = preload("res://soundscape.gd").new()
 	sound.setup(self)
+	music = preload("res://music.gd").new()
+	music.setup(self)
+	music.set_volume(pause_menu.music_volume)
 	survival = preload("res://survival.gd").new()
 	survival.setup(self)
 	update_fuel_gauge()

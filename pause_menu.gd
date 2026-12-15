@@ -18,6 +18,7 @@ var settings_only := false   # opened from the title screen
 
 # Values the rest of the game reads.
 var volume := 0.8          # 0..1, master bus
+var music_volume := 0.6    # v69: 0..1, the sparse music
 var sensitivity := 1.0     # multiplies mouse look in the house
 var brightness := 1.0      # 0.8..1.3 on the 3D image
 var fullscreen := false
@@ -119,6 +120,10 @@ func build() -> void:
 	var s := page("settings")
 	s.add_child(label("SETTINGS",34,Color("ead28f")))
 	slider(s,"Volume",0.0,1.0,volume,func(v): volume = v; apply(); save_settings())
+	slider(s,"Music",0.0,1.0,music_volume,func(v):
+		music_volume = v
+		if h.music != null: h.music.set_volume(v)
+		save_settings())
 	slider(s,"Mouse speed",0.4,2.0,sensitivity,func(v): sensitivity = v; save_settings())
 	slider(s,"Brightness",0.8,1.3,brightness,func(v): brightness = v; apply(); save_settings())
 	toggle_row(s,"Fullscreen",fullscreen,func(on): fullscreen = on; apply(); save_settings())
@@ -291,6 +296,7 @@ func load_settings() -> void:
 	fullscreen = cfg.get_value("video","fullscreen",fullscreen)
 	shake = cfg.get_value("video","shake",shake)
 	window_size = cfg.get_value("video","window_size",window_size)
+	music_volume = cfg.get_value("audio","music",music_volume)
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -301,4 +307,5 @@ func save_settings() -> void:
 	cfg.set_value("video","fullscreen",fullscreen)
 	cfg.set_value("video","shake",shake)
 	cfg.set_value("video","window_size",window_size)
+	cfg.set_value("audio","music",music_volume)
 	cfg.save(PATH)

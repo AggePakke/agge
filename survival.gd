@@ -216,7 +216,7 @@ var run_salt := 0   # v58: decides which stops have water
 var satiety := 70
 var hydration := 75
 const NIGHT_HUNGER := 26
-const NIGHT_THIRST := 45
+const NIGHT_THIRST := 49
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
 var visitor := {}
@@ -2984,6 +2984,7 @@ func hard() -> bool: return mode == "hard"
 func ach(id: String) -> void:
 	if not RUNS.unlock(id): return
 	log_text("ACH",id)
+	if h.sound != null: h.sound.play_fx("toast",-14.0)
 	if h.get_viewport() == null: return
 	var layer := CanvasLayer.new()
 	layer.layer = 60
@@ -3056,6 +3057,7 @@ func demo_end() -> void:
 	quit_b.pressed.connect(func(): h.get_tree().quit())
 	row.add_child(quit_b)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if h.music != null: h.music.play("demo")
 	layer.create_tween().tween_property(dark,"color:a",0.94,1.6)
 
 var toasts := 0
@@ -3269,6 +3271,8 @@ func morning_event() -> void:
 	if demo() and h.day > DEMO_DAYS:
 		demo_end()
 		return
+	# v69 (G): music is rare. The first morning, then now and then.
+	if h.music != null and (h.day == 2 or roll(10)): h.music.play("dawn")
 	result_title = ""
 	if wanderer_out: wanderer_out = false
 	morning_active = true
@@ -3393,6 +3397,7 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 	var sg = preload("res://save_game.gd")
 	sg.delete()
 	var best_before: int = int(sg.records().best)
+	if h.music != null: h.music.play("ending")
 	var beat: bool = sg.record_run(h.day,ending)
 	if mode == "daily": RUNS.record_daily(h.day)
 	if ending != "death":

@@ -41,3 +41,17 @@ yawn      - you waking: one breath in and out, about 2 s
 drip      - water dripping from the roof hatch, about 1.5 s
 thump     - a heavy body hitting the camper wall, under 1 s
 bell      - radio static with a faint carrier tone, about 2 s
+
+House raid and sounds with their own names (v69). Until a file exists they
+borrow a synthesised sound:
+swing     - a crowbar or hatchet swung through the air, under 0.5 s
+hit       - a heavy blow landing on a body, under 0.6 s
+groan     - a zombie groaning, low and wet, about 2 s (the house and the raid)
+drag      - a foot dragged over floorboards, about 1.5 s
+door      - a house door creaking open, about 1 s
+pickup    - something grabbed off a shelf, under 0.5 s
+lock      - a locked door rattled, under 1 s
+bag       - an item stuffed into a bag, under 0.6 s
+toast     - a soft chime for an achievement, under 1 s
+
+Music lives in music/ (see music/README.txt).

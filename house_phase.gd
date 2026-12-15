@@ -1287,14 +1287,14 @@ func build_zombie() -> void:
 	root.add_child(zombie)
 	zparts = parts
 	zgroan = AudioStreamPlayer3D.new()
-	zgroan.stream = groan_stream()
+	zgroan.stream = recorded_or("groan",groan_stream())
 	zgroan.unit_size = 3.0
 	zgroan.max_distance = 22.0
 	zgroan.volume_db = -4.0
 	zgroan.position = Vector3(0,1.6,0)
 	zombie.add_child(zgroan)
 	zscrape = AudioStreamPlayer3D.new()
-	zscrape.stream = scrape_stream()
+	zscrape.stream = recorded_or("drag",scrape_stream())
 	zscrape.unit_size = 2.5
 	zscrape.max_distance = 16.0
 	zscrape.volume_db = -8.0
@@ -2372,6 +2372,11 @@ func _input(event: InputEvent) -> void:
 			if h.pause_menu != null: h.pause_menu.open()
 			else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_viewport().set_input_as_handled()
+
+# v69 (G): a recording in sounds/ wins over the synthesised one.
+func recorded_or(kind: String, synth: AudioStream) -> AudioStream:
+	var real: AudioStream = preload("res://soundscape.gd").recorded(kind)
+	return real if real != null else synth
 
 func help_words() -> String:
 	var k = preload("res://keys.gd")

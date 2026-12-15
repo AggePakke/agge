@@ -18,6 +18,7 @@ func setup(host) -> void:
 	h.intro_active = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	build()
+	if h.music != null: h.music.play("title")
 
 func label(text_value: String, size: int, color: Color) -> Label:
 	var l := Label.new()
@@ -96,6 +97,7 @@ func _process(delta: float) -> void:
 		title_label.modulate = Color(1,1,1,1.0 if on else 0.35)
 
 func close() -> void:
+	if h.music != null: h.music.stop(2.0)
 	h.intro_active = false
 	queue_free()
 
