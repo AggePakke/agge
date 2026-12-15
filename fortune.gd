@@ -199,12 +199,13 @@ func cat() -> void:
 func barrel() -> void:
 	card(TITLES.f_barrel,"Between the gusts you hear it: a rain barrel by the old shed, overflowing, water spilling over the rim.")
 	var go = s.chance(85,[[s.danger_tier() >= 2,-10,"it's not safe to be slow out there"]])
-	choice({"label":"Fill up from it","pct":go.pct,"reasons":go.reasons,"hint":"Water, in the dark, out in the open.",
+	var can: int = s.jobs.carry()
+	if can > 0: choice({"label":"Fill up from it","pct":go.pct,"reasons":go.reasons,
 		"win":func():
-			var w: int = s.give("water",s.rng_int(4,7))
-			return "It's clean, cold rainwater. You fill everything you own. Water +%d." % w,
+			var w: int = s.give("water",can)
+			return "It's clean, cold rainwater. You fill what you have. Water +%d." % w,
 		"lose":func():
-			var w: int = s.give("water",2)
+			var w: int = s.give("water",maxi(1,can/2))
 			var dmg: int = ev.hurt(3,7)
 			return "Something comes around the shed while you fill the second jug. You drop it and run. Water +%d. Health -%d." % [w,dmg]})
 	choice({"label":"Not tonight","sleep":true,"win":func(): return "You listen to it overflow until you fall asleep."})

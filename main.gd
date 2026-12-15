@@ -1228,7 +1228,7 @@ func build_cab_details() -> void:
 	box(Vector3(0,1.27,5.43),Vector3(3.86,0.05,0.05),"black")
 	box(Vector3(0,2.42,5.43),Vector3(3.86,0.05,0.05),"black")
 	# Things on the dashboard.
-	for item in [["compass",Vector3(-1.15,1.245,4.55),0.10],["pocketknife",Vector3(-0.62,1.245,4.45),0.05],["letter_fragment",Vector3(0.95,2.30,5.10),0.13],["driving_goggles",Vector3(-1.62,1.245,4.62),0.08]]:
+	for item in [["letter_fragment",Vector3(0.95,2.30,5.10),0.13]]:
 		var t := load("res://art/%s.png" % item[0]) as Texture2D
 		if t == null: continue
 		var spr := Sprite3D.new()
@@ -1660,7 +1660,7 @@ func feed_dog() -> void:
 	survival.dog_fed_day = day
 	clear_choices()
 	button("Back [Esc]",close_detail,choices)
-	message.text = "The dog eats, and it will warn you tonight and sniff out extra food at the next kiosk."
+	message.text = "The dog wolfs it down and licks the bowl. It's got its nose to the ground today."
 	update_status()
 
 func spend_energy() -> bool:
@@ -1745,57 +1745,30 @@ func open_storage() -> void:
 	button("Work on the camper (%d scrap)" % survival.scrap,func(): survival.up.menu(),choices)
 	button("Back [Esc]",close_detail,choices)
 
+# v67 (Agge): no kiosk. Looking out of the windshield shows where you are,
+# what's left of it, and the ways to spend the day on it.
 func open_stop() -> void:
-	enter_detail("stop",Vector3(8.55,1.52,4.75),Vector3(-4,180,0))
-	camera.fov = 58
-	if searched_stop:
-		message.text = "You've already searched this stop."
-	else:
-		var tip := "The tool roll is packed." if tools_packed else "The rescue cabinet door is stuck and the glass is broken."
-		message.text = "Search one place for 1 daylight, or fish and explore. " + tip
-		button("Kiosk · food",func(): search_stop(0),choices)
-		button("Rain tank · water",func(): search_stop(1),choices)
-		button("Cabinet · gear",func(): search_stop(2),choices)
-		button("Wrecks · fuel",func(): search_stop(3),choices)
-		message.text += " " + survival.jobs.fuel_word()
-	# v60 (Agge): water is seen, not announced. Open the door to look for it.
-	if survival.jobs.fuel < 8:
-		var walk := button("Walk for fuel · 3 daylight",func(): survival.jobs.fuel_walk_card(),choices)
-		walk.disabled = energy < 3
-		walk.tooltip_text = "Needs 3 daylight."
-	var forest := button("Go out yourself · 3 daylight",func(): survival.jobs.forest_card(),choices)
-	forest.disabled = energy < 3 or survival.jobs.forest_day == day
-	forest.tooltip_text = "Needs 3 daylight."
-	button("Back",close_detail,choices)
+	if event_active or animation_busy or turning or health <= 0: return
+	if detail_mode != "": close_detail(true)
+	var p = survival.place
+	p.ensure()
+	clear_choices()
+	message.text = (p.describe() + " " + p.worn_line()).strip_edges()
+	outdoor.door_buttons()
+	if p.left("wreck") > 0:
+		var w := button("Siphon the wreck · 1 daylight",func(): survival.jobs.siphon(),choices)
+		w.disabled = energy <= 0
+	var forest := button("Go out yourself · 4 daylight",func(): survival.jobs.forest_card(),choices)
+	forest.disabled = energy < 4 or survival.jobs.forest_day == day
+	forest.tooltip_text = "Needs 4 daylight." if energy < 4 else ""
+	button("Close",clear_choices,choices)
 	if survival.jobs.pending_note != "":
 		message.text = survival.jobs.pending_note + " " + message.text
 		survival.jobs.pending_note = ""
 
-func search_stop(which: int) -> void:
-	if searched_stop or detail_mode != "stop" or not spend_energy():
-		return
-	searched_stop = true
-	var result: String = survival.search(which)
-	# v53: scrap for upgrades: sheet metal, bolts, wire.
-	if survival.roll(75 if which == 3 else 35):
-		var n: int = survival.give("scrap",survival.rng_int(1,2))
-		if n > 0: result += " You also pull %d %s of scrap loose." % [n,"piece" if n == 1 else "pieces"]
-	# v42: a logbook page turns up now and then.
-	if day >= 6 and survival.roll(12):
-		var page: String = survival.goals.find_page("search")
-		if page != "": result += " " + page
-	elif day >= 4 and survival.roll(int((25 if which == 3 else 14)*survival.goals.lead_boost())):
-		var part: String = survival.goals.find_part()
-		if part != "": result += " " + part
-	elif day >= 3 and survival.roll(10):
-		# v56: notes and scratched messages point toward the island.
-		var clue: String = survival.goals.find_clue()
-		if clue != "": result += " " + clue
-	update_status()
-	close_detail()
-	looking_forward = false
-	camera.rotation_degrees = Vector3(-6,0,0)
-	message.text = result
+# Old saves and tests still call this; there is nothing to search now.
+func search_stop(_which: int) -> void:
+	open_stop()
 
 func toggle_tools() -> void:
 	if tool_charges <= 0 or event_active or animation_busy: return
@@ -2094,6 +2067,9 @@ func _process(delta: float) -> void:
 		auto_evening_day = day
 		message.text = "The light is going."
 		next_day()
+	# v67: wherever you are, the place (and the windshield) knows it.
+	if survival != null and survival.place != null and survival.place.stop != stop_number and not intro_active and not animation_busy:
+		survival.place.ensure()
 	if survival != null and message != null and message.text != last_message:
 		message.text = survival.words(message.text)
 		last_message = message.text
@@ -2119,7 +2095,7 @@ const TIPS := {"Fridge":"food lives here","Water jug":"the water tank, refill it
 	"Peephole":"see who's outside first","Rear window":"the road you came from","Rear-view mirror":"what's behind you",
 	"Windshield":"the road ahead: drive on","Wood stove":"heat, hot food, melted snow","Rear supply shelves":"first aid, tools, batteries",
 	"Storage shelf":"general supplies","Left shelf":"supplies","Right shelf":"supplies","Roof hatch":"air, and leaks when it rains",
-	"Passenger":"talk, trade, send them out","Dog":"warns you at night, needs feeding","Cat":"company, and the odd catch"}
+	"Passenger":"talk, trade, send them out","Dog":"warns you at night","Cat":"company, and the odd catch"}
 
 func hover_text(area: Node) -> String:
 	if area.has_meta("prepared_label"): return str(area.get_meta("prepared_label"))
@@ -2273,15 +2249,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				if event_active: survival.rain_click(name_value)
 				elif name_value == "Pot": survival.pot_menu()
 				else: message.text = "The bucket waits by the door. It can catch rainwater on rainy nights."
-			"Service kiosk": search_stop(0)
-			"Rain tank": search_stop(1)
-			"Rescue cabinet": search_stop(2)
 			"Passenger": open_passenger_view()
 			"Left shelf": open_left_shelf()
 			"Wood stove": open_stove()
 			"Right shelf": open_right_shelf()
 			"Roof hatch": open_hatch_view()
-			"Dog": message.text = "The dog wags its tail. Fed, it always warns you about danger at night. Hungry, only sometimes." if survival.dog_ready() else "The dog looks at you, then at the dog food on the shelf. Hungry dogs warn you less often."
+			"Dog": message.text = "The dog thumps its tail on the floor and watches the door."
 			"Cat": survival.pet_cat()
 			"Radio": survival.listen_radio()
 			"Medicine": survival.medicine_menu()

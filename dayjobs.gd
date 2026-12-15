@@ -151,8 +151,8 @@ func fish_card() -> void:
 # and what you carry it in decides how much. Whether you drink it as it is,
 # boil it or filter it is a choice you make after, and costs nothing.
 const VESSELS := [
-	["Water bladder","the folding bladder",6],
-	["Bucket","the bucket",5],
+	["Water bladder","the folding bladder",5],
+	["Bucket","the bucket",4],
 	["Pot","the pot",3],
 	["Bottles","your empty bottles",0],
 	["Canteen","the canteen",2],
@@ -167,6 +167,12 @@ func vessel_liters(v: Array) -> int:
 func has_vessel(v: Array) -> bool:
 	if v[0] == "Bottles": return s.bottles_empty > 0
 	return s.gear.has(v[0])
+
+# v67 (Agge): water only goes as far as what you carry it in. 0 = nothing.
+func carry() -> int:
+	var best := 0
+	for v in owned_vessels(): best = maxi(best,vessel_liters(v))
+	return best
 
 func owned_vessels() -> Array:
 	var out := []
@@ -198,12 +204,11 @@ func water_jobs() -> void:
 	if own.is_empty():
 		for label in ["Bucket","Pot","Water bladder"]: s.gear.offer(label)
 	# Drinking is free. With nothing to carry it in, you can still drink here.
-	s.add_choice({"label":"Drink from your hands","pct":75,
-		"hint":"Free. It fills you up, but you can't take any with you, and it isn't clean.",
+	s.add_choice({"label":"Drink from your hands","pct":60,
 		"win":func(): return drink_raw(false),"lose":func(): return drink_raw(true)})
 
 func drink_raw(sick: bool) -> String:
-	var got: int = s.hydrate(45)
+	var got: int = s.hydrate(30)
 	h.update_status()
 	var text := "You kneel at the edge and drink until your teeth ache."
 	if sick:
@@ -294,6 +299,7 @@ func rod_wear() -> String:
 
 func catch(baited: bool) -> String:
 	fished_today += 1
+	s.place.take("fish")
 	var r: float = h.rng.randf()
 	# Rare: the line snags something that isn't a fish.
 	if r < 0.04:
@@ -322,19 +328,38 @@ func miss() -> String:
 
 var take_dog := true
 
+# v67: a car in the ditch at this place. Fuel, maybe a little scrap.
+func siphon() -> void:
+	var p = s.place
+	if p.left("wreck") <= 0 or not h.spend_energy(): return
+	var got: int = p.take("wreck",99)
+	if s.has_trait("mechanic"): got = int(got*1.4)
+	var text := "You work the hose into the tank and suck until you taste it. %s" % fuel_after(got)
+	if s.roll(45):
+		var sc: int = s.give("scrap",s.rng_int(1,2))
+		if sc > 0: text += " You pull scrap loose from the bodywork, too."
+	if h.day >= 4 and s.roll(10):
+		var part: String = s.goals.find_part()
+		if part != "": text += " " + part
+	s.noise += 1
+	h.update_status()
+	h.message.text = text
+	h.clear_choices()
+	h.button("Close",h.clear_choices,h.choices)
+
 func forest_card() -> void:
 	if forest_day == h.day:
 		h.message.text = "You've been into the forest today. Your legs won't take it again."
 		return
-	open_card("Go out yourself","An old logging track goes up into the trees, away from the road. Farms and cabins further in. People left things behind. Things also live there.\nIt takes most of the day, and you may come back hurt. What do you look for?",back_to_stop())
+	open_card("Go out yourself","An old track leads away from the road. Farms and cabins further in. People left things behind. Things also live there.\nIt takes most of the day, and you may not come back whole. What do you look for?",back_to_stop())
 	var dog: bool = take_dog and h.has_dog and s.dog_hurt == 0
 	var mods := [[h.energy > 3,6,"you'll have strength left"],[dog,8,"the dog scouts ahead"],
 		[s.has_trait("scout"),10,"%s knows the trail" % pname_or("someone")],[s.gear.has("Compass") or s.gear.has("Road map") or s.gear.has("Map case"),6,"you won't get lost"],
 		[s.wound > 0,-12,"your wound slows you down"],[h.health < 50,-10,"you're weak"]]
 	var go: Dictionary = s.chance(64,mods+s.seasons.mods())
-	for target in ["food","water","medicine","anything"]:
-		job({"label":target.capitalize(),"energy":3,"pct":go.pct,"reasons":go.reasons,
-			"hint":("Look for %s. More of it, less of the rest. No promises." % target) if target != "anything" else "Take whatever you find. Big finds, real danger.",
+	# v67 (Agge): the big gamble of the day. 4 of the 6 parts of daylight.
+	for target in ["food","water","medicine","fuel","anything"]:
+		job({"label":target.capitalize(),"energy":4,"pct":go.pct,"reasons":go.reasons,
 			"win":func(spent): return forest_win(spent,target,dog),"lose":func(spent): return forest_lose(spent,dog)})
 	if h.has_dog and s.dog_hurt == 0:
 		s.add_choice({"label":"Dog: comes along" if take_dog else "Dog: stays here",
@@ -366,14 +391,26 @@ func forest_win(spent: int, target: String = "anything", dog: bool = false) -> S
 	var mul := {"food":1.0,"water":1.0,"medicine":1.0}
 	if target in mul:
 		for k in mul: mul[k] = 1.8 if k == target else 0.5
+	elif target == "fuel":
+		for k in mul: mul[k] = 0.4
+	# v67: the land empties as the days go; so do the farms out there.
+	var rich: float = clampf(s.place.richness() + 0.15,0.5,1.2)
 	var got := []
-	var food: int = s.give("food",int(round((s.rng_int(1,2) + spent + (1 if dog else 0))*mul.food)))
-	if food > 0: got.append("%d food" % food)
-	var water: int = s.give("water",int(round((s.rng_int(1,3) + spent)*(2.0 if target == "water" else maxf(mul.water,0.8)))))
-	if water > 0: got.append("%d L water" % water)
+	var food: int = s.give("food",int(round((s.rng_int(1,2) + spent*0.5 + (1 if dog else 0))*mul.food*rich)))
+	if food > 0: got.append("food")
+	# v67: a fed dog has its nose to the ground.
+	if dog and h.dog_search_bonus:
+		h.dog_search_bonus = false
+		if s.give("food",1) > 0: lines.append("The dog digs a sack of something out of a shed nobody else checked.")
+	var water: int = s.give("water",int(round((s.rng_int(1,2) + spent*0.5)*(1.8 if target == "water" else 0.6)*rich)))
+	if water > 0: got.append("sealed jugs of water")
+	if target == "fuel":
+		add_fuel(s.rng_int(16,30))
+		got.append("a can of fuel")
+		if s.give("scrap",s.rng_int(1,2)) > 0: got.append("scrap")
 	if s.roll(int((20 + 10*spent + (25 if dog else 0))*(1.3 if target == "food" else 1.0))):
 		var meat: int = s.give("raw_meat",s.rng_int(1,2))
-		if meat > 0: got.append("%d raw meat" % meat)
+		if meat > 0: got.append("raw meat")
 	if s.roll(mini(int((15 + 12*spent)*mul.medicine),85)):
 		if s.give("medicine",1) > 0: got.append("medicine")
 	if r < 0.05:
@@ -426,7 +463,7 @@ func forest_lose(spent: int, dog: bool = false) -> String:
 
 # Gives a piece of gear the camper doesn't have yet. Returns its label, or "".
 func find_gear() -> String:
-	var pool := ["Compass","Whistle","Paracord","Rope","Lightsticks","Flare","Tinder","Water tablets","Fire steel","Headlamp","Binoculars","Sewing kit","Antiseptic","Closure strips","Compression bandage","Pocketknife","Snare","Hand saw"]
+	var pool := ["Rope","Flare","Water tablets","Water filter","Binoculars","Pocketknife","Snare","Hand saw","Hatchet","Fishing rod","Storm lighter","Wool socks","Canteen","Water bladder","Road map","Jumper cables","Patch kit","Bucket","Pot"]
 	pool.shuffle()
 	for label in pool:
 		if s.gear.has(label): continue
@@ -492,10 +529,6 @@ func tools_menu() -> void:
 	if locked_box:
 		var b: Button = h.button("Open the locked box",func(): box_card(),h.choices)
 		b.disabled = h.energy <= 0
-	if h.tool_charges > 0:
-		h.button("Hang the tools back up" if h.tools_packed else "Pack the tools for a rescue cabinet",func():
-			h.clear_choices()
-			h.toggle_tools(),h.choices)
 	h.button("Close",h.clear_choices,h.choices)
 
 func repair_card() -> void:

@@ -80,56 +80,89 @@ func play_run(i: int) -> Dictionary:
 		await resolve(g)
 		if s.game_over: break
 		eat_drink(g)
-		# Day: drive if there's fuel, search what's short.
+		# v67: the day is spent on the place you're at. Drive when the horde
+		# is close or the place is used up; nothing is free on arrival.
 		var jobs = s.jobs
-		# v61: with a day of daylight a player settles at a good stop for a
-		# night or two; the horde (or a used-up stop) moves them on.
+		var place = s.place
+		var o = g.outdoor
+		place.ensure()
 		var push: bool = s.horde.active and s.horde.dist <= 1
-		var want_drive: bool = push or g.searched_stop or randf() < 0.45
-		if want_drive and g.energy > 0 and jobs.can_drive() and jobs.fuel >= 20:
+		var worn: bool = place.worn_line() != ""
+		var want_drive: bool = push or (worn and randf() < 0.8) or randf() < 0.15
+		if want_drive and g.energy > 0 and jobs.can_drive() and jobs.fuel >= 16:
 			g.spend_energy()
 			g.stop_number += 1
 			g.searched_stop = false
+			place.arrive()
 			jobs.after_drive()
+			r.drives += 1
 			if s.goals.on_drive() or s.road_event(): await resolve(g)
 			if s.game_over: break
-			# At the ferry: board if it can pay, else turn round.
-		# v61: out of fuel with daylight to spare: walk the road for it.
-		if jobs.fuel < 20 and g.energy >= 3 and randf() < 0.7:
-			for k in 3: g.spend_energy()
-			if randf() < 0.66: jobs.add_fuel(30)
-			else: s.ev.hurt(8,16)
-		var need := 0 if g.food < 4 else (1 if g.water < 6 else (3 if jobs.fuel < 35 else 0))
-		do_search(g, need)
-		# v59: water stops: carry it in the best vessel (1 energy), boil if it can.
-		if g.water < 12 and jobs.water_day != g.day and g.outdoor.has_water():
+		# A car in the ditch: fuel.
+		if place.left("wreck") > 0 and jobs.fuel < 70 and g.energy > 0:
+			jobs.siphon()
+		# Water, if there's water here and something to carry it in.
+		if g.water < 9 and jobs.water_day != g.day and place.has_water() and g.energy > 0:
 			var own: Array = jobs.owned_vessels()
 			if own.is_empty():
-				jobs.drink_raw(randf() < 0.25)
-			elif g.energy > 0:
+				if s.hydration < 60: jobs.drink_raw(randf() < 0.4)
+			else:
 				g.spend_energy()
 				jobs.water_day = g.day
+				if place.kind == "house": place.take("barrel")
 				var how := "raw"
-				if s.gear.has("Gravity filter") or s.gear.has("Water filter"): how = "filter"
+				if s.gear.has("Water filter"): how = "filter"
+				elif s.gear.has("Water tablets"): how = "tablet"
 				elif s.gear.can_light() and s.gear.has("Pot") and g.energy > 0:
 					g.spend_energy()
 					how = "boil"
 				jobs.pour(jobs.vessel_liters(own[0]),how,false,how == "raw" and randf() < 0.25)
-		# Spare daylight: fish, go out yourself, cut wood.
-		for k in 2:
-			if g.energy > 0 and g.food < 8 and g.outdoor.kind_for_stop() == "lake" and s.gear.has("Fishing rod"):
+		# Going out yourself: 4 of the 6 parts of the day.
+		if g.energy >= 4 and jobs.forest_day != g.day and (g.food < 4 or g.water < 5 or jobs.fuel < 22) and randf() < 0.6:
+			var target := "food" if g.food < 4 else ("water" if g.water < 5 else "fuel")
+			for k in 4: g.spend_energy()
+			var odds: Dictionary = s.chance(64,[[g.has_dog and s.dog_hurt == 0,8,"dog"],[s.wound > 0,-12,"wound"],[g.health < 50,-10,"weak"]])
+			if s.roll(odds.pct): jobs.forest_win(4,target,g.has_dog)
+			else: jobs.forest_lose(4,g.has_dog)
+		# The farm, room by room.
+		while g.energy > 0 and place.left("rooms") > 0 and (g.food < 10 or g.water < 12):
+			o.search_room(place.stock.rooms[0])
+		# Fish, snare, berries, firewood.
+		for k in 3:
+			if g.energy <= 0: break
+			if place.kind == "lake" and s.gear.has("Fishing rod") and place.left("fish") > 0 and g.food < 10:
 				g.spend_energy()
-				if randf() < 0.42: s.give("raw_meat",1)
-		if g.energy >= 3 and jobs.forest_day != g.day and (g.food < 5 or g.water < 8) and randf() < 0.6:
-			var target := "food" if g.food < 5 else "water"
-			for k in 3: g.spend_energy()
-			if randf() < 0.62: jobs.forest_win(3,target,false)
-			else: jobs.forest_lose(3,false)
-		if g.energy > 0 and s.wood < 2 and (s.gear.has("Hand saw") or s.gear.has("Hatchet")):
-			if not s.gear.has("Hatchet"): g.spend_energy()
-			s.give("wood",2)
-		if s.raw_meat > 0 and g.water > 0 and s.gear.can_light() and g.energy > 0:
-			s.gear.cook_meat()
+				if randf() < 0.5: jobs.catch(true)
+				else: jobs.miss()
+			elif place.left("game") > 0 and s.gear.has("Snare") and o.snare_set_day != g.day and g.food < 10:
+				g.spend_energy()
+				o.snare_set_day = g.day
+				if randf() < 0.6:
+					place.take("game")
+					s.give("raw_meat",2)
+			elif place.left("forage") > 0 and g.food < 8:
+				g.spend_energy()
+				place.take("forage")
+				s.give("food",1 if randf() < 0.6 else 2)
+				if randf() < 0.18: s.sick = maxi(s.sick,1)
+			elif s.wood < 3 and o.cutting_tool() != "" and place.left("wood") > 0:
+				g.spend_energy()
+				var tool: String = o.cutting_tool()
+				s.give("wood",place.take("wood",3 if tool == "Hatchet" else (2 if tool == "Hand saw" else 1)))
+				s.gear.wear(tool)
+		# Cook what was caught: the pot, or a fire outside.
+		if s.raw_meat > 0:
+			if s.gear.has("Pot") and g.water > 0 and s.gear.can_light():
+				s.gear.cook_meat()
+			elif s.wood >= 2 and s.gear.can_light() and g.energy > 0:
+				g.spend_energy()
+				s.give("wood",-2)
+				s.camp_fire_day = g.day
+				s.fire_warm_day = g.day
+				s.noise += 1
+				var n: int = s.raw_meat
+				s.give("raw_meat",-n)
+				s.give("food",n*2)
 		if g.health < 60 and g.bandages > 0:
 			g.bandages -= 1
 			g.health = mini(100, g.health + s.bandage_heal())

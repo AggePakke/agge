@@ -31,7 +31,7 @@ const ROSTER := [
 	 "story3":"I keep a list of every car that still runs. It's getting shorter.",
 	 "help":"fix","help_text":"Ask Tess to patch something together",
 	 "wants":["batteries","music","water"],
-	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, and rescue cabinets open without broken glass.",
+	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, and wrecks give up more.",
 	 "weak":"impatient","weak_text":"Impatient: loses trust twice as fast.","honest":0.75},
 	{"id":"karsten","name":"Marcus","sprite":"passenger_burgundy",
 	 "intro":"Easy. I've stood guard before. I just want out of the dark.",
@@ -128,7 +128,7 @@ const ROSTER := [
 	 "story3":"My daughter lives in Winnipeg. Lived. I keep saying it wrong.",
 	 "help":"fix","help_text":"Ask Dale to look at the engine",
 	 "wants":["hot_meal","food","stove"],
-	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, and rescue cabinets open without broken glass.",
+	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, and wrecks give up more.",
 	 "weak":"snorer","weak_text":"Snorer: the dead hear him some nights.","honest":0.8},
 	{"id":"kenzie","name":"Kenzie","sprite":"passenger_teen",
 	 "intro":"Don't shoot. I'm fast and I'm quiet and I don't eat much. Mostly true.",
@@ -215,8 +215,8 @@ var run_salt := 0   # v58: decides which stops have water
 # Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
 var satiety := 70
 var hydration := 75
-const NIGHT_HUNGER := 37
-const NIGHT_THIRST := 35
+const NIGHT_HUNGER := 25
+const NIGHT_THIRST := 46
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
 var visitor := {}
@@ -270,6 +270,10 @@ var walkie_day := -1
 var wanderer_out := false
 var log_lines := []
 var jobs
+var place   # v67: where you are, and what's left of it
+var camp_fire_day := -1    # v67: a fire outside tonight keeps animals off
+var fire_warm_day := -1    # v67: sat by it before bed
+var stove_wood_day := -1   # v67: the stove only lasts the night on real wood
 var goals
 var horde
 var fortune   # v55: risk and reward nights
@@ -328,6 +332,8 @@ func setup(host) -> void:
 	seasons.setup(self)
 	evening = preload("res://evening.gd").new()
 	evening.setup(self)
+	place = preload("res://places.gd").new()
+	place.setup(self)
 	story = preload("res://story.gd").new()
 	story.setup(self)
 	scars = preload("res://scars.gd").new()
@@ -563,7 +569,30 @@ func health_words(sign_s: String, n: int) -> String:
 	if n <= 19: return "You're badly hurt"
 	return "You're very badly hurt"
 
+# v67 (Agge): no numbers for supplies either. "Water +3." reads "Some water."
+var res_rx: RegEx
+func resource_words(text: String) -> String:
+	if res_rx == null:
+		res_rx = RegEx.new()
+		res_rx.compile("(?i)\\b(dog food|raw meat|firewood|food|water|scrap|fuel|bandages|batteries|tape|matches|medicine|wood) ([+-])(\\d+)( \\(\\d+\\))?")
+	var m := res_rx.search(text)
+	var guard := 0
+	while m != null and guard < 12:
+		guard += 1
+		var what := m.get_string(1).to_lower()
+		var n := int(m.get_string(3))
+		var rep := ""
+		if m.get_string(2) == "-": rep = "less " + what
+		else: rep = ("a little " if n <= 1 else ("some " if n <= 3 else "plenty of ")) + what
+		var before := text.substr(0,m.get_start()).strip_edges(false,true)
+		if before == "" or before.ends_with(".") or before.ends_with("!") or before.ends_with("?") or before.ends_with("\"") or before.ends_with(":"):
+			rep = rep[0].to_upper() + rep.substr(1)
+		text = text.substr(0,m.get_start()) + rep + text.substr(m.get_end())
+		m = res_rx.search(text)
+	return text
+
 func words(text: String) -> String:
+	text = resource_words(text)
 	if num_rx == null:
 		num_rx = RegEx.new()
 		num_rx.compile("(?i)(^|[.,!?]\\s*|\\s+and\\s+|\\s+)(health|trust|hunger|thirst) ([+-])(\\d+)")
@@ -1167,8 +1196,8 @@ func bias_for(k: String) -> float:
 	return float(event_bias[k])
 
 func pick_first_night() -> String:
-	var opts := ["fred","fred","stille","regn","hjort","ugle","taage","stjerner"]
-	return opts[h.rng.randi() % opts.size()]
+	# v67 (Agge): the first night is always rain. It teaches the night.
+	return "regn"
 
 func pick_tonight() -> String:
 	if not passenger.is_empty() and not away() and passenger.bitten and passenger.infection >= 2: return "forvandling"
@@ -1190,6 +1219,10 @@ func pick_tonight() -> String:
 	if h.food > 0: weights["tyv"] = 5
 	if passenger.is_empty() and visitor.is_empty(): weights["banken"] = h.rng.randi_range(6,22)
 	weights["fred"] = peace_weight
+	# v67: a fire outside keeps the animals back; the smoke draws the rest.
+	if camp_fire_day == h.day:
+		for k in ["ulv","dyr","vildsvin","hjort"]:
+			if weights.has(k): weights[k] = int(weights[k]*0.35)
 	if not passenger.is_empty():
 		weights["mareridt"] = 7
 		if passenger.trust < 50: weights["koeleskab"] = 7
@@ -1271,7 +1304,9 @@ func start_night() -> void:
 	if event == "laek" and h.day == 1: event = "regn"
 	# v66 (Agge): the first night teaches the night. Rain, and the bucket or
 	# the pot you carried out: YOU ARE PREPARED, click it where it stands.
-	if h.day == 1 and night_history.is_empty() and (h.owns("Bucket") or h.owns("Pot")) and event in ["fred","stille","hjort","ugle","taage","stjerner"]: event = "regn"
+	# v67 (Agge): ALWAYS rain on the first night. Without a bucket or a pot,
+	# you are not prepared, and you lie there listening to clean water run off.
+	if h.day == 1 and night_history.is_empty() and tonight == "regn": event = "regn"
 	current_event = event
 	night_event = event
 	night_choice = {}
@@ -1312,6 +1347,8 @@ func start_night() -> void:
 	h.nightfx.play(event)
 	if not event in ["fred","stille","stjerner"]: h.nightfx.alert(event in HOSTILE_EVENTS or event.begins_with("m_") or event in ZOMBIE_EVENTS)
 	if not no_cues and not talk_night(event): await h.get_tree().create_timer(h.nightfx.lead_time(event)).timeout
+	# v67: the head goes back so the camper (and what you could use) is in view.
+	h.nightfx.release()
 	if (event in HOSTILE_EVENTS or event in ["forvandling","m_horde","m_woman2","m_stag2","m_stag3"]) and h.sound != null: h.sound.drone()
 	if monsters.handles(event):
 		monsters.start(event,warn)
@@ -1355,7 +1392,8 @@ func night_cue(event: String) -> Array:
 
 func dog_warning() -> bool:
 	if not h.has_dog or dog_hurt > 0: return false
-	return roll(100 if dog_ready() else 40)
+	# v67 (Agge): the dog doesn't need feeding to warn you. Food is a bonus.
+	return roll(92)
 
 # Shared modifiers for anything that threatens the camper at night.
 func guard_mods(warned: bool) -> Array:
@@ -1696,8 +1734,10 @@ func overnight_warmth(lines: Array) -> void:
 		target += 12
 		why.append("insulation")
 	if stove_day == h.day:
-		target += 30
+		# v67: kindling burns out in an hour. Wood lasts the night.
+		target += 30 if stove_wood_day == h.day else 10
 		why.append("stove")
+	if fire_warm_day == h.day: target += 10
 	if meal_day == h.day: target += 8
 	target += 7*mini(h.blankets,2)
 	if h.has_dog and dog_hurt == 0: target += 5
@@ -2855,8 +2895,9 @@ func light_stove() -> void:
 	h.anims.strike_flame(gear.last_fire,"stove")
 	var gain := 8
 	if wood > 0:
-		give("wood",-1)
+		give("wood",-(2 if seasons.winter and wood >= 2 else 1))
 		gain += 4
+		stove_wood_day = h.day
 	change_mood(gain)
 	h.set_stove(true)
 	h.update_status()
@@ -3041,7 +3082,9 @@ func morning_event() -> void:
 
 # While driving to the next stop: sometimes the road has something for you.
 func road_event() -> bool:
-	if game_over or h.health <= 0 or not roll(45): return false
+	# v67 (Agge): a drive is a drive, not a lottery. Now and then the road
+	# itself has something on it.
+	if game_over or h.health <= 0 or not roll(22): return false
 	result_title = ""
 	morning_active = true
 	h.event_active = true
@@ -3072,7 +3115,7 @@ func because_lines(lines: Array) -> void:
 		if night_cond.lit: out.append("The lantern burned all night. Light carries.")
 		if int(night_cond.stay) >= 2: out.append("You've been parked here too long. They learn where you are.")
 		if int(night_cond.noise) >= 2: out.append("Yesterday was loud. Something followed the noise.")
-		if night_cond.dog and not night_cond.dog_fed: out.append("The dog was hungry and slept through the start of it.")
+		pass
 		if night_cond.braced and lost_hp <= 0: out.append("The braced door held.")
 		if night_cond.watch and lost_hp <= 0: out.append("Someone was awake when it mattered.")
 	if lost_hp >= 12:

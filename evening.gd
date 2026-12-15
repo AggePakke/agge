@@ -33,8 +33,7 @@ func show() -> void:
 	lines.append("The door is braced." if s.reinforced_night == h.day else "The door is only latched.")
 	if h.has_dog:
 		if s.dog_hurt > 0: lines.append("The dog is hurt and sleeps heavily.")
-		elif s.dog_ready(): lines.append("The dog is fed and lies by the door.")
-		else: lines.append("The dog is hungry. It might not wake you.")
+		else: lines.append("The dog lies by the door, ears up.")
 	elif s.dog_with == "passenger": lines.append("The dog is out with %s." % str(s.passenger.get("name","them")))
 	var p: Dictionary = s.passenger
 	var here: bool = not p.is_empty() and not s.away()
@@ -49,12 +48,13 @@ func show() -> void:
 	s.jobs.open_card("Before you sleep"," ".join(lines),func(): h.next_day())
 	# v58 (sim): the horde never comes without a last chance to leave.
 	if coming and s.jobs.fuel >= 8 and s.jobs.wear < 100:
-		var go = s.chance(75,[[s.jobs.wear >= 60,-15,"the engine is tired"],[h.has_dog and s.dog_ready(),5,"the dog heard them early"]])
+		var go = s.chance(75,[[s.jobs.wear >= 60,-15,"the engine is tired"],[h.has_dog and s.dog_hurt == 0,5,"the dog heard them early"]])
 		s.add_choice({"label":"Drive off into the dark","pct":go.pct,"reasons":go.reasons,"hint":"No headlights for the first mile.","win":func():
 			s.jobs.after_drive()
 			s.horde.on_drive()
 			h.stop_number += 1
 			h.searched_stop = false
+			s.place.arrive()
 			show()
 			return null,
 			"lose":func():
@@ -62,6 +62,7 @@ func show() -> void:
 			s.horde.on_drive()
 			h.stop_number += 1
 			h.searched_stop = false
+			s.place.arrive()
 			s.jobs.wear = mini(100,s.jobs.wear+12)
 			var dmg: int = s.ev.hurt(4,9)
 			s.jobs.pending_note = "You hit something in the dark leaving. Health -%d, and the engine took it badly." % dmg
@@ -88,7 +89,7 @@ func show() -> void:
 			return null})
 		b.disabled = h.energy <= 0
 	if h.has_dog and not s.dog_ready() and h.dog_food > 0 and not h.dog_search_bonus:
-		s.add_choice({"label":"Feed the dog","hint":"A fed dog wakes you when something comes.","win":func():
+		s.add_choice({"label":"Feed the dog","win":func():
 			h.feed_dog()
 			show()
 			return null})

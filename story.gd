@@ -57,7 +57,7 @@ func on_drive() -> bool:
 			add_page("A mark","A C and an arrow on a stop sign. Orange paint. He made it this far.")
 			s.change_mood(6)
 		"jacket":
-			s.jobs.pending_note = "Hanging on the rescue cabinet: Cal's green work jacket, the one with the burn on the sleeve. A note in the pocket: \"Low on gas. Walking to the marina at Nestor Falls. Boats there. -C\""
+			s.jobs.pending_note = "Hanging on a fence post by the road: Cal's green work jacket, the one with the burn on the sleeve. A note in the pocket: \"Low on gas. Walking to the marina at Nestor Falls. Boats there. -C\""
 			add_page("His jacket","Cal's jacket at a gas station. He's on foot now, heading for a marina. I took the jacket.")
 			s.goals.lead = 3
 			s.change_mood(4)

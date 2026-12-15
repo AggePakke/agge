@@ -1719,6 +1719,7 @@ func is_free(foot: Vector3) -> bool:
 # Put an item on a named surface at fractions u, v (-0.5..0.5) of its size.
 func put(label: String, surface_name: String, u: float = 0.0, v: float = 0.0) -> void:
 	if not surfaces.has(surface_name): return
+	if label in preload("res://gear.gd").REMOVED: return
 	if collecting:
 		queued.append([label,surface_name,u,v])
 		return

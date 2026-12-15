@@ -27,7 +27,7 @@ func _initialize() -> void:
 	var labels := []
 	for b in g.choices.get_children(): if b is Button: labels.append(b.text)
 	print("STOP ", labels)
-	if "Water" in labels or not "Go out yourself · 3 daylight" in labels: ok = false
+	if "Water" in labels or not "Go out yourself · 4 daylight" in labels: ok = false
 	g.close_detail(true)
 	g.door_menu()
 	var dl := []
@@ -74,14 +74,14 @@ func _initialize() -> void:
 	print("AGAIN ", again)
 	if not str(again).contains("carried all"): ok = false
 	s.hide_card()
-	# Forest is exactly 3 energy.
-	g.energy = 4
+	# v67: going out yourself is 4 of the day's 6 parts.
+	g.energy = 5
 	g.open_stop()
 	s.jobs.forest_card()
 	await shot("w05_forest",0.6)
 	var food = choice_named(s,"Food")
 	print("FOREST ", food.label if food != null else "none")
-	if food == null or not str(food.label).contains("3 daylight"): ok = false
+	if food == null or not str(food.label).contains("4 daylight"): ok = false
 	s.pick(food)
 	await create_timer(0.4).timeout
 	print("FOREST energy left ", g.energy)

@@ -28,6 +28,7 @@ const SKIP := {
 	"scars":["nodes"],
 	"rival":[],
 	"people":["cache"],
+	"place":["_lake","road_texture"],
 }
 const OUTDOOR_KEYS := ["camp_day","camp_stop","closed_day","fire_lit","fire_day","sat_day","searched_house","snare_set_day"]
 
@@ -119,6 +120,7 @@ func save() -> void:
 		"scars":grab(s.scars,SKIP.scars),
 		"rival":grab(s.rival,SKIP.rival),
 		"people":grab(s.people,SKIP.people),
+		"place":grab(s.place,SKIP.place),
 		"outdoor":pick(h.outdoor,OUTDOOR_KEYS),
 		"shown":shown,
 		"rng":h.rng.state,
@@ -147,6 +149,8 @@ func load_run() -> bool:
 	put(s.scars,data.get("scars",{}))
 	put(s.rival,data.get("rival",{}))
 	put(s.people,data.get("people",{}))
+	put(s.place,data.get("place",{}))
+	s.place.set_windshield()
 	s.scars.sync()
 	put(h.outdoor,data.outdoor)
 	h.rng.state = data.get("rng",h.rng.state)

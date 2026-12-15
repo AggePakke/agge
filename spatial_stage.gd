@@ -572,6 +572,7 @@ func build_decor() -> void:
 	h.hotspot("Roof hatch",Vector3(0.11,2.64,-0.5),Vector3(0.84,0.12,0.78))
 	for entry in DECOR:
 		var label: String = entry[0]
+		if label in preload("res://gear.gd").REMOVED: continue
 		var texture := load_picture(entry[1])
 		# v35: the rod is drawn in code until art/fishing_rod.png exists.
 		if texture == null and entry[1] == "fishing_rod": texture = preload("res://outdoor_stop.gd").rod_placeholder()
@@ -868,6 +869,8 @@ func build_stop() -> void:
 	for target in [kiosk,tank,cabinet]:
 		target.set_meta("view","stop")
 		stop_targets.append(target)
+		# v67: the kiosk stop is gone; the set stays unbuilt-on and unclickable.
+		target.visible = false
 
 	h.cylinder(Vector3(11.25,1.65,8.6),0.075,3.54,"metal")
 	h.box(Vector3(10.97,3.39,8.58),Vector3(0.66,0.18,0.32),"trim")

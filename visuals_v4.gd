@@ -308,7 +308,8 @@ func drive() -> void:
 	h.animation_busy = true
 	driving = true
 	drive_clock = 0.0
-	h.message.text = "The engine starts. You follow the road towards the next stop ..."
+	if h.survival.place != null: h.survival.place.set_windshield(true)
+	h.message.text = "The engine starts. You follow the road, away from what's behind you ..."
 	engine_sound()
 	await h.get_tree().create_timer(3.1).timeout
 	h.audio.stop()
@@ -320,6 +321,7 @@ func drive() -> void:
 	h.animation_busy = false
 	h.stop_number += 1
 	h.searched_stop = false
+	h.survival.place.arrive()
 	h.survival.jobs.after_drive()
 	if h.survival.goals.on_drive(): return
 	if not h.survival.road_event(): h.open_stop()

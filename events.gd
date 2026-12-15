@@ -784,14 +784,26 @@ func mushrooms() -> void:
 
 func stream() -> void:
 	card("A stream","Behind the trees you hear running water. A clear stream, cold and fast.")
-	var amount := 3 + (2 if h.owns("Canteen") else 0) + (2 if s.gear.has("Water bladder") else 0)
+	var amount: int = s.jobs.carry()
+	if amount <= 0:
+		var gulp = s.chance(70,[])
+		choice({"label":"Drink from your hands","pct":gulp.pct,"reasons":gulp.reasons,
+			"win":func():
+				s.hydrate(25)
+				return "Cold enough to hurt your teeth. You have nothing to carry any of it in.",
+			"lose":func():
+				s.hydrate(25)
+				s.sick = maxi(s.sick,2)
+				return "It tastes of stone. An hour later your stomach turns."})
+		choice({"label":"Leave it","win":func(): return "You listen to it run until the trees close in."})
+		return
 	var safe: bool = s.gear.has("Water filter") or s.gear.has("Gravity filter") or s.gear.has("Water tablets")
 	if safe:
 		choice({"label":"Fill up and filter it","hint":"%d liters" % amount,"win":func():
 			if s.gear.has("Water tablets") and not s.gear.has("Water filter") and not s.gear.has("Gravity filter"): s.gear.use_up("Water tablets")
 			s.hydrate(20)
 			return "Clean, cold water. You drink your fill. Water +%d." % s.give("water",amount)})
-	if h.owns("Pot") and s.gear.can_light():
+	if s.gear.has("Pot") and s.gear.can_light():
 		choice({"label":"Fill up and boil it","hint":"Safe, uses a flame","win":func():
 			if not s.gear.light_fire(): return "The fire won't light. You carry the water back unboiled. Water +%d." % s.give("water",amount)
 			s.hydrate(20)
@@ -1181,8 +1193,8 @@ func lake() -> void:
 			"lose":func():
 				h.spend_energy()
 				return "Nothing bites. But the quiet was nice."})
-	var amount := 4 + (2 if s.gear.has("Water bladder") else 0)
-	choice({"label":"Fill up with lake water","hint":"Filter it if you can","win":func():
+	var amount: int = s.jobs.carry()
+	if amount > 0: choice({"label":"Fill up with lake water","win":func():
 		var safe: bool = s.gear.has("Water filter") or s.gear.has("Gravity filter") or s.gear.has("Water tablets")
 		if not safe and s.roll(30):
 			s.sick = 2

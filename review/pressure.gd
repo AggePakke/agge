@@ -30,8 +30,13 @@ func _initialize() -> void:
 	var labels := []
 	for c in g.choices.get_children(): labels.append(c.text)
 	print("STOP ", labels)
-	assert("Wrecks · fuel" in labels and "Walk for fuel · 3 daylight" in labels)
-	g.search_stop(3)
+	# v67: fuel comes from a wreck at the place (or from going out yourself).
+	s.place.stock.wreck = 20
+	g.open_stop()
+	labels = []
+	for c in g.choices.get_children(): labels.append(c.text)
+	assert("Siphon the wreck · 1 daylight" in labels and "Go out yourself · 4 daylight" in labels)
+	j.siphon()
 	print("SIPHON ", g.message.text, " fuel=", j.fuel)
 	assert(j.fuel > 6)
 	await shot("p04_after_siphon",0.6)

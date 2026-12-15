@@ -11,6 +11,17 @@ Do not search other folders or start from an empty project. Open this folder in 
 
 Continue the existing Still Here Godot project in this folder. First read `CLAUDE.md`, `GAME_DESIGN_VISION.md`, this file, and `ASSET_CATALOG.md`. The vision is the final design target; this handoff lists what is already implemented. The project is `project.godot`; the main scene and source files are in the root. Do not recreate the project or move it. Inspect the existing game before editing. Capture a baseline with `review/capture.gd`, then make the next useful improvement in the current project. Keep the low-resolution pixel-art look, fixed camera views, world-anchored sprites, and resource placement rules. Capture screenshots from Godot after changes and report the exact files changed.
 
+## Claude v67 (2026-12-15): places instead of the kiosk
+
+- `places.gd`: every drive arrives at a place (lake, creek under the mountains, farm, woods) with its own limited stock: dead wood, fish, game, berries, farm rooms, a rain barrel, sometimes a wreck with fuel. Jobs take from it and it never refills. Places get poorer with the days and in winter. The windshield shows the place (`set_windshield`).
+- The kiosk stop is gone. Clicking the windshield (`main.open_stop`) offers: Step outside, Siphon the wreck, Go out yourself (4 of 6 daylight).
+- Firewood needs a hatchet, saw or knife. The stove only lasts the night on real wood. A campfire warms you before bed and keeps animals away, but it draws walkers.
+- `gear.REMOVED` lists 33 items taken out of the game. They are not in the house or the camper, and events never ask for them.
+- Water always needs something to carry it in (`dayjobs.carry()`), and boiling needs the pot. The dog warns without being fed; dog food is only a bonus.
+- `backdrops.gd` paints the distant mountains and forest ridges as pixel plates.
+- `night_fx.focus()` turns the head toward where the night event happens. Night one is always rain.
+- Tests: `review/v67.gd` (V67_OK) and `review/v67n.gd` (night screenshots).
+
 ## Current work in v16
 
 - `survival.gd`: mood, item pipeline (`give`/`pay`/`chance`), door visitors (8 roster characters, hidden bites), one passenger (trust, traits, infection), night events shown as choice cards with visible percentages, stop loot tables, overnight upkeep.

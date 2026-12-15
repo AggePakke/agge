@@ -7,6 +7,14 @@ var s
 var h
 var uses := {"Disposable camera":4,"Splint":1,"Tourniquet":1,"Water test strips":3,"Tinder":3,"Flare":1,"Lightsticks":3,"Rehydration salts":2,"Water tablets":4,"Storm lighter":6,"Sewing kit":4,"Closure strips":3,"Compression bandage":1,"Antiseptic":3,"Patch kit":3}
 
+# v67 (Agge): fewer things, each with a clear use. These are gone from the
+# game: not in the house, not in the camper, never asked for by an event.
+const REMOVED := ["Pocket watch","Cassette player","Bird charm","Compass","Whistle","Map case","Notebook",
+	"Disposable camera","Camera","Soap","Headlight bulb","Pressure gauge","Fuse box","Inhaler","Solar charger",
+	"Walkie-talkie","Lightsticks","Paracord","Sewing kit","Tinder","Fire steel","Water test strips","Antiseptic",
+	"Closure strips","Compression bandage","Splint","Tourniquet","First aid pouch","Rehydration salts",
+	"Enamel bowl","Headlamp","Gravity filter"]
+
 const INFO := {
 	"Rope":"Yellow rope. Ties the door shut on bad nights, holds the bucket down in a storm, and tows fallen trees.",
 	"Paracord":"Paracord. Ties down the rain bucket and the hatch, and works as a door lashing.",
@@ -140,6 +148,7 @@ var pending_item := ""
 var missing: Array = []
 
 func offer(label: String) -> bool:
+	if label in REMOVED: return false
 	if has(label):
 		pending_item = label
 		return true
@@ -149,6 +158,8 @@ func offer(label: String) -> bool:
 	return false
 
 func offer_any(labels: Array) -> bool:
+	labels = labels.filter(func(l): return not l in REMOVED)
+	if labels.is_empty(): return false
 	for label in labels:
 		if has(label):
 			pending_item = label

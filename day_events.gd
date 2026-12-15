@@ -136,12 +136,13 @@ func bees() -> void:
 func rain_barrel() -> void:
 	ev.card("A rain barrel","A blue barrel under a drainpipe, full to the brim. Leaves float on top.")
 	var clean = s.chance(65,[[s.gear.has("Water test strips"),20,"the test strips"],[s.gear.has("Water tablets"),20,"water tablets"],[s.gear.has("Water filter") or s.gear.has("Gravity filter"),25,"the filter"]])
-	ev.choice({"label":"Fill up","pct":clean.pct,"reasons":clean.reasons,
-		"win":func(): return "Cold and clean enough. Water +%d." % s.give("water",h.rng.randi_range(4,6)),
+	var can: int = s.jobs.carry()
+	if can > 0: ev.choice({"label":"Fill up","pct":clean.pct,"reasons":clean.reasons,
+		"win":func(): return "Cold and clean enough. Water +%d." % s.give("water",can),
 		"lose":func():
-			s.give("water",3)
+			s.give("water",maxi(1,can/2))
 			s.sick = maxi(s.sick,1)
-			return "It tastes of rot. You drink some anyway before you notice the dead squirrel at the bottom. Water +3, and your stomach turns."})
+			return "It tastes of rot. You drink some anyway before you notice the dead squirrel at the bottom. Some water, and your stomach turns."})
 	ev.choice({"label":"Leave it","win":func(): return "Not worth the risk."})
 
 func trapped() -> void:

@@ -11,8 +11,39 @@ var busy: Array = []
 func setup(host) -> void:
 	h = host
 
+# v67 (Agge): you must SEE the night. The head turns to where it happens,
+# close enough that a pair of eyes or a shadow can't be missed.
+const FOCUS := {
+	"rear":[Vector3(0.1,1.72,0.4),Vector3(0.4,1.9,-4.43),34.0],
+	"curtains":[Vector3(0.35,1.62,0.9),Vector3(-1.9,1.45,-0.4),62.0],
+	"door":[Vector3(-0.2,1.62,-0.2),Vector3(1.9,1.25,1.15),58.0],
+	"hatch":[Vector3(0.1,1.72,2.2),Vector3(0.11,1.35,-0.5),66.0],
+	"floor":[Vector3(0.1,1.62,0.9),Vector3(0.0,0.0,-1.4),64.0],
+}
+const EVENT_FOCUS := {
+	"vandrere":"curtains","tyv":"curtains","ulv":"curtains","dyr":"curtains","vildsvin":"curtains","hjort":"curtains",
+	"raab":"curtains","m_pointer":"curtains","m_horde":"curtains","m_child":"curtains",
+	"vindue":"rear","m_woman":"rear","m_woman2":"rear","ugle":"rear","m_deer":"rear","m_stag1":"rear","m_stag2":"rear","m_stag3":"rear",
+	"lys":"rear","bil":"rear","skud":"rear",
+	"tag":"hatch","regn":"hatch","laek":"hatch","storm":"hatch","hagl":"hatch",
+	"under":"floor","rotter":"floor","hare":"floor",
+	"banken":"door","r_door":"door","r_final":"door","f_rustle":"door","m_wolf":"door","m_bear":"door",
+}
+var focused := false
+func focus(event: String) -> void:
+	var where: String = EVENT_FOCUS.get(event,"")
+	if where == "" or h.detail_mode != "" or h.looking_forward: return
+	focused = true
+	h.peek_frame(FOCUS[where])
+
+func release() -> void:
+	if not focused: return
+	focused = false
+	h.end_peek()
+
 func play(event: String) -> void:
 	var snd = h.sound
+	focus(event)
 	match event:
 		"vandrere":
 			shadows_pass(3,"passenger_older_man",1.75)
@@ -62,7 +93,7 @@ func play(event: String) -> void:
 			storm()
 			sound_at(0.8,"thunder",-4.0)
 			if event == "hagl": sound_at(0.2,"glass",-6.0,1.3)
-		"regn": sound_at(0.4,"drip",-12.0)
+		"regn": rain()
 		"laek": leak()
 		"banken":
 			later(0.4,func(): h.anims.rattle(0.03))
@@ -103,7 +134,9 @@ func play(event: String) -> void:
 			rear_face()
 			sound_at(1.9,"glass",-6.0)
 			sound_at(0.4,"breath",-10.0)
-		"m_child": sound_at(0.4,"shriek",-20.0,1.7)
+		"m_child":
+			shadows_pass(1,"passenger_teen",1.15,0.6)
+			sound_at(0.4,"shriek",-20.0,1.7)
 		"m_pointer": shadows_pass(1,"passenger_older_man",1.9,0.5)
 		"m_horde":
 			shadows_pass(6,"passenger_older_man",1.75,1.1)
@@ -111,14 +144,22 @@ func play(event: String) -> void:
 			for i in 4: later(1.5+i*0.7,func(): h.play_door_rattle())
 			sound_at(1.5,"knock",-2.0,0.8)
 		"forvandling": sound_at(0.4,"growl",-12.0,0.8)
-		"r_door", "r_final": sound_at(0.3,"knock",-4.0)
-		"f_rustle": sound_at(0.3,"scrape",-12.0,1.4)
+		"r_door", "r_final":
+			later(0.4,func(): h.play_door_rattle())
+			sound_at(0.3,"knock",-4.0)
+		"f_rustle":
+			sound_at(0.3,"scrape",-12.0,1.4)
+			later(0.9,func(): h.anims.rattle(0.012))
+			later(1.2,func(): shadows_pass(1,"hund",0.6,1.6))
+		"mareridt", "soevnloes":
+			pass
 
 # How long the night plays before anything is written on the screen.
 func lead_time(event: String) -> float:
 	match event:
 		"fred", "stille": return 0.6
-		"vandrere", "m_horde", "vindue", "m_woman", "m_woman2", "storm", "hagl", "lys", "bil", "tag", "under": return 3.2
+		"vandrere", "m_horde", "vindue", "m_woman", "m_woman2", "storm", "hagl", "lys", "bil", "tag", "under": return 3.4
+	if EVENT_FOCUS.has(event): return 3.2
 	return 2.2
 
 func sound_at(t: float, kind: String, db: float, pitch := 1.0) -> void:
@@ -492,16 +533,70 @@ func leak() -> void:
 	h.play_rain()
 	for i in 4: sound_at(0.3+i*0.8,"drip",-8.0)
 
+var raining := false
+# v67: rain you can see: it pours past the door, and the hatch weeps.
+func rain() -> void:
+	var rm = h.stage.rain_mesh
+	if rm != null:
+		rm.emitting = true
+		raining = true
+	var p := CPUParticles3D.new()
+	var hatch: Node3D = h.stage.hatch
+	p.position = (hatch.global_position if hatch != null else Vector3(0.11,2.62,-0.5)) + Vector3(0.25,-0.06,0.2)
+	p.amount = 10
+	p.lifetime = 0.8
+	p.direction = Vector3.DOWN
+	p.spread = 2.0
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 0.5
+	p.gravity = Vector3(0,-6,0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(0.3,0.0,0.25)
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.02,0.07,0.02)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.72,0.84,0.97,0.8)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.material = m
+	p.mesh = mesh
+	h.world.add_child(p)
+	p.emitting = true
+	overlays.append(p)
+	# A puddle spreads on the floor under the hatch.
+	var pud := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.4
+	cm.bottom_radius = 0.4
+	cm.height = 0.004
+	cm.radial_segments = 12
+	var pm := StandardMaterial3D.new()
+	pm.albedo_color = Color(0.55,0.68,0.8,0.55)
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pm.metallic = 0.6
+	pm.roughness = 0.1
+	cm.material = pm
+	pud.mesh = cm
+	pud.position = Vector3(p.position.x,0.012,p.position.z)
+	pud.scale = Vector3(0.05,1,0.05)
+	h.world.add_child(pud)
+	tw().tween_property(pud,"scale",Vector3(1,1,0.8),4.0)
+	overlays.append(pud)
+	if h.sound != null: h.play_rain()
+	for i in 4: sound_at(0.4+i*0.7,"drip",-8.0)
+
 # Two eyes outside the rear window, catching the light, blinking once.
 func eyes(color: Color, height: float) -> void:
 	h.set_rear_curtains(true)
 	var root := Node3D.new()
-	root.position = Vector3(randf_range(-0.6,0.8),height,-7.5)
+	# v67: at the glass, where you can't miss them (they used to sit below
+	# the window, behind the wall).
+	root.position = Vector3(randf_range(-0.3,0.3),1.86 + (height-1.2)*0.1,-5.4)
 	h.world.add_child(root)
 	for side in [-1,1]:
 		var q := MeshInstance3D.new()
 		var mesh := QuadMesh.new()
-		mesh.size = Vector2(0.05,0.035)
+		mesh.size = Vector2(0.075,0.05)
 		var m := StandardMaterial3D.new()
 		m.albedo_color = color
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -509,7 +604,7 @@ func eyes(color: Color, height: float) -> void:
 		m.emission = color
 		mesh.material = m
 		q.mesh = mesh
-		q.position = Vector3(side*0.07,0,0)
+		q.position = Vector3(side*0.1,0,0)
 		root.add_child(q)
 	root.scale = Vector3(1,0.01,1)
 	var t := tw()
@@ -543,9 +638,12 @@ func outcome(ok: bool, hostile: bool, hurt: bool) -> void:
 
 func clear() -> void:
 	settle()
+	release()
+	if raining and h.stage.rain_mesh != null: h.stage.rain_mesh.emitting = false
+	raining = false
 	for o in overlays:
 		if is_instance_valid(o):
-			if o is CPUParticles3D or o is Light3D: o.queue_free()
+			if o is CPUParticles3D or o is Light3D or o is MeshInstance3D: o.queue_free()
 			else:
 				var t := tw()
 				t.tween_property(o,"modulate:a",0.0,0.8)

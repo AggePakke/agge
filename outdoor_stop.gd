@@ -53,6 +53,7 @@ var report: Array = []
 
 var spots: Array = []     # hotspot areas in the camp (cleared per kind)
 var branch_areas: Array = []
+var last_stock_stop := -999
 var threat := 0.0
 var threat_limit := 4.0
 var look_yaw := 0.0
@@ -286,16 +287,8 @@ func build_lake() -> void:
 		if absf(z-15.2) < 0.2: z += 0.4
 	for zz in [SHORE_Z,13.5,15.6,DOCK_END-0.1]:
 		for x in [DOCK_X.x+0.05,DOCK_X.y-0.05]: hp.bx(Vector3(x,-0.2,zz),Vector3(0.14,0.9,0.14),posts)
-	var far := hp.flat("1f2a26")
-	for i in 8:
-		var hill := hp.bx(Vector3(-70.0+i*20.0,1.2,52+rng.randf_range(-3,3)),Vector3(26,3.2+rng.randf_range(0,3),8),far)
-		hill.rotation_degrees.y = rng.randf_range(-8,8)
-	var plate := art("bg_lake_dusk")
-	if plate != null: backdrop(plate,95)
-	else:
-		for i in 50:
-			var tree := plant("spruce",Vector3(-60.0+i*2.4+rng.randf_range(-0.8,0.8),0.4,47.5+rng.randf_range(-2,3)),rng.randf_range(7,12))
-			if tree != null: tree.modulate = Color(0.55,0.62,0.6)
+	# v67: the far shore is a painted plate: low peaks, two wooded ridges.
+	backdrop(preload("res://backdrops.gd").make("lake",11),95)
 	for i in 16:
 		var x := -16.0+i*2.0+rng.randf_range(-0.5,0.5)
 		if x > DOCK_X.x-0.8 and x < DOCK_X.y+0.8: continue
@@ -325,26 +318,16 @@ func build_lake() -> void:
 		plant("forest_cattails_clump",Vector3(x,0,SHORE_Z-0.1),rng.randf_range(0.9,1.3))
 	for i in 4: plant("forest_rocks_round",Vector3(rng.randf_range(-10,10),0,SHORE_Z-0.9+rng.randf_range(-0.4,0.2)),rng.randf_range(0.25,0.4))
 	spot("Lake shore",Vector3(-1.6,0.3,SHORE_Z+0.3),Vector3(2.0,0.7,1.2),"Fill water")
+	berries()
 	spot("Dock",Vector3((DOCK_X.x+DOCK_X.y)*0.5,0.4,15.0),Vector3(1.2,0.6,5.0),"Fish")
 	branch(Vector3(-4.6,0,6.6)); branch(Vector3(5.4,0,7.6)); branch(Vector3(-7.4,0,9.6))
 
 func build_mountains() -> void:
 	hp.bx(Vector3(0,-0.06,45),Vector3(240,0.1,70),grass_mat)
 	# Peaks far off, a creek across the clearing, scrubby spruce.
-	var rock := hp.flat("596572")
-	var rock_dark := hp.flat("45505c")
-	var snow := hp.flat("d6dde0")
-	for i in 7:
-		var x := -110.0+i*36.0+rng.randf_range(-8,8)
-		var hgt := rng.randf_range(38,62)
-		var base := rng.randf_range(50,70)
-		var peak := hp.prism(Vector3(x,hgt*0.5-2,140+rng.randf_range(-15,15)),Vector3(base,hgt,30),rock if i % 2 else rock_dark,rng.randf_range(-10,10))
-		var cap := hp.prism(peak.position+Vector3(0,hgt*0.36,-0.6),Vector3(base*0.28,hgt*0.28,30.5),snow,peak.rotation_degrees.y)
-		cap.position.y = peak.position.y+hgt*0.36
-	var plate := art("bg_mountains")
-	if plate != null: backdrop(plate,170)
-	var foot := hp.flat("2c3833")
-	for i in 9: hp.bx(Vector3(-80.0+i*20.0,2.0,70+rng.randf_range(-6,6)),Vector3(24,4+rng.randf_range(0,4),10),foot).rotation_degrees.y = rng.randf_range(-10,10)
+	# v67 (Agge): real mountains, painted as pixel art: snow, lit and shaded
+	# faces, haze at their feet, a forested foothill line in front.
+	backdrop(preload("res://backdrops.gd").make("mountains",7),120)
 	# The creek: a band of water with stones along both banks.
 	var bank := hp.flat("4f4a3e")
 	hp.bx(Vector3(0,0.0,10.2),Vector3(70,0.02,3.4),bank)
@@ -388,9 +371,17 @@ func build_house() -> void:
 	tree_points.append_array([Vector2(-10,4),Vector2(10.5,5),Vector2(13,10)])
 	trees_at(tree_points,6,9)
 	scatter(["dry_grass","dry_grass","white_flowers","gray_rock"],18,Rect2(-9,1,18,10))
-	var plate := art("bg_farm")
-	if plate != null: backdrop(plate,110)
+	backdrop(preload("res://backdrops.gd").make("house",5),110)
 	spot("Farmhouse",Vector3(-4.0,1.3,13.9),Vector3(1.6,2.4,0.6),"Search")
+	# v67: a rain barrel under the gutter. A few fills, then it's dry.
+	var blue := hp.flat("3d5a6e")
+	var barrel := hp.cyl(Vector3(-0.6,0.45,13.2),0.32,0.9,blue)
+	(barrel.mesh as CylinderMesh).radial_segments = 10
+	for y in [0.18,0.72]:
+		var hoop := hp.cyl(Vector3(-0.6,y,13.2),0.335,0.05,hp.flat("2c3e4a"))
+		(hoop.mesh as CylinderMesh).radial_segments = 10
+	hp.cyl(Vector3(-0.6,0.905,13.2),0.28,0.01,hp.flat("26363d"))
+	spot("Rain barrel",Vector3(-0.6,0.45,13.2),Vector3(0.8,1.0,0.8),"Fill water")
 	branch(Vector3(-5.0,0,6.0)); branch(Vector3(4.2,0,6.8))
 
 func build_woods() -> void:
@@ -418,20 +409,33 @@ func build_woods() -> void:
 		var at := Vector3(rng.randf_range(-8,8),0,rng.randf_range(4,12))
 		if absf(at.x) < 2.0 and at.z < 8.0: at.x += 3.0*signf(at.x+0.01)
 		plant(key,at,heights[key]*rng.randf_range(0.85,1.15))
-	var plate := art("bg_logging_road")
-	if plate != null: backdrop(plate,80)
+	backdrop(preload("res://backdrops.gd").make("woods",3),80)
 	spot("Game trail",Vector3(1.0,0.3,10.5),Vector3(1.6,0.6,2.0),"Snare")
+	berries()
 	branch(Vector3(-4.4,0,6.2)); branch(Vector3(4.8,0,6.0)); branch(Vector3(-6.2,0,9.2)); branch(Vector3(2.8,0,8.4))
 
+# v67: a wide quad that ignores the fog (the haze is painted in), so the
+# far range stays readable instead of dissolving into grey.
 func backdrop(plate: Texture2D, z: float) -> void:
-	var s := Sprite3D.new()
-	s.texture = plate
-	s.pixel_size = z*1.8/plate.get_width()
-	s.position = Vector3(0,s.pixel_size*plate.get_height()*0.5-z*0.12,z)
-	s.rotation_degrees.y = 180
-	s.shaded = false
-	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	hp.root.add_child(s)
+	var height := z*0.42
+	var width := height*plate.get_width()/plate.get_height()
+	var q := MeshInstance3D.new()
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(width,height)
+	q.mesh = mesh
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = plate
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.disable_fog = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	q.material_override = m
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.position = Vector3(0,height*0.5 - z*0.03,z)
+	q.rotation_degrees.y = 180
+	hp.root.add_child(q)
 
 # A clickable thing in the camp. The label drives the click; the hint is the
 # verb shown on hover.
@@ -443,6 +447,12 @@ func spot(label: String, at: Vector3, size: Vector3, hint: String) -> Node3D:
 	area.set_meta("kind",kind_of(hp.root))
 	spots.append(area)
 	return area
+
+func berries() -> void:
+	var key := "forest_bush_blueberry" if art("forest_bush_blueberry") != null else "fern"
+	for off in [Vector3(0,0,0),Vector3(0.7,0,0.4),Vector3(-0.6,0,0.5)]:
+		plant(key,Vector3(-3.0,0,7.6)+off,0.55 + off.x*0.05)
+	spot("Berry bushes",Vector3(-3.0,0.3,7.8),Vector3(1.9,0.7,1.2),"Pick")
 
 func kind_of(r: Node3D) -> String:
 	for k in kind_roots:
@@ -814,6 +824,7 @@ func kind_for_stop() -> String:
 	return "woods"
 
 func has_water() -> bool:
+	if h.survival != null and h.survival.place != null and h.survival.place.stop == h.stop_number: return h.survival.place.has_water()
 	return kind_for_stop() in ["lake","mountains"]
 
 func camp_ready() -> bool:
@@ -880,14 +891,19 @@ func enter(fresh: bool = false) -> void:
 	for area in spots:
 		var k: String = area.get_meta("kind","")
 		area.visible = k == "" or k == kind
-	if fresh:
-		for area in branch_areas:
-			if area.get_meta("kind") == kind: area.visible = true
-	else:
-		for area in branch_areas:
-			if area.get_meta("kind") == kind: area.visible = not area.get_meta("taken",false)
-	if fresh:
+	# v67: the dead wood you see is the dead wood this place has left.
+	var place = h.survival.place
+	place.ensure()
+	if place.stop != last_stock_stop:
+		last_stock_stop = place.stop
 		for area in branch_areas: area.set_meta("taken",false)
+	var wood_left: int = place.left("wood")
+	var shown := 0
+	for area in branch_areas:
+		if area.get_meta("kind") != kind: continue
+		var show: bool = not area.get_meta("taken",false) and shown*2 < wood_left
+		area.visible = show
+		if show: shown += 1
 	update_fire_visual()
 	zstate = "hidden"
 	zombie.visible = false
@@ -999,6 +1015,8 @@ const STATIONS := {
 	"Creek":[Vector3(1.2,1.6,10.2-2.1),Vector3(1.2,0.0,10.4)],
 	"Farmhouse":[Vector3(-3.6,1.62,13.9-3.2),Vector3(-4.0,1.3,13.9)],
 	"Game trail":[Vector3(1.0,1.62,10.5-2.8),Vector3(1.0,0.2,12.5)],
+	"Rain barrel":[Vector3(-0.6,1.62,10.6),Vector3(-0.6,0.5,13.2)],
+	"Berry bushes":[Vector3(-1.9,1.62,5.3),Vector3(-3.0,0.3,7.6)],
 }
 var station := "camp"
 var base_rot := Vector3(-9,180,0)
@@ -1096,30 +1114,80 @@ func click(area: Node3D) -> void:
 	match label:
 		"Dry branches": take_branch(area)
 		"Campfire": fire_menu()
-		"Lake shore", "Creek": water_menu(str(area.get_meta("label")))
+		"Lake shore", "Creek", "Rain barrel": water_menu(str(area.get_meta("label")))
+		"Berry bushes": forage_menu()
 		"Dock": fish_menu()
 		"Farmhouse": house_menu()
 		"Game trail": snare_menu()
 
+# v67 (Agge): firewood is work. Dead branches are too thick to snap by hand:
+# it takes the hatchet, the saw or at least a knife, and a part of the day.
+func cutting_tool() -> String:
+	var g = h.survival.gear
+	for t in ["Hatchet","Hand saw","Pocketknife"]:
+		if g.has(t): return t
+	return ""
+
 func take_branch(area: Node3D) -> void:
-	var got: int = h.survival.give("wood",1)
-	if got <= 0:
-		h.message.text = "You already have all the firewood you can store (4)."
+	camp_buttons()
+	var tool := cutting_tool()
+	if tool == "":
+		h.message.text = "Dead branches, grey and dry. Too thick to snap by hand. A hatchet would do it. A saw. Even a knife."
 		return
+	if h.survival.wood >= 4:
+		h.message.text = "Dry branches. You already have all the firewood you can store."
+		return
+	h.message.text = "Dry branches. Enough for a fire, and the stove tonight."
+	var b: Button = h.button("Cut firewood with the %s · 1 daylight" % tool.to_lower(),func(): cut_wood(area,tool),h.choices)
+	b.disabled = h.energy <= 0
+
+func cut_wood(area: Node3D, tool: String) -> void:
+	if not h.spend_energy(): return
+	var want := 3 if tool == "Hatchet" else (2 if tool == "Hand saw" else 1)
+	var got: int = h.survival.place.take("wood",want)
+	got = h.survival.give("wood",got)
 	area.set_meta("taken",true)
 	area.visible = false
 	h.interaction_visuals.hover(null)
-	h.message.text = "Dry branches. Firewood +1 (%d)." % h.survival.wood
-	noise(0.3)
+	h.survival.sfx("chop")
+	noise(0.4)
+	var text := "You cut and stack it by the door. %s" % ("Plenty for tonight." if got >= 3 else ("Enough for the stove." if got >= 2 else "Not much, but it'll burn."))
+	var worn: String = h.survival.gear.wear(tool)
+	if worn != "": text += " " + worn
+	h.message.text = text
+	report.append("Cut firewood.")
+	camp_buttons()
+
+# v67: berries along the edge, while they last. Not all of them are kind.
+func forage_menu() -> void:
+	camp_buttons()
+	var place = h.survival.place
+	if place.left("forage") <= 0:
+		h.message.text = "Bare twigs. Whatever grew here has been picked, by you or by something else."
+		return
+	h.message.text = "Low bushes heavy with dark berries. Some of them you know. Some of them you don't."
+	var b: Button = h.button("Pick berries · 1 daylight",func():
+		if not h.spend_energy(): return
+		place.take("forage")
+		var s = h.survival
+		var got: int = s.give("food",1 if s.roll(60) else 2)
+		var text := "Your fingers go purple. A bag of berries for the fridge."
+		if s.roll(18):
+			s.sick = maxi(s.sick,1)
+			text += " A few tasted wrong. Your stomach has opinions about it later."
+		report.append("Picked berries.")
+		h.message.text = text
+		camp_buttons(),h.choices)
+	b.disabled = h.energy <= 0
 
 func fire_menu() -> void:
 	var g = h.survival.gear
 	camp_buttons()
 	if not fire_lit:
-		h.message.text = "A ring of blackened stones. A fire needs 2 firewood and something to light it. Smoke will be seen from far away."
-		var b: Button = h.button("Build and light a fire (2 firewood, %s) · 1 daylight" % g.fire_word(),light_fire,h.choices)
-		b.disabled = h.survival.wood < 2 or not g.can_light() or h.energy <= 0
-		if h.survival.wood < 2: b.tooltip_text = "Pick up dry branches around the camp."
+		h.message.text = "A ring of blackened stones. A fire takes firewood and something to light it. Smoke carries a long way."
+		if h.survival.wood < 2 or not g.can_light(): return
+		var b: Button = h.button("Build and light a fire · 1 daylight",light_fire,h.choices)
+		b.disabled = h.energy <= 0
 		return
 	h.message.text = "The fire crackles. Warmth on your face, cold at your back."
 	if h.survival.raw_meat > 0:
@@ -1144,7 +1212,11 @@ func light_fire() -> void:
 	crackle.play()
 	noise(1.2)
 	h.survival.change_mood(3)
-	h.message.text = "The branches catch. A real fire. Mood +3. The smoke will carry, though."
+	# v67: a fire that matters. Animals keep away from it tonight, you go to
+	# bed warm, and meat cooks on it without the pot. Things that walk on
+	# two legs see the smoke, though.
+	h.survival.camp_fire_day = h.day
+	h.message.text = "The branches catch. A real fire. The smoke will carry, though."
 	report.append("You lit a fire.")
 	fire_menu.call_deferred()
 
@@ -1164,9 +1236,10 @@ func roast() -> void:
 func sit_by_fire() -> void:
 	sat_day = h.day
 	h.survival.change_mood(6)
-	h.health = mini(100,h.health+3)
+	h.survival.warmth = mini(100,h.survival.warmth+20)
+	h.survival.fire_warm_day = h.day
 	h.update_status()
-	h.message.text = "You sit on the log and let the heat into your hands. For a moment it's almost normal. Mood +6, health +3."
+	h.message.text = "You sit on the log and let the heat into your hands, your feet, your back. You'll go to bed warm."
 	report.append("Rested by the fire.")
 	camp_buttons()
 
@@ -1176,6 +1249,11 @@ func water_menu(label: String) -> void:
 	camp_buttons()
 	var j = h.survival.jobs
 	h.message.text = "Cold water over stones. You can't see what's upstream." if label == "Creek" else "Brown-grey lake water. It smells of weeds."
+	if label == "Rain barrel":
+		if h.survival.place.left("barrel") <= 0:
+			h.message.text = "The barrel is down to sludge and drowned leaves."
+			return
+		h.message.text = "Rainwater, dark under a skin of leaves."
 	if j.water_day == h.day:
 		h.message.text += " You've carried all the water you can today."
 		return
@@ -1186,7 +1264,7 @@ func water_menu(label: String) -> void:
 		var b: Button = h.button("Fill %s · 1 daylight" % v[1],func(): fill(label,v),h.choices)
 		b.disabled = h.energy <= 0
 	h.button("Drink from your hands",func():
-		var text: String = j.drink_raw(h.survival.roll(25))
+		var text: String = j.drink_raw(h.survival.roll(40))
 		h.message.text = text
 		report.append(text)
 		camp_buttons(),h.choices)
@@ -1195,6 +1273,7 @@ func fill(label: String, v: Array) -> void:
 	var j = h.survival.jobs
 	if j.water_day == h.day or not h.spend_energy(): return
 	j.water_day = h.day
+	if label == "Rain barrel": h.survival.place.take("barrel")
 	splash.play()
 	ripple(Vector3(-1.6 if label != "Creek" else 1.2,0,(SHORE_Z if label != "Creek" else 10.2)+0.8),1.4)
 	noise(0.5)
@@ -1202,7 +1281,9 @@ func fill(label: String, v: Array) -> void:
 	camp_buttons()
 	h.message.text = "You fill %s. Now what?" % v[1]
 	var g = h.survival.gear
-	if fire_lit and fire_day == h.day:
+	# v67 (Agge): boiling needs the pot, wherever the flame is.
+	if not g.has("Pot"): pass
+	elif fire_lit and fire_day == h.day:
 		var bf: Button = h.button("Boil it over the fire · 1 daylight",func():
 			if h.spend_energy(): treated(n,"fire"),h.choices)
 		bf.disabled = h.energy <= 0
@@ -1227,35 +1308,68 @@ func treated(n: int, how: String, drink: bool = false) -> void:
 	report.append(text)
 	camp_buttons()
 
+# v67 (Agge): the farm is searched room by room. Each room is a part of the
+# day and some noise; what's in it depends on the room and on how many
+# people came before you.
+const ROOM_WORDS := {"kitchen":"the kitchen","cellar":"the cellar","barn":"the barn"}
 func house_menu() -> void:
 	camp_buttons()
-	if searched_house == h.stop_number:
-		h.message.text = "You've already been through the house. You don't want to go back in."
+	var place = h.survival.place
+	var rooms: Array = place.stock.get("rooms",[])
+	if rooms.is_empty():
+		h.message.text = "You've been through every room that's still standing. You don't want to go back in."
 		return
 	h.message.text = "The door hangs open. Dark inside. Something could be there, or something useful."
-	var b: Button = h.button("Search the house · 1 daylight",search_house,h.choices)
-	b.disabled = h.energy <= 0
+	for room in rooms:
+		var b: Button = h.button("Search %s · 1 daylight" % ROOM_WORDS[room],search_room.bind(room),h.choices)
+		b.disabled = h.energy <= 0
 
-func search_house() -> void:
+func search_room(room: String) -> void:
 	if not h.spend_energy(): return
-	searched_house = h.stop_number
 	var s = h.survival
-	var lamp: bool = s.gear.has("Headlamp") or h.has_flashlight
-	var odds: Dictionary = s.chance(62,[[lamp,12,"a light"],[s.has_trait("scout"),10,"a scout"]])
-	if s.roll(odds.pct):
-		var found: String = s.ev.random_loot(2)
-		var extra := ""
-		if s.roll(40): extra = " And in the pantry: food +%d." % s.give("food",rng.randi_range(1,2))
-		h.message.text = "Dust, mouse droppings, a smashed TV. In a kitchen drawer: %s.%s" % [found,extra]
-		report.append("Searched the farmhouse.")
-		noise(1.0)
-	else:
-		var dmg := rng.randi_range(8,14)
+	var place = s.place
+	(place.stock.rooms as Array).erase(room)
+	searched_house = h.stop_number
+	var lamp: bool = h.has_flashlight and h.flashlight_uses > 0
+	var odds: Dictionary = s.chance(70,[[lamp,10,"a light"],[s.has_trait("scout"),10,"a scout"]])
+	noise(1.0)
+	if not s.roll(odds.pct):
+		var dmg := rng.randi_range(6,13)
 		h.health = maxi(1,h.health-dmg)
 		h.update_status()
-		h.message.text = "The stairs give way under you. You climb out bruised, with nothing. Health -%d." % dmg
-		report.append("The farmhouse floor gave way.")
-		noise(2.0)
+		var bad := ["The floor gives way under you. You climb out bruised, with nothing.",
+			"Something was living in there. It comes at you out of the dark and you get out, scratched and shaking.",
+			"A shelf comes down on you. Nothing on it worth the bruise."]
+		h.message.text = bad[["cellar","kitchen","barn"].find(room) % bad.size()] + " Health -%d." % dmg
+		report.append("Hurt in the farmhouse.")
+		camp_buttons()
+		return
+	var rich: float = place.richness()
+	var found := []
+	var extra := ""
+	match room:
+		"kitchen":
+			if s.give("food",maxi(1,int(round(rng.randi_range(1,3)*rich)))) > 0: found.append("tins at the back of a cupboard")
+			if s.roll(35) and s.give("matches",1) > 0: found.append("a box of matches")
+		"cellar":
+			if s.give("water",maxi(1,int(round(rng.randi_range(2,4)*rich)))) > 0: found.append("sealed jugs of water")
+			if s.roll(30) and s.give("medicine",1) > 0: found.append("a bottle of pills")
+			if s.roll(25) and s.give("food",1) > 0: found.append("a jar of preserves")
+		"barn":
+			if s.roll(60) and s.give("scrap",rng.randi_range(1,2)) > 0: found.append("scrap metal")
+			if s.roll(35):
+				s.jobs.add_fuel(rng.randi_range(8,16))
+				found.append("a can with fuel in it")
+			if s.roll(30):
+				var tool: String = s.jobs.find_gear()
+				if tool != "": found.append("a %s on a nail" % tool.to_lower())
+			if h.day >= 4 and s.roll(12):
+				var part: String = s.goals.find_part()
+				if part != "": extra = " " + part
+	if found.is_empty(): h.message.text = "Someone got here first. %s is stripped bare." % ROOM_WORDS[room].capitalize()
+	else: h.message.text = "In %s: %s." % [ROOM_WORDS[room],", ".join(found)]
+	h.message.text += extra
+	report.append("Searched %s." % ROOM_WORDS[room])
 	camp_buttons()
 
 func snare_menu() -> void:
@@ -1281,7 +1395,8 @@ func snare_menu() -> void:
 func check_snare() -> String:
 	snare_set_day = -1
 	if h.stop_number != camp_stop: return ""
-	if h.survival.roll(55):
+	if h.survival.place.left("game") > 0 and h.survival.roll(60):
+		h.survival.place.take("game")
 		var got: int = h.survival.give("raw_meat",2)
 		return "The snare has a rabbit in it. Raw meat +%d." % got
 	if h.survival.roll(30): return "The snare is torn apart. Something bigger found it first."
@@ -1291,7 +1406,7 @@ func fish_menu() -> void:
 	camp_buttons()
 	var g = h.survival.gear
 	if g.has("Fishing rod"):
-		h.message.text = "The dock creaks. Out past the reeds, something rises now and then."
+		h.message.text = "The dock creaks. Out past the reeds, something rises now and then." if h.survival.place.left("fish") > 0 else "The dock creaks. The water lies flat and still. You've had what this lake had to give."
 		var b: Button = h.button("Fish with the rod · 1 daylight",start_fishing,h.choices)
 		b.disabled = h.energy <= 0
 	else:
@@ -1355,7 +1470,7 @@ func start_fishing() -> void:
 	var s = h.survival
 	var jobs = h.survival.jobs
 	var odds: Dictionary = s.chance(76-jobs.fished_today*8,[[s.gear.has("Paracord"),4,"good line"],[s.has_trait("trapper"),10,"trapper"],[s.has_weakness("loud"),-8,"loud"]])
-	bites_left = 2 if s.roll(odds.pct) else 0
+	bites_left = 2 if s.roll(odds.pct) and s.place.left("fish") > 0 else 0
 	bite_at = rng.randf_range(3.0,6.0) if bites_left > 0 else -1.0
 	bite_window = 0.0
 	h.message.text = "You cast out past the reeds. Watch the bobber. Click when it goes under."
