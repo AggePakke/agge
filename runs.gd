@@ -32,6 +32,11 @@ const ACH := [
 	["away","Across","Reach any way out."],
 	["long_dark","The long dark","Reach a way out on the long dark."],
 	["today","Today's road","Last ten days on today's road."],
+	["good_dog","Good dog","Wake up on the twentieth day with the dog still with you."],
+	["cat_person","The cat stayed","Wake up on the twentieth day with the cat still with you."],
+	["company","Company","Keep one passenger aboard for two weeks."],
+	["alone","On your own","Wake up on the twentieth day without ever taking anyone in."],
+	["clean_hands","Clean hands","Wake up on the twentieth day without going into a single house."],
 ]
 
 static func today() -> String:
@@ -78,6 +83,15 @@ static func title_of(id: String) -> String:
 	for a in ACH:
 		if a[0] == id: return a[1]
 	return id
+
+# The start comes from its own little roll, so the title can tell today's
+# road before it's driven.
+static func start_for(seed_value: int) -> String:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_value + 7
+	return str(STARTS[r.randi() % STARTS.size()][0])
+
+const START_MOOD := {"plain":"A grey morning.","frost":"Frost this morning.","cut":"Broken glass on the floor.","low":"The needle near empty.","dry":"A dry morning."}
 
 # Ways each run begins. [id, first line for the diary]
 const STARTS := [

@@ -169,7 +169,7 @@ const EVENT_TITLES := {
 	"f_rustle":"Something on the step","f_crate":"A crate in the trees","f_stranger":"A voice outside",
 	"f_roadkill":"Something hit on the road","f_cat":"The cat brought something","f_barrel":"A full rain barrel",
 	"f_farm":"A light in a farmhouse","r_door":"Someone you know at the door","r_final":"They came back",
-	"p_mother":"A mother and a boy","p_hoard":"Tins in a bag","p_fever":"A fever","p_arc":"Something they want to ask",
+	"p_mother":"A mother and a boy","p_hoard":"Tins in a bag","p_fever":"A fever","p_arc":"Something they want to ask","p_own":"Their night",
 	"l_ice":"Lights on the ice","l_herd":"They walk past","l_drift":"Under the snow"
 }
 const RADIO_HINTS := {
@@ -2998,7 +2998,7 @@ func begin_run(m: String) -> void:
 	seasons.setup(self)
 	horde.setup(self)
 	run_salt = h.rng.randi()
-	start_kind = str(RUNS.STARTS[h.rng.randi() % RUNS.STARTS.size()][0])
+	start_kind = RUNS.start_for(RUNS.seed_for(m) if m == "daily" else h.rng.randi())
 
 # From the prologue: the start's effect, and its line for the first page.
 func apply_start() -> String:
@@ -3105,6 +3105,12 @@ func day_achievements() -> void:
 	if h.day >= 60: ach("sixty")
 	if h.day >= seasons.winter_day + 10: ach("winter")
 	if mode == "daily" and h.day >= 10: ach("today")
+	if h.day >= 20:
+		if h.has_dog: ach("good_dog")
+		if h.has_cat: ach("cat_person")
+		if (run_stats.rode as Array).is_empty(): ach("alone")
+		if int(run_stats.get("raids",0)) == 0: ach("clean_hands")
+	if not passenger.is_empty() and int(passenger.get("aboard",0)) >= 14: ach("company")
 
 # v69 (D): a piece of what happened, remembered across runs (lore.gd).
 var lore_notes := []

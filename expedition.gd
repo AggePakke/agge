@@ -244,6 +244,7 @@ func run_raid(pack: Array) -> Dictionary:
 		add_child(raid)
 		raid.setup(h)
 	fade.color.a = 0.0
+	s.run_stats["raids"] = int(s.run_stats.get("raids",0)) + 1
 	var got: Dictionary = await raid.run(pack)
 	fade.color.a = 1.0
 	return got

@@ -10,7 +10,58 @@ var h
 var ev
 var gone_boy := false   # you turned the mother and boy away
 
-const TITLES := {"p_mother":"A mother and a boy","p_hoard":"Tins in a bag","p_fever":"A fever","p_arc":"Something they want to ask"}
+const TITLES := {"p_mother":"A mother and a boy","p_hoard":"Tins in a bag","p_fever":"A fever","p_arc":"Something they want to ask","p_own":"Their night"}
+
+# v69b (Agge): one night that belongs to each passenger, from their own
+# story. Two ways to meet it; trust follows how you do.
+# id: [title, what happens, [kind label, outcome], [hard label, outcome]]
+const OWN := {
+	"asha":["The knocking","Asha is awake, staring at the door. \"At the hospital, the last night, they knocked like that. We didn't open.\" Nothing is knocking now.",
+		["Sit with her until it passes","You sit by her. She talks about the ER until the words run out, and then she sleeps."],
+		["Tell her it's over and go to sleep","\"It's over,\" you say. She doesn't answer. In the morning she's quieter."]],
+	"bent":["The snare line","Walt can't sleep. \"My wife laughed at my snares. Forty years.\" He's turning an old wire loop in his hands.",
+		["Ask him to teach you the knot","He shows you the knot three times, slow. He's smiling by the end."],
+		["Tell him to put it away and sleep","He puts it away. The wire clicks in his pocket half the night."]],
+	"sofie":["Bemidji","Tess has the radio in pieces on her knees. \"The garage had a scanner. My boss listened every night. I want to hear if anyone's still in Bemidji.\"",
+		["Help her hold the wires","Nothing on the scanner bands but hiss. She puts it back together better than it was. \"Thanks for trying.\""],
+		["Tell her to stop wasting batteries","She puts it back together without a word, and turns her back to you."]],
+	"karsten":["The warehouse","Marcus sits by the door with a flashlight off in his hand. \"Thunder Bay. They paid me to guard boxes. I let people in, at the end. I shouldn't have. Or I should've let more.\"",
+		["Tell him he did right","He nods slowly. \"Maybe.\" He sleeps sitting up, by the door, like always."],
+		["Tell him it doesn't matter now","\"No. I guess not.\" He doesn't sleep at all."]],
+	"jun":["Quiet","Jun is breathing too fast. A cough, held down, then another. \"Scouts. We taught the kids to be quiet. I can't stop coughing.\"",
+		["Give them some water and wait it out","It passes. Jun whispers thanks and lies back down, careful and small."],
+		["Tell them to keep it down","They press the sleeve over their mouth and don't sleep. Neither do you."]],
+	"mira":["The rest stop","Mira laughs in her sleep, then wakes crying. \"There were thirty of us at the rest stop. They went north without me. I was asleep.\"",
+		["Promise you won't leave her","She holds you to it, half joking. Her jokes are better in the morning."],
+		["Say nothing","She stops talking. In the morning she's loud again, louder than before."]],
+	"henning":["The farm","Earl is at the window. \"Snow on the fields by now, at home. The cows'll be gone. Somebody let them out, I hope.\"",
+		["Let him talk about the farm","He tells you about every one of them by name. He sleeps well after."],
+		["Close the curtain","He lets you close it, and sits looking at the cloth."]],
+	"inger":["Forty years","Doris has her pills laid out in rows on the blanket. \"Forty years. I knew every one. Now I keep counting them in case they changed.\"",
+		["Help her count","You count together. Same as yesterday. She seems to need that."],
+		["Tell her to put them away","She sweeps them into the bag in one move and doesn't look at you."]],
+	"preben":["The counter","Frank has the knife out and a whetstone, and he's sharpening nothing. \"Everybody knew my sausages. Now there's nobody to sell them to.\"",
+		["Tell him you'd buy them","He laughs, the first time. \"First one's free.\""],
+		["Tell him to put the knife down","He puts it down. The grief stays where it was."]],
+	"viggo":["The museum","Ellis is whispering names in Latin to the dark. \"Birds. All the birds in the hall. Does anyone feed museums?\"",
+		["Ask about the birds","He tells you about a loon in the north gallery until you both fall asleep."],
+		["Ask him to be quiet","He stops at once. The silence is worse."]],
+	"ejnar":["The hammer","Gus is turning his hammer over and over. \"Fifty-one years. I built half the porches in Ely. I keep thinking: who's sitting on them now?\"",
+		["Tell him somebody, somewhere","\"Somebody. Yes.\" He snores like a sawmill five minutes later."],
+		["Tell him nobody","He sets the hammer down very gently, like it might break."]],
+	"tove":["The studio","Ruth is drawing on the inside of the curtain with charcoal. A bakery. A window above it. \"I could smell the bread from my studio.\"",
+		["Let her finish it","By morning there's a whole street on the curtain. It makes the camper feel bigger."],
+		["Ask her to wipe it off","She wipes it off. Grey smudges stay on the cloth for days."]],
+	"dale":["The truck","Dale is looking at the road behind. \"I left the truck on the highway with the engine running. Paper for Thunder Bay. It's probably still there.\"",
+		["Ask him where he was going after","\"Home. Fort William. Mom's.\" He doesn't say more, but he sleeps."],
+		["Tell him to stop looking back","He turns away from the window. His jaw stays tight."]],
+	"kenzie":["The bus","Kenzie wakes up yelling a name. Then another. A whole team of names.",
+		["Say the names back with her","You say them with her, one by one, until she's calm. She doesn't say thank you; she doesn't need to."],
+		["Tell her it was a dream","\"It wasn't,\" she says, and turns to the wall."]],
+	"tom":["The bell","Father Tom is kneeling on the floor. \"At the end, they came to the church because it had a bell. I rang it to call them. I don't know what else it called.\"",
+		["Kneel with him","You don't pray, but you kneel. He seems lighter in the morning."],
+		["Tell him God isn't listening","\"Maybe not.\" He keeps praying anyway, quieter, so you won't hear."]],
+}
 
 func setup(survival) -> void:
 	s = survival
@@ -235,6 +286,8 @@ func remember_refused(v: Dictionary) -> void:
 # From goals.on_drive. Returns a roadside line or "".
 func on_drive() -> String:
 	for t in turned:
+		# Someone who became your rival is still very much alive out there.
+		if s.rival.state != "" and s.rival.name() == str(t.name): t.seen = true
 		if t.seen or h.day < int(t.day) + 2 or not s.roll(30): continue
 		t.seen = true
 		var name := str(t.name)
@@ -268,6 +321,7 @@ func add_weights(w: Dictionary) -> void:
 	if not p.is_empty() and not s.away():
 		if p.trust < 60 and h.food >= 2 and int(p.get("aboard",0)) >= 2 and not p.get("hoarded",false): w["p_hoard"] = 5
 		if not p.bitten and int(p.get("aboard",0)) >= 2 and not p.get("fevered",false): w["p_fever"] = 3
+		if int(p.get("aboard",0)) >= 3 and not p.get("own_done",false) and OWN.has(str(p.get("id",""))): w["p_own"] = 7
 		if int(p.get("aboard",0)) >= 7 and p.trust >= 55 and not p.get("arc_done",false) and s.is_lift(p) == false: w["p_arc"] = 6
 
 func card(title: String, body: String) -> void:
@@ -284,6 +338,7 @@ func start(event: String, warned: bool) -> void:
 		"p_hoard": hoard()
 		"p_fever": fever()
 		"p_arc": arc()
+		"p_own": own()
 		_: s.night_quiet()
 
 func mother() -> void:
@@ -356,6 +411,24 @@ func fever() -> void:
 const ARC_ASK := ["There's a turn up ahead, north. My people had a cabin up there. I think I have to go and see. Alone.",
 	"I keep thinking that if I stay, I'm the reason you run out. I want to go on by myself while I still can.",
 	"I found a note on the last stop with a name on it. Someone I knew. They went west. I want to follow it."]
+
+func own() -> void:
+	var p: Dictionary = s.passenger
+	p.own_done = true
+	var o: Array = OWN.get(str(p.get("id","")),[])
+	if o.is_empty():
+		s.night_quiet()
+		return
+	card(str(o[0]),str(o[1]))
+	s.add_choice({"label":str(o[2][0]),"win":func():
+		s.trust_change(10)
+		s.change_mood(4)
+		s.remember("the night you sat up with them",3)
+		return str(o[2][1])})
+	s.add_choice({"label":str(o[3][0]),"sleep":true,"win":func():
+		s.trust_change(-8)
+		s.remember("the night you didn't listen",-3)
+		return str(o[3][1])})
 
 func arc() -> void:
 	var p: Dictionary = s.passenger

@@ -197,7 +197,7 @@ func play(event: String) -> void:
 			lamp_glow()
 			later(1.1,func(): h.anims.thud())
 			sound_at(1.1,"thump",-6.0,1.1)
-		"betro", "p_arc":
+		"betro", "p_arc", "p_own":
 			lamp_glow()
 			sound_at(0.5,"breath",-18.0,1.1)
 		"koeleskab":
