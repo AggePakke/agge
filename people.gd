@@ -67,7 +67,8 @@ func wound_story(v: Dictionary) -> String:
 func check_wound() -> void:
 	var v: Dictionary = s.visitor
 	if v.is_empty(): return
-	s.give("bandages",-1)
+	# v69 (Agge): Asha checks it with her own ER kit; no bandage of yours.
+	if not (s.has_trait("nurse") and not s.away()): s.give("bandages",-1)
 	v.wound_checked = true
 	var see: int = 70 + (15 if s.has_trait("nurse") else 0) - (25 if h.night and not h.flashlight.visible else 0)
 	var note := ""

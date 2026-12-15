@@ -13,7 +13,7 @@ const ROSTER := [
 	 "story3":"I had a brother in Minneapolis. If you ever drive that way... no. Forget it. It's been too long.",
 	 "help":"heal","help_text":"Ask Asha to look at your wounds",
 	 "wants":["blanket","hot_meal","medicine"],
-	 "trait":"nurse","trait_text":"Nurse: bandages heal more, and she is better at treating bites.",
+	 "trait":"nurse","trait_text":"Nurse: bandages heal more, she treats bites better, and she checks a wound at the door with her own kit.",
 	 "weak":"worrier","weak_text":"Worrier: mood drops a little every night.","honest":0.85},
 	{"id":"bent","name":"Walt","sprite":"passenger_beanie",
 	 "intro":"Evening. I can set snares and clean fish, if you need it.",
@@ -22,7 +22,7 @@ const ROSTER := [
 	 "story3":"There's a fish camp on Rainy Lake with a smokehouse. If the world ever calms down, that's where I'm going.",
 	 "help":"snare","help_text":"Ask Walt to set a snare tonight",
 	 "wants":["food","hot_meal","stove"],
-	 "trait":"trapper","trait_text":"Trapper: finds extra food at stops and may catch something in the morning.",
+	 "trait":"trapper","trait_text":"Trapper: finds extra food at stops, may catch something in the morning, and fishes for you.",
 	 "weak":"hungry","weak_text":"Big appetite: eats two portions every night.","honest":0.6},
 	{"id":"sofie","name":"Tess","sprite":"passenger_braids",
 	 "intro":"I heard your engine. Sounds like something's loose on the pulley.",
@@ -31,7 +31,7 @@ const ROSTER := [
 	 "story3":"I keep a list of every car that still runs. It's getting shorter.",
 	 "help":"fix","help_text":"Ask Tess to patch something together",
 	 "wants":["batteries","music","water"],
-	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, and wrecks give up more.",
+	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, wrecks give up more, and works on the engine for you.",
 	 "weak":"impatient","weak_text":"Impatient: loses trust twice as fast.","honest":0.75},
 	{"id":"karsten","name":"Marcus","sprite":"passenger_burgundy",
 	 "intro":"Easy. I've stood guard before. I just want out of the dark.",
@@ -49,7 +49,7 @@ const ROSTER := [
 	 "story3":"I talk too much when I'm scared. You've probably noticed.",
 	 "help":"water","help_text":"Ask Jun to find water",
 	 "wants":["music","hot_meal","blanket"],
-	 "trait":"scout","trait_text":"Scout: more water from tanks and better at keeping quiet at night.",
+	 "trait":"scout","trait_text":"Scout: more water from tanks, quieter at night, and fetches water for you.",
 	 "weak":"cough","weak_text":"Cough: an old cold that can look like something worse.","honest":0.9},
 	{"id":"mira","name":"Mira","sprite":"passenger_mira",
 	 "intro":"Hi! I saw your light. Is there room for one more? I don't take up much space.",
@@ -67,7 +67,7 @@ const ROSTER := [
 	 "story3":"Rain comes from the west here. Anything that holds water, set it out before dark.",
 	 "help":"forage","help_text":"Ask Earl to forage by the road",
 	 "wants":["blanket","stove","water"],
-	 "trait":"farmer","trait_text":"Farmer: no cold damage from leaks, and more water from rain.",
+	 "trait":"farmer","trait_text":"Farmer: no cold damage from leaks, more water from rain, and cuts firewood for you.",
 	 "weak":"frail","weak_text":"Frail: drinks two liters every night.","honest":0.8},
 	{"id":"inger","name":"Doris","sprite":"passenger_older_woman",
 	 "intro":"I've got pills in my bag. I'll share them if I can come in from the cold.",
@@ -76,7 +76,7 @@ const ROSTER := [
 	 "story3":"My husband is in a nursing home in Hibbing. I don't want to know. I want to know.",
 	 "help":"pills","help_text":"Ask Doris to sort her pills",
 	 "wants":["blanket","water","stove"],
-	 "trait":"pharmacist","trait_text":"Pharmacist: finds medicine more often, and bandages heal more.",
+	 "trait":"pharmacist","trait_text":"Pharmacist: finds medicine more often, bandages heal more, and medicine works better with her dosing.",
 	 "weak":"knees","weak_text":"Bad knees: can't help barricading.","honest":0.85},
 	{"id":"preben","name":"Frank","sprite":"passenger_butcher_happy",
 	 "poses":{"stand":"passenger_butcher_happy","sad":"passenger_butcher_sad","cross":"passenger_butcher_crossed",
@@ -98,7 +98,7 @@ const ROSTER := [
 	 "story3":"Every place we pass has a story. Someone should write it down. I think that someone is you.",
 	 "help":"study","help_text":"Ask Ellis to study the map",
 	 "wants":["music","blanket","hot_meal"],
-	 "trait":"scholar","trait_text":"Scholar: knows safe plants and mushrooms, reads the radio and maps for better stops.",
+	 "trait":"scholar","trait_text":"Scholar: knows safe plants and mushrooms, reads the radio and maps, and reads road signs better.",
 	 "weak":"clumsy","weak_text":"Clumsy: sometimes knocks over the water at night.","honest":0.9},
 	{"id":"ejnar","name":"Gus","sprite":"passenger_farmer_happy",
 	 "poses":{"stand":"passenger_farmer_happy","sad":"passenger_farmer_sad","cross":"passenger_farmer_crossed",
@@ -109,7 +109,7 @@ const ROSTER := [
 	 "story3":"My hands shake now. But they still know where a beam wants to go.",
 	 "help":"reinforce","help_text":"Ask Gus to reinforce the door",
 	 "wants":["stove","food","blanket"],
-	 "trait":"carpenter","trait_text":"Carpenter: barricades hold better, and he can reinforce the door without tape.",
+	 "trait":"carpenter","trait_text":"Carpenter: barricades hold better, he reinforces the door without tape, and builds camper upgrades for you.",
 	 "weak":"snorer","weak_text":"Snores: on bad nights the noise carries further.","honest":0.75},
 	{"id":"tove","name":"Ruth","sprite":"passenger_painter",
 	 "intro":"I'm Ruth. I paint. Used to, anyway. I haven't talked to anyone in a week.",
@@ -128,7 +128,7 @@ const ROSTER := [
 	 "story3":"My daughter lives in Winnipeg. Lived. I keep saying it wrong.",
 	 "help":"fix","help_text":"Ask Dale to look at the engine",
 	 "wants":["hot_meal","food","stove"],
-	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, and wrecks give up more.",
+	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, wrecks give up more, and works on the engine for you.",
 	 "weak":"snorer","weak_text":"Snorer: the dead hear him some nights.","honest":0.8},
 	{"id":"kenzie","name":"Kenzie","sprite":"passenger_teen",
 	 "intro":"Don't shoot. I'm fast and I'm quiet and I don't eat much. Mostly true.",
@@ -137,7 +137,7 @@ const ROSTER := [
 	 "story3":"Coach said if we ever got split up, meet at the rink. I don't think anyone's at the rink.",
 	 "help":"water","help_text":"Ask Kenzie to scout for water",
 	 "wants":["music","food","hot_meal"],
-	 "trait":"scout","trait_text":"Scout: more water from tanks and better at keeping quiet at night.",
+	 "trait":"scout","trait_text":"Scout: more water from tanks, quieter at night, and fetches water for you.",
 	 "weak":"impatient","weak_text":"Impatient: loses trust twice as fast.","honest":0.7},
 	{"id":"tom","name":"Father Tom","sprite":"passenger_priest",
 	 "intro":"Peace be with you. Or at least, quiet. I'd settle for quiet.",
@@ -146,7 +146,7 @@ const ROSTER := [
 	 "story3":"I don't know what I believe anymore. I still say the words at night. It helps me, if nothing else.",
 	 "help":"cheer","help_text":"Sit with Father Tom for a while",
 	 "wants":["blanket","hot_meal","music"],
-	 "trait":"optimist","trait_text":"Optimist: mood rises every night.",
+	 "trait":"optimist","trait_text":"Optimist: mood rises every night, and strangers at the door tell a priest the truth more often.",
 	 "weak":"frail","weak_text":"Frail: needs twice the water.","honest":0.95}
 ]
 
@@ -2241,8 +2241,9 @@ func door_buttons() -> void:
 	var look: Button = h.button("Look closer",func(): look_closer(),h.choices)
 	look.disabled = v.looked
 	if str(v.get("wound","")) != "" and v.looked:
-		var cw: Button = h.button("Check the wound · 1 bandage",func(): people.check_wound(),h.choices)
-		cw.disabled = v.get("wound_checked",false) or h.bandages < 1
+		var asha: bool = has_trait("nurse") and not away()
+		var cw: Button = h.button("Ask %s to check the wound" % passenger.name if asha else "Check the wound · 1 bandage",func(): people.check_wound(),h.choices)
+		cw.disabled = v.get("wound_checked",false) or (h.bandages < 1 and not asha)
 		cw.tooltip_text = "Pass a bandage through the gap and watch them change the dressing."
 	var invite: Button = h.button("Give a lift" if is_lift(v) and v.asked_who else "Let in",func(): invite(),h.choices)
 	invite.disabled = not passenger.is_empty() or v.get("confessed",false)
@@ -2277,7 +2278,9 @@ func ask_bite() -> void:
 	var line := "No. You can see my hands if you want."
 	var note := "The answer comes quickly and calmly."
 	if visitor.bitten:
-		if roll(int(visitor.honest*60)):
+		# v69: people tell a priest the truth more often.
+		var priest := 25 if str(passenger.get("id","")) == "tom" and not away() else 0
+		if roll(int(visitor.honest*60) + priest):
 			line = "... Yes. It's not deep, I promise."
 			note = "A confession. You won't open the door for that."
 			visitor.clue = true
@@ -2832,6 +2835,19 @@ func talk_tea() -> void:
 	say("Tea. Real tea. Where did you even find this?",after_talk(6,5) + " Thirst eased.")
 	h.button("Back",func(): talk_menu(),h.choices)
 
+# v69 (Agge): passengers with a trade do that work for you, once a day,
+# at no daylight. They must be aboard and trust you enough.
+var perk_day := -1
+func helper(skill: String) -> String:
+	if passenger.is_empty() or away() or perk_day == h.day: return ""
+	if int(passenger.get("trust",0)) < 40 or not has_trait(skill): return ""
+	if passenger.get("liar",false): return ""   # a liar can't do what they claimed
+	return str(passenger.name)
+
+func use_helper() -> void:
+	perk_day = h.day
+	trust_change(1)
+
 func ask_help() -> void:
 	var p := passenger
 	if help_day == h.day or p.trust < 40: return
@@ -3206,10 +3222,11 @@ func medicine_menu() -> void:
 		sfx("pour")
 		h.anims.heal()
 		sick = 0
-		h.health = mini(100,h.health+5)
+		var doris: bool = has_trait("pharmacist") and not away()
+		h.health = mini(100,h.health+(15 if doris else 5))
 		h.update_status()
 		h.clear_choices()
-		h.message.text = "Bitter. An hour later the cramps let go."
+		h.message.text = "Bitter. An hour later the cramps let go." if not doris else "%s checks the dose twice and gives you something for the stomach too. By noon you feel human." % passenger.name
 		h.button("Back [Esc]",h.close_detail,h.choices),h.choices)
 	fix.disabled = medicine <= 0 or sick <= 0
 	h.button("Back [Esc]",h.close_detail,h.choices)

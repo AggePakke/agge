@@ -81,7 +81,7 @@ func fork_kinds() -> Array:
 
 func clue_for(kind_value: String, gen: RandomNumberGenerator) -> String:
 	var k := kind_value
-	if gen.randi_range(0,99) >= TRUE_CLUE:
+	if gen.randi_range(0,99) >= TRUE_CLUE + (20 if s.has_trait("scholar") and not s.away() else 0):
 		var others := CLUES.keys().filter(func(x): return x != kind_value)
 		k = others[gen.randi_range(0,others.size()-1)]
 	var list: Array = CLUES[k]

@@ -2015,7 +2015,18 @@ func target_at_viewport_point(mouse: Vector2) -> Dictionary:
 		if not correct_view or not usable or not area.is_visible_in_tree():
 			exclusions.append(area.get_rid())
 	query.exclude = exclusions
-	return world.get_world_3d().direct_space_state.intersect_ray(query)
+	var space := world.get_world_3d().direct_space_state
+	var hit: Dictionary = space.intersect_ray(query)
+	# v69: a whole-area hotspot (a shelf, the kitchen) must never swallow the
+	# click on a thing drawn in front of it. Look past the area once.
+	if not hit.is_empty() and str(hit.collider.get_meta("label","")) in AREA_LABELS:
+		exclusions.append(hit.collider.get_rid())
+		query.exclude = exclusions
+		var behind: Dictionary = space.intersect_ray(query)
+		if not behind.is_empty() and not str(behind.collider.get_meta("label","")) in AREA_LABELS: return behind
+	return hit
+
+const AREA_LABELS := ["Kitchen","Left shelf","Storage shelf","Right shelf"]
 
 # The house escape runs first when the game is started normally.
 # True when this thing is in the camper (the opening can leave things behind).

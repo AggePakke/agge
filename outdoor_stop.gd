@@ -1313,9 +1313,13 @@ func take_branch(area: Node3D) -> void:
 	h.message.text = "Dry branches. Enough for a fire, and the stove tonight."
 	var b: Button = h.button("Cut firewood with the %s · 1 daylight" % tool.to_lower(),func(): cut_wood(area,tool),h.choices)
 	b.disabled = h.energy <= 0
+	# v69 (Agge): Earl farmed for forty years; he cuts it for you.
+	var earl: String = h.survival.helper("farmer")
+	if earl != "": h.button("Get %s to cut it" % earl,func(): cut_wood(area,tool,true),h.choices)
 
-func cut_wood(area: Node3D, tool: String) -> void:
-	if not h.spend_energy(): return
+func cut_wood(area: Node3D, tool: String, helped := false) -> void:
+	if helped: h.survival.use_helper()
+	elif not h.spend_energy(): return
 	var want := 3 if tool == "Hatchet" else (2 if tool == "Hand saw" else 1)
 	var got: int = h.survival.place.take("wood",want)
 	got = h.survival.give("wood",got)
@@ -1324,7 +1328,7 @@ func cut_wood(area: Node3D, tool: String) -> void:
 	h.interaction_visuals.hover(null)
 	h.survival.sfx("chop")
 	noise(0.4)
-	var text := "You cut and stack it by the door. %s" % ("Plenty for tonight." if got >= 3 else ("Enough for the stove." if got >= 2 else "Not much, but it'll burn."))
+	var text := ("%s cuts and stacks it by the door. " % h.survival.passenger.name if helped else "You cut and stack it by the door. ") + "%s" % ("Plenty for tonight." if got >= 3 else ("Enough for the stove." if got >= 2 else "Not much, but it'll burn."))
 	var worn: String = h.survival.gear.wear(tool)
 	if worn != "": text += " " + worn
 	h.message.text = text

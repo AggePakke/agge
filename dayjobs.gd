@@ -62,6 +62,7 @@ func sync_box() -> void:
 # ---------- Card helpers ----------
 
 func open_card(title: String, body: String, after: Callable = Callable()) -> void:
+	perk_shown = false
 	h.clear_choices()
 	s.morning_active = true
 	h.event_active = true
@@ -70,7 +71,29 @@ func open_card(title: String, body: String, after: Callable = Callable()) -> voi
 	s.result_title = title
 
 # A choice that costs energy. "energy": n (or -1 for all of it).
+# v69 (Agge): a passenger who knows the work can do it for you, once a day,
+# so it costs you no daylight. One offer per card.
+var perk_shown := false
+
 func job(d: Dictionary) -> void:
+	if d.has("perk") and not perk_shown:
+		var who: String = s.helper(str(d.perk))
+		if who != "":
+			perk_shown = true
+			var w0: Callable = d.win
+			var l0: Callable = d.get("lose",d.win)
+			var p := d.duplicate()
+			p.erase("perk")
+			p.erase("energy")
+			p.label = "Get %s to do it" % who
+			p.hint = "%s knows this work. It costs you nothing but the asking." % who
+			p.win = func():
+				s.use_helper()
+				return w0.call(0)
+			p.lose = func():
+				s.use_helper()
+				return l0.call(0)
+			s.add_choice(p)
 	var need: int = d.get("energy",1)
 	var all_of_it := need < 0
 	if all_of_it: need = 2
@@ -134,7 +157,7 @@ func fish_card() -> void:
 	var trapper := [s.has_trait("trapper"),10,"%s reads the water" % pname_or("someone")]
 	var quiet := [s.has_weakness("loud"),-8,"%s won't keep quiet" % pname_or("someone")]
 	var plain: Dictionary = s.chance(42-tired,[line_bonus,knife_bonus,trapper,quiet]+s.seasons.mods())
-	job({"label":"Fish without bait","pct":plain.pct,"reasons":plain.reasons,
+	job({"label":"Fish without bait","pct":plain.pct,"reasons":plain.reasons,"perk":"trapper",
 		"hint":"Patience.",
 		"win":func(_n): return catch(false) + rod_wear(),"lose":func(_n): return miss() + rod_wear()})
 	if s.raw_meat > 0 or h.food > 0:
@@ -197,7 +220,7 @@ func water_jobs() -> void:
 		shown += 1
 		s.gear.pending_item = v[0]
 		var liters := vessel_liters(v)
-		job({"label":"Fill %s" % v[1],"energy":1,
+		job({"label":"Fill %s" % v[1],"energy":1,"perk":"scout",
 			"hint":"%s. Then boil it, filter it or drink it as it is." % ("A lot of water, heavy going" if liters >= 5 else ("A few liters" if liters >= 2 else "Not much, but it's something")),
 			"win":func(_n): return fetched(v,liters),
 			"lose":func(_n): return fetched(v,maxi(1,liters/2),true)})
@@ -545,7 +568,7 @@ func tools_menu() -> void:
 func repair_card() -> void:
 	open_card("Under the hood","%s An hour with the tools now saves a breakdown on the road." % wear_word())
 	var fix: Dictionary = s.chance(78,[[s.has_trait("mechanic"),15,"%s knows engines" % pname_or("someone")],[s.gear.has("Fuse box"),6,"spare fuses"],[s.gear.has("Headlight bulb"),3,"a spare bulb"],[h.health < 40,-10,"your hands shake"]])
-	job({"label":"Work on the engine","pct":fix.pct,"reasons":fix.reasons,
+	job({"label":"Work on the engine","pct":fix.pct,"reasons":fix.reasons,"perk":"mechanic",
 		"win":func(_n):
 			var gain := 28 + (14 if s.has_trait("mechanic") else 0)
 			wear = maxi(0,wear-gain)
