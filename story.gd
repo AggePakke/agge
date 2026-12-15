@@ -38,8 +38,14 @@ func prologue() -> void:
 		s.change_mood(3)
 		return "You listen until the battery dies. North on 71. Whitefish. Mood +3."})
 	s.add_choice({"label":"Start the engine","win":func():
-		return "The road north is empty. Somewhere ahead of you is Cal."})
-	add_page("Cal","Cal left a message. North on 71, to an island with a fire tower. He'll leave marks: C and an arrow. I'm going.")
+		s.hide_card()
+		s.morning_active = false
+		h.event_active = false
+		h.v4.opening_drive()
+		return null})
+	# v69 (B): the first page holds the first note to self, so day 1 has
+	# something to go on before the first night.
+	add_page("Cal","Cal left a message. North on 71, to an island with a fire tower. He'll leave marks: C and an arrow. I'm going.\n\n" + " ".join(s.diary_hints(0)))
 
 func add_page(title: String, text: String) -> void:
 	s.diary.append({"day":h.day,"title":title,"text":text,"delta":{},"lost":[],"found":[]})

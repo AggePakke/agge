@@ -306,6 +306,9 @@ var bottles_empty := 0
 # v49: the diary. Each morning gets a first-person page about the night.
 var diary := []
 var diary_unread := false
+func diary_hints(i: int) -> Array:
+	var hints: Array = preload("res://diary.gd").HINTS
+	return hints[i] if i < hints.size() else []
 var night_snap := {}
 var night_choice := {}
 var night_event := ""

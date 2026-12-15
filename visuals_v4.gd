@@ -326,6 +326,28 @@ func drive() -> void:
 	if h.survival.goals.on_drive(): return
 	if not h.survival.road_event(): h.open_stop()
 
+# v69 (B): after the voicemail you really drive away from the house: the
+# same road animation as any drive, free, and you pull in at the first place.
+func opening_drive() -> void:
+	if not h.looking_forward:
+		h.turn_seat()
+		await h.get_tree().create_timer(0.75).timeout
+	h.animation_busy = true
+	driving = true
+	drive_clock = 0.0
+	if h.survival.place != null: h.survival.place.set_windshield(true)
+	h.message.text = "North on 71. The house gets small in the mirror, then it's gone."
+	engine_sound()
+	await h.get_tree().create_timer(3.6).timeout
+	h.audio.stop()
+	driving = false
+	if h.stage.windshield_landscape != null:
+		h.stage.windshield_landscape.scale = Vector3.ONE
+	h.camera.position = Vector3(0.1,1.72,2.72)
+	h.camera.rotation_degrees = Vector3(-6,180,0)
+	h.animation_busy = false
+	h.open_stop()
+
 func sleep_in_seat() -> void:
 	if h.detail_mode != "": h.close_detail()
 	if not h.looking_forward:

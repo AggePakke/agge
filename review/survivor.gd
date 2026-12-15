@@ -55,6 +55,8 @@ func run() -> void:
 	await create_timer(0.3).timeout
 	await shot("p03_ekspedition")
 	await choose("Food")
+	await create_timer(0.1).timeout
+	await choose("Send them")
 	assert(s.away() and not game.companion.visible and s.bottles_full == 0)
 	s.continue_night()
 	var lines := []

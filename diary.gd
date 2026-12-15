@@ -104,9 +104,10 @@ static func compose(s, event: String, choice: Dictionary, before: Dictionary, no
 		if not g in before.gear: found.append(g)
 	# v57: the first days teach, in my own words, what matters.
 	var d0: int = int(before.get("day",s.h.day))
-	if d0 >= 1 and d0 <= HINTS.size():
-		lines.append(" ".join(HINTS[d0-1]))
-		if d0 == 3 and s.h.has_dog: lines.append("If the dog hears something, believe the dog.")
+	# v69: the first note is on the opening page; nights 1-3 carry the rest.
+	if d0 >= 1 and d0 < HINTS.size():
+		lines.append(" ".join(HINTS[d0]))
+		if d0 == 2 and s.h.has_dog: lines.append("If the dog hears something, believe the dog.")
 	return {"day":int(before.get("day",s.h.day)),"title":str(s.EVENT_TITLES.get(event,"The night")),"text":" ".join(lines),"delta":delta,"lost":lost,"found":found}
 
 # ---------- The page ----------
