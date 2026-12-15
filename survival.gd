@@ -215,8 +215,8 @@ var run_salt := 0   # v58: decides which stops have water
 # Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
 var satiety := 70
 var hydration := 75
-const NIGHT_HUNGER := 22
-const NIGHT_THIRST := 61
+const NIGHT_HUNGER := 26
+const NIGHT_THIRST := 45
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
 var visitor := {}
@@ -626,6 +626,10 @@ func number_word(n: int) -> String:
 	return NUMBER_WORDS[n] if n >= 0 and n < NUMBER_WORDS.size() else "a lot of"
 
 func words(text: String) -> String:
+	# Keep "..." in speech; the clean-up below folds ".." into ".".
+	return words_inner(text.replace("...","\u2026")).replace("\u2026","...")
+
+func words_inner(text: String) -> String:
 	text = resource_words(text)
 	if num_rx == null:
 		num_rx = RegEx.new()

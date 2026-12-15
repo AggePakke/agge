@@ -835,12 +835,8 @@ func kind_for_stop() -> String:
 
 func roll_kind() -> String:
 	if force_kind != "": return force_kind
-	var salt: int = int(h.survival.run_salt) if h.survival != null else 0
-	var r: int = posmod(hash("%d:%d" % [salt,h.stop_number]),100)
-	if r < 25: return "lake"
-	if r < 45: return "mountains"
-	if r < 72: return "house"
-	return "woods"
+	if h.survival != null and h.survival.place != null: return h.survival.place.roll_kind()
+	return "lake"
 
 func has_water() -> bool:
 	if h.survival != null and h.survival.place != null and h.survival.place.stop == h.stop_number: return h.survival.place.has_water()

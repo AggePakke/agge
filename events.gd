@@ -302,7 +302,7 @@ func voice(warned: bool) -> void:
 func storm() -> void:
 	card("A storm","Wind slams into the side of the camper. Things clatter across the roof, and the whole cabin rocks on its springs.")
 	if s.gear.offer_any(["Rope", "Paracord"]):
-		choice({"label":"Tie everything down","pct":85,"win":func(): return "You lash the bucket, the awning and the hatch. The storm howls, but nothing goes.",
+		choice({"label":"Tie everything down","pct":85,"win":func(): return "You lash the awning and the hatch%s. The storm howls, but nothing goes." % (" and the bucket" if h.owns("Bucket") else ""),
 			"lose":func(): return "A gust rips the knot loose and the water can rolls away. Water %d." % s.give("water",-2)})
 	choice({"label":"Tape the roof hatch","cost":{"tape":1},"pct":80,"win":func(): return "Tape in a big X across the hatch. It rattles but stays.",
 		"lose":func():

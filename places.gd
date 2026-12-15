@@ -38,7 +38,11 @@ func ensure() -> void:
 # Same roll as outdoor_stop.roll_kind(), for runs without the outdoor scene
 # (the balance simulator), so it doesn't play every stop at a lake.
 func roll_kind() -> String:
-	var r: int = posmod(hash("%d:%d" % [int(s.run_salt),h.stop_number]),100)
+	# v68: a seeded generator, not hash() of a short string: that hash
+	# counts up by one per stop, which gave long runs of the same place kind.
+	var gen := RandomNumberGenerator.new()
+	gen.seed = int(s.run_salt) * 7919 + h.stop_number * 104729 + 17
+	var r: int = gen.randi_range(0,99)
 	if r < 25: return "lake"
 	if r < 45: return "mountains"
 	if r < 72: return "house"
