@@ -138,6 +138,7 @@ func _ready() -> void:
 	music.set_volume(pause_menu.music_volume)
 	survival = preload("res://survival.gd").new()
 	survival.setup(self)
+	pause_menu.apply_text()
 	hollow.setup(self,container)
 	update_fuel_gauge()
 	survival.gear.sync()

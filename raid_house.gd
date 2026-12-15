@@ -764,7 +764,8 @@ func update_slots() -> void:
 		i += 1
 
 func flash_red() -> void:
-	red.color.a = 0.45
+	var calm: bool = h != null and h.pause_menu != null and not h.pause_menu.flashes
+	red.color.a = 0.15 if calm else 0.45
 	var t := create_tween()
 	t.tween_property(red,"color:a",0.0,0.6)
 

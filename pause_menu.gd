@@ -23,6 +23,8 @@ var sensitivity := 1.0     # multiplies mouse look in the house
 var brightness := 1.0      # 0.8..1.3 on the 3D image
 var fullscreen := false
 var shake := true          # camera rattles during events
+var flashes := true        # v69: red and white screen flashes, lightning
+var big_text := false      # v69: larger card, message and button text
 var window_size := 0       # v69: index in SIZES, used when not fullscreen
 const SIZES := [Vector2i(1280,720),Vector2i(1600,900),Vector2i(1920,1080),Vector2i(2560,1440)]
 var waiting_action := ""   # v69: the key being changed
@@ -128,6 +130,8 @@ func build() -> void:
 	slider(s,"Brightness",0.8,1.3,brightness,func(v): brightness = v; apply(); save_settings())
 	toggle_row(s,"Fullscreen",fullscreen,func(on): fullscreen = on; apply(); save_settings())
 	toggle_row(s,"Camera shake",shake,func(on): shake = on; save_settings())
+	toggle_row(s,"Screen flashes",flashes,func(on): flashes = on; save_settings())
+	toggle_row(s,"Larger text",big_text,func(on): big_text = on; apply_text(); save_settings())
 	size_button = button("",func():
 		window_size = (window_size + 1) % SIZES.size()
 		apply()
@@ -287,6 +291,23 @@ func apply() -> void:
 			DisplayServer.window_set_size(want_size)
 			DisplayServer.window_set_position(DisplayServer.screen_get_position() + (screen - want_size)/2)
 
+# v69: one switch for reading comfort. The card text, the message line and
+# every button grow a step; layouts already wrap, so nothing moves out of place.
+func apply_text() -> void:
+	var k := 1.2 if big_text else 1.0
+	if h.ui != null and h.ui.base_theme != null:
+		h.ui.base_theme.default_font_size = int(18*k)
+		h.ui.base_theme.set_font_size("font_size","Button",int(18*k))
+	var sv = h.survival
+	if sv != null:
+		if sv.card_body != null: sv.card_body.add_theme_font_size_override("font_size",int(22*k))
+		if sv.card_title != null: sv.card_title.add_theme_font_size_override("font_size",int(15*k))
+	if h.message != null and h.ui != null and h.choices.theme == null:
+		h.message.add_theme_font_size_override("font_size",int(20*k))
+
+static func flashes_on(host) -> bool:
+	return host == null or host.pause_menu == null or host.pause_menu.flashes
+
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK: return
@@ -295,6 +316,8 @@ func load_settings() -> void:
 	brightness = cfg.get_value("video","brightness",brightness)
 	fullscreen = cfg.get_value("video","fullscreen",fullscreen)
 	shake = cfg.get_value("video","shake",shake)
+	flashes = cfg.get_value("video","flashes",flashes)
+	big_text = cfg.get_value("video","big_text",big_text)
 	window_size = cfg.get_value("video","window_size",window_size)
 	music_volume = cfg.get_value("audio","music",music_volume)
 
@@ -306,6 +329,8 @@ func save_settings() -> void:
 	cfg.set_value("video","brightness",brightness)
 	cfg.set_value("video","fullscreen",fullscreen)
 	cfg.set_value("video","shake",shake)
+	cfg.set_value("video","flashes",flashes)
+	cfg.set_value("video","big_text",big_text)
 	cfg.set_value("video","window_size",window_size)
 	cfg.set_value("audio","music",music_volume)
 	cfg.save(PATH)

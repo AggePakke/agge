@@ -452,7 +452,7 @@ func storm() -> void:
 		var l := DirectionalLight3D.new()
 		l.rotation_degrees = Vector3(-50,30,0)
 		l.light_color = Color("dfe8ff")
-		l.light_energy = 2.5
+		l.light_energy = 2.5 if h.pause_menu == null or h.pause_menu.flashes else 0.6
 		h.world.add_child(l)
 		var k := tw()
 		k.tween_property(l,"light_energy",0.0,0.25)
@@ -750,8 +750,10 @@ func outcome(ok: bool, hostile: bool, hurt: bool) -> void:
 	if hurt or (hostile and not ok):
 		var r := overlay(Color(0.55,0.0,0.0,0.0))
 		var t := tw()
-		t.tween_property(r,"color:a",0.45,0.06)
-		t.tween_property(r,"color:a",0.0,0.7)
+		# v69: with flashes off the red only seeps in and out, slowly.
+		var calm: bool = h.pause_menu != null and not h.pause_menu.flashes
+		t.tween_property(r,"color:a",0.18 if calm else 0.45,0.6 if calm else 0.06)
+		t.tween_property(r,"color:a",0.0,0.9 if calm else 0.7)
 		t.tween_callback(func():
 			overlays.erase(r)
 			r.queue_free())

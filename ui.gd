@@ -353,7 +353,7 @@ func set_peephole(on: bool) -> void:
 	h.choices_base_y = 588.0 if on else 596.0
 	h.message.add_theme_color_override("font_color",TEAL if on else INK)
 	h.message.add_theme_font_override("font",mono if on else font)
-	h.message.add_theme_font_size_override("font_size",26 if on else 20)
+	h.message.add_theme_font_size_override("font_size",26 if on else (24 if h.pause_menu != null and h.pause_menu.big_text else 20))
 
 # ---------- HUD ----------
 

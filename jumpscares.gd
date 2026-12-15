@@ -93,6 +93,7 @@ func flash(parent: Node3D, at: Vector3, color: Color) -> OmniLight3D:
 var marks: Array = []
 
 func screen_flash(color: Color, hold: float = 0.05) -> void:
+	if h.pause_menu != null and not h.pause_menu.flashes: return
 	var layer := CanvasLayer.new()
 	layer.layer = 40
 	h.add_child(layer)

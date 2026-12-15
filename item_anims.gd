@@ -356,6 +356,7 @@ func fx(kind: String, db := -4.0, pitch := 1.0) -> void:
 	if h.sound != null: h.sound.play_fx(kind,db,pitch)
 
 func screen_flash(color: Color, peak: float, time: float) -> void:
+	if h.pause_menu != null and not h.pause_menu.flashes: return
 	var layer := CanvasLayer.new()
 	layer.layer = 6
 	h.add_child(layer)
