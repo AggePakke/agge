@@ -832,7 +832,7 @@ func fallen_tree() -> void:
 			return "You get stuck and dig yourself out. Daylight -1, mood -3."})
 
 func frost() -> void:
-	card("Frost","There's ice on the inside of the windows and your water bottle is frozen. Your fingers won't bend.")
+	card("Frost","There's ice on the inside of the windows and a thin crust on the water jug. Your fingers won't bend.")
 	if s.gear.can_light():
 		choice({"label":"Light the stove","win":func():
 			if not s.gear.light_fire(): return "No spark. You stamp your feet until the blood comes back."
