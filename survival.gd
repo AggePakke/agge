@@ -215,8 +215,8 @@ var run_salt := 0   # v58: decides which stops have water
 # Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
 var satiety := 70
 var hydration := 75
-const NIGHT_HUNGER := 24
-const NIGHT_THIRST := 60
+const NIGHT_HUNGER := 23
+const NIGHT_THIRST := 62
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
 var visitor := {}
