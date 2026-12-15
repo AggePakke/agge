@@ -34,7 +34,7 @@ var first_snow_pending := false
 func first_snow_card() -> bool:
 	if not first_snow_pending: return false
 	first_snow_pending = false
-	s.jobs.open_card("Winter","You wake to a white world. Snow on the hood, on the road, on everything, and more coming down. It won't go away again.\nFrom now on nights are colder and hungrier, streams freeze, game hides. A fire matters. Snow can be melted for water, if you can make one.")
+	s.jobs.open_card("Winter","You wake to a white world. Snow on the hood, on the road, on everything, and more coming down. It won't go away again.\nFrom now on nights are colder and hungrier, the water runs thin under the ice, and game hides. A fire matters. Snow melts into water, with a fire and a pot.")
 	s.add_choice({"label":"Pull the blankets closer","win":func():
 		s.change_mood(-4)
 		return "Mood -4. You count what's in the fridge twice."})

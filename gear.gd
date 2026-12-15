@@ -31,7 +31,7 @@ const INFO := {
 	"Storm lighter":"A storm lighter. Lights anything, a few more times.",
 	"Closure strips":"Wound closure strips. Pull a cut shut without a needle. A few left.",
 	"Compression bandage":"A compression bandage. One good dressing for a bad wound.",
-	"Hatchet":"A hatchet. Splits firewood without wearing you out, until the handle gives.",
+	"Hatchet":"A hatchet. The most firewood for the work, until the handle gives.",
 	"Crowbar":"A crowbar. Pries open a locked box in one go, or it is the thing you swing when something gets in.",
 	"Hand saw":"A folding saw. Cut firewood for the stove, clear fallen trees, and defend the rear window.",
 	"Flare":"An emergency flare. One use. Scatters almost anything at night, but everyone hears it.",
@@ -277,39 +277,13 @@ func click(label: String) -> bool:
 		"Binoculars":
 			var b: Button = h.button("Scan the area",func(): scan(),h.choices)
 			b.disabled = s.scout_day == h.day
-		"Road map", "Map case":
+		"Road map":
 			var b: Button = h.button("Plan the route",func():
 				s.map_day = h.day
 				var gain := 1 if s.roll(70) else 0
 				s.stop_bonus = maxi(s.stop_bonus,gain)
 				done("You trace a route past three villages and a rest stop that might not be picked clean." if gain > 0 else "Every road on the map is crossed out in pencil. You find nothing new."),h.choices)
 			b.disabled = s.map_day == h.day
-		"Walkie-talkie":
-			var b: Button = h.button("Scan the channels  (batteries)",func(): walkie(),h.choices)
-			b.disabled = s.walkie_day == h.day or h.batteries <= 0
-		"Cassette player":
-			var b: Button = h.button("Play the tape",func(): done(play_music()),h.choices)
-			b.disabled = s.music_day == h.day
-		"Notebook":
-			h.message.text = "Day %d. Still here. %s" % [h.day,"Not alone." if not s.passenger.is_empty() else "Just me and the animals."]
-			if not s.log_lines.is_empty(): h.message.text += " Last entry: " + str(s.log_lines[-1])
-			var b: Button = h.button("Write today's entry",func():
-				s.write_day = h.day
-				s.change_mood(3)
-				s.log_lines.append("Day %d: %s" % [h.day,s.mood_word().to_lower()])
-				done("You write down the day: what you ate, who you saw, what you're afraid of. Mood +3."),h.choices)
-			b.disabled = s.write_day == h.day
-		"Soap":
-			var b: Button = h.button("Wash up  (1 liter)",func():
-				s.give("water",-1)
-				s.wash_day = h.day
-				s.change_mood(5)
-				var extra := ""
-				if s.wound > 0 and s.roll(50):
-					s.wound = 0
-					extra = " You scrub the wound clean. It looks better already."
-				done("Cold water and soap. You feel almost human. Mood +5.%s" % extra),h.choices)
-			b.disabled = s.wash_day == h.day or h.water <= 0
 		# v68 (continuity): firewood comes from the place you're at, outside,
 		# and the cutting costs daylight there. The tool just lives here.
 		"Hand saw", "Hatchet", "Pocketknife":
@@ -320,81 +294,9 @@ func click(label: String) -> bool:
 				s.change_mood(3)
 				done("Dry wool socks. A small luxury. Mood +3."),h.choices)
 			b.disabled = s.get_meta("socks_day",-1) == h.day
-		"Rehydration salts":
-			var b: Button = h.button("Drink the salts  (%s)" % left_word(uses["Rehydration salts"]),func():
-				use_up("Rehydration salts")
-				s.hydrate(40)
-				var extra := ""
-				if s.sick > 0:
-					s.sick = 0
-					extra = " Your stomach settles."
-				done("Salty and awful, and exactly what your body needed. Thirst eased.%s" % extra),h.choices)
-			b.disabled = s.hydration >= 90 and s.sick == 0
-		"Sewing kit":
-			var stitch := func():
-				use_up("Sewing kit")
-				if s.roll(70):
-					s.wound = 0
-					done("You bite on a strap and stitch. It's ugly, but it's closed.")
-				else:
-					s.damage(4)
-					done("Your hands shake too much. Health -4. The wound is still open.")
-			var b: Button = h.button("Stitch the wound",stitch,h.choices)
-			b.disabled = s.wound == 0
-			var m: Button = h.button("Mend your clothes",func():
-				s.set_meta("mend_day",h.day)
-				s.change_mood(2)
-				done("You patch the elbow of your coat. It's warmer. Mood +2."),h.choices)
-			m.disabled = s.get_meta("mend_day",-1) == h.day
-		# v63: Codex' medical sprites as two small, honest helpers.
-		"Closure strips":
-			var b: Button = h.button("Close the cut with strips  (%s)" % left_word(uses["Closure strips"]),func():
-				use_up("Closure strips")
-				if s.roll(80):
-					s.wound = 0
-					done("Three strips, pulled tight. It holds.")
-				else:
-					done("The strips won't stick to wet skin. The wound is still open."),h.choices)
-			b.disabled = s.wound == 0
-		"Compression bandage":
-			var b: Button = h.button("Wrap it tight",func():
-				use_up("Compression bandage")
-				s.wound = 0
-				h.health = mini(100,h.health+10)
-				done("You wrap it hard. The throbbing eases. You feel a little better."),h.choices)
-			b.disabled = s.wound == 0 and h.health >= 90
-		"Antiseptic":
-			var b: Button = h.button("Clean the wound  (%s)" % left_word(uses["Antiseptic"]),func():
-				use_up("Antiseptic")
-				s.wound = 0
-				done("It stings like fire. Then it's clean."),h.choices)
-			b.disabled = s.wound == 0
 		"Canteen":
 			h.show_water_choice()
 			return true
-		"Solar charger":
-			var b: Button = h.button("Charge batteries",func():
-				s.set_meta("solar_day",h.day)
-				if h.night or s.roll(40):
-					done("Clouds, or night. The little light never goes green.")
-				else:
-					done("A full day in the windshield. Batteries +%d." % s.give("batteries",1)),h.choices)
-			b.disabled = s.get_meta("solar_day",-1) == h.day
-		"Disposable camera":
-			var b: Button = h.button("Take a picture  (%s)" % left_word(uses["Disposable camera"]),func():
-				use_up("Disposable camera")
-				s.change_mood(5)
-				var who: String = s.passenger.name if not s.passenger.is_empty() else ("the dog" if h.has_dog else "the empty road")
-				if not s.passenger.is_empty(): s.trust_change(4)
-				s.set_meta("photo_day",h.day)
-				done("Click. You take a picture of %s. Something to remember this by. Mood +5." % who),h.choices)
-			b.disabled = s.get_meta("photo_day",-1) == h.day
-		"Splint":
-			var b: Button = h.button("Use the splint · +15 health",func():
-				use_up("Splint")
-				h.health = mini(100,h.health+15)
-				done("You strap up the bad ankle properly. It holds. Health +15."),h.choices)
-			b.disabled = h.health >= 100
 	back()
 	return true
 

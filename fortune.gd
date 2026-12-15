@@ -197,7 +197,7 @@ func cat() -> void:
 		return "A pine cone, carefully killed. You praise it anyway and it purrs all night. Mood +6."})
 
 func barrel() -> void:
-	card(TITLES.f_barrel,"Between the gusts you hear it: a rain barrel by the old shed, overflowing, water spilling over the rim.")
+	card(TITLES.f_barrel,"Between the gusts you hear it: a rain barrel by an old shed down the road, overflowing, water spilling over the rim.")
 	var go = s.chance(85,[[s.danger_tier() >= 2,-10,"it's not safe to be slow out there"]])
 	var can: int = s.jobs.carry()
 	if can > 0: choice({"label":"Fill up from it","pct":go.pct,"reasons":go.reasons,

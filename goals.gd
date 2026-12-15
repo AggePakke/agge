@@ -179,7 +179,7 @@ func passenger_name() -> String:
 func arrival_card() -> void:
 	arrived_day = h.day
 	var who := passenger_name()
-	var body := "The road ends at the water. A steel ferry sits at the dock with men in orange vests and rifles on the ramp. Behind them, the far shore is dark and quiet. One of them points at your camper: food and water for the crossing, %d cans and %d bottles of water." % [FARE.food,FARE.bottle]
+	var body := "The road ends at the water. A steel ferry sits at the dock with men in orange vests and rifles on the ramp. Behind them, the far shore is dark and quiet. One of them points at your camper, then holds up his fingers: food and full bottles of water, for the crossing."
 	if who != "": body += " He looks at %s for a long time." % who
 	card("Sioux Narrows",body)
 	if pages.size() >= 3:
@@ -188,10 +188,10 @@ func arrival_card() -> void:
 			"win":func(): ending("island"); return null})
 		b.disabled = not ready
 	s.add_choice({"label":"Pay and board","cost":FARE,"hint":"They check everyone for bites.","win":board})
-	s.add_choice({"label":"Not yet","hint":"Gather more and come back. The ferry waits at the end of the road.",
+	s.add_choice({"label":"Not yet","hint":"The ferry runs every day.",
 		"win":func():
 			drives = goal_drives()-1
-			return "You turn the camper around. The men on the ramp watch you go. Next time you drive, you'll be back here."})
+			return "You pull off along the shore road to find what they want. The men on the ramp watch you go. The ferry runs every day; next time you drive down, it will be there."})
 
 func board():
 	var p: Dictionary = s.passenger
@@ -234,7 +234,7 @@ func ending(id: String) -> void:
 		"convoy":
 			text = "The lead truck brakes hard. A soldier with a tired face looks at your camper, at you, and opens the tailgate. \"Get in. Leave the van.\"" + (" They let the dog come." if h.has_dog else "") + " The camper gets smaller in the dust behind you."
 		"island":
-			text = "The fish camp is where the map says. So is the boat. You row until your hands bleed, and the fire tower rises out of the mist with smoke from its chimney." + (" %s takes the oars for the last stretch." % who if who != "" else "") + " Someone on the dock is waving. Nobody here has a rifle."
+			text = "The fish camp is where the map says. So is the boat. The motor coughs twice, then runs, and the fire tower rises out of the mist with smoke from its chimney." + (" %s steers the last stretch." % who if who != "" else "") + " Someone on the dock is waving. Nobody here has a rifle."
 	text += s.story.ending_line(id)
 	s.end_run(text,id,ENDINGS[id])
 

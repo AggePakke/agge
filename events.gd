@@ -275,16 +275,6 @@ func headlights() -> void:
 				s.trader_coming = true
 				return "A woman leans out: \"I trade, mornings. Stay put.\" She drives on."
 			return "The car speeds up and is gone. Maybe they were just as scared as you."})
-	if s.gear.has("Walkie-talkie") and h.batteries > 0:
-		choice({"label":"Call them on the walkie-talkie","cost":{"batteries":1},"win":func():
-			var r: float = h.rng.randf()
-			if r < 0.5:
-				s.trader_coming = true
-				return "A crackle: \"Heard you. We trade. We'll swing by after sunrise.\""
-			if r < 0.65:
-				s.noise += 2
-				return "A voice answers, too friendly, asking how many of you there are. You switch it off. They know you're here now."
-			return "Only static. The car moves on."})
 
 func voice(warned: bool) -> void:
 	card("A voice in the woods","Far off in the trees, someone is calling for help. Then nothing. Then again, closer to the road.")
@@ -305,15 +295,6 @@ func voice(warned: bool) -> void:
 				if s.roll(30): s.wound = maxi(s.wound,1)
 				s.change_mood(-6)
 				return "It wasn't a person calling. They come out of the dark from both sides. You run. Health -%d, mood -6." % dmg})
-	if s.gear.offer("Whistle"):
-		var whistle = s.chance(55,[])
-		choice({"label":"Blow the whistle from the hatch","pct":whistle.pct,"reasons":whistle.reasons,
-			"win":func():
-				if s.roll(50): return "The calling stops. At dawn there is a tin of food on the step and a scratched note: THANKS. Food +%d." % s.give("food",1)
-				return "The calling moves towards the sound, then away to the road. You hope they made it.",
-			"lose":func():
-				s.noise += 1
-				return "Something else answers the whistle. Low, wet. You shut the hatch."})
 	choice({"label":"Stay inside","sleep":true,"win":func():
 		s.change_mood(-5)
 		return "You lie awake listening until it stops. You'll never know. Mood -5."})
@@ -441,13 +422,6 @@ func stars() -> void:
 
 func sleepless() -> void:
 	card("Sleepless","You can't sleep. Your thoughts go round and round: the house, the road, the people you didn't help.")
-	if s.gear.offer("Notebook"):
-		choice({"label":"Write in the notebook","win":func():
-			s.change_mood(6)
-			s.log_lines.append("Day %d: couldn't sleep. Wrote instead." % h.day)
-			return "You write until your hand cramps. It helps to put it somewhere. Mood +6."})
-	if s.gear.offer("Cassette player"):
-		choice({"label":"Listen to the cassette","win":func(): return s.gear.play_music(true)})
 	choice({"label":"Take a pill to sleep","cost":{"medicine":1},"win":func():
 		s.change_mood(2)
 		return "Heavy, dreamless sleep. Mood +2."})
@@ -469,16 +443,6 @@ func sleepless() -> void:
 
 func radio_voice() -> void:
 	card("A voice on the radio","The speaker crackles by itself. A voice: \"...anyone receiving... we have food... grid reference...\" Then static.")
-	if s.gear.has("Walkie-talkie") and h.batteries > 0:
-		choice({"label":"Answer on the walkie-talkie","cost":{"batteries":1},"win":func():
-			var r: float = h.rng.randf()
-			if r < 0.55:
-				s.trader_coming = true
-				return "They answer. A trader, working the back roads. \"We'll find you in the morning.\""
-			if r < 0.75:
-				s.noise += 2
-				return "Too many questions: how many, what supplies, which road. You stop answering. They know you're out here."
-			return "Static. Then nothing."})
 	if s.gear.offer_any(["Notebook", "Road map"]):
 		var note = s.chance(70,[[s.has_trait("scholar"),20,"Ellis knows the grid"]])
 		choice({"label":"Write down the grid reference","pct":note.pct,"reasons":note.reasons,
@@ -752,12 +716,6 @@ func trade_buttons() -> void:
 			card("A trader","A handshake. %s +%d. \"Anything else?\"" % [s.ITEM_NAMES[deal[2]],got])
 			trade_buttons()
 			return null})
-	if s.gear.offer("Pocket watch"):
-		choice({"label":"Trade the pocket watch","hint":"She loves old things","win":func():
-			s.gear.lose("Pocket watch")
-			card("A trader","She holds it to her ear and smiles. Food +%d, medicine +%d. \"Anything else?\"" % [s.give("food",3),s.give("medicine",1)])
-			trade_buttons()
-			return null})
 	choice({"label":"Wave goodbye","win":func(): return "She pedals off down the road, jars clinking."})
 
 func wanderer() -> void:
@@ -984,13 +942,6 @@ func gunshots() -> void:
 			h.stage.set_lantern(false)
 			var lost := lose_random(2)
 			return "A torch beam sweeps the windows. Somebody tries the side door, takes %s from under the camper and leaves laughing." % lost})
-	if s.gear.has("Walkie-talkie") and h.batteries > 0:
-		choice({"label":"Listen on the walkie-talkie","cost":{"batteries":1},"win":func():
-			if s.roll(60):
-				s.change_mood(2)
-				return "Hunters, talking about a deer. Just hunters. Mood +2."
-			s.noise += 1
-			return "Men, laughing, counting what they took from someone. You turn it off and hold your breath."})
 
 func lost_dog() -> void:
 	card("A dog barking","A dog is barking outside the door. Not growling: whining, scratching, like it wants in.")
@@ -1021,15 +972,6 @@ func flicker() -> void:
 	card("The lights die","Every light in the camper flickers and goes out. The leisure battery is dead. It is very, very dark.")
 	if h.batteries > 0:
 		choice({"label":"Swap in fresh batteries","cost":{"batteries":1},"win":func(): return "Click. Light. You breathe again."})
-	if s.gear.offer("Lightsticks"):
-		choice({"label":"Crack a lightstick","win":func():
-			s.gear.use_up("Lightsticks")
-			return "Green, silent light. Enough."})
-	if s.gear.offer("Solar charger"):
-		choice({"label":"Plug in the solar charger","hint":"Charged during the day","pct":70,"win":func(): return "A little stored daylight. Enough for a dim glow.",
-			"lose":func():
-				s.change_mood(-4)
-				return "It was cloudy today. Nothing. Mood -4."})
 	choice({"label":"Sit in the dark","sleep":true,"pct":60,"win":func(): return "Your eyes adjust. It's only dark.",
 		"lose":func():
 			s.change_mood(-6)

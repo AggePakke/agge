@@ -215,8 +215,8 @@ var run_salt := 0   # v58: decides which stops have water
 # Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
 var satiety := 70
 var hydration := 75
-const NIGHT_HUNGER := 25
-const NIGHT_THIRST := 46
+const NIGHT_HUNGER := 24
+const NIGHT_THIRST := 60
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
 var visitor := {}
@@ -1013,16 +1013,6 @@ func threat_card(camp) -> void:
 				camp.threat_over(true)
 				if roll(25): wound = maxi(wound,1)
 				return "It doesn't stop. Its hand closes on your sleeve before you tear free. Health -%d." % ev.hurt(10,16)})
-	if gear.has("Whistle"):
-		var lure := chance(55,[])
-		add_choice({"label":"Lure it off with the whistle","hint":"Blow it from behind the camper, then hide.","pct":lure.pct,"reasons":lure.reasons,
-			"win":func():
-				camp.threat_over(false)
-				return "Three blasts towards the road. It turns its head, then follows the sound away.",
-			"lose":func():
-				camp.threat_over(true)
-				noise += 1
-				return "It comes straight for the sound, straight for you. You make the door just in time."})
 	if gear.has("Hand saw") or gear.has("Pocketknife"):
 		var fight := chance(40,[[has_trait("guard"),15,"Marcus fights with you"],[gear.has("Hand saw"),5,"the saw has reach"]])
 		add_choice({"label":"Fight it","hint":"Very risky.","pct":fight.pct,"reasons":fight.reasons,
@@ -1559,11 +1549,6 @@ func night_walkers(warned: bool) -> void:
 			"lose":func():
 				gear.use_up("Flare")
 				return "The flare fizzles in the wet. " + walkers_break_in()})
-	if gear.offer("Whistle"):
-		var lure := chance(50,[[has_trait("scout"),10,"Jun times it"],[gear.has("Compass"),5,"you know which way the road runs"]])
-		add_choice({"label":"Lure them off with the whistle","hint":"From the roof hatch, then silence","pct":lure.pct,"reasons":lure.reasons,
-			"win":func(): return "Three long blasts towards the road, then you drop down and hold still. The footsteps follow the sound away.",
-			"lose":func(): return "They hear exactly where it came from. " + walkers_break_in()})
 	if gear.offer_any(["Hand saw","Pocketknife"]) or h.owns("Tool roll"):
 		var fight := chance(35,[[has_trait("guard"),15,"Marcus fights with you"],[has_trait("carpenter"),5,"Gus swings a mean plank"],[gear.has("Hand saw"),5,"the saw has reach"],[warned,5,"you were ready"]])
 		add_choice({"label":"Fight at the door","hint":"Risky","pct":fight.pct,"reasons":fight.reasons,
@@ -1930,7 +1915,7 @@ func overnight() -> String:
 		lines.append("Your stomach cramps all night. Health -4, extra thirst and hunger." if sick > 0 else "The stomach cramps finally ease.")
 	if raw_meat > 0 and not has_trait("butcher") and roll(35):
 		give("raw_meat",-1)
-		lines.append("One piece of raw meat has gone bad. Cook it sooner next time.")
+		lines.append("One piece of raw meat has gone bad.")
 	if dog_hurt > 0:
 		dog_hurt -= 1
 		if dog_hurt == 0 and h.has_dog: lines.append("The dog is walking without a limp again.")
@@ -1978,7 +1963,7 @@ func overnight() -> String:
 		lines.append("Someone is waiting outside the door.")
 	h.update_status()
 	var status_line := "Morning. %s, %s." % [need_word(satiety,"food"),need_word(hydration,"water").to_lower()]
-	if not passenger.is_empty(): status_line += " %s ate from the fridge." % passenger.name
+	if not passenger.is_empty() and passenger.get("ate",false) and not away(): status_line += " %s ate from the fridge." % passenger.name
 	lines.push_front(status_line)
 	because_lines(lines)
 	if night_event != "": scars.after_night(night_event,int(night_snap.get("health",h.health)) - h.health)
@@ -2000,7 +1985,9 @@ func overnight_passenger(lines: Array) -> void:
 	if h.food >= portions:
 		give("food",-portions)
 		p.trust = clampi(p.trust+3,0,100)
+		p["ate"] = true
 	else:
+		p["ate"] = false
 		trust_change(-15)
 		lines.append("%s didn't get enough food. Trust -%d." % [p.name,30 if has_weakness("impatient") else 15])
 	if h.water >= drink: give("water",-drink)

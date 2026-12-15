@@ -279,11 +279,6 @@ func wolf(warned: bool) -> void:
 				s.change_mood(4)
 				return "It comes in low and you're ready. It's over fast. You drag it far from the camper. Mood +4.",
 			"lose":func(): return wolf_bite()})
-	if s.gear.offer("Whistle"):
-		choice({"label":"Blow the whistle through the vent","pct":60,"win":func():
-			s.noise += 1
-			return "It yelps at the sound and runs. The whistle carries a long way. Noise +1.",
-			"lose":func(): return "It stops for a breath, then digs faster. " + wolf_bite()})
 	ev.flash_choice(65,"The wolf")
 
 func wolf_bite() -> String:
@@ -323,9 +318,6 @@ func bear(warned: bool) -> void:
 			"lose":func():
 				s.gear.use_up("Flare")
 				return "The flare sputters. " + bear_damage()})
-	if s.gear.offer("Whistle"):
-		choice({"label":"Blow the whistle, again and again","pct":50,"win":func(): return "It hates the sound. It swats the wall once and leaves.",
-			"lose":func(): return bear_damage()})
 	if s.can_flee():
 		choice({"label":"Start the engine and drive","pct":70,"hint":"In the dark. Something will break.",
 			"win":func():
@@ -655,14 +647,6 @@ func morning() -> bool:
 					"lose":func():
 						s.sick = maxi(s.sick,2)
 						return "It helps, but not enough. Fever. You're sick."})
-			if s.gear.offer("Antiseptic"):
-				choice({"label":"Clean it out with antiseptic","pct":75,"win":func():
-					s.gear.use_up("Antiseptic")
-					return "It hurts more than the bite did. Then it starts to heal.",
-					"lose":func():
-						s.gear.use_up("Antiseptic")
-						s.sick = maxi(s.sick,2)
-						return "Too late for that. Fever by noon. You're sick."})
 			choice({"label":"Hope it passes","pct":35,"win":func(): return "It passes. Somehow.",
 				"lose":func():
 					s.sick = maxi(s.sick,3)

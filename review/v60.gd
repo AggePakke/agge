@@ -35,7 +35,7 @@ func _initialize() -> void:
 	for b in g.choices.get_children():
 		if b is Button and b.text.begins_with("Split"): b.pressed.emit()
 	print("HATCHET wood ", s.wood, " energy ", e0, "->", g.energy, " ", g.message.text)
-	if s.wood != 2 or g.energy != e0: ok = false
+	if s.wood != 0 or g.energy != e0 or not g.message.text.contains("outside"): ok = false  # v68: firewood is cut outside
 	# Upgrade costs climb.
 	var c0: Dictionary = s.up.cost_of("rack")
 	var e_0: int = s.up.energy_cost()

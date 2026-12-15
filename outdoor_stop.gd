@@ -448,11 +448,24 @@ func spot(label: String, at: Vector3, size: Vector3, hint: String) -> Node3D:
 	spots.append(area)
 	return area
 
+# v68: picked clean (or winter) looks picked clean: two sets of bushes,
+# shown by what the place still has.
+var berry_full: Array = []
+var berry_bare: Array = []
 func berries() -> void:
 	var key := "forest_bush_blueberry" if art("forest_bush_blueberry") != null else "fern"
 	for off in [Vector3(0,0,0),Vector3(0.7,0,0.4),Vector3(-0.6,0,0.5)]:
-		plant(key,Vector3(-3.0,0,7.6)+off,0.55 + off.x*0.05)
+		berry_full.append(plant(key,Vector3(-3.0,0,7.6)+off,0.55 + off.x*0.05))
+		var bare: Sprite3D = plant("pine_boughs" if art("pine_boughs") != null else "fern",Vector3(-3.0,0,7.6)+off,0.45,Color(0.62,0.55,0.45))
+		if bare != null:
+			bare.visible = false
+			berry_bare.append(bare)
 	spot("Berry bushes",Vector3(-3.0,0.3,7.8),Vector3(1.9,0.7,1.2),"Pick")
+
+func sync_berries() -> void:
+	var full: bool = h.survival == null or h.survival.place == null or h.survival.place.left("forage") > 0
+	for sp in berry_full: if is_instance_valid(sp): sp.visible = full
+	for sp in berry_bare: if is_instance_valid(sp): sp.visible = not full
 
 func kind_of(r: Node3D) -> String:
 	for k in kind_roots:
@@ -886,6 +899,7 @@ func enter(fresh: bool = false) -> void:
 	h.clear_choices()
 	kind = kind_for_stop()
 	for k in kind_roots: kind_roots[k].visible = k == kind
+	sync_berries()
 	for w in wildlife: w.visible = false
 	if not wildlife.is_empty() and rng.randf() < 0.3:
 		var w: Sprite3D = wildlife[rng.randi_range(0,wildlife.size()-1)]
@@ -1175,6 +1189,7 @@ func forage_menu() -> void:
 	var b: Button = h.button("Pick berries · 1 daylight",func():
 		if not h.spend_energy(): return
 		place.take("forage")
+		sync_berries()
 		var s = h.survival
 		var got: int = s.give("food",1 if s.roll(60) else 2)
 		var text := "Your fingers go purple. A bag of berries for the fridge."

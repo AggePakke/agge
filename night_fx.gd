@@ -27,6 +27,7 @@ const EVENT_FOCUS := {
 	"lys":"rear","bil":"rear","skud":"rear",
 	"tag":"hatch","regn":"hatch","laek":"hatch","storm":"hatch","hagl":"hatch",
 	"under":"floor","rotter":"floor","hare":"floor",
+	"f_roadkill":"rear","f_crate":"curtains","f_farm":"curtains","f_stranger":"door","f_barrel":"hatch",
 	"banken":"door","r_door":"door","r_final":"door","f_rustle":"door","m_wolf":"door","m_bear":"door",
 }
 var focused := false
@@ -121,6 +122,21 @@ func play(event: String) -> void:
 		"roeg": smoke()
 		"hund": for i in 3: sound_at(0.4+i*0.55,"growl",-10.0,2.4)
 		"stjerner": moonlight()
+		# v68: the luck nights are seen and heard too, not only told.
+		"f_roadkill":
+			headlights()
+			sound_at(0.1,"engine",-6.0)
+			later(1.2,func(): h.anims.thud())
+			sound_at(1.2,"thump",-4.0)
+		"f_crate":
+			sound_at(0.2,"engine",-14.0,0.5)
+			sound_at(2.2,"thump",-6.0,0.7)
+			later(2.2,func(): h.anims.rattle(0.02))
+		"f_stranger":
+			sound_at(0.3,"steps",-12.0)
+			sound_at(2.4,"steps",-16.0)
+		"f_barrel": rain()
+		"f_farm": lamp_glow()
 		"m_wolf":
 			sound_at(0.3,"growl",-4.0)
 			sound_at(1.2,"scrape",-6.0)
@@ -294,6 +310,25 @@ func thumps(where: String, count: int) -> void:
 				h.anims.hop(h.v4.dog,0.06,1))
 
 # ---------- Lights ----------
+
+# v68: a lamp carried from room to room, far off, seen as a warm patch
+# moving on the curtains.
+func lamp_glow() -> void:
+	var l := OmniLight3D.new()
+	l.light_color = Color("ffc070")
+	l.light_energy = 0.0
+	l.omni_range = 2.2
+	l.position = Vector3(-2.3,1.5,-1.4)
+	h.world.add_child(l)
+	var t := tw()
+	t.tween_property(l,"light_energy",1.4,0.8)
+	t.tween_property(l,"position",Vector3(-2.3,1.5,0.4),2.4).set_trans(Tween.TRANS_SINE)
+	t.tween_property(l,"light_energy",0.6,0.6)
+	t.tween_property(l,"light_energy",1.2,0.8)
+	later(6.0,func():
+		var t2 := tw()
+		t2.tween_property(l,"light_energy",0.0,1.2)
+		t2.tween_callback(l.queue_free))
 
 func headlights() -> void:
 	var l := SpotLight3D.new()
