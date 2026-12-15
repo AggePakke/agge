@@ -154,7 +154,7 @@ func pick_road() -> void:
 	hard.disabled = not runs.hard_open()
 	hard.visible = not h.survival.demo()
 	row(hard)
-	if hard.visible: box.add_child(label("Less food, less water, more of them." if not hard.disabled else "Opens once you have lasted a while.",16,Color("8a7a60")))
+	if hard.visible: box.add_child(label("Less food, an early winter, more of them." if not hard.disabled else "Opens once you have lasted a while.",16,Color("8a7a60")))
 	back_button()
 	first.grab_focus.call_deferred()
 

@@ -21,6 +21,14 @@ func run() -> void:
 		assert(w.has("p_own"), "own night for " + str(p.id))
 		s.people.own()
 		assert(s.live_choices.size() == 2)
+		if i < 2:
+			var out := OS.get_environment("STILL_HERE_REVIEW_DIR")
+			if out.is_empty(): out = "/tmp/v69o"
+			DirAccess.make_dir_recursive_absolute(out)
+			await create_timer(0.3).timeout
+			await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(out.path_join("o_%s.png" % p.id))
 		var a = await s.live_choices[0].win.call()
 		var b = await s.live_choices[1].win.call()
 		assert(str(a) != "" and str(b) != "")

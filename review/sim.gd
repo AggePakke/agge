@@ -79,6 +79,7 @@ func play_run(i: int) -> Dictionary:
 	seed(2000 + i)
 	var s = g.survival
 	s.mode = mode
+	if mode == "hard": s.seasons.setup(s)
 	if mixed:
 		var owned := {}
 		for k in ["Radio","Lantern","Flashlight","Dog","Cat","Pot","Bucket","Fishing rod","Pocketknife","Hatchet","Hand saw","Crowbar","Snare","Rope","Binoculars","Water filter","Water tablets"]:

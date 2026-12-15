@@ -26,6 +26,15 @@ func run() -> void:
 	pm.big_text = false
 	pm.apply_text()
 	assert(g.survival.card_body.get_theme_font_size("font_size") == 22)
+	var out := OS.get_environment("STILL_HERE_REVIEW_DIR")
+	if out.is_empty(): out = "/tmp/v69q"
+	DirAccess.make_dir_recursive_absolute(out)
+	pm.open_settings()
+	await create_timer(0.3).timeout
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out.path_join("q_settings.png"))
+	pm.close()
 	pm.flashes = keep_f
 	pm.big_text = keep_t
 	print("V69Q_OK")
