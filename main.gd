@@ -2067,6 +2067,7 @@ func _process(delta: float) -> void:
 	if survival != null and message != null and message.text != last_message:
 		message.text = survival.words(message.text)
 		last_message = message.text
+		survival.log_text("MSG",message.text)
 	if camera == null or not is_instance_valid(companion): return
 	ticks += delta
 	if v4 != null: v4.animate(delta)

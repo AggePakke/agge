@@ -103,7 +103,7 @@ func open_rustle():
 		"water":
 			var n: int = s.give("bottle",2)
 			if n <= 0: n = s.give("water",3)
-			return "Two bottles of water on the step, still cold from somewhere. Nobody in sight. (+%d)" % n
+			return "Two bottles of water on the step, still cold from somewhere. Nobody in sight." if n > 0 else "Two bottles of water on the step, still cold from somewhere. You have nowhere to put them."
 		"meds":
 			s.give("medicine",1)
 			s.give("bandages",1)
@@ -128,9 +128,9 @@ func crate() -> void:
 			if kind != "": ev.spend_light(kind)
 			var got := []
 			var f: int = s.give("food",s.rng_int(2,4))
-			if f > 0: got.append("%d food" % f)
+			if f > 0: got.append("tins of food")
 			var w: int = s.give("bottle",2)
-			if w > 0: got.append("%d bottles of water" % w)
+			if w > 0: got.append("water")
 			if s.give("medicine",1) > 0: got.append("medicine")
 			if s.roll(50) and s.give("batteries",2) > 0: got.append("batteries")
 			s.change_mood(8)

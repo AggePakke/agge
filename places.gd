@@ -35,12 +35,21 @@ func n(lo: int, hi: int) -> int:
 func ensure() -> void:
 	if stop != h.stop_number: arrive()
 
+# Same roll as outdoor_stop.roll_kind(), for runs without the outdoor scene
+# (the balance simulator), so it doesn't play every stop at a lake.
+func roll_kind() -> String:
+	var r: int = posmod(hash("%d:%d" % [int(s.run_salt),h.stop_number]),100)
+	if r < 25: return "lake"
+	if r < 45: return "mountains"
+	if r < 72: return "house"
+	return "woods"
+
 func arrive() -> void:
 	stop = h.stop_number
 	arrived_day = h.day
 	# v68: whoever stood at the last place's door stays there.
 	s.visitor = {}
-	kind = h.outdoor.roll_kind() if h.outdoor != null else "lake"
+	kind = h.outdoor.roll_kind() if h.outdoor != null else roll_kind()
 	# v68 (continuity): what you learned on the road is true. A tip about a
 	# better place (smoke on the horizon, a map route, pharmacy keys, a note
 	# about a farm) makes the next place richer, or a certain kind of place.

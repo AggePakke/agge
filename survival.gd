@@ -215,8 +215,8 @@ var run_salt := 0   # v58: decides which stops have water
 # Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
 var satiety := 70
 var hydration := 75
-const NIGHT_HUNGER := 23
-const NIGHT_THIRST := 62
+const NIGHT_HUNGER := 22
+const NIGHT_THIRST := 61
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
 var visitor := {}
@@ -588,7 +588,7 @@ var res_rx: RegEx
 func resource_words(text: String) -> String:
 	if res_rx == null:
 		res_rx = RegEx.new()
-		res_rx.compile("(?i)\\b(dog food|raw meat|firewood|food|water|scrap|fuel|bandages|batteries|tape|matches|medicine|wood) ([+-])(\\d+)( \\(\\d+\\))?")
+		res_rx.compile("(?i)\\b(dog food|raw meat|firewood|food|water|scrap|fuel|bandages|batteries|tape|matches|bandage|medicine|wood|daylight|emergency blanket|blankets?) ([+-])(\\d+)( \\(\\d+\\))?")
 	var m := res_rx.search(text)
 	var guard := 0
 	while m != null and guard < 12:
@@ -597,13 +597,33 @@ func resource_words(text: String) -> String:
 		var n := int(m.get_string(3))
 		var rep := ""
 		if m.get_string(2) == "-": rep = "less " + what
+		elif n == 0: rep = "no room for more " + what
+		elif what.contains("blanket"): rep = "an emergency blanket" if n <= 1 else "a few blankets"
 		else: rep = ("a little " if n <= 1 else ("some " if n <= 3 else "plenty of ")) + what
 		var before := text.substr(0,m.get_start()).strip_edges(false,true)
 		if before == "" or before.ends_with(".") or before.ends_with("!") or before.ends_with("?") or before.ends_with("\"") or before.ends_with(":"):
 			rep = rep[0].to_upper() + rep.substr(1)
 		text = text.substr(0,m.get_start()) + rep + text.substr(m.get_end())
 		m = res_rx.search(text)
+	if zero_rx == null:
+		zero_rx = RegEx.new()
+		zero_rx.compile("(?i),?\\s*\\b(dog food|raw meat|firewood|food|water|scrap|fuel|bandages|batteries|tape|matches|medicine) 0\\b")
+		count_rx = RegEx.new()
+		count_rx.compile("\\b(\\d{1,2}) (?=[a-z])")
+	text = zero_rx.sub(text,"",true)
+	m = count_rx.search(text)
+	guard = 0
+	while m != null and guard < 12:
+		guard += 1
+		text = text.substr(0,m.get_start()) + number_word(int(m.get_string(1))) + " " + text.substr(m.get_end())
+		m = count_rx.search(text)
 	return text
+
+var zero_rx: RegEx = null
+var count_rx: RegEx = null
+const NUMBER_WORDS := ["no","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"]
+func number_word(n: int) -> String:
+	return NUMBER_WORDS[n] if n >= 0 and n < NUMBER_WORDS.size() else "a lot of"
 
 func words(text: String) -> String:
 	text = resource_words(text)
@@ -635,11 +655,29 @@ func words(text: String) -> String:
 		mood_rx2.compile("(?i)\\s*\\bmood [+-]\\d+(\\s+(now|more|each night|every night))?([.,]( and)?)?")
 	var out := mood_rx.sub(text,"",true)
 	out = mood_rx2.sub(out,"",true)
-	out = out.replace("  "," ").replace(" .",".").replace("()","").replace("( )","").strip_edges()
+	out = out.replace("  "," ").replace(" .",".").replace("()","").replace("( )","").replace("..",".").strip_edges()
 	if out.length() > 0: out = out[0].to_upper() + out.substr(1)
 	return out
 
+# v68: review only. With STILL_HERE_TEXTLOG set, every card and message is
+# written to that file with what you had, so continuity can be checked.
+var text_log := ""
+func log_text(kind: String, text: String) -> void:
+	if text_log == "":
+		text_log = OS.get_environment("STILL_HERE_TEXTLOG")
+		if text_log == "": text_log = "-"
+	if text_log == "-" or text == "": return
+	var f := FileAccess.open(text_log,FileAccess.READ_WRITE if FileAccess.file_exists(text_log) else FileAccess.WRITE)
+	if f == null: return
+	f.seek_end()
+	var have := []
+	for item in ["Bucket","Pot","Lantern","Radio","Fishing rod","Pocketknife","Hatchet","Hand saw","Crowbar","Snare","Rope","Flare","Binoculars"]:
+		if h.owns(item): have.append(item)
+	f.store_line("%s\td%d\tdog=%s cat=%s pass=%s flash=%s place=%s\t%s\t%s" % [kind,h.day,h.has_dog,h.has_cat,str(passenger.get("name","")),h.has_flashlight,place.kind if place != null else "",",".join(have),text.replace("\n"," ")])
+	f.close()
+
 func show_card(title: String, body: String) -> void:
+	log_text("CARD",title + " | " + words(body))
 	fight_kind = ""
 	live_choices.clear()
 	for c in card_choices.get_children():
@@ -1099,9 +1137,10 @@ const ITEM_RELIABILITY := {"Binoculars":90,"Notebook":95,"Cassette player":85,"P
 	"Whistle":70,"Snare":65,"Patch kit":85,"Fishing rod":75,"Radio":80,"Walkie-talkie":75}
 
 func item_failed(item: String) -> String:
-	var lines := ["The %s lets you down this time." % item.to_lower(),
-		"You fumble with the %s in the dark. It doesn't work." % item.to_lower(),
-		"Nothing. The %s just isn't enough tonight." % item.to_lower()]
+	var plural := item.ends_with("s") and not item.ends_with("ss")
+	var lines := ["The %s %s you down this time." % [item.to_lower(),"let" if plural else "lets"],
+		"You fumble with the %s in the dark. %s" % [item.to_lower(),"They don't work." if plural else "It doesn't work."],
+		"Nothing. The %s just %s enough tonight." % [item.to_lower(),"aren't" if plural else "isn't"]]
 	var hostile: bool = current_event in HOSTILE_EVENTS or current_event.begins_with("m_")
 	if hostile:
 		var hurt: int = ev.hurt(3,7)
@@ -2363,7 +2402,7 @@ func expedition_card() -> void:
 	h.clear_choices()
 	morning_active = true
 	h.event_active = true
-	show_card("Send %s out" % p.name,"They'll take 2 food and 2 bottles of water. What should they look for? No telling when they'll be back.")
+	show_card("Send %s out" % p.name,"They'll take some food and two bottles of water. What should they look for? No telling when they'll be back.")
 	result_title = "Send %s out" % p.name
 	var skill: String = trip_skill_text(p)
 	for target in ["food","water","medicine","anything"]:
