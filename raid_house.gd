@@ -197,6 +197,7 @@ func build_raid_house() -> void:
 					"e": window(Vector3(o.x+RW-0.08,1.45,o.z+RW*0.5),Vector3(-1,0,0),1.1,mats.towel)
 		skirting(o.x+0.07,o.z+0.07,o.x+RW-0.07,o.z+RW-0.07)
 		furnish(cell,kind)
+		clutter(cell,kind)
 		# Gray daylight through dirty glass; no power.
 		var l := OmniLight3D.new()
 		l.position = o+Vector3(RW*0.5,2.3,RW*0.5)
@@ -219,6 +220,47 @@ func door_leaf_open(hinge: Vector3) -> void:
 	var leaf := bx(hinge+Vector3(0.05,DOOR_H*0.5,0.45),Vector3(0.05,DOOR_H-0.02,0.92),mats.door)
 	leaf.rotation_degrees.y = 0
 
+# v69b: no two houses alike. Things people left behind in a hurry: a chair on
+# its side, boxes half packed, papers, a rug. Nothing here blocks the way.
+func flat_mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.95
+	return m
+
+func clutter(cell: Vector2i, kind: String) -> void:
+	var o := cell_origin(cell)
+	var mid := o + Vector3(RW*0.5,0,RW*0.5)
+	var off := func() -> Vector3: return Vector3(rng.randf_range(-0.9,0.9),0,rng.randf_range(-0.9,0.9))
+	# A rug, any colour the seventies allowed.
+	if kind in ["living","bedroom","hall"] and rng.randf() < 0.6:
+		var rug := bx(mid+off.call()*0.4+Vector3(0,0.006,0),Vector3(rng.randf_range(1.1,1.6),0.01,rng.randf_range(0.8,1.2)),flat_mat([Color("6b3b2e"),Color("3f5446"),Color("5a4a6a"),Color("7a6440")][rng.randi()%4]))
+		rug.rotation.y = rng.randf_range(-0.3,0.3)
+	# A chair knocked over.
+	if kind in ["kitchen","living","hall"] and rng.randf() < 0.55:
+		var chair := Node3D.new()
+		chair.position = mid + off.call() + Vector3(0,0.22,0)
+		chair.rotation = Vector3(0,rng.randf()*TAU,PI*0.5)
+		root.add_child(chair)
+		bx(Vector3.ZERO,Vector3(0.42,0.04,0.42),mats.wood,chair)
+		bx(Vector3(0,0.24,-0.19),Vector3(0.42,0.48,0.04),mats.wood,chair)
+		for p in [Vector2(-0.18,-0.18),Vector2(0.18,-0.18),Vector2(-0.18,0.18),Vector2(0.18,0.18)]:
+			bx(Vector3(p.x,-0.2,p.y),Vector3(0.04,0.4,0.04),mats.wood,chair)
+	# Boxes, half packed and left.
+	if rng.randf() < 0.45:
+		var at: Vector3 = mid + off.call()
+		var card := flat_mat(Color("9c7a52"))
+		var n := rng.randi_range(1,3)
+		for i in n:
+			var b := bx(at+Vector3(rng.randf_range(-0.08,0.08),0.16+i*0.3,rng.randf_range(-0.08,0.08)),Vector3(0.45,0.3,0.36),card)
+			b.rotation.y = rng.randf_range(-0.4,0.4)
+	# Papers on the floor.
+	if rng.randf() < 0.7:
+		var paper := flat_mat(Color("d8d2c0"))
+		for i in rng.randi_range(2,5):
+			var s := bx(mid+off.call()+Vector3(0,0.004,0),Vector3(0.21,0.003,0.29),paper)
+			s.rotation.y = rng.randf()*TAU
+
 func build_locked_door() -> void:
 	var parts := locked.split("|")
 	var a := Vector2i(int(parts[0].split(",")[0]),int(parts[0].split(",")[1]))
@@ -233,6 +275,17 @@ func build_locked_door() -> void:
 		size = Vector3(1.0,DOOR_H-0.02,0.06)
 	locked_leaf = bx(at,size,mats.door)
 	bx(at+Vector3(0.0,-0.05,0.0)+(Vector3(0.05,0,0.3) if a.x != b.x else Vector3(0.3,0,0.05)),Vector3(0.05,0.05,0.05),mats.metal)
+	# v69b: you can see it's locked before you try it: a chain across the
+	# door and a padlock.
+	var chain := flat_mat(Color("6d6a64"))
+	chain.metallic = 0.6
+	var out_n := Vector3(1,0,0) if a.x != b.x else Vector3(0,0,1)
+	for side in [-1.0,1.0]:
+		var c := bx(at+out_n*0.045*side+Vector3(0,-0.1,0),Vector3(0.02,0.02,0.95) if a.x != b.x else Vector3(0.95,0.02,0.02),chain)
+		c.rotation = Vector3(0.35 if a.x != b.x else 0,0,0.35 if a.x == b.x else 0)
+		var c2 := bx(at+out_n*0.045*side+Vector3(0,-0.1,0),Vector3(0.02,0.02,0.95) if a.x != b.x else Vector3(0.95,0.02,0.02),chain)
+		c2.rotation = Vector3(-0.35 if a.x != b.x else 0,0,-0.35 if a.x == b.x else 0)
+		bx(at+out_n*0.06*side+Vector3(0,-0.1,0),Vector3(0.07,0.09,0.07),flat_mat(Color("b08a3a")))
 	locked_body = StaticBody3D.new()
 	locked_body.collision_layer = 2
 	var shape := CollisionShape3D.new()

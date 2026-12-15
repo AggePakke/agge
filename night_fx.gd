@@ -181,6 +181,18 @@ func play(event: String) -> void:
 			later(2.4,func(): clear_eyes())
 		# v69 (Agge: nights are seen): the talking nights and the quiet
 		# luck nights get a small thing to look at too.
+		"l_herd":
+			# v69b: the herd walking past, close, for a long time.
+			shadows_pass(8,"passenger_older_man",1.75,0.35)
+			for i in 5: sound_at(0.3+i*0.9,"steps",-8.0,0.8+0.05*i)
+			later(2.5,func(): h.anims.rattle(0.02))
+		"l_ice":
+			eyes(Color("ffd27a"),1.05)
+			moonlight()
+		"l_drift":
+			frost()
+			sound_at(0.6,"scrape",-10.0,0.7)
+			later(1.2,func(): thumps("floor",1))
 		"skaenderi":
 			lamp_glow()
 			later(1.1,func(): h.anims.thud())

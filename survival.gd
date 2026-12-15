@@ -169,7 +169,8 @@ const EVENT_TITLES := {
 	"f_rustle":"Something on the step","f_crate":"A crate in the trees","f_stranger":"A voice outside",
 	"f_roadkill":"Something hit on the road","f_cat":"The cat brought something","f_barrel":"A full rain barrel",
 	"f_farm":"A light in a farmhouse","r_door":"Someone you know at the door","r_final":"They came back",
-	"p_mother":"A mother and a boy","p_hoard":"Tins in a bag","p_fever":"A fever","p_arc":"Something they want to ask"
+	"p_mother":"A mother and a boy","p_hoard":"Tins in a bag","p_fever":"A fever","p_arc":"Something they want to ask",
+	"l_ice":"Lights on the ice","l_herd":"They walk past","l_drift":"Under the snow"
 }
 const RADIO_HINTS := {
 	"regn":"... showers over the Arrowhead tonight ... put something out for the water ...",
@@ -216,7 +217,7 @@ var run_salt := 0   # v58: decides which stops have water
 var satiety := 70
 var hydration := 75
 const NIGHT_HUNGER := 27
-const NIGHT_THIRST := 51
+const NIGHT_THIRST := 48
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
 var visitor := {}
@@ -289,6 +290,7 @@ var story     # v57: Cal
 var scars     # v57: marks the nights leave on the camper
 var rival     # v57: the one who keeps coming back
 var people    # v57: wounds, liars, hard choices about people
+var late      # v69b: nights only on the late, frozen road
 var after_card: Callable
 # v47: every run gets its own mix of nights. Some events lean common, some
 # rare, some never come at all, and some runs are quieter than others.
@@ -355,6 +357,8 @@ func setup(host) -> void:
 	run_salt = h.rng.randi()
 	people = preload("res://people.gd").new()
 	people.setup(self)
+	late = preload("res://late.gd").new()
+	late.setup(self)
 
 # ---------- Item pipeline ----------
 
@@ -1235,7 +1239,7 @@ func zombie_fight(dmg: int) -> int:
 	return dmg
 
 const BITE_LINE := "Then you see it on your forearm, under the torn sleeve: the half-moon of teeth. You know what it means. You sit down by the door and wait."
-const HOSTILE_EVENTS := ["vandrere","ulv","tyv","tag","under","vildsvin","raab","vindue","skud","m_deer","m_wolf","m_bear","m_woman","m_stag1","m_pointer","m_child","r_door","r_final"]
+const HOSTILE_EVENTS := ["l_herd","vandrere","ulv","tyv","tag","under","vildsvin","raab","vindue","skud","m_deer","m_wolf","m_bear","m_woman","m_stag1","m_pointer","m_child","r_door","r_final"]
 
 func roll_run_mix() -> void:
 	note_seen = false
@@ -1308,6 +1312,7 @@ func pick_tonight() -> String:
 	seasons.cold_weight(weights)
 	rival.add_weights(weights)
 	people.add_weights(weights)
+	late.add_weights(weights)
 	for k in weights.keys():
 		if k in ["fred","banken","forvandling","skaenderi","f_rustle","r_door","r_final"]: continue
 		weights[k] = int(round(weights[k]*bias_for(k)))
@@ -1436,6 +1441,9 @@ func start_night() -> void:
 		return
 	if people.handles(event):
 		people.start(event,warn)
+		return
+	if late.handles(event):
+		late.start(event,warn)
 		return
 	match event:
 		"regn": night_rain()
