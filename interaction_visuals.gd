@@ -5,14 +5,15 @@ var current: Node3D
 var contours := {}
 var outline_material: ShaderMaterial
 var highlighted_sprite: Sprite3D
+var original_tint := Color.WHITE
 
 func setup(host) -> void:
 	h = host
 	var shader = Shader.new()
 	shader.code = '''shader_type spatial;
 render_mode unshaded, cull_front, shadows_disabled, blend_add;
-uniform vec4 glow_color : source_color = vec4(0.62, 1.0, 0.55, 0.24);
-void vertex() { VERTEX += NORMAL * 0.012; }
+uniform vec4 glow_color : source_color = vec4(0.68, 0.88, 0.61, 0.115);
+void vertex() { VERTEX += NORMAL * 0.007; }
 void fragment() { ALBEDO = glow_color.rgb * glow_color.a; }
 '''
 	outline_material = ShaderMaterial.new()
@@ -45,13 +46,25 @@ func make_contours(node: Node3D, result: Array) -> void:
 		node.add_child(shell)
 		result.append(shell)
 
+func refresh_hover() -> void:
+	if not is_instance_valid(highlighted_sprite) or not is_instance_valid(current): return
+	var sprite := highlighted_sprite
+	var base: Color = sprite.get_meta("dusk_base",original_tint)
+	var ready := usable(current)
+	sprite.modulate = base * (Color(1.025,1.055,1.02) if ready else Color(1.035,1.035,1.035))
+	var g := halo(sprite)
+	g.visible = ready
+	if ready: g.modulate = Color(0.65,0.87,0.56,0.075 if h.night else 0.14)
+
 func hover(area) -> void:
 	var target = root_for(area) if area != null else null
-	if target == current: return
+	if target == current:
+		if target != null: refresh_hover()
+		return
 	if current != null and contours.has(current):
 		for mesh in contours[current]: mesh.visible = false
 	if is_instance_valid(highlighted_sprite):
-		highlighted_sprite.modulate = Color.WHITE
+		highlighted_sprite.modulate = highlighted_sprite.get_meta("dusk_base",original_tint)
 		var old_halo = highlighted_sprite.get_node_or_null("HoverHalo")
 		if old_halo != null: old_halo.visible = false
 		highlighted_sprite = null
@@ -60,16 +73,8 @@ func hover(area) -> void:
 	for node in current.get_children():
 		if node is Sprite3D and node.visible:
 			highlighted_sprite = node
-			# v64 (Agge): a very faint green glow only on what you can use
-			# right now; anything else just lightens a little.
-			var g := halo(highlighted_sprite)
-			if usable(current):
-				highlighted_sprite.modulate = Color(1.06,1.16,1.05)
-				g.modulate = Color(0.6,1.0,0.55,0.22)
-				g.visible = true
-			else:
-				highlighted_sprite.modulate = Color(1.1,1.1,1.1)
-				g.visible = false
+			original_tint = node.get_meta("dusk_base",node.modulate)
+			refresh_hover()
 			return
 	if not contours.has(current):
 		var meshes: Array = []
@@ -105,7 +110,7 @@ func hover(area) -> void:
 							material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 							material.albedo_color = Color("7fbf78")
 							material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-							material.albedo_color.a = 0.45
+							material.albedo_color.a = 0.20
 							line.material_override = material
 							current.add_child(line)
 							meshes.append(line)
@@ -201,14 +206,14 @@ func halo(sprite: Sprite3D) -> Sprite3D:
 	var g := Sprite3D.new()
 	g.name = "HoverHalo"
 	# About 1.5 cm of glow in the world, whatever the texture's resolution.
-	var pad := clampi(ceili(0.025/maxf(sprite.pixel_size,0.0001)),3,16)
+	var pad := clampi(ceili(0.013/maxf(sprite.pixel_size,0.0001)),1,9)
 	var outline := outline_texture(sprite.texture,pad) if not sprite.region_enabled and sprite.hframes == 1 else null
 	if outline != null:
 		g.texture = outline
 		g.pixel_size = sprite.pixel_size
 	else:
 		g.texture = sprite.texture
-		g.pixel_size = sprite.pixel_size*1.15
+		g.pixel_size = sprite.pixel_size*1.065
 	g.offset = sprite.offset
 	g.billboard = sprite.billboard
 	g.position = Vector3(0,0,-0.006)
@@ -235,7 +240,7 @@ func shimmer() -> void:
 			if c is Sprite3D:
 				sprite = c
 				break
-		if sprite == null or sprite == highlighted_sprite or sprite.texture == null: continue
+		if area.get_meta("camp",false) or sprite == null or sprite == highlighted_sprite or sprite.texture == null: continue
 		if str(area.get_meta("label","")) in ["Passenger","Dog","Cat","Visitor"]: continue
 		if sprite.pixel_size*sprite.texture.get_height() > 0.8 or sprite.region_enabled: continue
 		var p := maxf(0.0,sin(t*0.9+i*2.39))
@@ -243,10 +248,11 @@ func shimmer() -> void:
 		# In an event, the things you could use glint more often.
 		var use_now: bool = h.survival != null and h.survival.prepared.has(area)
 		if use_now: p = pow(0.5+0.5*sin(t*3.0+i),3.0)*0.5
-		sprite.modulate = Color(1,1,1).lerp(Color(1.25,1.22,1.1),p)
+		var base: Color = sprite.get_meta("dusk_base",Color.WHITE)
+		sprite.modulate = base * Color.WHITE.lerp(Color(1.10,1.09,1.05),p)
 		# The little shine: a star that flares and fades on usable things.
 		var gl := glint(sprite)
 		var q := pow(maxf(0.0,sin(t*(1.6 if use_now else 0.7)+i*2.39)),24.0 if use_now else 40.0)
 		if h.event_active and not use_now: q = 0.0
-		gl.modulate = Color(1,1,1,q)
+		gl.modulate = Color(1,1,1,q*0.52)
 		gl.scale = Vector3.ONE*(0.6+0.6*q)

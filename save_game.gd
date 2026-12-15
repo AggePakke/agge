@@ -108,6 +108,8 @@ func save() -> void:
 		"version":VERSION,
 		"saved":Time.get_datetime_string_from_system(false,true),
 		"main":pick(h,MAIN_KEYS),
+		"hollow":h.hollow.history.duplicate(true),
+		"last_scare":h.sound.last_scare_day,
 		"survival":grab(s,SKIP.survival),
 		"jobs":grab(s.jobs,SKIP.jobs),
 		"monsters":grab(s.monsters,SKIP.monsters),
@@ -137,6 +139,8 @@ func load_run() -> bool:
 	if data.is_empty(): return false
 	var s = h.survival
 	put(h,data.main)
+	h.hollow.history.merge(data.get("hollow",{}),true)
+	h.sound.last_scare_day = int(data.get("last_scare",-10))
 	put(s,data.survival)
 	put(s.jobs,data.jobs)
 	put(s.monsters,data.monsters)
