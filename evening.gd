@@ -42,12 +42,13 @@ func show() -> void:
 	if s.satiety < 40: lines.append("You're going to bed hungry.")
 	if s.hydration < 40: lines.append("Your mouth is dry.")
 	var coming: bool = s.horde.active and s.horde.dist <= 0
-	if coming: lines.append("They'll reach you tonight. You can hear them from here. Stay and fight for the camper, or drive off into the dark.")
+	var can_flee: bool = s.jobs.fuel >= 8 and s.jobs.wear < 100
+	if coming: lines.append("They'll reach you tonight. You can hear them from here. " + ("Stay and fight for the camper, or drive off into the dark." if can_flee else "The tank is too low to run. You'll have to hold the camper."))
 	elif s.horde.active and s.horde.dist == 1: lines.append("They're close. Another night here and they may be on you.")
 	elif s.horde.active: lines.append(s.horde.hint())
 	s.jobs.open_card("Before you sleep"," ".join(lines),func(): h.next_day())
 	# v58 (sim): the horde never comes without a last chance to leave.
-	if coming and s.jobs.fuel >= 8 and s.jobs.wear < 100:
+	if coming and can_flee:
 		var go = s.chance(75,[[s.jobs.wear >= 60,-15,"the engine is tired"],[h.has_dog and s.dog_hurt == 0,5,"the dog heard them early"]])
 		s.add_choice({"label":"Drive off into the dark","pct":go.pct,"reasons":go.reasons,"hint":"No headlights for the first mile.","win":func():
 			s.jobs.after_drive()

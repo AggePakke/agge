@@ -38,6 +38,8 @@ func ensure() -> void:
 func arrive() -> void:
 	stop = h.stop_number
 	arrived_day = h.day
+	# v68: whoever stood at the last place's door stays there.
+	s.visitor = {}
 	kind = h.outdoor.roll_kind() if h.outdoor != null else "lake"
 	# v68 (continuity): what you learned on the road is true. A tip about a
 	# better place (smoke on the horizon, a map route, pharmacy keys, a note
@@ -73,6 +75,13 @@ func arrive() -> void:
 		if not "cellar" in stock.rooms: stock.rooms.append("cellar")
 	if h.rng.randf() < 0.5: stock.wreck = n(14,30)
 	set_windshield()
+
+# v68: the rival got here first. Half of everything is gone.
+func plunder() -> void:
+	for k in ["wood","fish","game","forage","barrel","wreck"]:
+		stock[k] = int(stock.get(k,0))/2
+	var rooms: Array = stock.get("rooms",[])
+	if rooms.size() > 1: rooms.resize(1)
 
 func left(key: String) -> int:
 	if key == "rooms": return (stock.get("rooms",[]) as Array).size()

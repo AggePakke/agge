@@ -362,7 +362,7 @@ func amount(id: String) -> int:
 		"medicine": return medicine
 		"medkit": return medkits
 		"matches": return matches
-		"flashlight": return h.flashlight_uses
+		"flashlight": return h.flashlight_uses if h.has_flashlight else 0
 		"raw_meat": return raw_meat
 		"wood": return wood
 		"scrap": return scrap
@@ -458,13 +458,22 @@ func chance(base: int, mods: Array) -> Dictionary:
 	var all_mods := mods.duplicate()
 	all_mods.append([mood >= 75,5,"good mood"])
 	all_mods.append([mood < 25,-10,"bad mood"])
-	all_mods.append([charm,5,"the bird charm"])
+	all_mods.append([charm,5,"luck"])
 	all_mods.append([sick > 0,-5,"you feel sick"])
 	for m in all_mods:
 		if m[0]:
 			pct += m[1]
-			reasons.append(("helps: " if m[1] > 0 else "hurts: ") + str(m[2]))
+			reasons.append(("helps: " if m[1] > 0 else "hurts: ") + who_did(str(m[2])))
 	return {"pct":clampi(pct,5,95),"reasons":reasons}
+
+# v68 (continuity): reason texts were written for one passenger per trait
+# ("Tess seals it"). Dale and Kenzie share a trait, so put in the real name.
+func who_did(text: String) -> String:
+	if passenger.is_empty(): return text
+	for p in ROSTER:
+		var other: String = p.name
+		if other != passenger.name and text.contains(other): return text.replace(other,str(passenger.name))
+	return text
 
 func roll(pct: int) -> bool:
 	return h.rng.randf()*100.0 < pct
@@ -1086,7 +1095,7 @@ func pick(choice: Dictionary) -> void:
 		var want := "helps: " if success else "hurts: "
 		for r in choice.get("reasons",[]):
 			if str(r).begins_with(want):
-				result = str(result) + (" (It helped that %s.)" if success else " (It didn't help that %s.)") % str(r).trim_prefix(want)
+				result = str(result) + (" (What helped: %s.)" if success else " (What didn't help: %s.)") % str(r).trim_prefix(want)
 				break
 	h.update_status()
 	if h.health <= 0:
@@ -1198,6 +1207,18 @@ func bias_for(k: String) -> float:
 		var r: float = h.rng.randf()
 		event_bias[k] = 0.0 if r < 0.15 else h.rng.randf_range(0.4,1.8)
 	return float(event_bias[k])
+
+# v68 (continuity): every drive in the dark goes somewhere new, burns fuel,
+# wears the engine and pushes the horde back. Only with fuel and an engine.
+func can_flee() -> bool:
+	return jobs.fuel >= 8 and jobs.wear < 100
+
+func night_drive() -> void:
+	jobs.after_drive()
+	horde.on_drive()
+	h.stop_number += 1
+	h.searched_stop = false
+	place.arrive()
 
 # v68 (continuity): what you can cut meat with. Nothing else will do.
 func blade() -> String:
@@ -1533,7 +1554,7 @@ func night_walkers(warned: bool) -> void:
 				noise += 1
 				if roll(4):
 					energy_debt += 1
-					return "The flare lands in dry grass. The walkers scatter from the flames, and so do you: you drive until the glow is gone. you'll sleep late tomorrow."
+					return "The flare lands in dry grass. The walkers scatter from the flames, and so do you: you drive until the glow is gone. You'll sleep late tomorrow."
 				return "Red light floods the clearing. The figures stagger away from it, into the trees. The noise will carry, though.",
 			"lose":func():
 				gear.use_up("Flare")
@@ -1552,11 +1573,13 @@ func night_walkers(warned: bool) -> void:
 				return "You hold the doorway until there are no more of them. You don't sleep after that. Mood -5.",
 			"lose":func(): return walkers_break_in()})
 	ev.flash_choice(60,"The first one")
-	add_choice({"label":"Drive away","hint":"You'll sleep late tomorrow","pct":-1,"win":func():
-		energy_debt += 1
-		change_mood(-4)
-		noise = 0
-		return "The engine roars. You drive into the dark until the steps are far behind. you'll sleep late tomorrow. Mood -4."})
+	if can_flee():
+		add_choice({"label":"Drive away","hint":"You'll sleep late tomorrow","pct":-1,"win":func():
+			night_drive()
+			energy_debt += 1
+			change_mood(-4)
+			noise = 0
+			return "The engine roars. You drive into the dark until the steps are far behind. You'll sleep late tomorrow. Mood -4."})
 
 func walkers_break_in() -> String:
 	var dmg: int = ev.hurt(8,16)
@@ -1935,9 +1958,10 @@ func overnight() -> String:
 	talks_today = 0
 	jobs.new_day()
 	seasons.morning(lines)
-	if has_trait("trapper") and roll(30):
-		give("food",1)
-		lines.append("Walt caught a hare in his snare. Food +1.")
+	if has_trait("trapper") and place.left("game") > 0 and roll(30):
+		place.take("game")
+		give("raw_meat",1)
+		lines.append("Walt caught a hare in his snare. Raw meat +1.")
 	tonight = pick_tonight()
 	if stay_nights >= 1 and h.stop_number == last_stop:
 		lines.append("More tracks around the camper than yesterday. Staying here is getting dangerous.")
@@ -2219,7 +2243,7 @@ func look_closer() -> void:
 		visitor.clue = true
 		note = "They keep one arm pressed against their side. They're sweating, though it isn't warm."
 	elif visitor.bitten:
-		note = "You can't make out anything clearly%s." % (" in the dark. With the flashlight on you'd see more" if h.night and not h.flashlight.visible else "")
+		note = "You can't make out anything clearly%s." % (" in the dark" if h.night and not h.flashlight.visible else "")
 	else:
 		note = "The clothes are dirty, but hands and neck look clean."
 	var tell: String = people.liar_tell(visitor)

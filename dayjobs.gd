@@ -581,25 +581,25 @@ func add_fuel(n: int) -> int:
 func after_drive() -> void:
 	fuel = maxi(0,fuel - drive_cost() - h.rng.randi_range(0,4))
 	h.update_fuel_gauge()
-	if fuel < 15: pending_note = "The fuel light came on as you pulled in. Siphon from the wrecks before you go further."
+	if fuel < 15: pending_note = "The fuel light came on as you pulled in."
 	wear = mini(100,wear + h.rng.randi_range(8,14) - (4 if s.up.has("engine") else 0))
 	if pending_note != "": pass
 	elif wear >= 70 and s.roll(wear-45):
 		wear = maxi(0,wear-10)
 		# v60: the jumper cables get it going for free, while they last.
 		if s.gear.has("Jumper cables"):
-			pending_note = "The engine dies on a hill. You clamp the cables to a wreck's battery and it catches. %sWork on the camper soon." % s.gear.wear("Jumper cables")
+			pending_note = "The engine dies on a hill. You clamp the cables to a wreck's battery and it catches. %s" % s.gear.wear("Jumper cables")
 		else:
 			var lost := spend(1)
-			pending_note = "The engine coughs and dies on a hill. You get it going again, but it costs you%s. Work on the camper soon." % (" part of the day" if lost > 0 else " your nerves")
-	elif wear >= 50: pending_note = "The engine sounds rough. The tool roll could help."
+			pending_note = "The engine coughs and dies on a hill. You get it going again, but it costs you%s." % (" part of the day" if lost > 0 else " your nerves")
+	elif wear >= 50: pending_note = "The engine sounds rough."
 
 func can_drive() -> bool:
 	if fuel < 8:
-		h.message.text = "The engine turns over and dies. The tank is dry. Siphon fuel from the wrecks at a stop first."
+		h.message.text = "The engine turns over and dies. The tank is dry."
 		return false
 	if wear >= 100:
-		h.message.text = "The camper won't start. Work on it with the tool roll first."
+		h.message.text = "The camper won't start. Something in the engine has given up."
 		return false
 	return true
 

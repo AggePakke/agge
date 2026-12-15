@@ -56,7 +56,7 @@ func maybe_stranger() -> String:
 	s.seen.append(i)
 	var p: Dictionary = s.person(i)
 	start(p,"they wanted the camper")
-	return "At the pumps, %s walks around the camper twice, touching the doors. \"Nice rig. Shame if something happened to it.\" Then gone into the trees." % p.name
+	return "When you pull in, %s is already there and walks around the camper twice, touching the doors. \"Nice rig. Shame if something happened to it.\" Then gone into the trees." % p.name
 
 # ---------- What they do between meetings ----------
 
@@ -67,7 +67,8 @@ func on_drive() -> void:
 		looted_stop = h.stop_number
 		meets += 1
 		next_day = h.day + h.rng.randi_range(2,4)
-		s.jobs.pending_note = "Someone has been through this stop already, and recently: drawers out, the cooler empty. Written in the dust on the counter: TOO SLOW. -%s" % name().substr(0,1)
+		s.place.plunder()
+		s.jobs.pending_note = "Someone has been through this place already, and recently: fresh tracks, cut branches, a fire still warm. Scratched into a post: TOO SLOW. -%s" % name().substr(0,1)
 
 func stop_looted() -> bool:
 	return active() and looted_stop == h.stop_number
@@ -151,16 +152,25 @@ func final(warned: bool) -> void:
 	meets += 1
 	card("%s came back" % name(),"Headlights in the trees, engines off. %s and three others, standing in a line across the road behind you. \"I told you. Give us the camper and walk away.\"%s" % [name()," The dog saw them first; you had time to get dressed." if warned else ""])
 	var drive = s.chance(60,[[s.jobs.fuel >= 25,10,"there's fuel in the tank"],[s.jobs.wear >= 60,-15,"the engine is in bad shape"],[warned,10,"the dog gave you a head start"]])
-	s.add_choice({"label":"Start the engine and go","pct":drive.pct,"reasons":drive.reasons,"hint":"Leave them standing in the road.","win":func():
+	# v68 (continuity): only with fuel and an engine that runs, and driving
+	# away means a new place, like any drive in the dark.
+	var flee := func():
+		h.stop_number += 1
+		h.searched_stop = false
+		s.horde.on_drive()
+		s.place.arrive()
+	if s.jobs.fuel >= 8 and s.jobs.wear < 100: s.add_choice({"label":"Start the engine and go","pct":drive.pct,"reasons":drive.reasons,"hint":"Leave them standing in the road.","win":func():
 		s.jobs.fuel = maxi(0,s.jobs.fuel-12)
 		h.update_fuel_gauge()
 		state = "gone"
+		flee.call()
 		return "You go through them with the lights off. In the mirror, %s gets smaller and doesn't follow. You think that's the last of them." % name(),
 		"lose":func():
 			s.jobs.fuel = maxi(0,s.jobs.fuel-12)
 			var lost: String = s.ev.lose_random(2)
 			var dmg: int = s.ev.hurt(6,12)
 			state = "gone"
+			flee.call()
 			return "The engine stalls once. Long enough for them to get the back door open. They take %s before you get away. Health -%d. They don't follow; they got what they wanted." % [lost,dmg]})
 	var hold = s.chance(45,s.guard_mods(warned))
 	s.add_choice({"label":"Lock the door and hold","pct":hold.pct,"reasons":hold.reasons,"hint":"It's your home.","win":func():

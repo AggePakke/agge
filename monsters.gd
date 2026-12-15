@@ -326,14 +326,17 @@ func bear(warned: bool) -> void:
 	if s.gear.offer("Whistle"):
 		choice({"label":"Blow the whistle, again and again","pct":50,"win":func(): return "It hates the sound. It swats the wall once and leaves.",
 			"lose":func(): return bear_damage()})
-	choice({"label":"Start the engine and drive","pct":70,"hint":"In the dark. Something will break.",
-		"win":func():
-			s.jobs.wear = mini(100,s.jobs.wear+8)
-			s.energy_debt += 1
-			return "You drive blind for ten minutes and park on the shoulder. The camper groans. Wear up, you'll sleep late tomorrow.",
-		"lose":func():
-			s.jobs.wear = mini(100,s.jobs.wear+15)
-			return "It hits the side as you pull out. Something under the floor snaps. The camper limps on. Wear up a lot."})
+	if s.can_flee():
+		choice({"label":"Start the engine and drive","pct":70,"hint":"In the dark. Something will break.",
+			"win":func():
+				s.night_drive()
+				s.jobs.wear = mini(100,s.jobs.wear+8)
+				s.energy_debt += 1
+				return "You drive blind for ten minutes and park on the shoulder. The camper groans under you. You'll sleep late tomorrow.",
+			"lose":func():
+				s.night_drive()
+				s.jobs.wear = mini(100,s.jobs.wear+15)
+				return "It hits the side as you pull out. Something under the floor snaps. The camper limps on. The camper took a bad beating."})
 
 func bear_damage() -> String:
 	bear_marks = true
@@ -461,7 +464,7 @@ func stag_three(warned: bool) -> void:
 	choice({"label":"Hold the door shut","pct":hold.pct,"reasons":hold.reasons,
 		"win":func():
 			s.energy_debt += 1
-			return "You hold the handle with both hands until it lets go. Then it's gone. you'll sleep late tomorrow.",
+			return "You hold the handle with both hands until it lets go. Then it's gone. You'll sleep late tomorrow.",
 		"lose":func():
 			var dmg := hurt(18,28)
 			s.wound = maxi(s.wound,1)
@@ -484,13 +487,16 @@ func stag_three(warned: bool) -> void:
 			"lose":func():
 				s.wound = maxi(s.wound,1)
 				return "It's so much stronger. Health -%d. You get the door shut on its arm." % hurt(20,30)})
-	choice({"label":"Drive, now","pct":75,"hint":"In the dark, with it on the step.",
-		"win":func():
-			s.jobs.wear = mini(100,s.jobs.wear+6)
-			return "It falls off at the first bend. You drive till you're shaking too hard to steer. Wear up.",
-		"lose":func():
-			s.jobs.wear = mini(100,s.jobs.wear+15)
-			return "It holds on for a long time, scraping. The rear window is gone when you stop. Wear up a lot. Health -%d." % hurt(6,10)})
+	if s.can_flee():
+		choice({"label":"Drive, now","pct":75,"hint":"In the dark, with it on the step.",
+			"win":func():
+				s.night_drive()
+				s.jobs.wear = mini(100,s.jobs.wear+6)
+				return "It falls off at the first bend. You drive till you're shaking too hard to steer. The camper took a beating.",
+			"lose":func():
+				s.night_drive()
+				s.jobs.wear = mini(100,s.jobs.wear+15)
+				return "It holds on for a long time, scraping. The rear window is gone when you stop. The camper took a bad beating. Health -%d." % hurt(6,10)})
 
 # ---------- The one who points ----------
 
@@ -514,12 +520,15 @@ func pointer(warned: bool) -> void:
 				pointer_called = h.day
 				var dmg := hurt(8,14)
 				return "He screams when you come close. Others answer. You get back inside. Health -%d. They'll come tomorrow night." % dmg})
-	choice({"label":"Drive on in the dark","pct":80,"win":func():
-		s.energy_debt += 1
-		return "You leave him pointing at an empty clearing. you'll sleep late tomorrow.",
-		"lose":func():
-			s.jobs.wear = mini(100,s.jobs.wear+8)
-			return "You clip something in the dark. The camper pulls left now. Wear up."})
+	if s.can_flee():
+		choice({"label":"Drive on in the dark","pct":80,"win":func():
+			s.night_drive()
+			s.energy_debt += 1
+			return "You leave him pointing at an empty clearing. You'll sleep late tomorrow.",
+			"lose":func():
+				s.night_drive()
+				s.jobs.wear = mini(100,s.jobs.wear+8)
+				return "You clip something in the dark. The camper pulls left now. The camper took a beating."})
 
 func horde(warned: bool) -> void:
 	pointer_called = -1
@@ -548,12 +557,15 @@ func horde(warned: bool) -> void:
 	if h.tape > 0:
 		choice({"label":"Tape the door and window seams","cost":{"tape":1},"pct":70,"win":func(): return "The tape holds. The door holds. Morning comes.",
 			"lose":func(): return "The window gives. Health -%d." % hurt(8,12)})
-	choice({"label":"Drive through them","pct":65,"win":func():
-		s.jobs.wear = mini(100,s.jobs.wear+10)
-		return "Bodies thump off the bumper. You don't stop. Wear up.",
-		"lose":func():
-			s.jobs.wear = mini(100,s.jobs.wear+18)
-			return "Something goes under a wheel and the camper bucks. You get out, but it's badly hurt. Wear up a lot. Health -%d." % hurt(5,9)})
+	if s.can_flee():
+		choice({"label":"Drive through them","pct":65,"win":func():
+			s.night_drive()
+			s.jobs.wear = mini(100,s.jobs.wear+10)
+			return "Bodies thump off the bumper. You don't stop. The camper took a beating.",
+			"lose":func():
+				s.night_drive()
+				s.jobs.wear = mini(100,s.jobs.wear+18)
+				return "Something goes under a wheel and the camper bucks. You get out, but it's badly hurt. The camper took a bad beating. Health -%d." % hurt(5,9)})
 
 # ---------- A child crying ----------
 

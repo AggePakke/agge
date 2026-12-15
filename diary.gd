@@ -61,11 +61,11 @@ const NOT_VERBS := ["Lights","Silent","Engine","Flare","Not","Barricade"]
 # v60 (Agge): the first days of the diary teach, in my own words.
 const HINTS := [
 	["Note to self: food in the fridge, water in the tank on top of it. Count them every morning. They don't count themselves.",
-		"Water won't come to me. When we stop, I step outside and look. A lake, a creek. Then the bucket or the pot, and boil it if I can."],
+		"Water won't come to me. When we stop, I step outside and look. A lake, a creek. Then something to carry it in, and boil it if I can."],
 	["Note to self: the days are short. The sun up top shows how much light is left. Go to bed hungry, thirsty or cold, or have a bad night, and I sleep away the morning.",
 		"Hauling water, boiling it, talking someone round: it all takes light. Drinking and eating don't."],
-	["Note to self: listen before I open that door. If the dog hears something, believe the dog.",
-		"The tools wear. The filter, the rod, the saw. When one cracks, it hasn't got long."],
+	["Note to self: listen before I open that door.",
+		"The tools wear. When one cracks, it hasn't got long."],
 	["Note to self: the dead can be fought off, if I have something in my hand. A scratch I can clean. A bite I can't.",
 		"They're behind us on the road. Every time I drive, they fall back a little. Every night I stay, they come closer."],
 ]
@@ -104,7 +104,9 @@ static func compose(s, event: String, choice: Dictionary, before: Dictionary, no
 		if not g in before.gear: found.append(g)
 	# v57: the first days teach, in my own words, what matters.
 	var d0: int = int(before.get("day",s.h.day))
-	if d0 >= 1 and d0 <= HINTS.size(): lines.append(" ".join(HINTS[d0-1]))
+	if d0 >= 1 and d0 <= HINTS.size():
+		lines.append(" ".join(HINTS[d0-1]))
+		if d0 == 3 and s.h.has_dog: lines.append("If the dog hears something, believe the dog.")
 	return {"day":int(before.get("day",s.h.day)),"title":str(s.EVENT_TITLES.get(event,"The night")),"text":" ".join(lines),"delta":delta,"lost":lost,"found":found}
 
 # ---------- The page ----------
