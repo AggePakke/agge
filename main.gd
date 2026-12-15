@@ -2232,13 +2232,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		if detail_mode == "camp" and outdoor.pull(): return
 		var hit := target_under_mouse()
 		if not hit: return
-		if survival.prepared.has(hit.collider):
-			survival.pick_prepared(hit.collider)
+		activate(hit.collider)
+
+# v69 (H): what a click on a thing does, callable by the review monkey too.
+func activate(collider: Object) -> void:
+		if survival.prepared.has(collider):
+			survival.pick_prepared(collider)
 			return
-		if hit.collider.has_meta("camp"):
-			outdoor.click(hit.collider)
+		if collider.has_meta("camp"):
+			outdoor.click(collider)
 			return
-		var name_value := str(hit.collider.get_meta("label"))
+		var name_value := str(collider.get_meta("label"))
 		match name_value:
 			"Bucket", "Pot":
 				if event_active: survival.rain_click(name_value)
@@ -2261,7 +2265,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			"Cutting board": survival.gear.click("Cutting board")
 			"Tool roll": survival.jobs.tools_menu()
 			"Locked box": survival.jobs.box_card()
-			"Canned food", "Field ration", "Jam", "Sardines": eat_from_fridge(hit.collider)
+			"Canned food", "Field ration", "Jam", "Sardines": eat_from_fridge(collider)
 			"Rear window", "Rear-view mirror": open_rear_window()
 			"Fridge": open_fridge()
 			"Door": door_menu()
