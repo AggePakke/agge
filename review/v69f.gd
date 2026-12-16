@@ -41,6 +41,7 @@ func run() -> void:
 		assert(not l in s.people.NEED_LINES[str(liar.weak)])
 	# Turned away: later, by the road.
 	s.refuse()
+	s.rival.state = ""   # a rival is seen another way
 	assert(s.people.turned.size() == 1)
 	var name: String = s.people.turned[0].name
 	g.day += 3
