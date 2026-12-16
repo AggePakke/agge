@@ -290,6 +290,7 @@ var story     # v57: Cal
 var scars     # v57: marks the nights leave on the camper
 var rival     # v57: the one who keeps coming back
 var people    # v57: wounds, liars, hard choices about people
+var keep      # v69: polaroids, last wishes, letters, the old dog
 var late      # v69b: nights only on the late, frozen road
 var after_card: Callable
 # v47: every run gets its own mix of nights. Some events lean common, some
@@ -359,6 +360,8 @@ func setup(host) -> void:
 	people.setup(self)
 	late = preload("res://late.gd").new()
 	late.setup(self)
+	keep = preload("res://keepsakes.gd").new()
+	keep.setup(self)
 
 # ---------- Item pipeline ----------
 
@@ -1475,7 +1478,8 @@ func night_cue(event: String) -> Array:
 func dog_warning() -> bool:
 	if not h.has_dog or dog_hurt > 0: return false
 	# v67 (Agge): the dog doesn't need feeding to warn you. Food is a bonus.
-	return roll(92)
+	# v69: an old dog hears a little later.
+	return roll(int(92.0*(keep.dog_warn_scale() if keep != null else 1.0)))
 
 # Shared modifiers for anything that threatens the camper at night.
 func guard_mods(warned: bool) -> Array:
@@ -1737,16 +1741,16 @@ func night_turned(warned: bool) -> void:
 	var push := chance(50,[[warned,15,"the dog gave you a head start"],[h.flashlight.visible,5,"you can see"]])
 	add_choice({"label":"Push %s out the door" % p.name,"pct":push.pct,"reasons":push.reasons,
 		"win":func():
-			remove_passenger()
+			remove_passenger("turned")
 			change_mood(-15)
 			return "You get them out and lock the door. They pound on it for a long time. Mood -15.",
 		"lose":func():
-			remove_passenger()
+			remove_passenger("turned")
 			h.health = maxi(0,h.health-30)
 			change_mood(-20)
 			return "It turns into a struggle in the narrow aisle before you get them out. Health -30, mood -20."})
 	add_choice({"label":"Flee outside until dawn","pct":-1,"win":func():
-		remove_passenger()
+		remove_passenger("turned")
 		h.health = maxi(0,h.health-10)
 		change_mood(-12)
 		energy_debt += 1
@@ -2012,6 +2016,7 @@ func overnight() -> String:
 	jobs.new_day()
 	seasons.morning(lines)
 	if h.ambience != null: h.ambience.morning(lines)
+	if keep != null: keep.morning(lines)
 	if has_trait("trapper") and place.left("game") > 0 and roll(30):
 		place.take("game")
 		give("raw_meat",1)
@@ -2638,7 +2643,9 @@ func dog_lost(lines: Array) -> void:
 		lines.append("The dog didn't come back either.")
 		change_mood(-8)
 
-func remove_passenger() -> void:
+func remove_passenger(reason: String = "") -> void:
+	# v69: everyone who rode with you leaves a polaroid above the door.
+	if keep != null: keep.remember(passenger,reason)
 	passenger = {}
 	set_seat()
 
@@ -2958,7 +2965,7 @@ func inspect_passenger() -> void:
 			"lose":func(): return "The medicine doesn't help. The wound is still dark and hot."})
 		add_choice({"label":"Ask them to leave","win":func():
 			var name: String = p.name
-			remove_passenger()
+			remove_passenger("sent away")
 			change_mood(-8)
 			return "%s leaves without a word. Mood -8." % name})
 		add_choice({"label":"Leave it for now","sleep":true,"win":func(): return "You say nothing. But you keep watch."})
@@ -3131,6 +3138,14 @@ func listen_radio() -> void:
 	h.anims.radio_tune()
 	change_mood(3)
 	var goal_line: String = goals.radio_line()
+	# v69: the stations go quiet one by one.
+	var gone_note: String = keep.radio_note() if keep != null else ""
+	if goal_line == "" and keep != null and keep.stations() == 0:
+		h.message.text = "Radio: static on every station now. You leave it on anyway, low."
+		return
+	if gone_note != "" and gone_note != "dead" and goal_line == "":
+		h.message.text = "Radio: %s You turn the dial past the hiss." % gone_note
+		return
 	if goal_line != "":
 		h.message.text = "Radio: %s Mood +3." % goal_line
 	elif roll(65) and RADIO_HINTS.has(tonight):
@@ -3319,6 +3334,9 @@ func morning_event() -> void:
 	if wanderer_out: wanderer_out = false
 	morning_active = true
 	h.event_active = true
+	if keep != null and keep.wish_card():
+		result_title = card_title.text.capitalize()
+		return
 	if not ev.morning():
 		morning_active = false
 		h.event_active = false
@@ -3441,6 +3459,11 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 	var best_before: int = int(sg.records().best)
 	if h.music != null: h.music.play("ending")
 	var beat: bool = sg.record_run(h.day,ending)
+	# v69: the next run may find this camper in a ditch, with its last page.
+	if ending == "death" and not diary.is_empty():
+		var last_text: String = str(diary[-1].get("text","")).split("\n")[0]
+		if last_text.length() > 180: last_text = last_text.substr(0,177) + "..."
+		preload("res://keepsakes.gd").save_last_run(h.day,reason,last_text)
 	if mode == "daily": RUNS.record_daily(h.day)
 	if ending != "death":
 		ach("away")

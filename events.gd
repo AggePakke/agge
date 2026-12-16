@@ -545,7 +545,7 @@ func confession() -> void:
 			"lose":func(): return "You do what you can. The wound is still hot. Keep watching them."})
 		choice({"label":"Ask them to leave","win":func():
 			var n: String = p.name
-			s.remove_passenger()
+			s.remove_passenger("sent away")
 			s.change_mood(-8)
 			return "%s nods as if they'd expected it, and walks into the dark. Mood -8." % n})
 		choice({"label":"Thank them for telling you","sleep":true,"win":func():
