@@ -1286,6 +1286,10 @@ func pick_tonight() -> String:
 	# v69: the last nights at the fish camp have their own sounds.
 	var fin: String = goals.final_night()
 	if fin != "": return fin
+	if omen != "":
+		var o := omen
+		omen = ""
+		return o
 	var weights := {"regn":15,"laek":8,"vandrere":15,"dyr":9,"stille":9,"ulv":10,"kulde":8,
 		"lys":6,"raab":6,"storm":6,"vildsvin":6,"hjort":5,"vindue":8,"stjerner":5,"hare":6,"hagl":4,"taage":5,"ugle":5}
 	if h.food > 0: weights["rotter"] = 7
@@ -2036,6 +2040,7 @@ func overnight() -> String:
 	if h.ambience != null: h.ambience.morning(lines)
 	if keep != null: keep.morning(lines)
 	if ev != null and ev.side != null: ev.side.morning(lines)
+	omen_morning(lines)
 	if has_trait("trapper") and place.left("game") > 0 and roll(30):
 		place.take("game")
 		give("raw_meat",1)
@@ -3082,6 +3087,22 @@ func apply_start() -> String:
 			"dry": h.water = mini(h.water,3)
 	h.update_status()
 	return " ".join(out)
+
+# v69 (night list D16): some bad nights leave signs the morning before.
+# What the sign means is for the player to learn; nothing says so.
+var omen := ""
+const OMENS := {
+	"ulv":["Big paw prints in the mud, circling the camper twice.","Something has been at the trash bag. Long scratches in the dirt."],
+	"vildsvin":["The ground along the road is torn up, rooted through overnight.","A musky smell by the back wheel."],
+	"vandrere":["Footprints on the road, bare feet, going both ways.","A shoe in the ditch that wasn't there last night."],
+	"tyv":["Someone's cigarette butts by the bushes. Fresh.","The fuel cap is scratched, as if someone tried it."],
+}
+func omen_morning(lines: Array) -> void:
+	if omen != "" or h.day < 4 or not roll(14): return
+	var keys := OMENS.keys()
+	omen = keys[h.rng.randi() % keys.size()]
+	var t: Array = OMENS[omen]
+	lines.append(t[h.rng.randi() % t.size()])
 
 func week_alone() -> bool:
 	return mode == "weekly" and str(RUNS.week_rule()[0]) == "alone"

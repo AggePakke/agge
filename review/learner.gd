@@ -32,6 +32,7 @@ var habit := {}       # the habits this run plays
 var run_no := 0
 var line_no := 0
 var memory_keys := {}
+var force := {}       # force=gather:1,rooms:0 fixes a habit (option index) for A/B tests
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -42,6 +43,10 @@ func _initialize() -> void:
 				"lines": lines = int(kv[1])
 				"days": max_days = int(kv[1])
 				"mode": mode = kv[1]
+				"force":
+					for pair in kv[1].split(","):
+						var f := pair.split(":")
+						force[f[0]] = int(f[1])
 	Engine.time_scale = 60.0
 	call_deferred("run_all")
 
@@ -64,6 +69,7 @@ func choose_habits() -> void:
 					best = v
 					pick_i = i
 		habit[k] = pick_i
+		if force.has(k): habit[k] = force[k]
 
 func hv(k: String):
 	return HABITS[k][habit[k]]
