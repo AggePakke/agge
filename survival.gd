@@ -2011,6 +2011,7 @@ func overnight() -> String:
 	talks_today = 0
 	jobs.new_day()
 	seasons.morning(lines)
+	if h.ambience != null: h.ambience.morning(lines)
 	if has_trait("trapper") and place.left("game") > 0 and roll(30):
 		place.take("game")
 		give("raw_meat",1)

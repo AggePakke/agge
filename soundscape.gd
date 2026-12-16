@@ -73,6 +73,7 @@ func _process(delta: float) -> void:
 		life.volume_db = -26.0 if h.night else -30.0
 		life.play()
 	if away: life.volume_db = -80.0
+	elif not h.night and h.ambience != null and not h.ambience.birds_ok(): life.volume_db = -80.0
 	elif hush > 0.0: life.volume_db = -60.0
 	elif life.volume_db < -40.0: life.volume_db = -26.0 if h.night else -30.0
 	# v69 (G): rain on the roof when it rains, the engine while driving.
@@ -84,6 +85,8 @@ func _process(delta: float) -> void:
 	var hp: float = h.health
 	var target := -80.0
 	if not away and hp < 35 and hp > 0: target = lerpf(-22.0,-6.0,clampf((35.0-hp)/25.0,0.0,1.0))
+	# v69: your own heart, loud in your ears, while a stranger stands at the door.
+	if not away and h.detail_mode == "peephole" and h.survival != null and not h.survival.visitor.is_empty(): target = maxf(target,-15.0)
 	heart.volume_db = move_toward(heart.volume_db,target,delta*30.0)
 	next_creak -= delta
 	if next_creak <= 0.0:
@@ -209,7 +212,8 @@ static func recorded(kind: String) -> AudioStream:
 func make(kind: String) -> AudioStreamWAV:
 	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2,"steps":3.0,"scrape":2.2,"chop":1.8,"splash":1.6,"pour":1.4,"strike":0.9,"tear":0.7,
 		"knock":1.5,"growl":2.0,"howl":2.6,"thunder":3.0,"whistle":1.2,"hiss":2.2,"shutter":0.35,"glass":1.0,
-		"engine":3.4,"shot":1.4,"snore":2.4,"squeak":1.2,"yawn":2.0,"drip":1.6,"thump":0.6,"bell":2.0,"rain":6.0,"motor":4.0}[kind]
+		"engine":3.4,"shot":1.4,"snore":2.4,"squeak":1.2,"yawn":2.0,"drip":1.6,"thump":0.6,"bell":2.0,"rain":6.0,"motor":4.0,
+		"frogs":6.0,"creek":6.0,"branch":0.8,"loose_door":1.4,"owl":2.2,"car_far":5.0,"loon":3.0,"tick":1.0}[kind]
 	var n := int(RATE*length)
 	var data := PackedByteArray()
 	data.resize(n*2)
@@ -419,6 +423,51 @@ func make(kind: String) -> AudioStreamWAV:
 				lp += (r.randf_range(-1,1)-lp)*0.7
 				ph[0] = fmod(ph[0]+(1000.0+300.0*sin(t*3.0))/RATE,1.0)
 				v = (lp*0.4 + sin(ph[0]*TAU)*0.1)*sin(PI*clampf(t/2.0,0.0,1.0))
+			"frogs":
+				# v69: a lake at dusk, frogs in two voices, croaking in bursts.
+				for k in 2:
+					var rate: float = [2.1,3.3][k]
+					var cyc := fmod(t*rate+k*0.37,1.0)
+					if cyc < 0.18:
+						ph[k] = fmod(ph[k]+([310.0,520.0][k]+40.0*sin(cyc*60.0))/RATE,1.0)
+						v += (1.0 if ph[k] < 0.5 else -1.0)*0.07*sin(PI*cyc/0.18)*(0.5+0.5*sin(t*0.7+k))
+			"creek":
+				# v69: running water, close: bright noise that swells and falls.
+				lp += (r.randf_range(-1,1)-lp)*0.55
+				lp2 += (lp-lp2)*0.2
+				v = (lp-lp2)*0.6*(0.7+0.3*sin(t*1.7)*sin(t*0.9))
+			"branch":
+				# v69: a dry branch snapping somewhere in the trees.
+				var e := exp(-t*22.0) + 0.6*exp(-maxf(0.0,t-0.09)*30.0)*(1.0 if t > 0.09 else 0.0)
+				v = r.randf_range(-1,1)*e*0.8
+			"loose_door":
+				# v69: a door that won't stay shut, banging in the wind.
+				var hit1 := exp(-t*14.0)
+				var hit2 := exp(-maxf(0.0,t-0.55)*16.0)*(1.0 if t > 0.55 else 0.0)
+				ph[0] = fmod(ph[0]+90.0/RATE,1.0)
+				v = (sin(ph[0]*TAU)*0.5 + r.randf_range(-1,1)*0.4)*(hit1+0.6*hit2)
+			"owl":
+				# v69: two soft hoots.
+				for k in 2:
+					var st: float = [0.2,1.1][k]
+					if t > st and t < st+0.55:
+						var e := sin(PI*(t-st)/0.55)
+						ph[k] = fmod(ph[k]+(380.0-30.0*(t-st))/RATE,1.0)
+						v += sin(ph[k]*TAU)*0.3*e*e
+			"car_far":
+				# v69: an engine far off that comes closer, then goes. It never stops.
+				var near := sin(PI*clampf(t/5.0,0.0,1.0))
+				ph[0] = fmod(ph[0]+(55.0+10.0*near)/RATE,1.0)
+				lp += (r.randf_range(-1,1)-lp)*0.03
+				v = (sin(ph[0]*TAU)*0.12 + lp*0.8)*near*near
+			"loon":
+				# v69: a loon across the water, rising and falling.
+				var e := sin(PI*clampf(t/3.0,0.0,1.0))
+				ph[0] = fmod(ph[0]+(700.0+250.0*sin(t*2.2))/RATE,1.0)
+				v = sin(ph[0]*TAU)*0.18*e
+			"tick":
+				# v69: a hot engine ticking as it cools.
+				if fmod(t,0.23) < 0.004: v = r.randf_range(-0.6,0.6)
 			"breath":
 				# v54: two slow, wet breaths against the outside of the wall.
 				var cyc := fmod(t,1.6)
@@ -431,7 +480,7 @@ func make(kind: String) -> AudioStreamWAV:
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = RATE
 	wav.data = data
-	if kind in ["wind","crickets","birds","heart"]:
+	if kind in ["wind","crickets","birds","heart","frogs","creek"]:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
 		wav.loop_end = n

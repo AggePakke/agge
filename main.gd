@@ -81,6 +81,7 @@ var fridge_scene: Node3D
 var peephole_picture: Control
 var stage
 var survival
+var ambience   # v69: the body, rain on glass, place sounds, cars at night
 var ui
 var pause_menu
 var sound
@@ -139,6 +140,8 @@ func _ready() -> void:
 	survival = preload("res://survival.gd").new()
 	survival.setup(self)
 	pause_menu.apply_text()
+	ambience = preload("res://ambience.gd").new()
+	ambience.setup(self)
 	hollow.setup(self,container)
 	update_fuel_gauge()
 	survival.gear.sync()
