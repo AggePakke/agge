@@ -1283,6 +1283,9 @@ func pick_tonight() -> String:
 	if not passenger.is_empty() and not away() and passenger.trust < 35 and h.rng.randf() < (0.75 if has_weakness("temper") else 0.5): return "skaenderi"
 	var chained: String = monsters.forced()
 	if chained != "": return chained
+	# v69: the last nights at the fish camp have their own sounds.
+	var fin: String = goals.final_night()
+	if fin != "": return fin
 	var weights := {"regn":15,"laek":8,"vandrere":15,"dyr":9,"stille":9,"ulv":10,"kulde":8,
 		"lys":6,"raab":6,"storm":6,"vildsvin":6,"hjort":5,"vindue":8,"stjerner":5,"hare":6,"hagl":4,"taage":5,"ugle":5}
 	if h.food > 0: weights["rotter"] = 7
@@ -2344,7 +2347,9 @@ func look_closer() -> void:
 func invite() -> void:
 	if not passenger.is_empty() or week_alone(): return
 	passenger = visitor.duplicate()
-	if not str(passenger.name) in run_stats.rode: run_stats.rode.append(str(passenger.name))
+	if not str(passenger.name) in run_stats.rode:
+		run_stats.rode.append(str(passenger.name))
+		if run_stats.rode.size() == 1 and h.music != null: h.music.play("company")
 	passenger.trust = 50 if not visitor.clue else 40
 	passenger.infection = 0
 	visitor = {}

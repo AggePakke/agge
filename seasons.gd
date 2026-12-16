@@ -28,6 +28,7 @@ func morning(lines: Array) -> void:
 		lines.append("Geese overhead all morning, flying south in long lines. The air smells of metal.")
 	if h.day >= winter_day:
 		winter = true
+		if h.music != null: h.music.play("winter")
 		first_snow_pending = true
 
 var first_snow_pending := false

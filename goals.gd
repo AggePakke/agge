@@ -86,6 +86,7 @@ func radio_line() -> String:
 # After each drive: arrival, the convoy, or a sign. True when a card opened.
 func on_drive() -> bool:
 	drives += 1
+	final_step = 0
 	s.horde.on_drive()
 	s.rival.on_drive()
 	var stranger: String = s.rival.maybe_stranger()
@@ -187,7 +188,7 @@ func arrival_card() -> void:
 	if pages.size() >= 3:
 		var ready: bool = parts.size() >= PARTS.size()
 		var b: Button = s.add_choice({"label":"Follow the ranger's map","hint":"North along the shore to the old fish camp, and a boat to the island." if ready else "The map shows the way, but you'd need a motor, a propeller, a fuel line and spark plugs for a boat.",
-			"win":func(): ending("island"); return null})
+			"win":func(): start_final(); return null})
 		b.disabled = not ready
 	s.add_choice({"label":"Pay and board","cost":FARE,"hint":"They check everyone for bites.","win":board})
 	s.add_choice({"label":"Not yet","hint":"The ferry runs every day.",
@@ -223,6 +224,63 @@ func convoy_card() -> void:
 			return "The first truck doesn't slow. You throw yourself into the ditch. Health -10."})
 	s.add_choice({"label":"Let them pass","win":func(): return "You watch their taillights go. Maybe they weren't stopping for anyone."})
 
+# ---------- v69 (Agge's idea 10): the last days at the fish camp ----------
+# Three mornings of work on the boat, three nights by the water with the
+# tower's light across the bay. Then you cast off.
+var final_step := 0
+var final_leak := false
+const FINAL_NIGHTS := ["lys","raab","vandrere"]
+
+func start_final() -> void:
+	final_step = 1
+	final_leak = false
+	card("The fish camp","A shore track ends at a fish camp. A boat lies hull up on blocks. Across the water, the tower. A few days' work.")
+	s.add_choice({"label":"Start in the morning","win":func(): return "You park the camper with its nose to the water."})
+
+# Which night it is out here, for pick_tonight.
+func final_night() -> String:
+	if final_step < 1 or final_step > FINAL_NIGHTS.size(): return ""
+	return FINAL_NIGHTS[final_step-1]
+
+# The morning card while the boat isn't ready.
+func final_morning() -> bool:
+	if final_step < 1: return false
+	match final_step:
+		1:
+			card("The boat","The motor goes on the transom. It's heavy, and the bolts are rusted.")
+			var b: Button = s.add_choice({"label":"Fit the motor · 2 daylight","win":func():
+				h.spend_energy()
+				h.spend_energy()
+				final_step = 2
+				return "By afternoon it sits on the stern, crooked but tight."})
+			b.disabled = h.energy < 2
+			s.add_choice({"label":"Not today","win":func(): return "You sit on the dock and watch the tower."})
+		2:
+			card("The hull","Daylight shows through a seam in the hull, a hand's width long.")
+			s.add_choice({"label":"Tape it from both sides","cost":{"tape":1},"win":func():
+				final_step = 3
+				return "Tape, then tar from a can in the shed. It'll hold."})
+			s.add_choice({"label":"Stuff it with rags","win":func():
+				final_step = 3
+				final_leak = true
+				return "Rags and a board. It'll have to do."})
+		3:
+			card("Fuel","The motor is dry. The only fuel for miles is in the camper's tank.")
+			var f: Button = s.add_choice({"label":"Siphon the camper","win":func():
+				s.jobs.fuel = maxi(0,s.jobs.fuel-12)
+				h.update_fuel_gauge()
+				final_step = 4
+				return "Your mouth tastes of gas for an hour. The can is full."})
+			f.disabled = s.jobs.fuel < 12
+			if f.disabled: f.tooltip_text = "The tank is nearly empty."
+			s.add_choice({"label":"Not today","win":func(): return "The can stays empty another day."})
+		_:
+			card("The water","Flat water, and mist. The tower is right there.")
+			s.add_choice({"label":"Cast off","win":func():
+				ending("island")
+				return null})
+	return true
+
 # ---------- Endings ----------
 
 func ending(id: String) -> void:
@@ -236,7 +294,7 @@ func ending(id: String) -> void:
 		"convoy":
 			text = "The lead truck brakes hard. A soldier with a tired face looks at your camper, at you, and opens the tailgate. \"Get in. Leave the van.\"" + (" They let the dog come." if h.has_dog else "") + " The camper gets smaller in the dust behind you."
 		"island":
-			text = "The fish camp is where the map says. So is the boat. The motor coughs twice, then runs, and the fire tower rises out of the mist with smoke from its chimney." + (" %s steers the last stretch." % who if who != "" else "") + " Someone on the dock is waving. Nobody here has a rifle."
+			text = ("Halfway across, the rags let go and you bail with your hands. " if final_leak else "") + "The motor coughs twice, then runs, and the fire tower rises out of the mist with smoke from its chimney." + (" %s steers the last stretch." % who if who != "" else "") + " Someone on the dock is waving. Nobody here has a rifle."
 	text += s.story.ending_line(id)
 	s.end_run(text,id,ENDINGS[id])
 

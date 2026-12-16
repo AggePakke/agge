@@ -638,6 +638,7 @@ func abandoned_car() -> void:
 
 func morning() -> bool:
 	var day: int = h.day
+	if s.goals.final_morning(): return true
 	if s.monsters.morning(): return true
 	if s.seasons.first_snow_card(): return true
 	if s.fortune.morning(): return true

@@ -6,7 +6,7 @@ extends Node
 # the other cues stay silent.
 
 const RATE := 22050
-const CUES := ["title","dawn","cal","ending","demo"]
+const CUES := ["title","dawn","cal","company","winter","ending","demo"]
 
 var h
 var player: AudioStreamPlayer
@@ -36,7 +36,7 @@ static func recorded(cue: String) -> AudioStream:
 func stream_for(cue: String) -> AudioStream:
 	if not cache.has(cue):
 		var st: AudioStream = recorded(cue)
-		if st == null and cue in ["title","dawn"]: st = motif(cue)
+		if st == null and cue in MOTIFS: st = motif(cue)
 		cache[cue] = st
 	return cache[cue]
 
@@ -62,10 +62,15 @@ func set_volume(v: float) -> void:
 	volume = v
 	if player.playing: player.volume_db = db()
 
+# v69 (Agge's idea 9): a few notes for the big moments. The first person
+# who rides with you, the first snow, Cal's marks.
+const MOTIFS := {"title":[[57,60,64,62,60,55,57],2.1],"dawn":[[64,62,57],1.7],
+	"cal":[[57,64,62,60,64],1.6],"company":[[60,64,67,64,62],1.5],"winter":[[64,60,57,52],2.4]}
+
 # A few soft plucked notes in A minor with a long tail. The title loops.
 func motif(cue: String) -> AudioStreamWAV:
-	var notes: Array = [57,60,64,62,60,55,57] if cue == "title" else [64,62,57]
-	var step := 2.1 if cue == "title" else 1.7
+	var notes: Array = MOTIFS[cue][0]
+	var step: float = MOTIFS[cue][1]
 	var length := step*notes.size() + 4.0
 	var n := int(RATE*length)
 	var buf := PackedFloat32Array()
