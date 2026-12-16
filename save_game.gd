@@ -123,6 +123,7 @@ func save() -> void:
 		"rival":grab(s.rival,SKIP.rival),
 		"people":grab(s.people,SKIP.people),
 		"place":grab(s.place,SKIP.place),
+		"keep":s.keep.to_save() if s.keep != null else {},
 		"outdoor":pick(h.outdoor,OUTDOOR_KEYS),
 		"shown":shown,
 		"rng":h.rng.state,
@@ -154,6 +155,7 @@ func load_run() -> bool:
 	put(s.rival,data.get("rival",{}))
 	put(s.people,data.get("people",{}))
 	put(s.place,data.get("place",{}))
+	if s.keep != null: s.keep.from_save(data.get("keep",{}))
 	s.place.set_windshield()
 	s.scars.sync()
 	put(h.outdoor,data.outdoor)
