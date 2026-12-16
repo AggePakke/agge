@@ -353,7 +353,7 @@ func tick(h,delta: float) -> void:
 		previous_view = view
 	if last_interaction=="": last_interaction = "Still in the driver's seat."
 	if camp: wild.tick(h,delta)
-	var wet: bool = s.seasons.weather=="drizzle" or h.stage.rain_mesh.emitting
+	var wet: bool = s.seasons.weather in ["drizzle","storm"] or h.stage.rain_mesh.emitting
 	for pane in film:
 		pane.visible = not camp and (wet or s.seasons.winter or s.seasons.weather=="fog")
 		if pane.visible: pane.material_override.set_shader_parameter("ice",1.0 if s.seasons.winter else 0.15)

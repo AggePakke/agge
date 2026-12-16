@@ -115,7 +115,7 @@ func tick(h,delta: float) -> void:
 	time += delta
 	if face and h.detail_mode != "rear": face.visible = false
 	if h.outdoor.active: return
-	var wet: bool = h.survival.seasons.weather == "drizzle" or h.survival.current_event == "regn" or h.stage.rain_mesh.emitting
+	var wet: bool = h.survival.seasons.weather in ["drizzle","storm"] or h.survival.current_event == "regn" or h.stage.rain_mesh.emitting
 	for pane in panes: pane.visible = wet
 	var phase := clampf(1.0-float(h.energy-1)/maxi(1,h.survival.day_len-1),0,1)
 	var daylight := sin(phase*PI)

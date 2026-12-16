@@ -1310,6 +1310,10 @@ func pick_tonight() -> String:
 		if passenger.trust < 50: weights["koeleskab"] = 7
 		if passenger.trust >= 55 and not passenger.get("confessed",false): weights["betro"] = 8
 	if has_weakness("snorer"): weights["vandrere"] += 8
+	# v69 (night list B5): a rich place draws others too.
+	if place != null and place.richness() >= 0.95:
+		for k in ["vandrere","tyv","banken"]:
+			if weights.has(k): weights[k] = int(weights[k]*1.35)
 	# v69 (Agge's idea 15): storms keep the walkers down and bring the weather in.
 	if seasons.weather == "storm":
 		weights["storm"] = int(weights.get("storm",6))*4
@@ -1437,6 +1441,10 @@ func start_night() -> void:
 		if h.sound != null: h.sound.play_fx("growl",-10.0,1.3)
 	night_phase = "choose"
 	h.nightfx.play(event)
+	# v69 (night list D15): some quiet nights aren't. Steps around the camper,
+	# then nothing. No card says so.
+	if event in ["stille","fred"] and not no_cues and h.sound != null and roll(35):
+		h.sound.play_fx("steps",-15.0)
 	if not event in ["fred","stille","stjerner"]: h.nightfx.alert(event in HOSTILE_EVENTS or event.begins_with("m_") or event in ZOMBIE_EVENTS)
 	if not no_cues and not talk_night(event): await h.get_tree().create_timer(h.nightfx.lead_time(event)).timeout
 	# v67: the head goes back so the camper (and what you could use) is in view.
@@ -2590,6 +2598,14 @@ func expedition_return(lines: Array) -> void:
 	if roll(int((20+10*d)*trip_skill(p,"scrap"))):
 		var sc := give("scrap",rng_int(1,2))
 		if sc > 0: got.append("scrap")
+	# v69 (night list B7): only the long trips find the big things.
+	if d >= 3 and roll(30):
+		if roll(40):
+			var part: String = goals.find_part()
+			if part != "": lines.append(part.replace("You also find","They also found"))
+		else:
+			var tool: String = jobs.find_gear()
+			if tool != "": got.append("a " + tool.to_lower())
 	var med_chance := int((20*d)*mul.medicine*trip_skill(p,"medicine"))
 	if roll(mini(med_chance,90)):
 		var meds := 1 + (1 if d >= 3 and roll(50) else 0)
@@ -2773,7 +2789,7 @@ func talk_story() -> void:
 	h.clear_choices()
 	if p.trust < needs:
 		var note := after_talk(0,0)
-		say("Maybe another time.","(They'll open up at trust %d.) %s" % [needs,note])
+		say("Maybe another time.",note)
 	else:
 		var key: String = ["story","story2","story3"][step]
 		p.story_step = step + 1
@@ -2785,6 +2801,10 @@ func talk_story() -> void:
 		if step == 2 and roll(30):
 			change_mood(4)
 			h.message.text += " You feel closer to them. Mood +4."
+		# v69 (night list C10): the end of their story comes with something from before.
+		if step == 2:
+			var tool: String = jobs.find_gear()
+			if tool != "": h.message.text += " Afterwards they dig in their bag and put a %s on the shelf. \"I won't need it as much as you.\"" % tool.to_lower()
 	h.button("Back",func(): talk_menu(),h.choices)
 
 func talk_need() -> void:

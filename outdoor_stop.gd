@@ -1155,7 +1155,7 @@ func light_camp() -> void:
 	var daylight := sin(phase * PI)
 	var dawn := phase < 0.5
 	var foggy: bool = h.survival.seasons.weather == "fog"
-	var wet: bool = h.survival.seasons.weather == "drizzle"
+	var wet: bool = h.survival.seasons.weather in ["drizzle","storm"]
 	var winter: bool = h.survival.seasons.winter
 	var cloud := 0.72 if foggy or wet else 0.0
 	var sky: ProceduralSkyMaterial = h.stage.sky
@@ -1547,6 +1547,17 @@ func search_room(room: String) -> void:
 			if h.day >= 4 and s.roll(12):
 				var part: String = s.goals.find_part()
 				if part != "": extra = " " + part
+	# v69 (night list B6): now and then, a room nobody touched. It's never quiet.
+	if s.roll(3 + (3 if rich >= 0.9 else 0)):
+		s.noise += 1
+		match room:
+			"kitchen":
+				if s.give("food",5) > 0: found.append("a whole pantry nobody touched")
+			"cellar":
+				if s.give("water",8) > 0: found.append("a cistern, clean and full")
+			"barn":
+				s.jobs.add_fuel(40)
+				found.append("two full jerrycans under a tarp")
 	if found.is_empty(): h.message.text = "Someone got here first. %s is stripped bare." % ROOM_WORDS[room].capitalize()
 	else: h.message.text = "In %s: %s." % [ROOM_WORDS[room],", ".join(found)]
 	h.message.text += extra

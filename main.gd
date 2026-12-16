@@ -1441,6 +1441,18 @@ func sync_upgrades() -> void:
 				world.add_child(root)
 				var hose := cylinder(Vector3(-1.55,2.16,0.04),0.025,1.0,"black",root)
 				hose.mesh.bottom_radius = 0.025
+			# v69 (night list E19): every upgrade can be seen from your seat.
+			"insulation":
+				world.add_child(root)
+				for i in 5: box(Vector3(-1.93,2.42,-2.6+i*0.9),Vector3(0.01,0.16,0.8),"metal",root)
+			"rack":
+				world.add_child(root)
+				for x in [-0.9,0.9]: box(Vector3(x,2.3,5.36),Vector3(0.05,0.04,0.12),"black",root)
+				box(Vector3(0,2.32,5.36),Vector3(2.0,0.025,0.03),"black",root)
+			"solar":
+				world.add_child(root)
+				box(Vector3(0.45,2.45,-0.5),Vector3(0.02,0.4,0.02),"black",root)
+				box(Vector3(0.45,2.26,-1.3),Vector3(0.02,0.02,1.6),"black",root)
 			_:
 				world.add_child(root)
 

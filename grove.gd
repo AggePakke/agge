@@ -33,6 +33,7 @@ static func palette(daylight: float, dawn: bool, weather: String, winter: bool, 
 	tint = tint.lerp(Color("ced8c6"),clampf(daylight,0.0,1.0))
 	if winter: tint *= Color("e2ebfb")
 	if weather in ["fog","drizzle"]: tint *= Color("d9e3ed")
+	if weather == "storm": tint *= Color("aeb8c6")
 	return Color(maxf(tint.r,0.39),maxf(tint.g,0.43),maxf(tint.b,0.49))
 
 func expose(daylight: float, dawn: bool, weather: String, winter: bool, night: bool) -> void:
@@ -44,7 +45,7 @@ func expose(daylight: float, dawn: bool, weather: String, winter: bool, night: b
 		var haze := Color("778a9a").lerp(Color("bac9cd"),daylight)
 		if night: haze = Color("485b73")
 		sprites[i].modulate = col.lerp(haze,remote*0.31)
-	wind = 1.45 if weather == "drizzle" else 0.8
+	wind = 2.1 if weather == "storm" else (1.45 if weather in ["drizzle","wind"] else 0.8)
 	fly = not night and weather == "clear" and not winter
 	if reflection:
 		reflection.set_shader_parameter("strength",0.04 if weather == "fog" else 0.33)

@@ -136,6 +136,11 @@ func mother() -> void:
 
 # The morning, from survival.overnight().
 func morning(lines: Array) -> void:
+	# v69 (night list B8): a bad night can leave something behind.
+	var lost: int = int(s.night_snap.get("health",h.health)) - h.health
+	var last: String = str(s.night_history[-1]) if not s.night_history.is_empty() else ""
+	if lost >= 8 and last in ["vandrere","tyv","vindue","m_horde"] and s.roll(35):
+		lines.append("In the mud by the step, something one of them dropped: %s." % ev.random_loot(1))
 	if owed_day > 0 and h.day >= owed_day:
 		owed_day = 0
 		if s.roll(60):

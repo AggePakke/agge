@@ -19,6 +19,7 @@ var h
 var gone: Array = []          # [{name, sprite}]
 var photos: Array = []        # Sprite3D nodes
 var wish_queue: Dictionary = {}
+var left_behind := ""         # v69 (night list C12): what they left on the seat
 var wreck_seen := false
 var letters := 0
 var stations_told := 4
@@ -55,6 +56,10 @@ func remember(p: Dictionary, reason: String) -> void:
 	if p.is_empty() or int(p.get("aboard",0)) < 2: return
 	gone.append({"name":str(p.get("name","")),"sprite":str(p.get("sprite",""))})
 	hang(gone.size()-1)
+	if s.roll(45):
+		var thing: Array = [["tape","a roll of tape they never used"],["batteries","two batteries in a sock"],["food","a can they were saving"],["matches","a matchbook from a diner"]][h.rng.randi() % 4]
+		s.give(thing[0],1)
+		left_behind = "On the seat where %s sat: %s." % [str(p.get("name","they")),thing[1]]
 	if reason in ["turned","sent away","fever"]:
 		wish_queue = {"name":str(p.get("name","")),"trait":str(p.get("trait",""))}
 
@@ -116,6 +121,14 @@ func wish_card() -> bool:
 # ---------------------------------------------------------------- mornings
 
 func morning(lines: Array) -> void:
+	if left_behind != "":
+		lines.append(left_behind)
+		left_behind = ""
+	# v69 (night list C13): after a bad night the dog sleeps against you.
+	var last: String = str(s.night_history[-1]) if not s.night_history.is_empty() else ""
+	if h.has_dog and s.dog_hurt == 0 and (last in s.HOSTILE_EVENTS or last.begins_with("m_")) and s.roll(50):
+		lines.append("The dog slept pressed against your legs all night.")
+		s.change_mood(3)
 	if h.day == birthday:
 		if s.amount("food") > 0:
 			lines.append("It's my birthday. I eat something sweet from the fridge and pretend.")
