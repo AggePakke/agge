@@ -66,6 +66,8 @@ func hurt(lo: int, hi: int) -> int:
 			dmg = mini(dmg,h.rng.randi_range(2,5))
 			s.bad_night = true
 		"zombie": dmg = s.zombie_fight(dmg)
+	# v69: the long dark hits harder; it's meant to kill by violence, not by want.
+	if s.hard(): dmg = int(round(dmg*1.3))
 	h.anims.rattle(0.03 + 0.002*dmg)
 	# A tourniquet kit takes the worst out of one big injury.
 	if dmg >= 14 and s.gear.has("Tourniquet"):

@@ -216,7 +216,7 @@ var run_salt := 0   # v58: decides which stops have water
 # Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
 var satiety := 70
 var hydration := 75
-const NIGHT_HUNGER := 27
+const NIGHT_HUNGER := 26
 const NIGHT_THIRST := 48
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
@@ -1369,7 +1369,7 @@ func streak_brake(weights: Dictionary) -> void:
 			if hostile: weights[k] = int(weights[k]*(1.0 + 0.25*(calm_run-2)))
 			elif k in CALM_EVENTS or k == "fred": weights[k] = maxi(1,int(weights[k]*0.6))
 		# v69: the long dark has more of the nights that come for you.
-		if hard() and hostile: weights[k] = int(weights[k]*1.3)
+		if hard() and hostile: weights[k] = int(weights[k]*1.8)
 
 # v57: across runs, nights you've seen a lot come a little less often, and
 # ones you've never seen a little more. Never by much.
@@ -1959,9 +1959,9 @@ func overnight() -> String:
 	morning_notes.clear()
 	var harm := 0
 	var heal := 0
-	var hard_extra := 6 if hard() else 0
+	var hard_extra := 0
 	satiety = maxi(0,satiety-NIGHT_HUNGER-seasons.night_hunger()-hard_extra)
-	hydration = maxi(0,hydration-NIGHT_THIRST-seasons.night_thirst()-hard_extra/2)
+	hydration = maxi(0,hydration-NIGHT_THIRST-seasons.night_thirst())
 	# v57: hunger weakens you for days before it starts to really hurt.
 	if satiety == 0:
 		starving_nights += 1
