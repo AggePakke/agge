@@ -172,19 +172,19 @@ func show_achievements() -> void:
 	var got: Array = runs.unlocked()
 	clear_page()
 	box.add_child(label("Achievements  %d / %d" % [got.size(),runs.ACH.size()],26,Color("cfa75a")))
+	# v69: three columns of titles; what each one asks shows on hover.
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation",40)
-	grid.add_theme_constant_override("v_separation",4)
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation",36)
+	grid.add_theme_constant_override("v_separation",6)
 	for a in runs.ACH:
 		var on: bool = a[0] in got
-		var n := label(("\u25c6  " if on else "\u25c7  ") + str(a[1]),19,Color("e8dcc0") if on else Color("6f6250"))
+		var n := label(("\u25c6  " if on else "\u25c7  ") + str(a[1]),18,Color("e8dcc0") if on else Color("6f6250"))
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		n.custom_minimum_size = Vector2(300,0)
+		n.custom_minimum_size = Vector2(260,0)
+		n.mouse_filter = Control.MOUSE_FILTER_STOP
+		n.tooltip_text = str(a[2])
 		grid.add_child(n)
-		var d := label(str(a[2]),16,Color("a89878") if on else Color("5f5444"))
-		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		grid.add_child(d)
 	var c := CenterContainer.new()
 	c.add_child(grid)
 	box.add_child(c)

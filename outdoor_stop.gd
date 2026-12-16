@@ -1550,6 +1550,7 @@ func search_room(room: String) -> void:
 	# v69 (night list B6): now and then, a room nobody touched. It's never quiet.
 	if s.roll(3 + (3 if rich >= 0.9 else 0)):
 		s.noise += 1
+		s.ach("untouched")
 		match room:
 			"kitchen":
 				if s.give("food",5) > 0: found.append("a whole pantry nobody touched")

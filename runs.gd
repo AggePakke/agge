@@ -38,6 +38,10 @@ const ACH := [
 	["company","Company","Keep one passenger aboard for two weeks."],
 	["alone","On your own","Wake up on the twentieth day without ever taking anyone in."],
 	["clean_hands","Clean hands","Wake up on the twentieth day without going into a single house."],
+	["this_week","This week's road","Last ten days on this week's road."],
+	["faces","Faces on the door","Five photos taped to the inside of the door."],
+	["untouched","Nobody touched it","Find a room nobody got to first."],
+	["warm_ashes","Warm ashes","Find a fire Cal left that morning."],
 ]
 
 static func today() -> String:

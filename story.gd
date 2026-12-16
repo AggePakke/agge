@@ -93,10 +93,12 @@ func on_drive() -> bool:
 			# v69 (night list C14): close now. He was here this morning.
 			match fate:
 				"alive":
+					s.ach("warm_ashes")
 					s.jobs.pending_note = "A fire by the road, still warm. A C carved into the pine beside it, the wood still white. He was here this morning."
 					add_page("Warm ashes","His fire was still warm. I missed him by hours. Hours.")
 					s.change_mood(6)
 				"turned":
+					s.ach("warm_ashes")
 					s.jobs.pending_note = "A fire by the road, still warm. A C carved into the pine beside it, crooked, and a dark handprint on the bark under it."
 					add_page("Warm ashes","His fire was still warm. There was blood on the tree. I tell myself it's from the cut on his hand.")
 					s.change_mood(-3)

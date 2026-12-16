@@ -3199,6 +3199,8 @@ func day_achievements() -> void:
 	if h.day >= 60: ach("sixty")
 	if h.day >= seasons.winter_day + 10: ach("winter")
 	if mode == "daily" and h.day >= 10: ach("today")
+	if mode == "weekly" and h.day >= 10: ach("this_week")
+	if keep != null and keep.gone.size() >= 5: ach("faces")
 	if h.day >= 20:
 		if h.has_dog: ach("good_dog")
 		if h.has_cat: ach("cat_person")
