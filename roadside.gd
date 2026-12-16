@@ -128,9 +128,11 @@ func mother() -> void:
 	ev.choice({"label":"Fill the bottle","cost":{"water":2},"win":func():
 		s.change_mood(4)
 		owed_day = h.day + h.rng.randi_range(4,8)
+		if ev.has_p(): s.remember("the woman and the boy you gave water to",3)
 		return "She doesn't say thank you. She just nods, for a long time."})
 	ev.choice({"label":"Send them on","win":func():
 		owed_day = 0
+		if ev.has_p(): s.remember("the woman and the boy you sent on, thirsty",-3)
 		s.change_mood(-5)
 		return "The boy looks back twice."})
 
