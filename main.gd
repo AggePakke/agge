@@ -2183,7 +2183,8 @@ func hover_text(area: Node) -> String:
 	var label := str(area.get_meta("label",""))
 	var how := amount_word(label)
 	if how != "": label = "%s (%s)" % [label,how]
-	if detail_mode == "" and TIPS.has(str(area.get_meta("label",""))): return "%s  ·  %s" % [label,TIPS[str(area.get_meta("label",""))]]
+	# v69 (Agge): less text. The one-line tips only help the first days.
+	if detail_mode == "" and day <= 3 and TIPS.has(str(area.get_meta("label",""))): return "%s  ·  %s" % [label,TIPS[str(area.get_meta("label",""))]]
 	return label
 
 # v63 (Agge, list E): containers say how full they are, in words, on hover.

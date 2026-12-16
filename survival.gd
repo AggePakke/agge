@@ -1137,13 +1137,7 @@ func pick(choice: Dictionary) -> void:
 	if bitten:
 		result = str(result) + " " + BITE_LINE
 		h.health = 0
-	# v57: say what tipped it, so the consequence is visible.
-	if pct >= 0 and item == "":
-		var want := "helps: " if success else "hurts: "
-		for r in choice.get("reasons",[]):
-			if str(r).begins_with(want):
-				result = str(result) + (" (What helped: %s.)" if success else " (What didn't help: %s.)") % str(r).trim_prefix(want)
-				break
+	# v69 (Agge): no "what helped" tail. Less text, and you learn by playing.
 	h.update_status()
 	if h.health <= 0:
 		end_run(str(result))
