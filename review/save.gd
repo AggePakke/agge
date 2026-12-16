@@ -29,6 +29,15 @@ func run() -> void:
 	game.survival.jobs.fuel = 44
 	game.survival.monsters.stag_stage = 2
 	game.survival.passenger = {}
+	# v69 night: the new systems survive a save.
+	game.survival.past = "hunter"
+	game.survival.mutation = "many"
+	game.survival.mode = "weekly"
+	game.survival.goals.final_step = 2
+	game.survival.ev.side.map_lead = true
+	game.survival.ev.side.owed_day = 9
+	game.survival.keep.letters = 3
+	game.survival.rival.signed = true
 	var hidden_label := ""
 	for a in game.interactables:
 		if a.visible and a.get_meta("label","") == "Radio":
@@ -48,6 +57,9 @@ func run() -> void:
 	assert(g2.survival.mood == 33 and g2.survival.jobs.fuel == 44 and g2.survival.monsters.stag_stage == 2)
 	for a in g2.interactables:
 		if a.get_meta("label","") == hidden_label: assert(not a.visible)
+	var s2 = g2.survival
+	assert(s2.past == "hunter" and s2.mutation == "many" and s2.mode == "weekly")
+	assert(s2.goals.final_step == 2 and s2.ev.side.map_lead and s2.ev.side.owed_day == 9 and s2.keep.letters == 3)
 	await shot("s02_fortsat_dag5")
 	# Title screen over the camper.
 	var ts = preload("res://title_screen.gd").new()

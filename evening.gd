@@ -29,7 +29,7 @@ func close_card(text: String) -> void:
 func show() -> void:
 	var lines := []
 	var lit: bool = h.stage.lantern_light.visible
-	lines.append("The lantern is on. Light carries a long way at night." if lit else "The lights are off.")
+	lines.append("The lantern is on." if lit else "The lights are off.")
 	lines.append("The door is braced." if s.reinforced_night == h.day else "The door is only latched.")
 	if h.has_dog:
 		if s.dog_hurt > 0: lines.append("The dog is hurt and sleeps heavily.")
@@ -51,7 +51,7 @@ func show() -> void:
 	# v58 (sim): the horde never comes without a last chance to leave.
 	if coming and can_flee:
 		var go = s.chance(75,[[s.jobs.wear >= 60,-15,"the engine is tired"],[h.has_dog and s.dog_hurt == 0,5,"the dog heard them early"]])
-		s.add_choice({"label":"Drive off into the dark","pct":go.pct,"reasons":go.reasons,"hint":"No headlights for the first mile.","win":func():
+		s.add_choice({"label":"Drive off into the dark","pct":go.pct,"reasons":go.reasons,"win":func():
 			s.jobs.after_drive()
 			s.horde.on_drive()
 			h.stop_number += 1
@@ -72,18 +72,18 @@ func show() -> void:
 			return null})
 	# v69 (Agge's idea 28): food on the road behind you buys a night.
 	if s.ev.side.lure_ok():
-		s.add_choice({"label":"Leave food on the road behind","hint":"It costs food. It may buy a night.","win":func():
+		s.add_choice({"label":"Leave food on the road behind","win":func():
 			var t: String = s.ev.side.lure()
 			show()
 			h.message.text = t
 			return null})
 	if lit:
-		s.add_choice({"label":"Turn the lantern off","hint":"Darkness hides you.","win":func():
+		s.add_choice({"label":"Turn the lantern off","win":func():
 			h.stage.set_lantern(false)
 			show()
 			return null})
 	elif h.owns("Lantern") and (h.batteries > 0 or h.lantern_charge_day == h.day):
-		s.add_choice({"label":"Leave the lantern on","hint":"Comfort, but it can be seen.","win":func():
+		s.add_choice({"label":"Leave the lantern on","win":func():
 			if h.lantern_charge_day != h.day:
 				h.batteries -= 1
 				h.lantern_charge_day = h.day
@@ -92,7 +92,7 @@ func show() -> void:
 			show()
 			return null})
 	if s.reinforced_night != h.day and h.tape > 0:
-		var b: Button = s.add_choice({"label":"Brace the door · 1 daylight","hint":"Tape and a board. It holds better against hands.","win":func():
+		var b: Button = s.add_choice({"label":"Brace the door · 1 daylight","win":func():
 			s.jobs.reinforce()
 			show()
 			return null})
@@ -103,7 +103,7 @@ func show() -> void:
 			show()
 			return null})
 	if here and s.watch_night != h.day:
-		s.add_choice({"label":"Ask %s to keep watch" % p.name,"hint":"Safer night. They'll be tired and short with you.","win":func():
+		s.add_choice({"label":"Ask %s to keep watch" % p.name,"win":func():
 			s.watch_night = h.day
 			s.trust_change(-2 if int(p.trust) < 50 else 0)
 			show()
@@ -112,7 +112,7 @@ func show() -> void:
 	# v68: only with a light to work by.
 	var work_light := "lantern" if h.owns("Lantern") and (h.batteries > 0 or h.lantern_charge_day == h.day) else ("flashlight" if h.has_flashlight and h.flashlight_uses > 0 else "")
 	if h.energy <= 0 and s.dark_work_day != h.day and not coming and work_light != "":
-		s.add_choice({"label":"Work into the dark","hint":"One more thing by %s light. Noise, and a worse night." % work_light,"win":func():
+		s.add_choice({"label":"Work into the dark","win":func():
 			h.energy = 1
 			s.dark_work_day = h.day
 			s.noise += 1
@@ -121,7 +121,7 @@ func show() -> void:
 			close_card(("You light the lantern low and keep going." if work_light == "lantern" else "You hold the flashlight in your teeth and keep going.") + " Out there, the dark gets closer.")
 			return null})
 	elif h.energy > 0:
-		s.add_choice({"label":"Not yet","hint":"There's still light.","win":func():
+		s.add_choice({"label":"Not yet","win":func():
 			close_card("")
 			return null})
 	s.add_choice({"label":"Sleep","win":func():

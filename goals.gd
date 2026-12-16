@@ -212,11 +212,16 @@ func board():
 func convoy_card() -> void:
 	convoy_seen = true
 	card("The convoy","Engines. Three green army trucks come down the highway towards you with their lights on, fast. They won't stop for a camper on the shoulder.")
-	s.gear.offer("Flare")
-	var flare: Dictionary = s.chance(75,[])
-	s.add_choice({"label":"Fire the flare across the road","pct":flare.pct,"reasons":flare.reasons,
-		"win":func(): ending("convoy"); return null,
-		"lose":func(): return "The flare skips off the asphalt and dies. The trucks swerve round it and are gone."})
+	# v69: only with a flare you actually have (it used to be offered without one).
+	if s.gear.offer("Flare"):
+		var flare: Dictionary = s.chance(75,[])
+		s.add_choice({"label":"Fire the flare across the road","item":"Flare","pct":flare.pct,"reasons":flare.reasons,
+			"win":func():
+				s.gear.use_up("Flare")
+				ending("convoy"); return null,
+			"lose":func():
+				s.gear.use_up("Flare")
+				return "The flare skips off the asphalt and dies. The trucks swerve round it and are gone."})
 	s.add_choice({"label":"Stand in the road and wave","pct":20,
 		"win":func(): ending("convoy"); return null,
 		"lose":func():

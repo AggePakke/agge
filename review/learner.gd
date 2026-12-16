@@ -359,8 +359,10 @@ func run_all() -> void:
 			run_no = i
 			choose_habits()
 			var r: Dictionary = await play_run(i)
-			learn_run(r.day)
-			curve[i].append(r.day)
+			# Getting away counts as the best a run can do.
+			var score: int = r.day if r.end in ["death","alive",""] else max_days
+			learn_run(score)
+			curve[i].append(score)
 			var hs := []
 			for k in habit: hs.append("%s=%s" % [k,str(hv(k))])
 			print("LEARN line=%d run=%d day=%d end=%s cause=%s eps=%.2f %s" % [L,i,r.day,r.end,r.cause,eps()," ".join(hs)])
