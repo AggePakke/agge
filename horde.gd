@@ -36,6 +36,8 @@ func morning(lines: Array) -> void:
 	# Staying two or three nights at a good place is safe; a week is not.
 	# v69 (C): late in the run there are more of them, and they keep up better.
 	var pace := 0.42 + clampf(float(h.day - 24)*0.008,0.0,0.16)
+	# v69 (Agge's idea 15): in fog they lose the scent for a day.
+	if s.seasons.weather == "fog": pace *= 0.5
 	if h.rng.randf() < pace: dist -= 1
 	dist = maxi(dist,0)
 	if dist <= 3: lines.append(pick(NEAR[dist]))

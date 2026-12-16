@@ -91,7 +91,7 @@ func setup(host) -> void:
 	# Rain on the glass: the windshield and the rear window.
 	var rs := Shader.new()
 	rs.code = RAIN_SHADER
-	for spec in [[Vector3(0,1.92,5.40),Vector2(3.7,1.15),0.0],[Vector3(0,1.75,-3.9),Vector2(1.6,0.9),180.0]]:
+	for spec in [[Vector3(0,1.92,5.40),Vector2(3.7,1.15),0.0],[Vector3(0,1.93,-4.39),Vector2(1.3,0.72),180.0]]:
 		var q := MeshInstance3D.new()
 		var m := QuadMesh.new()
 		m.size = spec[1]
@@ -115,9 +115,53 @@ func morning(lines: Array) -> void:
 	var s = h.survival
 	if s == null or s.night_history.is_empty(): return
 	var last = s.night_history[-1]
+	condensation()
 	if last in s.HOSTILE_EVENTS or str(last).begins_with("m_"):
 		quiet_day = h.day
 		lines.append("No birds this morning.")
+
+# v69 (Agge's idea 18): on cold mornings the rear window is fogged, and
+# there's one handprint in it, from the outside. It's gone by midday.
+var mist_day := -1
+var mist: MeshInstance3D
+var mist_hand: Sprite3D
+func condensation() -> void:
+	var s = h.survival
+	if not (s.seasons.winter or s.warmth < 35) or rng.randf() > 0.35: return
+	mist_day = h.day
+	if mist == null:
+		mist = MeshInstance3D.new()
+		var m := QuadMesh.new()
+		m.size = Vector2(1.28,0.7)
+		mist.mesh = m
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(0.86,0.9,0.92,0.42)
+		mist.material_override = mat
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mist.position = Vector3(0,1.93,-4.37)
+		h.world.add_child(mist)
+		mist_hand = Sprite3D.new()
+		if ResourceLoader.exists("res://art/handprints_glass.png"):
+			mist_hand.texture = load("res://art/handprints_glass.png")
+			mist_hand.pixel_size = 0.3/mist_hand.texture.get_width()
+		mist_hand.region_enabled = mist_hand.texture != null
+		if mist_hand.texture != null:
+			var sz: Vector2 = mist_hand.texture.get_size()
+			mist_hand.region_rect = Rect2(0,0,sz.x*0.5,sz.y)
+		mist_hand.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		mist_hand.shaded = false
+		mist_hand.modulate = Color(0.55,0.6,0.62,0.7)
+		mist_hand.position = Vector3(0.25,1.98,-4.36)
+		mist_hand.rotation_degrees = Vector3(0,180,-8)
+		h.world.add_child(mist_hand)
+
+func mist_amount() -> float:
+	if mist_day != h.day or h.night: return 0.0
+	var s = h.survival
+	var used: int = maxi(0,s.day_len - h.energy)
+	return clampf(1.0 - float(used)/3.0,0.0,1.0)
 
 func birds_ok() -> bool:
 	return quiet_day != h.day
@@ -139,12 +183,18 @@ func _process(delta: float) -> void:
 	feel_mat.set_shader_parameter("cold",cold)
 	feel.visible = not away
 	# Rain on the glass.
-	var wet: bool = (h.nightfx != null and h.nightfx.raining) or (not h.night and s.seasons != null and s.seasons.weather == "drizzle")
+	var wet: bool = (h.nightfx != null and h.nightfx.raining) or (not h.night and s.seasons != null and s.seasons.weather in ["drizzle","storm"])
 	rain_amount = move_toward(rain_amount,1.0 if wet else 0.0,delta*0.5)
 	for q in glass:
 		var mat: ShaderMaterial = q.material_override
 		mat.set_shader_parameter("amount",rain_amount)
 		q.visible = rain_amount > 0.01 and not away
+	if mist != null:
+		var a: float = mist_amount()
+		mist.visible = a > 0.01 and not away
+		mist_hand.visible = mist.visible
+		(mist.material_override as StandardMaterial3D).albedo_color.a = 0.42*a
+		mist_hand.modulate.a = 0.7*a
 	if away or h.sound == null:
 		place_loop.volume_db = -80.0
 		return

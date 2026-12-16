@@ -55,7 +55,7 @@ func remember(p: Dictionary, reason: String) -> void:
 	if p.is_empty() or int(p.get("aboard",0)) < 2: return
 	gone.append({"name":str(p.get("name","")),"sprite":str(p.get("sprite",""))})
 	hang(gone.size()-1)
-	if reason == "turned" or reason == "sent away":
+	if reason in ["turned","sent away","fever"]:
 		wish_queue = {"name":str(p.get("name","")),"trait":str(p.get("trait",""))}
 
 func hang(i: int) -> void:
@@ -152,6 +152,7 @@ func dog_warn_scale() -> float:
 # ---------------------------------------------------------------- the radio
 
 func stations() -> int:
+	if s.mutation == "no_radio": return 0
 	return clampi(4 - int((h.day - 1)/12),0,4)
 
 # Returns a line when a station has gone since you last listened, "dead"

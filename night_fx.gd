@@ -790,8 +790,9 @@ func clear() -> void:
 var alerted := {}
 func alert(hostile: bool) -> void:
 	var dog: Node3D = h.v4.dog
-	if h.has_dog and dog != null and dog.visible and not alerted.has(dog):
-		alerted[dog] = [dog.position,dog.rotation_degrees,dog.scale]
+	if h.has_dog and dog != null and dog.visible and (not alerted.has(dog) or head_only):
+		if not head_only: alerted[dog] = [dog.position,dog.rotation_degrees,dog.scale]
+		head_only = false
 		var t := tw()
 		t.tween_property(dog,"position:y",dog.position.y+0.05,0.18).set_trans(Tween.TRANS_QUAD)
 		t.parallel().tween_property(dog,"scale",Vector3(dog.scale.x,dog.scale.y*1.12,dog.scale.z),0.18)
@@ -811,6 +812,17 @@ func alert(hostile: bool) -> void:
 		t2.tween_property(p,"position:y",p.position.y+0.06,0.4).set_trans(Tween.TRANS_SINE)
 		t2.parallel().tween_property(p,"rotation_degrees:z",p.rotation_degrees.z+(5.0 if hostile else 2.0),0.4)
 
+# v69 (Agge's idea 8): the dog lifts its head a moment before the sound.
+# A pose, not a movement: it just is that way now.
+var head_only := false
+func head_up() -> void:
+	var dog: Node3D = h.v4.dog
+	if not h.has_dog or dog == null or not dog.visible or alerted.has(dog): return
+	alerted[dog] = [dog.position,dog.rotation_degrees,dog.scale]
+	head_only = true
+	dog.position.y += 0.04
+	dog.scale = Vector3(dog.scale.x,dog.scale.y*1.1,dog.scale.z)
+
 func settle() -> void:
 	for n in alerted:
 		if not is_instance_valid(n): continue
@@ -820,3 +832,4 @@ func settle() -> void:
 		t.parallel().tween_property(n,"rotation_degrees",v[1],0.5)
 		t.parallel().tween_property(n,"scale",v[2],0.5)
 	alerted.clear()
+	head_only = false

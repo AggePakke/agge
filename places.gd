@@ -89,7 +89,8 @@ func clue_for(kind_value: String, gen: RandomNumberGenerator) -> String:
 
 func fork_card(go: Callable) -> void:
 	var told: String = s.next_kind
-	if not fork_here() and told == "":
+	var mapped: bool = s.ev.side.map_lead
+	if not fork_here() and told == "" and not mapped:
 		go.call()
 		return
 	var pair := fork_kinds()
@@ -101,11 +102,19 @@ func fork_card(go: Callable) -> void:
 	if told != "":
 		if pair[0] == told: left_seen += ", the way the note said"
 		else: right_seen += ", the way the note said"
+	# v69 (Agge's idea 32): the dead man's circle. It says where, not what.
+	var map_side := -1
+	if mapped:
+		s.ev.side.map_lead = false
+		map_side = gen.randi_range(0,1)
+		if map_side == 0: left_seen += ", the road circled on the map"
+		else: right_seen += ", the road circled on the map"
 	s.jobs.open_card("The road splits","To the left, %s. To the right, %s." % [left_seen,right_seen],func(): pass)
 	for i in 2:
 		var k: String = pair[i]
 		s.add_choice({"label":"Take the left road" if i == 0 else "Take the right road","no_home":true,"win":func():
 			s.next_kind = k
+			s.ev.side.map_road = (i == map_side)
 			s.hide_card()
 			s.morning_active = false
 			h.event_active = false
@@ -129,6 +138,7 @@ func arrive() -> void:
 	if told != "":
 		kind = told
 		s.next_kind = ""
+	if s.ev != null and s.ev.side != null: s.ev.side.arrive_mapped()
 	var winter: bool = s.seasons != null and s.seasons.winter
 	stock = {"wood":n(3,6),"fish":0,"game":0,"forage":0,"rooms":[],"barrel":0,"wreck":0}
 	match kind:

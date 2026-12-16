@@ -149,7 +149,16 @@ func pick_road() -> void:
 	row(button(runs.MODES.daily,new_run.bind("daily")))
 	var best: int = runs.daily_best()
 	var mood: String = runs.START_MOOD.get(runs.start_for(runs.seed_for("daily")),"")
+	var mu: Array = runs.mutation_for(runs.seed_for("daily"))
+	if not mu.is_empty(): mood = str(mu[1])
 	box.add_child(label("Everyone drives the same road today. " + mood + ("   Your best today: day %d" % best if best > 0 else ""),16,Color("8a7a60")))
+	# v69 (Agge's idea 35): one road a week, with a rule.
+	var weekly := button(runs.MODES.weekly,new_run.bind("weekly"))
+	weekly.visible = not h.survival.demo()
+	row(weekly)
+	if weekly.visible:
+		var wbest: int = runs.weekly_best()
+		box.add_child(label(str(runs.week_rule()[1]) + ("   Your best this week: day %d" % wbest if wbest > 0 else ""),16,Color("8a7a60")))
 	var hard := button(runs.MODES.hard,new_run.bind("hard"))
 	hard.disabled = not runs.hard_open()
 	hard.visible = not h.survival.demo()

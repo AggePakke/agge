@@ -61,6 +61,7 @@ var weather := "clear"
 const WEATHER_TEXT := {
 	"fog":["Fog this morning, thick enough to lose the hood in. Things out there won't see you either.","A white fog sits on the road. Sounds come from nowhere."],
 	"heat":["It's hot already at dawn. Everything will be thirstier today, you too.","No wind, no cloud, a white sun. A thirsty day."],
+	"storm":["Black clouds from the west and rain sideways. A day to stay inside, if you can.","Thunder before breakfast. The road will be a river."],
 	"wind":["A hard wind from behind, carrying every sound and smell down the road.","The wind is up. The camper creaks on its springs."],
 	"drizzle":["A thin drizzle. You set the %s out and get a little water. Water +1.","Gray drizzle all morning. A little runs off the roof into the %s. Water +1."]}
 # v68 (continuity): with nothing to catch it in, the rain just falls.
@@ -71,7 +72,8 @@ func roll_weather(lines: Array) -> void:
 	if r < 0.55: weather = "clear"
 	elif r < 0.70: weather = "fog"
 	elif r < 0.80: weather = "heat" if not winter else "clear"
-	elif r < 0.92: weather = "wind"
+	elif r < 0.87: weather = "wind"
+	elif r < 0.92: weather = "storm"
 	else: weather = "drizzle" if not winter else "fog"
 	if weather == "clear": return
 	var t: Array = WEATHER_TEXT[weather]
@@ -90,7 +92,8 @@ func roll_weather(lines: Array) -> void:
 # For odds: hunting, fishing, foraging and water.
 func mods() -> Array:
 	return [[winter,-12,"winter: everything is frozen or hiding"],[weather == "fog",6,"the fog hides you"],
-		[weather == "heat",-6,"the heat wears you down"],[weather == "wind",-5,"the wind carries your scent"]]
+		[weather == "heat",-6,"the heat wears you down"],[weather == "wind",-5,"the wind carries your scent"],[weather == "storm",-12,"the storm"],
+		[s.past == "hunter",10,"you grew up hunting"],[s.past == "nurse",-6,"you never learned the woods"],[s.past == "mechanic",-5,"your knee"]]
 
 func water_scale() -> float:
 	return 0.6 if winter else 1.0

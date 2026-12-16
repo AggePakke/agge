@@ -8,6 +8,7 @@ var s
 var h
 var days
 var rare
+var side
 
 func setup(survival) -> void:
 	s = survival
@@ -16,6 +17,8 @@ func setup(survival) -> void:
 	days.setup(self)
 	rare = preload("res://rare_events.gd").new()
 	rare.setup(self)
+	side = preload("res://roadside.gd").new()
+	side.setup(self)
 
 func start(event: String, warned: bool) -> void:
 	match event:
@@ -663,7 +666,10 @@ func morning() -> bool:
 	if s.place != null and s.place.kind == "woods": pool.append("stream")
 	if dog_ok(): pool.append("dog")
 	if s.roll(10): pool.append("trader")
-	match pool[h.rng.randi_range(0,pool.size()-1)]:
+	side.camp_pool(pool)
+	var pick_id: String = pool[h.rng.randi_range(0,pool.size()-1)]
+	if side.start(pick_id): return true
+	match pick_id:
 		"mushrooms": mushrooms()
 		"stream": stream()
 		"tire": flat_tyre()
@@ -1022,7 +1028,13 @@ func road() -> bool:
 		return true
 	var pool := ["roadblock","hitchhiker","herd","truck","pharmacy","orchard","bridge","lake","farm"]
 	if not h.has_dog: pool.append("stray")
+	# v69 (Agge's ideas): something on the road, a dead man's map.
+	pool.append("hazard")
+	pool.append("hazard")
+	if not side.map_lead and h.day >= 4: pool.append("dead_map")
 	match pool[h.rng.randi_range(0,pool.size()-1)]:
+		"hazard": side.hazard()
+		"dead_map": side.dead_map()
 		"roadblock": roadblock()
 		"hitchhiker": hitchhiker()
 		"herd": herd()

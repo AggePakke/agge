@@ -73,8 +73,29 @@ func on_drive() -> void:
 func stop_looted() -> bool:
 	return active() and looted_stop == h.stop_number
 
+# v69 (Agge's idea 13): you can see them coming. A page under the wiper
+# before anything happens, and it stays there.
+var signed := false
+var note_node: Node3D = null
+func show_note() -> void:
+	if note_node != null or h.world == null or not ResourceLoader.exists("res://art/logbook_page.png"): return
+	var sp := Sprite3D.new()
+	sp.texture = load("res://art/logbook_page.png")
+	sp.pixel_size = 0.26/maxf(1.0,float(sp.texture.get_width()))
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sp.position = Vector3(-0.55,1.47,5.47)
+	sp.rotation_degrees = Vector3(-30,180,8)
+	sp.modulate = Color(0.85,0.82,0.74)
+	h.world.add_child(sp)
+	note_node = sp
+
 # Called in the morning: night sabotage.
 func morning(lines: Array) -> void:
+	if active() and not signed and h.day >= next_day - 1:
+		signed = true
+		show_note()
+		lines.append("A page under the wiper: I KNOW THIS ROAD TOO. -%s" % name().substr(0,1))
+		return
 	if not active() or h.day < next_day or s.roll(55): return
 	meets += 1
 	next_day = h.day + h.rng.randi_range(2,5)

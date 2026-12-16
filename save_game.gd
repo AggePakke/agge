@@ -124,6 +124,7 @@ func save() -> void:
 		"people":grab(s.people,SKIP.people),
 		"place":grab(s.place,SKIP.place),
 		"keep":s.keep.to_save() if s.keep != null else {},
+		"side":s.ev.side.to_save() if s.ev != null and s.ev.side != null else {},
 		"outdoor":pick(h.outdoor,OUTDOOR_KEYS),
 		"shown":shown,
 		"rng":h.rng.state,
@@ -156,6 +157,8 @@ func load_run() -> bool:
 	put(s.people,data.get("people",{}))
 	put(s.place,data.get("place",{}))
 	if s.keep != null: s.keep.from_save(data.get("keep",{}))
+	if s.ev != null and s.ev.side != null: s.ev.side.from_save(data.get("side",{}))
+	if s.rival.signed and s.rival.active(): s.rival.show_note()
 	s.place.set_windshield()
 	s.scars.sync()
 	put(h.outdoor,data.outdoor)

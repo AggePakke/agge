@@ -15,6 +15,7 @@ static var pending_mode := "normal"
 const MODES := {
 	"normal":"A new road",
 	"daily":"Today's road",
+	"weekly":"This week's road",
 	"hard":"The long dark",
 }
 
@@ -43,8 +44,12 @@ static func today() -> String:
 	var d := Time.get_date_dict_from_system()
 	return "%04d-%02d-%02d" % [d.year,d.month,d.day]
 
+static func week() -> int:
+	return int(Time.get_unix_time_from_system() / (7.0*86400.0))
+
 static func seed_for(mode: String) -> int:
 	if mode == "daily": return absi(hash("still-here-" + today()))
+	if mode == "weekly": return absi(hash("still-here-week-" + str(week())))
 	return absi(hash(str(Time.get_ticks_usec()) + str(Time.get_unix_time_from_system()) + str(randi())))
 
 static func cfg() -> ConfigFile:
@@ -56,6 +61,49 @@ static func cfg() -> ConfigFile:
 static func hard_open() -> bool:
 	var c := cfg()
 	return int(c.get_value("runs","best",0)) >= 15 or not (c.get_value("runs","endings",[]) as Array).filter(func(e): return e != "death").is_empty()
+
+static func weekly_best() -> int:
+	return int(cfg().get_value("weekly",str(week()),0))
+
+static func record_weekly(days: int) -> void:
+	var c := cfg()
+	if days > int(c.get_value("weekly",str(week()),0)):
+		c.set_value("weekly",str(week()),days)
+		c.save(RECORDS)
+
+# v69 (Agge's idea 35): this week's rule. One rule per week, the same for everyone.
+const WEEK_RULES := [
+	["alone","Nobody rides with you."],
+	["dry","The jug starts nearly empty."],
+	["thin","The fridge starts empty."],
+]
+static func week_rule() -> Array:
+	return WEEK_RULES[week() % WEEK_RULES.size()]
+
+# v69 (Agge's idea 34): now and then the whole road is different.
+# [id, the line on the title / first page]
+const MUTATIONS := [
+	["early_snow","The first snow comes early this year."],
+	["no_radio","Every station is static."],
+	["many","There are more of them on this road."],
+	["full_tank","Someone filled the tank before you got there."],
+]
+static func mutation_for(seed_value: int) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_value + 13
+	if r.randf() >= 0.1: return []
+	return MUTATIONS[r.randi() % MUTATIONS.size()]
+
+# v69 (Agge's idea 33): who you were before. One thing you're good at, one you aren't.
+const PASTS := [
+	["nurse","I was a nurse, before. I know what to do with a wound. I never learned the woods."],
+	["hunter","Dad taught me to hunt. The woods make sense to me. I left the house with almost no food."],
+	["mechanic","I fixed engines for a living. This one will last. My knee won't."],
+]
+static func past_for(seed_value: int) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_value + 29
+	return PASTS[r.randi() % PASTS.size()]
 
 static func daily_best() -> int:
 	return int(cfg().get_value("daily",today(),0))

@@ -64,6 +64,11 @@ func _process(delta: float) -> void:
 	var away: bool = h.intro_active
 	hush = maxf(0.0,hush-delta)
 	wind.volume_db = -80.0 if away else (-17.0 if h.night else -21.0)
+	# v69: wind days and storms are louder against the walls.
+	if not away and h.survival != null and h.survival.seasons != null:
+		match h.survival.seasons.weather:
+			"storm": wind.volume_db += 7.0
+			"wind": wind.volume_db += 4.0
 	# v54: before a scare the world goes quiet, so the hit lands harder.
 	if hush > 0.0: wind.volume_db = -44.0
 	var want := 1 if h.night else 0

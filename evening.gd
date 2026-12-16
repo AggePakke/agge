@@ -41,6 +41,7 @@ func show() -> void:
 	elif here: lines.append("%s is already half asleep." % p.name)
 	if s.satiety < 40: lines.append("You're going to bed hungry.")
 	if s.hydration < 40: lines.append("Your mouth is dry.")
+	if s.noise >= 2: lines.append("It was loud today.")
 	var coming: bool = s.horde.active and s.horde.dist <= 0
 	var can_flee: bool = s.jobs.fuel >= 8 and s.jobs.wear < 100
 	if coming: lines.append("They'll reach you tonight. You can hear them from here. " + ("Stay and fight for the camper, or drive off into the dark." if can_flee else "The tank is too low to run. You'll have to hold the camper."))
@@ -68,6 +69,13 @@ func show() -> void:
 			var dmg: int = s.ev.hurt(4,9)
 			s.jobs.pending_note = "You hit something in the dark leaving. Health -%d, and the engine took it badly." % dmg
 			show()
+			return null})
+	# v69 (Agge's idea 28): food on the road behind you buys a night.
+	if s.ev.side.lure_ok():
+		s.add_choice({"label":"Leave food on the road behind","hint":"It costs food. It may buy a night.","win":func():
+			var t: String = s.ev.side.lure()
+			show()
+			h.message.text = t
 			return null})
 	if lit:
 		s.add_choice({"label":"Turn the lantern off","hint":"Darkness hides you.","win":func():

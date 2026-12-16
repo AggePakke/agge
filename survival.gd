@@ -1307,6 +1307,10 @@ func pick_tonight() -> String:
 		if passenger.trust < 50: weights["koeleskab"] = 7
 		if passenger.trust >= 55 and not passenger.get("confessed",false): weights["betro"] = 8
 	if has_weakness("snorer"): weights["vandrere"] += 8
+	# v69 (Agge's idea 15): storms keep the walkers down and bring the weather in.
+	if seasons.weather == "storm":
+		weights["storm"] = int(weights.get("storm",6))*4
+		weights["vandrere"] = int(weights["vandrere"]/2)
 	monsters.add_weights(weights)
 	fortune.add_weights(weights)
 	seasons.cold_weight(weights)
@@ -1418,6 +1422,9 @@ func start_night() -> void:
 	# v56: you hear it before you see it.
 	var cue: Array = night_cue(event)
 	if not cue.is_empty() and not no_cues:
+		if warn and h.nightfx != null:
+			h.nightfx.head_up()
+			await h.get_tree().create_timer(0.9).timeout
 		h.sound.silence(cue_wait + 1.0)
 		h.sound.cue(cue[0])
 		if talk_night(event): h.message.text = str(cue[1])
@@ -2017,6 +2024,7 @@ func overnight() -> String:
 	seasons.morning(lines)
 	if h.ambience != null: h.ambience.morning(lines)
 	if keep != null: keep.morning(lines)
+	if ev != null and ev.side != null: ev.side.morning(lines)
 	if has_trait("trapper") and place.left("game") > 0 and roll(30):
 		place.take("game")
 		give("raw_meat",1)
@@ -2259,8 +2267,9 @@ func door_buttons() -> void:
 		cw.disabled = v.get("wound_checked",false) or (h.bandages < 1 and not asha)
 		cw.tooltip_text = "Pass a bandage through the gap and watch them change the dressing."
 	var invite: Button = h.button("Give a lift" if is_lift(v) and v.asked_who else "Let in",func(): invite(),h.choices)
-	invite.disabled = not passenger.is_empty() or v.get("confessed",false)
-	if not passenger.is_empty(): invite.tooltip_text = "There's only room for one passenger."
+	invite.disabled = not passenger.is_empty() or v.get("confessed",false) or week_alone()
+	if week_alone(): invite.tooltip_text = "Not this week."
+	elif not passenger.is_empty(): invite.tooltip_text = "There's only room for one passenger."
 	elif v.get("confessed",false): invite.tooltip_text = "You know what that wound is."
 	h.button("Turn away",func(): refuse(),h.choices)
 	h.button("Back [Esc]",h.close_detail,h.choices)
@@ -2333,7 +2342,7 @@ func look_closer() -> void:
 	h.message.text = note
 
 func invite() -> void:
-	if not passenger.is_empty(): return
+	if not passenger.is_empty() or week_alone(): return
 	passenger = visitor.duplicate()
 	if not str(passenger.name) in run_stats.rode: run_stats.rode.append(str(passenger.name))
 	passenger.trust = 50 if not visitor.clue else 40
@@ -2995,6 +3004,8 @@ func pet_cat() -> void:
 # v69 (E): the road you chose at the title, and how this run began.
 var mode := "normal"
 var start_kind := "plain"
+var past := ""
+var mutation := ""
 const RUNS := preload("res://runs.gd")
 
 # Called by main.start_intro for a real run (tests keep the fixed seed).
@@ -3005,7 +3016,12 @@ func begin_run(m: String) -> void:
 	seasons.setup(self)
 	horde.setup(self)
 	run_salt = h.rng.randi()
-	start_kind = RUNS.start_for(RUNS.seed_for(m) if m == "daily" else h.rng.randi())
+	var fixed: bool = m in ["daily","weekly"]
+	var sd: int = RUNS.seed_for(m) if fixed else h.rng.randi()
+	start_kind = RUNS.start_for(sd)
+	past = str(RUNS.past_for(sd)[0])
+	var mu: Array = RUNS.mutation_for(sd)
+	mutation = str(mu[0]) if not mu.is_empty() else ""
 
 # From the prologue: the start's effect, and its line for the first page.
 func apply_start() -> String:
@@ -3016,9 +3032,34 @@ func apply_start() -> String:
 			h.health = maxi(40,h.health - 12)
 		"low": jobs.fuel = maxi(1,int(jobs.fuel * 0.5))
 		"dry": h.water = mini(h.water,4)
+	var out := []
 	for st in RUNS.STARTS:
-		if st[0] == start_kind: return str(st[1])
-	return ""
+		if st[0] == start_kind and str(st[1]) != "": out.append(str(st[1]))
+	# v69 (Agge's idea 33): who you were before.
+	match past:
+		"nurse":
+			give("bandages",2)
+			give("medicine",1)
+		"hunter": h.food = maxi(0,h.food-2)
+	for p in RUNS.PASTS:
+		if p[0] == past: out.append(str(p[1]))
+	# v69 (Agge's idea 34): a different road now and then.
+	match mutation:
+		"early_snow": seasons.winter_day = maxi(10,seasons.winter_day - 10)
+		"many": horde.rate += 5
+		"full_tank": jobs.fuel = 100
+	for mu in RUNS.MUTATIONS:
+		if mu[0] == mutation: out.append(str(mu[1]))
+	# v69 (Agge's idea 35): this week's rule.
+	if mode == "weekly":
+		match str(RUNS.week_rule()[0]):
+			"thin": h.food = mini(h.food,1)
+			"dry": h.water = mini(h.water,3)
+	h.update_status()
+	return " ".join(out)
+
+func week_alone() -> bool:
+	return mode == "weekly" and str(RUNS.week_rule()[0]) == "alone"
 
 func hard() -> bool: return mode == "hard"
 
@@ -3465,6 +3506,7 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 		if last_text.length() > 180: last_text = last_text.substr(0,177) + "..."
 		preload("res://keepsakes.gd").save_last_run(h.day,reason,last_text)
 	if mode == "daily": RUNS.record_daily(h.day)
+	if mode == "weekly": RUNS.record_weekly(h.day)
 	if ending != "death":
 		ach("away")
 		if hard(): ach("long_dark")
