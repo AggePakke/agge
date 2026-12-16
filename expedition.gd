@@ -131,9 +131,10 @@ func pack_card(for_who: String, for_target: String, fresh: bool = true) -> void:
 	s.morning_active = true
 	h.event_active = true
 	var title := "What do you take?" if who == "me" else "What does %s take?" % name
-	var body := "Click things in the camper to pack them. Up to three." if who == "me" else "Click things in the camper to give them to %s. Up to three. They take some food and two bottles of water too." % name
-	body += "\nIn the bag: %s." % bag_words(packed)
+	# v69 (Agge): the bag is three slots you can see, not a sentence.
+	var body := "Click things in the camper to pack them." if who == "me" else "Click things in the camper to give them to %s. They take some food and water too." % name
 	s.show_card(title,body)
+	show_slots(title)
 	s.result_title = title
 	for label in available():
 		var area := area_of(label)
@@ -159,9 +160,84 @@ func pack_card(for_who: String, for_target: String, fresh: bool = true) -> void:
 		var b: Button = s.add_choice({"label":"Send them","cost":{"food":2,"bottle":2},"hide_cost":true,"no_home":true,"win":func(): return send_passenger()})
 		if b.disabled: b.text = "Send them · they need food and two bottles of water"
 	s.add_choice({"label":"Not today","win":func():
+		hide_slots()
 		packed.clear()
 		s.continue_night()
 		return null})
+
+# ---------------------------------------------------------------- the three slots
+
+var slot_layer: CanvasLayer
+var slot_title := ""
+
+func show_slots(title: String) -> void:
+	hide_slots()
+	slot_title = title
+	slot_layer = CanvasLayer.new()
+	slot_layer.layer = 5
+	h.add_child(slot_layer)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",14)
+	row.position = Vector2(640 - (SLOTS*96 + (SLOTS-1)*14)/2.0,440)
+	slot_layer.add_child(row)
+	for i in SLOTS:
+		var label: String = packed[i] if i < packed.size() else ""
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation",4)
+		row.add_child(col)
+		var box := PanelContainer.new()
+		box.custom_minimum_size = Vector2(96,96)
+		box.add_theme_stylebox_override("panel",h.ui.stepped_box(Color(0.07,0.055,0.04,0.9),Color("e9c46a") if label != "" else Color("7a5233")))
+		box.mouse_filter = Control.MOUSE_FILTER_STOP
+		col.add_child(box)
+		if label == "":
+			col.add_child(Control.new())
+			continue
+		var tex: Texture2D = s.item_texture(label)
+		if tex != null:
+			var pic := TextureRect.new()
+			pic.texture = tex
+			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			pic.custom_minimum_size = Vector2(80,80)
+			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			box.add_child(pic)
+		var name_label := Label.new()
+		name_label.text = "Dog" if label == "Dog" else label
+		name_label.add_theme_font_size_override("font_size",14)
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_label.add_theme_color_override("font_outline_color",Color.BLACK)
+		name_label.add_theme_constant_override("outline_size",5)
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(name_label)
+		var x := Button.new()
+		x.text = "X"
+		x.tooltip_text = "Put it back"
+		x.add_theme_font_size_override("font_size",14)
+		x.add_theme_color_override("font_color",Color("e07a5f"))
+		x.custom_minimum_size = Vector2(24,24)
+		x.size_flags_horizontal = Control.SIZE_SHRINK_END
+		x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		x.pressed.connect(unpack.bind(label))
+		box.add_child(x)
+	var watch := Timer.new()
+	watch.wait_time = 0.25
+	watch.autostart = true
+	watch.timeout.connect(check_slots)
+	slot_layer.add_child(watch)
+
+func unpack(label: String) -> void:
+	packed.erase(label)
+	pack_card(who,target,false)
+
+func check_slots() -> void:
+	# The slots belong to the packing card; anything else closes them.
+	if not s.morning_active or s.result_title != slot_title or not h.event_active: hide_slots()
+
+func hide_slots() -> void:
+	if slot_layer != null and is_instance_valid(slot_layer): slot_layer.queue_free()
+	slot_layer = null
 
 # ---------------------------------------------------------------- going out yourself
 
@@ -191,6 +267,7 @@ func house_odds() -> int:
 	return clampi(o,8,45)
 
 func set_out():
+	hide_slots()
 	var pack := packed.duplicate()
 	s.jobs.spend(need())
 	s.jobs.forest_day = h.day
@@ -330,6 +407,7 @@ func lose_some(pack: Array, chance: int) -> Array:
 # ---------------------------------------------------------------- the passenger
 
 func send_passenger():
+	hide_slots()
 	var p: Dictionary = s.passenger
 	var pack := packed.duplicate()
 	var dog := "Dog" in pack

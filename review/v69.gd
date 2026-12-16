@@ -53,7 +53,11 @@ func _initialize() -> void:
 	check(s.outing.packed.size() == 3,"three things packed")
 	var full = choice_named(s,"Your bag is full")
 	check(full != null,"a fourth thing is refused")
-	check(s.card_body.text.contains("hatchet"),"the card says what's in the bag")
+	check(s.outing.slot_layer != null,"three slots show what's in the bag")
+	s.outing.unpack("Hatchet")
+	check(s.outing.packed.size() == 2,"the cross puts a thing back")
+	s.outing.packed.append("Hatchet")
+	s.outing.pack_card(s.outing.who,s.outing.target,false)
 	await shot("v69_02_packed",0.3)
 	# 2. A plain day out (no house this time).
 	s.outing.raids_enabled = false

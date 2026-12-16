@@ -703,6 +703,9 @@ func show_card(title: String, body: String) -> void:
 	sleep_pill.disabled = false
 	card_title.text = title.to_upper()
 	card_body.text = words(body)
+	# v69 (Agge): one text at a time. The line at the bottom of the screen
+	# goes quiet while a card is up; the card says what's happening.
+	h.message.text = ""
 	if card_pic != null: card_pic.hide()
 	gear.reset_offers()
 	clear_prepared()
@@ -996,7 +999,7 @@ func refresh_prepared() -> void:
 		prepared_title.text = "YOU ARE NOT PREPARED"
 		prepared_title.add_theme_color_override("font_color",Color("c98b7a"))
 	else:
-		prepared_title.text = "YOU ARE PREPARED  ·  look around the camper  [1] shelves  [2] kitchen"
+		prepared_title.text = "YOU ARE PREPARED"
 		prepared_title.remove_theme_color_override("font_color")
 
 # v35: something walks out of the trees at the outdoor camp.
