@@ -10,6 +10,7 @@ var box: VBoxContainer
 var t := 0.0
 var title_label: Label
 var flicker := 0.0
+var scene: Node3D = null
 
 func setup(host) -> void:
 	h = host
@@ -17,6 +18,10 @@ func setup(host) -> void:
 	h.add_child(self)
 	h.intro_active = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	# v69 (Agge): the house and the camper at dusk, seen from above.
+	if h.world != null and h.camera != null:
+		scene = preload("res://title_scene.gd").new()
+		scene.setup(h)
 	build()
 	if h.music != null: h.music.play("title")
 
@@ -39,17 +44,36 @@ func button(text_value: String, action: Callable) -> Button:
 
 func build() -> void:
 	dim = ColorRect.new()
-	dim.color = Color(0.015,0.012,0.02,0.86)
+	dim.color = Color(0.015,0.012,0.02,0.86 if scene == null else 0.0)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.theme = h.ui.base_theme
 	add_child(dim)
+	# v69 (Agge): menu on the left over a soft shadow, the scene on the right.
+	if scene != null:
+		var shade := TextureRect.new()
+		var grad := GradientTexture2D.new()
+		var g := Gradient.new()
+		g.set_color(0,Color(0.01,0.01,0.02,0.82))
+		g.set_color(1,Color(0.01,0.01,0.02,0.0))
+		grad.gradient = g
+		grad.fill_to = Vector2(1,0)
+		shade.texture = grad
+		shade.stretch_mode = TextureRect.STRETCH_SCALE
+		shade.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+		shade.offset_right = 860
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dim.add_child(shade)
 	box = VBoxContainer.new()
 	box.add_theme_constant_override("separation",10)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if scene != null:
+		box.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+		box.offset_left = 40
+		box.offset_right = 640
 	dim.add_child(box)
-	title_label = label("STILL HERE",76,Color("e6d6aa"))
+	title_label = label("STILL HERE",76 if scene == null else 104,Color("e6d6aa"))
 	title_label.add_theme_constant_override("outline_size",10)
 	title_label.add_theme_color_override("font_outline_color",Color(0.05,0.02,0.02))
 	box.add_child(title_label)
@@ -98,6 +122,9 @@ func _process(delta: float) -> void:
 
 func close() -> void:
 	if h.music != null: h.music.stop(2.0)
+	if scene != null:
+		scene.leave()
+		scene = null
 	h.intro_active = false
 	queue_free()
 
