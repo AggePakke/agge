@@ -191,13 +191,14 @@ func build_raid_house() -> void:
 				else: jambs_z(o.x,[o.z+1.6,o.z+2.6],0.14)
 			# A window on outer walls, except the bath and the pantry.
 			if outer and kind != "bath" and kind != "pantry" and gaps.is_empty() and rng.randf() < 0.55:
-				match side:
-					"n": window(Vector3(o.x+RW*0.5,1.45,o.z+RW-0.08),Vector3(0,0,-1),1.1,mats.towel)
-					"w": window(Vector3(o.x+0.08,1.45,o.z+RW*0.5),Vector3(1,0,0),1.1,mats.towel)
-					"e": window(Vector3(o.x+RW-0.08,1.45,o.z+RW*0.5),Vector3(-1,0,0),1.1,mats.towel)
+				var wspec: Array = {"n":[Vector3(o.x+RW*0.5,1.45,o.z+RW-0.08),Vector3(0,0,-1)],"w":[Vector3(o.x+0.08,1.45,o.z+RW*0.5),Vector3(1,0,0)],"e":[Vector3(o.x+RW-0.08,1.45,o.z+RW*0.5),Vector3(-1,0,0)]}.get(side,[])
+				if not wspec.is_empty():
+					window(wspec[0],wspec[1],1.1,mats.towel)
+					light_shaft(wspec[0],wspec[1])
 		skirting(o.x+0.07,o.z+0.07,o.x+RW-0.07,o.z+RW-0.07)
 		furnish(cell,kind)
 		clutter(cell,kind)
+		room_life(cell,kind)
 		# Gray daylight through dirty glass; no power.
 		var l := OmniLight3D.new()
 		l.position = o+Vector3(RW*0.5,2.3,RW*0.5)
@@ -215,6 +216,88 @@ func build_raid_house() -> void:
 	bx(eo+Vector3(2.1,DOOR_H*0.5,-0.12),Vector3(1.0,DOOR_H,0.02),glow)
 	door_leaf_open(eo+Vector3(1.6,0,0.0))
 	if locked != "": build_locked_door()
+
+# v69 (Agge: Codex' look in the new scenes too). Cold light falls through the
+# dirty glass as a pale shaft with dust turning in it, a dead lamp hangs from
+# the ceiling, and the walls keep the family's pictures. Nothing here moves
+# except the dust.
+func light_shaft(at: Vector3, normal: Vector3) -> void:
+	var spot := SpotLight3D.new()
+	spot.light_color = Color("9fb2cc")
+	spot.light_energy = 1.6
+	spot.spot_range = 4.5
+	spot.spot_angle = 34.0
+	spot.shadow_enabled = false
+	root.add_child(spot)
+	spot.global_position = at + normal*0.1 + Vector3(0,0.35,0)
+	spot.look_at(at + normal*2.4 + Vector3(0,-1.45,0),Vector3.UP)
+	# The shaft itself: two crossed, faint, unshaded planes.
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(0.55,0.62,0.75,0.07)
+	var holder := Node3D.new()
+	root.add_child(holder)
+	holder.global_position = at + normal*1.0 + Vector3(0,-0.55,0)
+	holder.look_at(holder.global_position + normal,Vector3.UP)
+	holder.rotate_object_local(Vector3.RIGHT,deg_to_rad(-38))
+	for r in [0.0,90.0]:
+		var q := MeshInstance3D.new()
+		var pm := QuadMesh.new()
+		pm.size = Vector2(1.0,2.2)
+		q.mesh = pm
+		q.material_override = mat
+		q.rotation_degrees = Vector3(90,0,r)
+		holder.add_child(q)
+	var dust := CPUParticles3D.new()
+	dust.amount = 40
+	dust.lifetime = 6.0
+	dust.preprocess = 6.0
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(0.5,0.6,0.5)
+	dust.direction = Vector3(0,1,0)
+	dust.spread = 180.0
+	dust.gravity = Vector3(0,-0.01,0)
+	dust.initial_velocity_min = 0.01
+	dust.initial_velocity_max = 0.04
+	dust.scale_amount_min = 0.6
+	dust.scale_amount_max = 1.0
+	var dm := QuadMesh.new()
+	dm.size = Vector2(0.012,0.012)
+	var dmat := StandardMaterial3D.new()
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	dmat.albedo_color = Color(0.85,0.88,0.95,0.55)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.material = dmat
+	dust.mesh = dm
+	root.add_child(dust)
+	dust.global_position = at + normal*0.9 + Vector3(0,-0.5,0)
+
+func room_life(cell: Vector2i, kind: String) -> void:
+	var o := cell_origin(cell)
+	# A dead ceiling lamp: cord, shade.
+	bx(o+Vector3(RW*0.5,WALL_H-0.1,RW*0.5),Vector3(0.02,0.2,0.02),mats.metal)
+	var shade := cyl(o+Vector3(RW*0.5,WALL_H-0.24,RW*0.5),0.15,0.12,flat_mat(Color("8f8672")))
+	(shade.mesh as CylinderMesh).top_radius = 0.06
+	if kind in ["bath","pantry"]: return
+	# Pictures on the walls, crooked, some fallen.
+	for i in rng.randi_range(1,2):
+		var wall := rng.randi_range(0,1)
+		var pos := o + (Vector3(rng.randf_range(0.7,RW-0.7),1.5,RW-0.09) if wall == 0 else Vector3(0.09,1.5,rng.randf_range(0.7,RW-0.7)))
+		var fw := rng.randf_range(0.28,0.5)
+		var fh := rng.randf_range(0.3,0.45)
+		var size := Vector3(fw,fh,0.03) if wall == 0 else Vector3(0.03,fh,fw)
+		var frame := bx(pos,size,mats.trim if rng.randf() < 0.5 else mats.wood)
+		frame.rotation_degrees.z = rng.randf_range(-6,6) if wall == 0 else 0.0
+		frame.rotation_degrees.x = rng.randf_range(-6,6) if wall == 1 else 0.0
+		var inner := size*0.8
+		if wall == 0: inner.z = 0.01
+		else: inner.x = 0.01
+		var canvas := bx(pos + (Vector3(0,0,-0.02) if wall == 0 else Vector3(0.02,0,0)),inner,flat_mat(Color.from_hsv(rng.randf(),0.25,rng.randf_range(0.25,0.45))))
+		canvas.rotation_degrees = frame.rotation_degrees
 
 func door_leaf_open(hinge: Vector3) -> void:
 	var leaf := bx(hinge+Vector3(0.05,DOOR_H*0.5,0.45),Vector3(0.05,DOOR_H-0.02,0.92),mats.door)

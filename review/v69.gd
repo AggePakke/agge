@@ -115,6 +115,7 @@ func _initialize() -> void:
 	await create_timer(1.6).timeout
 	print("phase after: ",r.phase," result ",r.result)
 	check(raid_done,"the house hands back")
+	s.outing.fade.color.a = 0.0   # the caller fades back in after the walk home
 	check(got.get("carried",[]).size() == 1,"what you carried comes out")
 	var text: String = s.outing.raid_text(got,["Crowbar","Flashlight"])
 	print("RAID: ",text)

@@ -1219,7 +1219,7 @@ func build_seats() -> void:
 		box(Vector3(x,0.92,3.15),Vector3(0.05,0.18,0.05),"black")
 	# Passenger: on its rail box, with a backrest and a headrest.
 	var px := 1.3
-	var pz := 3.7
+	var pz := 3.35
 	box(Vector3(px,0.32,pz),Vector3(0.7,0.6,0.6),"dash")
 	box(Vector3(px,0.72,pz+0.05),Vector3(0.76,0.2,0.74),"seat")
 	box(Vector3(px,0.74,pz+0.43),Vector3(0.76,0.16,0.08),"seat")
@@ -1228,7 +1228,7 @@ func build_seats() -> void:
 	for side in [-1,1]:
 		var bolster := box(Vector3(px+side*0.36,1.28,pz-0.33),Vector3(0.1,0.95,0.24),"seat")
 		bolster.rotation_degrees.x = 10
-	box(Vector3(px,1.32,pz-0.47),Vector3(0.6,0.9,0.03),"black")
+	box(Vector3(px,1.12,pz-0.47),Vector3(0.56,0.4,0.03),"dash")
 	box(Vector3(px,1.98,pz-0.46),Vector3(0.42,0.26,0.14),"seat")
 	for x in [px-0.11,px+0.11]:
 		box(Vector3(x,1.82,pz-0.44),Vector3(0.03,0.12,0.03),"metal")
