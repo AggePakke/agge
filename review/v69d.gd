@@ -12,12 +12,12 @@ func run() -> void:
 	var st = s.story
 	for fate in ["alive","turned","gone"]:
 		st.fate = fate
-		st.step = 5
+		st.step = 6
 		g.day = 50
 		st.next_day = 0
 		s.jobs.pending_note = ""
 		st.on_drive()
-		assert(st.step == 6, "camp beat ran")
+		assert(st.step == 7, "camp beat ran")
 		assert("fish camp" in s.jobs.pending_note)
 		assert(st.ending_line("island") != "" and st.ending_line("ferry") != "")
 		print(fate,": ",s.jobs.pending_note.left(90))

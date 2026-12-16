@@ -22,7 +22,8 @@ const BEATS := [
 	[10,16,"radio"],
 	[15,22,"car"],
 	[22,40,"shore"],
-	[30,48,"camp"],
+	[26,44,"fresh"],
+	[32,50,"camp"],
 ]
 
 func setup(survival) -> void:
@@ -88,6 +89,20 @@ func on_drive() -> bool:
 			if fate == "gone": t = "Nailed to a pine by the road, a plastic sleeve. The note inside is soaked through; you can read only \"-C\" and a date three weeks old."
 			s.jobs.pending_note = t
 			add_page("The shore","Another note from Cal by the road." + {"alive":" He's waiting at a fish camp.","turned":" He's waiting at a fish camp. He cut his hand. He says it's nothing.","gone":" Three weeks old. I don't know what that means."}[fate])
+		"fresh":
+			# v69 (night list C14): close now. He was here this morning.
+			match fate:
+				"alive":
+					s.jobs.pending_note = "A fire by the road, still warm. A C carved into the pine beside it, the wood still white. He was here this morning."
+					add_page("Warm ashes","His fire was still warm. I missed him by hours. Hours.")
+					s.change_mood(6)
+				"turned":
+					s.jobs.pending_note = "A fire by the road, still warm. A C carved into the pine beside it, crooked, and a dark handprint on the bark under it."
+					add_page("Warm ashes","His fire was still warm. There was blood on the tree. I tell myself it's from the cut on his hand.")
+					s.change_mood(-3)
+				_:
+					s.jobs.pending_note = "A fire ring by the road, cold and old. Someone carved a C into the pine, but the cut has gone gray. Months, maybe."
+					add_page("Cold ashes","An old C on a tree. Old enough that it might not be his at all.")
 		"camp":
 			# v69 (D): the fish camp, at last. What you find there is his fate,
 			# told before the end so the end can land.
@@ -150,9 +165,9 @@ func ending_line(id: String) -> String:
 		"island":
 			match fate:
 				"alive": return " On the dock, waving with both arms, is Cal." if step >= 3 else " Someone on the dock calls your name. It's Cal."
-				"turned": return (" You know where Cal is. You don't tell them about the cabin." if step >= 6 else " In the tower's logbook, near the end, in Cal's handwriting: \"Bitten at the fish camp. Didn't tell them. Going back out so I don't-\" You stop reading.")
+				"turned": return (" You know where Cal is. You don't tell them about the cabin." if step >= 7 else " In the tower's logbook, near the end, in Cal's handwriting: \"Bitten at the fish camp. Didn't tell them. Going back out so I don't-\" You stop reading.")
 				_: return " You ask everyone for Cal. Nobody has seen him. You leave a C and an arrow on the dock, pointing at the tower, just in case."
 		"ferry", "ferry_alone", "convoy":
-			if step >= 6: return {"alive":" Somewhere out on the water, Cal made it across too. You're sure of it.","turned":" You don't talk about the fish camp. Not to anyone.","gone":" You never found out what happened to Cal."}[fate]
+			if step >= 7: return {"alive":" Somewhere out on the water, Cal made it across too. You're sure of it.","turned":" You don't talk about the fish camp. Not to anyone.","gone":" You never found out what happened to Cal."}[fate]
 			return " You never found out what happened to Cal." if fate != "alive" else " On the far side, a list of names on a board. Cal's isn't on it. Somewhere north, he is still waiting at a fish camp."
 	return ""
