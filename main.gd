@@ -247,6 +247,7 @@ func build_materials() -> void:
 	materials.ceiling = tex.material(tex.ceiling(),true,0.9)
 	materials.dash = tex.material(tex.vinyl(),true,2.0)
 	materials.dash_top = tex.material(tex.vinyl(32,"3a302a"),true,2.0)
+	materials.seat = tex.material(tex.vinyl(32,"4a3a2e"),true,1.6)
 	var needle_mat := StandardMaterial3D.new()
 	needle_mat.albedo_color = Color("e0763a")
 	needle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -261,7 +262,7 @@ const SURFACES := {
 	"metal":[0.42,0.55,0.6],"kitchen_tile":[0.28,0.0,0.65],"kitchen_grout":[0.9,0.0,0.3],
 	"counter":[0.5,0.0,0.55],"oak_edge":[0.62,0.0,0.5],"wood":[0.7,0.0,0.45],"floor":[0.72,0.0,0.45],
 	"wall":[0.8,0.0,0.4],"trim":[0.55,0.0,0.5],"black":[0.5,0.0,0.5],"glass":[0.08,0.0,0.8],
-	"water":[0.12,0.0,0.7],"dash":[0.68,0.0,0.45],"dash_top":[0.72,0.0,0.4],"cream":[0.45,0.0,0.55],
+	"water":[0.12,0.0,0.7],"dash":[0.68,0.0,0.45],"seat":[0.75,0.0,0.4],"dash_top":[0.72,0.0,0.4],"cream":[0.45,0.0,0.55],
 	"fridge_liner":[0.35,0.0,0.6],"fabric":[1.0,0.0,0.15],"curtain":[1.0,0.0,0.15],
 	"curtain_dark":[1.0,0.0,0.15],"curtain_light":[1.0,0.0,0.15],"ceiling":[0.85,0.0,0.35],
 }
@@ -1063,6 +1064,7 @@ func build_cab() -> void:
 	box(Vector3(0,1.2,4.72),Vector3(3.9,0.09,0.9),"dash_top")
 	box(Vector3(0,1.165,4.275),Vector3(3.9,0.03,0.03),"metal")
 	build_cab_details()
+	build_seats()
 	# Steering wheel faces the driver's actual forward view.
 	var steering := MeshInstance3D.new()
 	var ring := TorusMesh.new()
@@ -1201,6 +1203,38 @@ func build_side_window() -> void:
 	crank.rotation_degrees.x = 30
 	box(Vector3(1.98,1.52,5.20),Vector3(0.02,0.08,0.02),"metal")
 	for i in 5: box(Vector3(1.985,0.70+i*0.035,4.60),Vector3(0.01,0.012,0.22),"black")
+
+# v69: the cab has real seats. The driver's seat is a swivel seat under the
+# camera (cushion and armrests, seen when you look down); the passenger seat
+# stands by the glovebox and faces the road.
+func build_seats() -> void:
+	# Driver: pedestal, cushion, front bolster and two armrests.
+	var post := cylinder(Vector3(0.1,0.32,2.95),0.09,0.6,"metal")
+	post.mesh.bottom_radius = 0.16
+	box(Vector3(0.1,0.66,2.95),Vector3(0.62,0.06,0.62),"black")
+	box(Vector3(0.1,0.78,2.98),Vector3(0.78,0.18,0.78),"seat")
+	box(Vector3(0.1,0.80,3.38),Vector3(0.78,0.14,0.08),"seat")
+	for x in [-0.33,0.53]:
+		box(Vector3(x,1.02,2.95),Vector3(0.08,0.07,0.56),"seat")
+		box(Vector3(x,0.92,3.15),Vector3(0.05,0.18,0.05),"black")
+	# Passenger: on its rail box, with a backrest and a headrest.
+	var px := 1.3
+	var pz := 3.7
+	box(Vector3(px,0.32,pz),Vector3(0.7,0.6,0.6),"dash")
+	box(Vector3(px,0.72,pz+0.05),Vector3(0.76,0.2,0.74),"seat")
+	box(Vector3(px,0.74,pz+0.43),Vector3(0.76,0.16,0.08),"seat")
+	var back := box(Vector3(px,1.32,pz-0.36),Vector3(0.7,1.05,0.16),"seat")
+	back.rotation_degrees.x = 10
+	for side in [-1,1]:
+		var bolster := box(Vector3(px+side*0.36,1.28,pz-0.33),Vector3(0.1,0.95,0.24),"seat")
+		bolster.rotation_degrees.x = 10
+	box(Vector3(px,1.32,pz-0.47),Vector3(0.6,0.9,0.03),"black")
+	box(Vector3(px,1.98,pz-0.46),Vector3(0.42,0.26,0.14),"seat")
+	for x in [px-0.11,px+0.11]:
+		box(Vector3(x,1.82,pz-0.44),Vector3(0.03,0.12,0.03),"metal")
+	# Seams on the cushions so they read as upholstery, not blocks.
+	for z in [pz-0.15,pz+0.25]: box(Vector3(px,0.825,z),Vector3(0.74,0.012,0.02),"black")
+	box(Vector3(0.1,0.875,2.98),Vector3(0.012,0.012,0.74),"black")
 
 func build_cab_details() -> void:
 	build_side_window()
