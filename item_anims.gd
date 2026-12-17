@@ -591,7 +591,8 @@ func held_use(item: String, times := 1, at := Vector3.INF, look := false) -> boo
 	key.shadow_enabled = false
 	hover.add_child(key)
 	var upright: bool = not item in ["Binoculars","Tape","Road map","Rope"]
-	var base_rot := Vector3(-15,-10,-8) if upright else Vector3(0,-8,0)
+	# Turned side-on, so the shape of the thing reads (the axe head, the blade).
+	var base_rot := Vector3(-12,-58,-8) if upright else Vector3(0,-8,0)
 	var size: float = {"Binoculars":1.0,"First aid":0.85,"Road map":0.85,"Canteen":1.0,"Lantern":1.1}.get(item,1.4)
 	model.rotation_degrees = base_rot
 	var spr := item_sprite(item)
@@ -844,7 +845,7 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.tween_property(hover,"rotation_degrees:y",0.0,0.2)
 			t.tween_property(hover,"position",HOLD,0.35).set_trans(Tween.TRANS_SINE)
 			t.parallel().tween_property(m,"rotation_degrees",base,0.35)
-		"Canteen", "Water filter", "Water bladder":
+		"Canteen", "Water bladder":
 			# Cap side to you, tilt up as if someone drinks, a slosh, back down.
 			t.tween_property(m,"position",Vector3(-0.06,0.07,0.03),0.38).set_trans(Tween.TRANS_SINE)
 			t.parallel().tween_property(m,"rotation_degrees",base+Vector3(80,0,8),0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -854,7 +855,7 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 				t.tween_property(m,"rotation_degrees:x",base.x+80.0,0.18).set_trans(Tween.TRANS_SINE)
 			t.tween_property(m,"position",Vector3.ZERO,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.parallel().tween_property(m,"rotation_degrees",base,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		"Medicine", "Water tablets":
+		"Medicine":
 			t.tween_property(m,"rotation_degrees",base+Vector3(0,0,-35),0.2)
 			for k in 5:
 				t.tween_property(m,"position",Vector3(0.025,0.03,0),0.055)
@@ -902,11 +903,121 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.tween_property(m,"position",Vector3(0.05,0.02,-0.05),0.08)
 			t.tween_property(m,"position",Vector3.ZERO,0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.parallel().tween_property(m,"rotation_degrees",base,0.3)
-		"Rope", "Snare":
+		"Rope_old", "Snare_old":
 			t.tween_property(m,"rotation_degrees:y",base.y+540.0,0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 			t.parallel().tween_property(m,"position:y",0.07,0.45).set_trans(Tween.TRANS_SINE)
 			t.tween_callback(func(): fx("tear",-10.0,0.7))
 			t.tween_property(m,"position:y",0.0,0.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		"Water filter":
+			# Down into the water, up, squeezed in pulses, clean drops falling.
+			t.tween_property(m,"position",Vector3(0,-0.16,0.02),0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			t.tween_callback(func(): fx("splash",-10.0,1.4))
+			t.tween_interval(0.35)
+			t.tween_property(m,"position",Vector3(0,0.02,0),0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			for k in 3:
+				t.tween_property(m,"scale",m.scale*Vector3(1.12,0.82,1.12),0.12).set_trans(Tween.TRANS_QUAD)
+				t.tween_callback(func(): sparks(tip_pos(m,-0.01),"9ad0e8",5); fx("pour",-16.0,1.8))
+				t.tween_property(m,"scale",m.scale,0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_property(m,"position",Vector3.ZERO,0.2)
+		"Water tablets":
+			# A thumbless push: the bubble pops, a tablet drops into the water below and fizzes.
+			var pill: Node3D = m.get_node_or_null("pill")
+			t.tween_property(m,"rotation_degrees",base+Vector3(0,50,0),0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			if pill != null:
+				t.tween_property(pill,"position:z",-0.02,0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				t.tween_callback(func(): fx("tear",-10.0,2.0))
+				t.tween_property(pill,"position",Vector3(-0.017,-0.25,-0.05),0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				t.parallel().tween_property(pill,"rotation_degrees",Vector3(260,40,0),0.45)
+				t.tween_callback(func(): fx("bell",-14.0,2.4); sparks(pill.global_position,"f0f8ff",10))
+				t.tween_interval(0.25)
+				t.tween_callback(func(): pill.visible = false)
+			t.tween_property(m,"rotation_degrees",base,0.25)
+		"Batteries":
+			# Up, a turn so the ends line up, and down one after the other into the torch: click, light.
+			var b0: Node3D = m.get_node_or_null("b0")
+			var b1: Node3D = m.get_node_or_null("b1")
+			t.tween_property(m,"position",Vector3(0,0.05,0),0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			if b0 != null and b1 != null:
+				t.tween_property(b0,"rotation_degrees:z",180.0,0.25)
+				t.parallel().tween_property(b1,"rotation_degrees:z",-180.0,0.25)
+				t.tween_property(b0,"position",Vector3(0,0.06,0),0.15)
+				t.parallel().tween_property(b1,"position",Vector3(0,0.12,0),0.15)
+				t.tween_property(b0,"position",Vector3(0,-0.3,0),0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				t.tween_callback(func(): fx("knock",-12.0,2.2); b0.visible = false)
+				t.tween_property(b1,"position",Vector3(0,-0.3,0),0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				t.tween_callback(func(): fx("knock",-12.0,2.4); b1.visible = false)
+			t.tween_callback(func(): fx("shutter",-12.0,0.8); flame_light(tip_pos(m,0.0),"fff0c8",2.0,0.8))
+			t.tween_interval(0.5)
+		"Patch kit":
+			# The lid flips, a patch lifts out, turns over, slaps down and is rubbed flat.
+			var lid3: Node3D = m.get_node_or_null("lid")
+			var patch: Node3D = m.get_node_or_null("patch")
+			t.tween_property(m,"rotation_degrees",base+Vector3(30,40,0),0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			if lid3 != null: t.tween_property(lid3,"rotation_degrees:x",-120.0,0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_callback(func(): fx("knock",-14.0,2.6))
+			if patch != null:
+				t.tween_property(patch,"position",Vector3(-0.02,0.12,-0.02),0.25).set_trans(Tween.TRANS_SINE)
+				t.parallel().tween_property(patch,"rotation_degrees:x",180.0,0.25)
+				t.tween_property(patch,"position",Vector3(-0.02,0.12,-0.12),0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				t.tween_callback(func(): thud(); rattle(0.015))
+				for k in 3:
+					t.tween_property(patch,"position:x",0.01,0.08)
+					t.tween_property(patch,"position:x",-0.04,0.08)
+				t.tween_callback(func(): fx("tear",-14.0,1.6))
+				t.tween_interval(0.2)
+				t.tween_callback(func(): patch.visible = false)
+			if lid3 != null: t.tween_property(lid3,"rotation_degrees:x",0.0,0.15)
+			t.tween_callback(func(): fx("knock",-12.0,2.0))
+			t.tween_property(m,"rotation_degrees",base,0.25)
+		"Jumper cables":
+			# The clamps bite twice, then touch: a crack of sparks.
+			var c0: Node3D = m.get_node_or_null("c0")
+			var c1: Node3D = m.get_node_or_null("c1")
+			if c0 != null and c1 != null:
+				var j0: Node3D = c0.get_node("jaw")
+				var j1: Node3D = c1.get_node("jaw")
+				for k in 2:
+					t.tween_property(j0,"rotation_degrees:x",-40.0,0.1)
+					t.parallel().tween_property(j1,"rotation_degrees:x",-40.0,0.1)
+					t.tween_property(j0,"rotation_degrees:x",0.0,0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+					t.parallel().tween_property(j1,"rotation_degrees:x",0.0,0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+					t.tween_callback(func(): fx("knock",-14.0,2.8))
+				t.tween_property(c0,"position:x",-0.004,0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+				t.parallel().tween_property(c1,"position:x",0.004,0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+				t.tween_callback(func():
+					fx("strike",-2.0,2.2)
+					sparks(c0.global_position+c0.global_basis.y*0.13,"bfe4ff",26)
+					flame_light(c0.global_position+c0.global_basis.y*0.13,"a8d8ff",3.0,0.4)
+					rattle(0.02))
+				t.tween_property(c0,"position:x",-0.035,0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				t.parallel().tween_property(c1,"position:x",0.035,0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		"Snare":
+			# The noose is pulled: it snaps shut with a jerk, then is opened again.
+			var loop: Node3D = m.get_node_or_null("loop")
+			t.tween_property(m,"rotation_degrees",base+Vector3(0,45,0),0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			if loop != null:
+				t.tween_property(loop,"scale",Vector3(1,0.35,0.35),0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				t.parallel().tween_property(m,"position:y",0.04,0.07)
+				t.tween_callback(func(): fx("strike",-8.0,2.6); rattle(0.015))
+				t.tween_property(m,"position:y",0.0,0.25).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+				t.tween_interval(0.25)
+				t.tween_property(loop,"scale",Vector3.ONE,0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_property(m,"rotation_degrees",base,0.25)
+		"Rope":
+			# The loose end flies out, whips round and a knot is yanked tight.
+			var end: Node3D = m.get_node_or_null("end")
+			if end != null:
+				t.tween_property(end,"rotation_degrees",Vector3(0,0,140),0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				t.parallel().tween_property(end,"scale",Vector3(1,2.0,1),0.3)
+				t.tween_property(end,"rotation_degrees",Vector3(0,0,-70),0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				t.tween_callback(func(): fx("swing",-14.0,1.8))
+				t.tween_property(end,"rotation_degrees",Vector3(0,0,20),0.2)
+			t.tween_property(m,"position",Vector3(0,0.03,0.03),0.06)
+			t.tween_callback(func(): fx("tear",-6.0,0.7); rattle(0.012))
+			t.tween_property(m,"position",Vector3.ZERO,0.25).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+			if end != null:
+				t.tween_property(end,"rotation_degrees",Vector3.ZERO,0.25)
+				t.parallel().tween_property(end,"scale",Vector3.ONE,0.25)
 		"Road map":
 			m.scale = Vector3(0.3,1,1)*0.85
 			t.tween_property(m,"scale",Vector3.ONE*0.85,0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

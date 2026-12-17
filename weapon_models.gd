@@ -140,7 +140,12 @@ static func _nearest(poly: PackedVector2Array, p: Vector2) -> int:
 # v70d: a turned shape. profile is (radius, height) from bottom to top; it is
 # spun around Y. Bottles, torches, lanterns and flares get real shoulders,
 # necks, rims and bulges instead of plain cylinders.
-static func lathe(parent: Node3D, profile: Array, mat: Material, at := Vector3.ZERO, segments := 16, squash := 1.0) -> MeshInstance3D:
+static func lathe(parent: Node3D, profile: Array, mat: Material, at := Vector3.ZERO, segments := 16, squash := 1.0, jitter := 0.035) -> MeshInstance3D:
+	# Fewer, uneven facets: a hand-made low-poly shape, not a smooth tube.
+	segments = mini(segments,10)
+	var wob := []
+	for s in segments+1: wob.append(1.0 + jitter*sin(float(s)*2.399 + profile.size()*1.7 + float(at.y)*91.0))
+	wob[segments] = wob[0]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in profile.size()-1:
@@ -149,8 +154,10 @@ static func lathe(parent: Node3D, profile: Array, mat: Material, at := Vector3.Z
 		for s in segments:
 			var t0 := TAU*s/segments
 			var t1 := TAU*(s+1)/segments
-			var p := [Vector3(cos(t0)*a.x,a.y,sin(t0)*a.x*squash),Vector3(cos(t1)*a.x,a.y,sin(t1)*a.x*squash),
-				Vector3(cos(t1)*b.x,b.y,sin(t1)*b.x*squash),Vector3(cos(t0)*b.x,b.y,sin(t0)*b.x*squash)]
+			var w0: float = wob[s]
+			var w1: float = wob[s+1]
+			var p := [Vector3(cos(t0)*a.x*w0,a.y,sin(t0)*a.x*squash*w0),Vector3(cos(t1)*a.x*w1,a.y,sin(t1)*a.x*squash*w1),
+				Vector3(cos(t1)*b.x*w1,b.y,sin(t1)*b.x*squash*w1),Vector3(cos(t0)*b.x*w0,b.y,sin(t0)*b.x*squash*w0)]
 			var u0 := float(s)/segments
 			var u1 := float(s+1)/segments
 			var v0 := float(i)/(profile.size()-1)
@@ -174,32 +181,27 @@ static func bar(parent: Node3D, path: PackedVector2Array, thick: float, depth: f
 	if polys.is_empty(): return null
 	return extrude(parent,polys[0],depth,mat)
 
+# v70f (Agge: fewer plain primitives). A box is a block with chamfered
+# edges and a slightly uneven outline, like something cut and worn by hand.
 static func box(parent: Node3D, at: Vector3, size: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
-	var n := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	n.mesh = mesh
-	n.material_override = mat
-	n.position = at
-	n.rotation_degrees = rot
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(n)
-	return n
+	var hz := size.z*0.5
+	var hy := size.y*0.5
+	var c := minf(size.y,size.z)*0.18
+	var j := func(v: float, k: int) -> float: return v*(1.0+0.04*sin(k*12.9898+size.x*311.0+size.y*77.0))
+	var poly := PackedVector2Array([
+		Vector2(j.call(-hz+c,1),-hy),Vector2(j.call(hz-c,2),-hy),Vector2(hz,j.call(-hy+c,3)),Vector2(hz,j.call(hy-c,4)),
+		Vector2(j.call(hz-c,5),hy),Vector2(j.call(-hz+c,6),hy),Vector2(-hz,j.call(hy-c,7)),Vector2(-hz,j.call(-hy+c,8))])
+	# extrude takes (forward, up) with forward = -Z; flip so +Z stays +Z.
+	for i in poly.size(): poly[i] = Vector2(-poly[i].x,poly[i].y)
+	return extrude(parent,poly,size.x,mat,at,rot,minf(size.x*0.25,0.004))
 
+# A rod is a faceted, slightly tapered and uneven post with bevelled ends,
+# not a perfect tube.
 static func rod(parent: Node3D, at: Vector3, radius: float, length: float, mat: Material, rot := Vector3.ZERO, sides := 6) -> MeshInstance3D:
-	var n := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = length
-	mesh.radial_segments = sides
-	mesh.rings = 1
-	n.mesh = mesh
-	n.material_override = mat
-	n.position = at
+	var h := length*0.5
+	var c := minf(radius*0.5,length*0.2)
+	var n := lathe(parent,[Vector2(0.0,-h),Vector2(radius*0.8,-h),Vector2(radius,-h+c),Vector2(radius*0.97,0.0),Vector2(radius*0.92,h-c),Vector2(radius*0.75,h),Vector2(0.0,h)],mat,at,maxi(5,mini(sides,9)),1.0,0.06)
 	n.rotation_degrees = rot
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(n)
 	return n
 
 # Which items are held like a weapon, and how hard they hit.
@@ -365,9 +367,19 @@ static func build(label: String) -> Node3D:
 			rod(root,Vector3(0,0.17,0),0.01,0.03,flat("e0e0e0",0.6),Vector3.ZERO,8)
 			rod(root,Vector3(0,-0.005,0),0.016,0.012,flat("e0e0e0",0.6),Vector3.ZERO,8)
 		"Water tablets":
-			var foil := flat("c8ccd0",0.3,0.8)
-			box(root,Vector3(0,0.04,0),Vector3(0.07,0.08,0.006),foil)
-			for i in 4: rod(root,Vector3(-0.018+0.036*(i%2),0.02+0.04*(i/2),-0.004),0.01,0.006,flat("f4f4f0"),Vector3(90,0,0),8)
+			# A foil blister card: bubbles on the front, one tablet ready to push out.
+			var foil := texd("c8ccd0","steel",0.25,0.8)
+			box(root,Vector3(0,0.045,0),Vector3(0.07,0.09,0.004),foil)
+			var bubble := flat("e8eef0",0.2,0.1)
+			for i in 4:
+				var bl := lathe(root,[Vector2(0.0,0.0),Vector2(0.012,0.0),Vector2(0.011,0.004),Vector2(0.006,0.007),Vector2(0.0,0.0075)],bubble,Vector3(-0.017+0.034*(i%2),0.025+0.04*(i/2),-0.002),8)
+				bl.rotation_degrees = Vector3(-90,0,0)
+			var pill := Node3D.new()
+			pill.name = "pill"
+			pill.position = Vector3(-0.017,0.065,-0.004)
+			root.add_child(pill)
+			var pl := lathe(pill,[Vector2(0.0,0.0),Vector2(0.009,0.0),Vector2(0.01,0.002),Vector2(0.009,0.004),Vector2(0.0,0.004)],flat("f4f4ee",0.7),Vector3.ZERO,8)
+			pl.rotation_degrees = Vector3(-90,0,0)
 		"Medicine":
 			var amber := flat("8a4a16",0.12,0.1)
 			amber.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -395,8 +407,8 @@ static func build(label: String) -> Node3D:
 			var red := texd("b0281e","paint",0.6)
 			box(root,Vector3(0,0.06,0),Vector3(0.18,0.12,0.07),red)
 			for cx in [-0.086,0.086]: rod(root,Vector3(cx,0.06,0),0.008,0.12,red,Vector3.ZERO,6)
-			box(root,Vector3(0,0.06,-0.036),Vector3(0.05,0.016,0.002),flat("f4f0e8"))
-			box(root,Vector3(0,0.06,-0.036),Vector3(0.016,0.05,0.002),flat("f4f0e8"))
+			box(root,Vector3(0,0.06,-0.039),Vector3(0.05,0.016,0.004),flat("f4f0e8"))
+			box(root,Vector3(0,0.06,-0.039),Vector3(0.016,0.05,0.004),flat("f4f0e8"))
 			var lid := Node3D.new()
 			lid.name = "lid"
 			lid.position = Vector3(0,0.12,0.035)
@@ -409,34 +421,39 @@ static func build(label: String) -> Node3D:
 			rod(root,Vector3(0,0,0),0.03,0.047,flat("a88a5a",0.9),Vector3(90,0,0),12)
 			box(root,Vector3(0,-0.06,0),Vector3(0.045,0.04,0.001),grey,Vector3(0,0,0))
 		"Rope":
-			var yellow := texd("d4aa2a","cloth",0.95)
+			# A hank of yellow rope: chunky coils and a loose end with a frayed tip.
+			var yellow := texd("d4aa2a","cloth",0.95,0.0,Vector3(6,2,1))
 			for i in 4:
 				var ring := MeshInstance3D.new()
 				var tor := TorusMesh.new()
-				tor.inner_radius = 0.06
-				tor.outer_radius = 0.075
-				tor.rings = 12
-				tor.ring_segments = 6
+				tor.inner_radius = 0.052+0.003*i
+				tor.outer_radius = 0.07+0.003*i
+				tor.rings = 9
+				tor.ring_segments = 5
 				ring.mesh = tor
 				ring.material_override = yellow
-				ring.position = Vector3(0,0.06+0.004*i,0)
-				ring.rotation_degrees = Vector3(90,0,i*25.0)
+				ring.position = Vector3(0.002*i,0.06+0.006*i,0)
+				ring.rotation_degrees = Vector3(90,0,i*31.0)
 				root.add_child(ring)
+			var tie := box(root,Vector3(0,0.06,-0.072),Vector3(0.03,0.035,0.012),yellow)
+			tie.rotation_degrees = Vector3(0,0,12)
+			var end := Node3D.new()
+			end.name = "end"
+			end.position = Vector3(0.05,0.02,0)
+			root.add_child(end)
+			bar(end,PackedVector2Array([Vector2(0.0,0.0),Vector2(0.02,-0.03),Vector2(0.0,-0.07),Vector2(0.02,-0.1)]),0.013,0.013,yellow)
 		"Snare":
-			var wire := flat("9a9ea2",0.4,0.7)
-			var loop := MeshInstance3D.new()
-			var tor2 := TorusMesh.new()
-			tor2.inner_radius = 0.07
-			tor2.outer_radius = 0.075
-			tor2.rings = 14
-			tor2.ring_segments = 4
-			loop.mesh = tor2
-			loop.material_override = wire
-			loop.position = Vector3(0,0.16,0)
-			loop.rotation_degrees = Vector3(90,0,0)
+			# A wire noose on a whittled stake.
+			var wire := flat("9a9ea2",0.35,0.75)
+			var loop := Node3D.new()
+			loop.name = "loop"
+			loop.position = Vector3(0,0.17,0)
 			root.add_child(loop)
-			rod(root,Vector3(0,0.05,0),0.003,0.12,wire)
-			box(root,Vector3(0,-0.01,0),Vector3(0.03,0.02,0.01),flat("5a4a3a",0.9))
+			var ring := PackedVector2Array()
+			for k in 11: ring.append(Vector2(sin(k*TAU/10.0)*0.065,cos(k*TAU/10.0)*0.065+0.065*0.0))
+			bar(loop,ring,0.005,0.005,wire)
+			bar(root,PackedVector2Array([Vector2(0.0,0.105),Vector2(0.004,0.07),Vector2(-0.003,0.03),Vector2(0.0,0.0)]),0.005,0.005,wire)
+			extrude(root,PackedVector2Array([Vector2(-0.01,0.02),Vector2(0.012,0.022),Vector2(0.008,-0.06),Vector2(0.0,-0.09),Vector2(-0.008,-0.06)]),0.016,texd("8a6a46","wood",0.9))
 		"Road map":
 			var paper := texd("d8cfae","map",0.95)
 			for i in 3:
@@ -446,20 +463,48 @@ static func build(label: String) -> Node3D:
 		"Batteries":
 			for x in [-0.017,0.017]:
 				var b := Node3D.new()
+				b.name = "b0" if x < 0 else "b1"
 				b.position = Vector3(x,0,0)
 				root.add_child(b)
 				lathe(b,[Vector2(0.0,0.0),Vector2(0.013,0.0),Vector2(0.0145,0.002),Vector2(0.0145,0.048),Vector2(0.013,0.05),Vector2(0.0,0.05)],texd("2a2a2a","label",0.5,0.3),Vector3.ZERO,14)
 				lathe(b,[Vector2(0.0,0.036),Vector2(0.0147,0.036),Vector2(0.0147,0.049),Vector2(0.0,0.049)],flat("c07a20",0.35,0.6),Vector3.ZERO,14)
 				lathe(b,[Vector2(0.0,0.05),Vector2(0.005,0.05),Vector2(0.005,0.054),Vector2(0.0,0.055)],flat("c8ccd0",0.25,0.85),Vector3.ZERO,10)
 		"Patch kit":
-			box(root,Vector3(0,0.03,0),Vector3(0.1,0.06,0.025),flat("3a4a6a",0.8))
-			box(root,Vector3(0,0.065,0),Vector3(0.06,0.012,0.02),flat("c8a040",0.6))
+			# A dented tin: lid on a hinge, a rubber patch and a squeezed tube of glue inside.
+			var tin := texd("3a4a6a","paint",0.5,0.4)
+			box(root,Vector3(0,0.02,0),Vector3(0.1,0.04,0.065),tin)
+			box(root,Vector3(0,0.042,0),Vector3(0.094,0.004,0.06),flat("1e2228",0.8))
+			var lid := Node3D.new()
+			lid.name = "lid"
+			lid.position = Vector3(0,0.042,0.033)
+			root.add_child(lid)
+			box(lid,Vector3(0,0.006,-0.033),Vector3(0.102,0.012,0.067),tin)
+			box(lid,Vector3(0,0.0125,-0.033),Vector3(0.06,0.002,0.03),texd("c8a040","label",0.8))
+			var patch := Node3D.new()
+			patch.name = "patch"
+			patch.position = Vector3(-0.02,0.046,0)
+			root.add_child(patch)
+			lathe(patch,[Vector2(0.0,0.0),Vector2(0.018,0.0),Vector2(0.02,0.002),Vector2(0.016,0.004),Vector2(0.0,0.004)],flat("2a2a2a",0.95),Vector3.ZERO,8)
+			var tube := lathe(root,[Vector2(0.0,0.0),Vector2(0.007,0.004),Vector2(0.009,0.03),Vector2(0.003,0.042),Vector2(0.0,0.05)],flat("c4c8cc",0.3,0.7),Vector3(0.026,0.046,0),8,0.5)
+			tube.rotation_degrees = Vector3(0,0,-88)
 		"Jumper cables":
-			for x in [-0.03,0.03]:
-				var c := flat("b02a1e" if x < 0 else "202020",0.6)
-				box(root,Vector3(x,0.05,0),Vector3(0.02,0.1,0.016),c)
-				box(root,Vector3(x,0.115,0),Vector3(0.016,0.03,0.006),flat("b0a070",0.4,0.6))
-				rod(root,Vector3(x,-0.06,0),0.006,0.12,c)
+			# Two spring clamps with copper jaws and fat cables curling away.
+			for k in 2:
+				var x := -0.035 if k == 0 else 0.035
+				var col := texd("b02a1e" if k == 0 else "202020","rubber",0.6)
+				var clamp := Node3D.new()
+				clamp.name = "c%d" % k
+				clamp.position = Vector3(x,0,0)
+				root.add_child(clamp)
+				extrude(clamp,PackedVector2Array([Vector2(-0.012,0.0),Vector2(0.01,0.0),Vector2(0.014,0.05),Vector2(0.006,0.1),Vector2(-0.006,0.1),Vector2(-0.014,0.05)]),0.02,col)
+				var jaw := Node3D.new()
+				jaw.name = "jaw"
+				jaw.position = Vector3(0,0.1,0)
+				clamp.add_child(jaw)
+				var copper := flat("b87a40",0.35,0.7)
+				extrude(jaw,PackedVector2Array([Vector2(-0.006,0.0),Vector2(0.006,0.0),Vector2(0.004,0.035),Vector2(0.0,0.045),Vector2(-0.006,0.03)]),0.018,copper)
+				for tth in 3: box(jaw,Vector3(0,0.012+tth*0.009,0.006),Vector3(0.016,0.003,0.004),flat("8a5a30",0.4,0.6))
+				bar(clamp,PackedVector2Array([Vector2(0.0,0.0),Vector2(0.01,-0.04),Vector2(0.04,-0.07),Vector2(0.03,-0.12),Vector2(-0.01,-0.15)]),0.014,0.014,col)
 		"Lantern":
 			var green := texd("3a5a3a","paint",0.5,0.3)
 			lathe(root,[Vector2(0.0,0.0),Vector2(0.05,0.0),Vector2(0.056,0.012),Vector2(0.052,0.03),Vector2(0.036,0.036),Vector2(0.0,0.036)],green,Vector3.ZERO,18)
