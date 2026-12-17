@@ -678,12 +678,12 @@ func pick_weapon() -> void:
 	light_model = null
 	var wm = preload("res://weapon_models.gd")
 	if weapon_label != "":
-		held_model = wm.build(weapon_label)
+		held_model = wm.model_for(weapon_label)
 		camera.add_child(held_model)
 		held_model.position = Vector3(0.30,-0.34,-0.55)
 		held_model.rotation_degrees = Vector3(-28,-12,-14)
 	if "Flashlight" in pack:
-		light_model = wm.build("Flashlight")
+		light_model = wm.model_for("Flashlight")
 		camera.add_child(light_model)
 		light_model.position = Vector3(-0.26,-0.30,-0.48)
 		# Aimed a little in, so the beam lands where you look.

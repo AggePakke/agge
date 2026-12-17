@@ -531,7 +531,7 @@ func lift_away(node: Node3D) -> void:
 # is hidden while its model is out, so the thing is never in two places.
 
 const WM := preload("res://weapon_models.gd")
-const HOLD := Vector3(0.17,-0.2,-0.62)
+const HOLD := Vector3(0.1,-0.16,-0.55)
 const SWINGS := ["Hatchet","Crowbar","Pocketknife","Hand saw","Fishing rod","Flare"]
 var held_node: Node3D = null
 var hover: Node3D = null

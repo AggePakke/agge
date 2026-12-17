@@ -54,7 +54,8 @@ static func pix(kind: String, hex: String) -> ImageTexture:
 					c = base
 					if y > 9 and y < 22:
 						c = Color("efe8d6")
-						if (y == 12 or y == 15 or y == 18) and x > 4 and x < 26 and r > 0.25: c = Color("2a2a2a")
+						if y == 12 and x > 5 and x < 24: c = Color("8a2a22")
+						elif (y == 15 or y == 18) and x > 5 and x < 20 + (y%3) and r > 0.15: c = Color("6a665e")
 				"map":
 					c = base
 					if absi(x - int(10+y*0.4)) < 1: c = Color("b03a2a")
@@ -488,7 +489,32 @@ static func build(label: String) -> Node3D:
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return root
 
+
+# v70e (Agge: like DSWTF): swap every material of a held model for the
+# console-era shader. Colour, texture, metal and glow carry over.
+const PS1 := preload("res://held_ps1.gdshader")
+static func ps1(root: Node3D) -> void:
+	for n in root.find_children("*","MeshInstance3D",true,false):
+		var mi := n as MeshInstance3D
+		var src = mi.material_override
+		if src == null and mi.mesh != null: src = mi.mesh.surface_get_material(0)
+		if not src is StandardMaterial3D: continue
+		var s: StandardMaterial3D = src
+		if s.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: continue
+		var m := ShaderMaterial.new()
+		m.shader = PS1
+		m.set_shader_parameter("albedo",Color(s.albedo_color.r,s.albedo_color.g,s.albedo_color.b,1.0))
+		if s.albedo_texture != null:
+			m.set_shader_parameter("tex",s.albedo_texture)
+			m.set_shader_parameter("use_tex",true)
+			m.set_shader_parameter("uv_scale",s.uv1_scale)
+		m.set_shader_parameter("metal",s.metallic)
+		m.set_shader_parameter("glow",1.0 if s.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED else 0.0)
+		mi.material_override = m
+
 # Which labels have a model (the camper sometimes uses a near name).
 const ALIASES := {"Lighter":"Storm lighter","Duct tape":"Tape","Headlamp":"Flashlight","Medkit":"First aid"}
 static func model_for(label: String) -> Node3D:
-	return build(ALIASES.get(label,label))
+	var m := build(ALIASES.get(label,label))
+	if m != null: ps1(m)
+	return m
