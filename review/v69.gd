@@ -163,7 +163,10 @@ func _initialize() -> void:
 	await shot("v69_09_fork",0.2)
 	var stop_before: int = g.stop_number
 	await s.pick(choice_named(s,"Take the right road"))
-	await create_timer(4.2).timeout
+	# Codex' drive is longer now (fade out, the road, park, fade in).
+	for i in 60:
+		if g.stop_number != stop_before: break
+		await create_timer(0.25).timeout
 	check(g.stop_number == stop_before+1,"the drive happened")
 	check(s.place.kind == pair[1],"arrived where the right road led (%s)" % s.place.kind)
 	await shot("v69_10_arrived",0.3)

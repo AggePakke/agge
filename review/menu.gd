@@ -50,6 +50,11 @@ func run() -> void:
 	game.start_intro(true)
 	await create_timer(0.5).timeout
 	await esc()
+	# Codex' prologue: Esc first skips the TV bulletin, then opens the menu.
+	for i in 6:
+		if m.is_open: break
+		await create_timer(1.0).timeout
+		await esc()
 	assert(m.is_open)
 	var c: float = game.house.clock
 	await create_timer(1.0).timeout

@@ -320,6 +320,10 @@ func draw_camp(h,k:String,stop_number:int):
 	eye.global_position=pose*seat
 	eye.global_basis=pose.basis*Basis.from_euler(Vector3(deg_to_rad(-3),PI,0))
 	eye.fov=47
+	# v69: the camper never parks nose-first into a tree; whatever stands right
+	# in front of the glass is not drawn.
+	eye.near=9.0
+	side_eye.near=3.0
 	var pane:Sprite3D=h.get_meta("cab_side")
 	side_eye.global_position=eye.global_position
 	side_eye.look_at(pose*pane.position,Vector3.UP)

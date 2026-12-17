@@ -2196,7 +2196,13 @@ func _process(delta: float) -> void:
 		interaction_visuals.shimmer()
 	if choices != null:
 		choices.reset_size()
-		choices.position.y = choices_base_y - maxf(0.0,choices.size.y-40.0)
+		# v69: a long message grows upwards and pushes the buttons up with it.
+		var extra := 0.0
+		if message != null and ui != null:
+			message.reset_size()
+			extra = maxf(0.0,message.size.y-50.0)
+			message.position.y = 650.0 - extra
+		choices.position.y = choices_base_y - maxf(0.0,choices.size.y-40.0) - extra
 
 # v57: every camper object says in one line what it's for.
 const TIPS := {"Fridge":"food lives here","Water jug":"the water tank, refill it from rain and streams","Bottles":"full ones travel, empty ones wait for the tank",
