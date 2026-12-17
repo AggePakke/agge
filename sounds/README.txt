@@ -55,3 +55,7 @@ bag       - an item stuffed into a bag, under 0.6 s
 toast     - a soft chime for an achievement, under 1 s
 
 Music lives in music/ (see music/README.txt).
+
+v71: rain.ogg, wind.ogg and motor.ogg are generated stand-ins (tools/make_sounds.py,
+layered noise, drops, gusts and engine firing). Replace them with real recordings
+of the same name whenever you have them.
