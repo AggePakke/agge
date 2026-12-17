@@ -509,19 +509,34 @@ func lift_away(node: Node3D) -> void:
 
 # ---------------------------------------------------------------- floating 3D items
 # Agge 2026-12-17: a used item is a small 3D model that floats up in front of
-# you and does its job on its own: the hatchet chops, the lighter flicks open,
-# the binoculars come up to your eyes. No hands, ever. The shelf sprite is
-# hidden while its model is out, so the thing is never in two places.
+# you and does its job on its own. No hands, ever. v70b (Agge: much better):
+# it flies off its own shelf in an arc, hangs in the air breathing a little,
+# winds up before a blow, leaves a pale streak through the air, hits with a
+# shake and chips, overshoots and settles, then flies home. The shelf sprite
+# is hidden while its model is out, so the thing is never in two places.
 
 const WM := preload("res://weapon_models.gd")
 const HOLD := Vector3(0.17,-0.2,-0.62)
+const SWINGS := ["Hatchet","Crowbar","Pocketknife","Hand saw","Fishing rod","Flare"]
 var held_node: Node3D = null
+var hover: Node3D = null
+var hover_tween: Tween = null
+var trail_mesh: MeshInstance3D = null
+var trail_pts: Array = []
+var trail_tip := Vector3.ZERO
+var trail_on := false
 
 func has_model(item: String) -> bool:
 	var m: Node3D = WM.model_for(item)
 	if m == null: return false
 	m.free()
 	return true
+
+func cam_local(world: Vector3) -> Vector3:
+	return h.camera.global_transform.affine_inverse() * world
+
+func bezier(a: Vector3, c: Vector3, b: Vector3, k: float) -> Vector3:
+	return a.lerp(c,k).lerp(c.lerp(b,k),k)
 
 func held_use(item: String, times := 1) -> bool:
 	if h == null or h.camera == null: return false
@@ -530,168 +545,374 @@ func held_use(item: String, times := 1) -> bool:
 	if model == null: return false
 	held_node = model
 	var cam: Camera3D = h.camera
-	cam.add_child(model)
+	# The hover node floats and breathes; the model inside it does the work.
+	hover = Node3D.new()
+	cam.add_child(hover)
+	hover.add_child(model)
+	var key := OmniLight3D.new()
+	key.light_color = Color("ffe2b8")
+	key.omni_range = 1.1
+	key.light_energy = 0.5 if h.night else 0.9
+	key.position = Vector3(-0.2,0.25,0.3)
+	key.shadow_enabled = false
+	hover.add_child(key)
 	var upright: bool = not item in ["Binoculars","Tape","Road map","Rope"]
 	var base_rot := Vector3(-15,-10,-8) if upright else Vector3(0,-8,0)
+	var size: float = {"Binoculars":1.0,"First aid":0.85,"Road map":0.85,"Canteen":1.0,"Lantern":1.1}.get(item,1.4)
 	model.rotation_degrees = base_rot
-	# A touch larger than life, like the cabin (about 1.3x), so it reads.
-	if item != "Binoculars": model.scale = Vector3.ONE*1.4
-	model.position = HOLD + Vector3(0,-0.45,0)
 	var spr := item_sprite(item)
 	var spr_was := spr != null and spr.visible
-	if spr_was: spr.visible = false
+	var from := HOLD + Vector3(0.05,-0.55,0.05)
+	if spr_was:
+		from = cam_local(spr.global_position)
+		spr.visible = false
+	# Fly in from the shelf (or from below) in an arc, small to full size.
+	var mid := from.lerp(HOLD,0.5) + Vector3(0,0.18,0.1)
+	model.scale = Vector3.ONE*size*0.55
+	hover.position = from
 	var t := tw()
-	t.tween_property(model,"position",HOLD,0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_method(func(k: float): hover.position = bezier(from,mid,HOLD,k),0.0,1.0,0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(model,"scale",Vector3.ONE*size,0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(model,"rotation_degrees",base_rot,0.42).from(base_rot+Vector3(0,120,25)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await t.finished
+	if not item in ["Binoculars","Road map"]: start_hover()
 	for i in times:
 		if not is_instance_valid(model): break
 		await motion(item,model,base_rot)
+	stop_hover()
 	if is_instance_valid(model):
+		# Settle, then fly home.
+		var home := from
+		if spr_was and is_instance_valid(spr): home = cam_local(spr.global_position)
+		var mid2 := HOLD.lerp(home,0.5) + Vector3(0,0.12,0.08)
+		var start := hover.position
 		var t2 := tw()
-		t2.tween_property(model,"position",HOLD+Vector3(0.05,-0.5,0),0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t2.tween_method(func(k: float): hover.position = bezier(start,mid2,home,k),0.0,1.0,0.36).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		t2.parallel().tween_property(model,"scale",Vector3.ONE*size*0.5,0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t2.parallel().tween_property(key,"light_energy",0.0,0.36)
 		await t2.finished
-		model.queue_free()
+	if is_instance_valid(hover): hover.queue_free()
+	hover = null
 	held_node = null
 	if spr_was and is_instance_valid(spr): spr.visible = true
 	return true
 
+func start_hover() -> void:
+	if hover == null: return
+	hover_tween = tw().set_loops()
+	hover_tween.tween_property(hover,"position:y",HOLD.y+0.012,0.9).set_trans(Tween.TRANS_SINE)
+	hover_tween.parallel().tween_property(hover,"rotation_degrees:z",2.0,0.9).set_trans(Tween.TRANS_SINE)
+	hover_tween.tween_property(hover,"position:y",HOLD.y-0.008,0.9).set_trans(Tween.TRANS_SINE)
+	hover_tween.parallel().tween_property(hover,"rotation_degrees:z",-1.5,0.9).set_trans(Tween.TRANS_SINE)
+
+func stop_hover() -> void:
+	if hover_tween != null and hover_tween.is_valid(): hover_tween.kill()
+	hover_tween = null
+
+# A pale streak behind the edge while it moves fast.
+func trail_start(m: Node3D, tip: Vector3) -> void:
+	trail_stop()
+	trail_tip = tip
+	trail_pts.clear()
+	trail_mesh = MeshInstance3D.new()
+	trail_mesh.mesh = ImmediateMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	trail_mesh.material_override = mat
+	trail_mesh.top_level = true
+	h.camera.add_child(trail_mesh)
+	trail_mesh.global_transform = Transform3D.IDENTITY
+	trail_on = true
+	_trail_tick(m)
+
+func _trail_tick(m: Node3D) -> void:
+	while trail_on and is_instance_valid(m) and is_instance_valid(trail_mesh):
+		var a: Vector3 = m.global_transform * trail_tip
+		var b: Vector3 = m.global_transform * (trail_tip*0.55)
+		trail_pts.append([a,b])
+		if trail_pts.size() > 9: trail_pts.pop_front()
+		var im: ImmediateMesh = trail_mesh.mesh
+		im.clear_surfaces()
+		if trail_pts.size() >= 2:
+			im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+			for i in trail_pts.size():
+				var al := float(i)/trail_pts.size()*0.45
+				im.surface_set_color(Color(1,0.97,0.9,al))
+				im.surface_add_vertex(trail_pts[i][0])
+				im.surface_set_color(Color(1,0.97,0.9,0.0))
+				im.surface_add_vertex(trail_pts[i][1])
+			im.surface_end()
+		await h.get_tree().process_frame
+
+func trail_stop() -> void:
+	trail_on = false
+	if trail_mesh != null and is_instance_valid(trail_mesh):
+		var dead := trail_mesh
+		h.get_tree().create_timer(0.12).timeout.connect(func(): if is_instance_valid(dead): dead.queue_free())
+	trail_mesh = null
+
+func chips(at: Vector3, color: String, count: int) -> void:
+	sparks(at,color,count)
+
 func tip_pos(model: Node3D, up := 0.2) -> Vector3:
 	return model.global_transform * Vector3(0,up,0)
+
+func impact(m: Node3D, tip: Vector3, color: String, strength := 0.035) -> void:
+	thud()
+	rattle(strength)
+	if is_instance_valid(m): chips(m.global_transform*tip,color,14)
 
 func motion(item: String, m: Node3D, base: Vector3) -> void:
 	var t := tw()
 	match item:
 		"Hatchet":
-			# Wind back, then down hard.
-			t.tween_property(m,"rotation_degrees:x",base.x+45.0,0.22).set_trans(Tween.TRANS_SINE)
-			t.tween_property(m,"rotation_degrees:x",base.x-90.0,0.08)
-			t.parallel().tween_property(m,"position",HOLD+Vector3(-0.04,-0.06,-0.08),0.08)
-			t.tween_callback(func(): thud(); fx("chop",-6.0); rattle(0.03))
-			t.tween_interval(0.12)
-			t.tween_property(m,"rotation_degrees:x",base.x,0.25)
-			t.parallel().tween_property(m,"position",HOLD,0.25)
+			# Wind back slowly, snap down, bite, hang a beat, pull free, settle.
+			t.tween_property(m,"rotation_degrees",base+Vector3(55,-8,6),0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN_OUT)
+			t.parallel().tween_property(m,"position",Vector3(0.02,0.05,0.04),0.32).set_trans(Tween.TRANS_SINE)
+			t.tween_callback(func(): trail_start(m,Vector3(0,0.36,-0.11)); fx("swing",-14.0,1.3))
+			t.tween_property(m,"rotation_degrees",base+Vector3(-95,6,-4),0.085).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			t.parallel().tween_property(m,"position",Vector3(-0.03,-0.07,-0.09),0.085)
+			t.tween_callback(func(): trail_stop(); impact(m,Vector3(0,0.36,-0.11),"c8a070"); fx("chop",-6.0))
+			t.tween_interval(0.14)
+			t.tween_property(m,"rotation_degrees",base+Vector3(-80,4,-2),0.1)
+			t.tween_property(m,"rotation_degrees",base,0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.parallel().tween_property(m,"position",Vector3.ZERO,0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		"Crowbar":
-			# The claw goes in, and it heaves.
-			t.tween_property(m,"rotation_degrees",base+Vector3(-55,0,0),0.18)
-			t.parallel().tween_property(m,"position",HOLD+Vector3(0,0,-0.12),0.18)
+			# The claw reaches forward and bites, then it heaves in three jerks.
+			t.tween_property(m,"rotation_degrees",base+Vector3(-62,0,0),0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.parallel().tween_property(m,"position",Vector3(0,0.02,-0.14),0.26).set_trans(Tween.TRANS_SINE)
+			t.tween_callback(func(): thud())
 			for k in 3:
-				t.tween_property(m,"rotation_degrees:z",base.z+(16.0 if k%2==0 else -10.0),0.09)
-				t.tween_callback(func(): thud())
-			t.tween_property(m,"rotation_degrees",base,0.22)
-			t.parallel().tween_property(m,"position",HOLD,0.22)
+				t.tween_property(m,"rotation_degrees",base+Vector3(-62+12*(k+1),0,(10.0 if k%2==0 else -8.0)),0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				t.parallel().tween_property(m,"position",Vector3(0,0.02+0.012*(k+1),-0.14+0.02*(k+1)),0.12)
+				t.tween_callback(func(): fx("creak",-12.0,1.4+0.2*k); rattle(0.018))
+				t.tween_interval(0.06)
+			t.tween_callback(func(): impact(m,Vector3(0,0.72,-0.15),"8a7a6a",0.04))
+			t.tween_property(m,"rotation_degrees",base,0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.parallel().tween_property(m,"position",Vector3.ZERO,0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		"Pocketknife":
-			t.tween_property(m,"rotation_degrees:x",base.x-75.0,0.12)
+			# The blade turns to point, draws back, two quick thrusts.
+			t.tween_property(m,"rotation_degrees",base+Vector3(-80,0,0),0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			for k in 2:
-				t.tween_property(m,"position",HOLD+Vector3(-0.03,0.02,-0.2),0.06)
-				t.tween_callback(func(): fx("tear",-8.0,1.3))
-				t.tween_property(m,"position",HOLD,0.12)
-			t.tween_property(m,"rotation_degrees:x",base.x,0.15)
+				t.tween_property(m,"position",Vector3(0.01,0.0,0.05),0.12).set_trans(Tween.TRANS_SINE)
+				t.tween_callback(func(): trail_start(m,Vector3(0,0.2,0)))
+				t.tween_property(m,"position",Vector3(-0.03,0.02,-0.2),0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				t.tween_callback(func(): trail_stop(); fx("tear",-8.0,1.3); rattle(0.015))
+				t.tween_interval(0.06)
+			t.tween_property(m,"position",Vector3.ZERO,0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.parallel().tween_property(m,"rotation_degrees",base,0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		"Hand saw":
-			t.tween_property(m,"rotation_degrees",base+Vector3(-70,0,10),0.16)
-			for k in 4:
-				t.tween_property(m,"position",HOLD+Vector3(0,-0.03,-0.1),0.11)
-				t.tween_property(m,"position",HOLD+Vector3(0,-0.03,0.02),0.11)
-			t.tween_callback(func(): fx("chop",-10.0,1.5))
-			t.tween_property(m,"rotation_degrees",base,0.2)
-			t.parallel().tween_property(m,"position",HOLD,0.2)
+			# Turned flat, long strokes that get shorter, dust falling.
+			t.tween_property(m,"rotation_degrees",base+Vector3(-72,0,12),0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			for k in 5:
+				var reach := 0.12 - k*0.012
+				t.tween_property(m,"position",Vector3(0,-0.03-0.004*k,-reach),0.13).set_trans(Tween.TRANS_SINE)
+				t.tween_callback(func(): chips(m.global_transform*Vector3(0,0.3,-0.03),"d8b888",5); fx("chop",-14.0,1.7))
+				t.tween_property(m,"position",Vector3(0,-0.03-0.004*k,0.03),0.13).set_trans(Tween.TRANS_SINE)
+			t.tween_property(m,"rotation_degrees",base,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.parallel().tween_property(m,"position",Vector3.ZERO,0.32)
 		"Fishing rod":
-			t.tween_property(m,"rotation_degrees:x",base.x+35.0,0.25).set_trans(Tween.TRANS_SINE)
-			t.tween_property(m,"rotation_degrees:x",base.x-60.0,0.1)
-			t.tween_interval(0.45)
+			# Rod tips back over your shoulder, whips forward, the float sails, lands, the tip nods.
+			var line: Node3D = m.get_node_or_null("line")
+			t.tween_property(m,"rotation_degrees",base+Vector3(40,-6,0),0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN_OUT)
+			if line != null: t.parallel().tween_property(line,"rotation_degrees:x",-40.0,0.34)
+			t.tween_callback(func(): trail_start(m,Vector3(0,1.0,0)); fx("swing",-16.0,1.6))
+			t.tween_property(m,"rotation_degrees",base+Vector3(-62,4,0),0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			if line != null: t.parallel().tween_property(line,"rotation_degrees:x",70.0,0.12)
+			t.tween_callback(func(): trail_stop())
+			if line != null: t.tween_property(line,"scale",Vector3(1,3.5,1),0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			else: t.tween_interval(0.5)
 			t.tween_callback(func(): fx("splash",-8.0))
-			t.tween_property(m,"rotation_degrees:x",base.x-30.0,0.4)
-			t.tween_property(m,"rotation_degrees:x",base.x,0.3)
-		"Flare":
-			t.tween_property(m,"rotation_degrees:y",base.y+200.0,0.25)
-			t.tween_callback(func():
-				fx("hiss",-4.0)
-				sparks(tip_pos(m,0.25),"ff5030",30)
-				flame_light(tip_pos(m,0.25),"ff3a22",5.0,1.8))
-			t.tween_property(m,"position",HOLD+Vector3(0,0.12,-0.05),0.3)
 			for k in 2:
-				t.tween_property(m,"position:x",HOLD.x+0.06,0.22)
-				t.tween_property(m,"position:x",HOLD.x-0.04,0.22)
-			t.tween_property(m,"position",HOLD,0.3)
+				t.tween_property(m,"rotation_degrees:x",base.x-55.0,0.18).set_trans(Tween.TRANS_SINE)
+				t.tween_property(m,"rotation_degrees:x",base.x-48.0,0.18).set_trans(Tween.TRANS_SINE)
+			if line != null:
+				t.tween_property(line,"scale",Vector3.ONE,0.3)
+				t.parallel().tween_property(line,"rotation_degrees:x",0.0,0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			t.parallel().tween_property(m,"rotation_degrees",base,0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		"Flare":
+			# The cap twists off and drops, the striker scrapes, it catches and burns, and it waves.
+			var cap: Node3D = m.get_node_or_null("cap")
+			if cap != null:
+				t.tween_property(cap,"rotation_degrees:y",220.0,0.25).set_trans(Tween.TRANS_SINE)
+				t.tween_property(cap,"position",Vector3(0.06,0.18,0.02),0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				t.parallel().tween_property(cap,"rotation_degrees:z",-160.0,0.18)
+				t.tween_property(cap,"position",Vector3(0.1,-0.6,0.05),0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			t.tween_callback(func():
+				fx("strike",-4.0,0.7)
+				fx("hiss",-4.0)
+				burn(m,Vector3(0,0.24,0),2.4)
+				screen_flash(Color(0.9,0.15,0.05),0.25,1.0)
+				flame_light(tip_pos(m,0.25),"ff3a22",5.0,2.0))
+			t.tween_property(m,"position",Vector3(0,0.14,-0.04),0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_property(m,"rotation_degrees:z",base.z+22.0,0.28).set_trans(Tween.TRANS_SINE)
+			t.parallel().tween_property(m,"position:x",0.06,0.28).set_trans(Tween.TRANS_SINE)
+			t.tween_property(m,"rotation_degrees:z",base.z-18.0,0.28).set_trans(Tween.TRANS_SINE)
+			t.parallel().tween_property(m,"position:x",-0.05,0.28).set_trans(Tween.TRANS_SINE)
+			t.tween_property(m,"position",Vector3.ZERO,0.3)
+			t.parallel().tween_property(m,"rotation_degrees",base,0.3)
 		"Matches":
 			var stick: Node3D = m.get_node_or_null("stick")
+			t.tween_property(m,"rotation_degrees",base+Vector3(0,30,-10),0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			if stick != null:
-				t.tween_property(stick,"position:x",0.05,0.12)
-				t.tween_property(stick,"position:y",0.11,0.08)
+				t.tween_property(stick,"position:y",0.12,0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				t.tween_property(stick,"position:x",0.03,0.06)
+				t.tween_property(stick,"position:x",-0.03,0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 				t.tween_callback(func():
 					fx("strike",-4.0)
-					sparks(stick.global_position+Vector3(0,0.05,0),"ffb24a",8)
-					flame_light(stick.global_position,"ffae5a",2.0,1.0))
-				t.tween_interval(0.6)
-			else: t.tween_interval(0.5)
+					sparks(stick.global_position+Vector3(0,0.05,0),"ffb24a",10)
+					burn(stick,Vector3(0,0.055,0),1.3,0.4)
+					flame_light(stick.global_position,"ffae5a",2.0,1.2))
+				t.tween_property(stick,"position",Vector3(0,0.13,0),0.2).set_trans(Tween.TRANS_SINE)
+				t.tween_interval(0.8)
+			t.tween_property(m,"rotation_degrees",base,0.25)
 		"Storm lighter", "Lighter":
 			var lid: Node3D = m.get_node_or_null("lid")
-			if lid != null: t.tween_property(lid,"rotation_degrees:z",-115.0,0.1)
+			t.tween_property(m,"rotation_degrees",base+Vector3(0,25,0),0.15)
+			if lid != null: t.tween_property(lid,"rotation_degrees:z",-125.0,0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_callback(func(): fx("strike",-8.0,2.0))
+			t.tween_interval(0.12)
 			t.tween_callback(func():
 				fx("strike",-6.0,1.4)
-				sparks(tip_pos(m,0.08),"ffb24a",6)
+				sparks(tip_pos(m,0.08),"ffb24a",8)
+				burn(m,Vector3(0,0.085,0),1.0,0.45)
 				flame_light(tip_pos(m,0.09),"ffae5a",2.2,1.2))
-			t.tween_interval(0.7)
-			if lid != null: t.tween_property(lid,"rotation_degrees:z",0.0,0.1)
-		"Binoculars":
-			t.tween_property(m,"position",Vector3(0,-0.01,-0.16),0.35).set_trans(Tween.TRANS_SINE)
-			t.tween_callback(func(): screen_flash(Color(0,0,0),0.75,0.9))
 			t.tween_interval(0.9)
-			t.tween_property(m,"position",HOLD,0.3)
+			if lid != null: t.tween_property(lid,"rotation_degrees:z",0.0,0.08)
+			t.tween_callback(func(): fx("strike",-14.0,2.4))
+			t.tween_property(m,"rotation_degrees",base,0.2)
+		"Binoculars":
+			t.tween_property(hover,"position",Vector3(0,-0.03,-0.3),0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			t.parallel().tween_property(m,"rotation_degrees",Vector3.ZERO,0.45)
+			t.tween_callback(func(): screen_flash(Color(0,0,0),0.85,1.1))
+			t.tween_interval(0.9)
+			for k in 2:
+				t.tween_property(hover,"rotation_degrees:y",6.0 if k == 0 else -6.0,0.35).set_trans(Tween.TRANS_SINE)
+			t.tween_property(hover,"rotation_degrees:y",0.0,0.2)
+			t.tween_property(hover,"position",HOLD,0.35).set_trans(Tween.TRANS_SINE)
+			t.parallel().tween_property(m,"rotation_degrees",base,0.35)
 		"Canteen", "Water filter", "Water bladder":
-			t.tween_property(m,"position",HOLD+Vector3(-0.08,0.1,0.12),0.3)
-			t.parallel().tween_property(m,"rotation_degrees:x",base.x+75.0,0.3)
+			# Cap side to you, tilt up as if someone drinks, a slosh, back down.
+			t.tween_property(m,"position",Vector3(-0.06,0.07,0.03),0.38).set_trans(Tween.TRANS_SINE)
+			t.parallel().tween_property(m,"rotation_degrees",base+Vector3(80,0,8),0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.tween_callback(func(): fx("pour",-8.0))
-			t.tween_interval(0.6)
-			t.tween_property(m,"position",HOLD,0.25)
-			t.parallel().tween_property(m,"rotation_degrees:x",base.x,0.25)
+			for k in 3:
+				t.tween_property(m,"rotation_degrees:x",base.x+92.0,0.18).set_trans(Tween.TRANS_SINE)
+				t.tween_property(m,"rotation_degrees:x",base.x+80.0,0.18).set_trans(Tween.TRANS_SINE)
+			t.tween_property(m,"position",Vector3.ZERO,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.parallel().tween_property(m,"rotation_degrees",base,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		"Medicine", "Water tablets":
-			for k in 4:
-				t.tween_property(m,"position:y",HOLD.y+0.03,0.06)
-				t.tween_property(m,"position:y",HOLD.y-0.02,0.06)
+			t.tween_property(m,"rotation_degrees",base+Vector3(0,0,-35),0.2)
+			for k in 5:
+				t.tween_property(m,"position",Vector3(0.025,0.03,0),0.055)
+				t.tween_property(m,"position",Vector3(-0.02,-0.02,0),0.055)
 			t.tween_callback(func(): fx("pour",-12.0,1.6))
+			t.tween_property(m,"rotation_degrees",base+Vector3(0,0,140),0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_callback(func(): sparks(tip_pos(m,0.11),"f4f4f0",4))
 			t.tween_interval(0.3)
+			t.tween_property(m,"rotation_degrees",base,0.3)
+			t.parallel().tween_property(m,"position",Vector3.ZERO,0.3)
 		"Bandages":
 			var tail: Node3D = m.get_node_or_null("tail")
-			t.tween_property(m,"rotation_degrees:y",base.y+540.0,0.9)
-			if tail != null: t.parallel().tween_property(tail,"scale",Vector3(1,1,3.0),0.9)
+			t.tween_property(m,"rotation_degrees",base+Vector3(0,0,90),0.2)
+			t.tween_property(m,"rotation_degrees:x",base.x+720.0,1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			if tail != null: t.parallel().tween_property(tail,"scale",Vector3(1,1,4.0),1.0).set_trans(Tween.TRANS_SINE)
 			t.tween_callback(func(): fx("tear",-6.0))
 			t.tween_interval(0.2)
+			if tail != null: t.tween_property(tail,"scale",Vector3.ONE,0.2)
+			t.parallel().tween_property(m,"rotation_degrees",base,0.3)
 		"First aid":
 			var lid2: Node3D = m.get_node_or_null("lid")
-			if lid2 != null: t.tween_property(lid2,"rotation_degrees:x",-105.0,0.25)
-			t.tween_callback(func(): fx("tear",-8.0))
+			t.tween_property(m,"rotation_degrees",base+Vector3(35,0,0),0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_callback(func(): fx("knock",-14.0,2.0))
+			if lid2 != null: t.tween_property(lid2,"rotation_degrees:x",-115.0,0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_callback(func(): fx("tear",-8.0); sparks(tip_pos(m,0.13),"f4f0e8",6))
 			t.tween_interval(0.7)
-			if lid2 != null: t.tween_property(lid2,"rotation_degrees:x",0.0,0.2)
+			if lid2 != null: t.tween_property(lid2,"rotation_degrees:x",0.0,0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			t.tween_callback(func(): thud())
+			t.tween_property(m,"rotation_degrees",base,0.25)
 		"Tape", "Duct tape":
-			t.tween_property(m,"rotation_degrees:z",base.z+300.0,0.5)
+			t.tween_property(m,"rotation_degrees:z",base.z+200.0,0.4).set_trans(Tween.TRANS_SINE)
+			t.parallel().tween_property(m,"position",Vector3(0.0,0.03,-0.05),0.4)
 			t.tween_callback(func(): fx("tear",-4.0))
-			t.tween_interval(0.25)
+			t.tween_property(m,"position",Vector3(0.05,0.02,-0.05),0.08)
+			t.tween_property(m,"position",Vector3.ZERO,0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.parallel().tween_property(m,"rotation_degrees",base,0.3)
 		"Rope", "Snare":
-			t.tween_property(m,"rotation_degrees:y",base.y+360.0,0.7)
-			t.parallel().tween_property(m,"position:y",HOLD.y+0.05,0.35)
-			t.tween_property(m,"position:y",HOLD.y,0.25)
+			t.tween_property(m,"rotation_degrees:y",base.y+540.0,0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			t.parallel().tween_property(m,"position:y",0.07,0.45).set_trans(Tween.TRANS_SINE)
+			t.tween_callback(func(): fx("tear",-10.0,0.7))
+			t.tween_property(m,"position:y",0.0,0.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 		"Road map":
-			m.scale = Vector3(0.3,1,1)
-			t.tween_property(m,"scale",Vector3.ONE,0.35)
-			t.parallel().tween_property(m,"position",Vector3(0,-0.02,-0.4),0.35)
-			t.tween_interval(0.9)
-			t.tween_property(m,"scale",Vector3(0.3,1,1),0.25)
-			t.parallel().tween_property(m,"position",HOLD,0.25)
+			m.scale = Vector3(0.3,1,1)*0.85
+			t.tween_property(m,"scale",Vector3.ONE*0.85,0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.parallel().tween_property(hover,"position",Vector3(-0.0,-0.12,-0.55),0.45).set_trans(Tween.TRANS_SINE)
+			t.tween_callback(func(): fx("tear",-12.0,0.6))
+			for k in 2:
+				t.tween_property(hover,"rotation_degrees:x",4.0 if k == 0 else -3.0,0.5).set_trans(Tween.TRANS_SINE)
+			t.tween_property(m,"scale",Vector3(0.3,1,1)*0.85,0.3)
+			t.parallel().tween_property(hover,"position",HOLD,0.3)
+			t.parallel().tween_property(hover,"rotation_degrees:x",0.0,0.3)
 		"Lantern":
-			t.tween_property(m,"position:y",HOLD.y+0.08,0.3)
-			t.tween_callback(func(): flame_light(tip_pos(m,0.09),"ffcf7a",3.0,1.4))
-			t.tween_interval(0.8)
+			t.tween_property(m,"position:y",0.09,0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_callback(func(): fx("strike",-10.0,1.2); flame_light(tip_pos(m,0.09),"ffcf7a",3.0,1.6))
+			for k in 2:
+				t.tween_property(m,"rotation_degrees:z",base.z+8.0,0.35).set_trans(Tween.TRANS_SINE)
+				t.tween_property(m,"rotation_degrees:z",base.z-6.0,0.35).set_trans(Tween.TRANS_SINE)
+			t.tween_property(m,"position:y",0.0,0.3)
+			t.parallel().tween_property(m,"rotation_degrees",base,0.3)
 		"Flashlight":
-			t.tween_property(m,"rotation_degrees:x",base.x-70.0,0.2)
+			t.tween_property(m,"rotation_degrees",base+Vector3(-72,0,0),0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.tween_callback(func():
 				fx("shutter",-14.0,0.6)
 				flame_light(tip_pos(m,0.22),"fff0c8",2.5,1.0))
-			t.tween_interval(0.8)
-			t.tween_property(m,"rotation_degrees:x",base.x,0.2)
+			for k in 2:
+				t.tween_property(m,"rotation_degrees:y",base.y+14.0,0.3).set_trans(Tween.TRANS_SINE)
+				t.tween_property(m,"rotation_degrees:y",base.y-10.0,0.3).set_trans(Tween.TRANS_SINE)
+			t.tween_property(m,"rotation_degrees",base,0.25)
 		_:
-			t.tween_property(m,"rotation_degrees:y",base.y+25.0,0.25)
-			t.tween_property(m,"rotation_degrees:y",base.y,0.25)
+			t.tween_property(m,"rotation_degrees",base+Vector3(10,40,0),0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_callback(func(): sparks(tip_pos(m,0.08),"fff4c8",6))
+			t.tween_property(m,"rotation_degrees",base,0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await t.finished
+	trail_stop()
+
+# Flame and smoke on a node for a while (flare, match, lighter).
+func burn(node: Node3D, at: Vector3, seconds: float, size := 1.0) -> void:
+	if not is_instance_valid(node): return
+	var p := CPUParticles3D.new()
+	p.position = at
+	p.amount = int(24*size)+6
+	p.lifetime = 0.35
+	p.direction = Vector3(0,1,0)
+	p.spread = 18.0
+	p.initial_velocity_min = 0.15*size
+	p.initial_velocity_max = 0.4*size
+	p.gravity = Vector3(0,0.6,0)
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.2
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2.ONE*0.018*size
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mesh.material = m
+	p.mesh = mesh
+	var g := Gradient.new()
+	g.set_color(0,Color("fff2b0"))
+	g.set_color(1,Color(0.9,0.2,0.05,0.0))
+	g.add_point(0.4,Color("ff6a2a"))
+	p.color_ramp = g
+	node.add_child(p)
+	p.emitting = true
+	h.get_tree().create_timer(seconds).timeout.connect(func():
+		if is_instance_valid(p):
+			p.emitting = false
+			h.get_tree().create_timer(0.5).timeout.connect(func(): if is_instance_valid(p): p.queue_free()))
 
 # A fight at night: whatever you grabbed swings on its own, or nothing at all.
 func fight(weapon: String) -> void:

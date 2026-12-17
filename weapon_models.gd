@@ -10,7 +10,106 @@ static func flat(hex: String, rough := 0.8, metal := 0.0) -> StandardMaterial3D:
 	m.albedo_color = Color(hex)
 	m.roughness = rough
 	m.metallic = metal
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
+
+# Agge 2026-12-17 (v70b): small pixel textures so the tools read as wood,
+# worn steel, chipped paint, rubber, paper and cloth instead of flat colour.
+static var _tex := {}
+static func pix(kind: String, hex: String) -> ImageTexture:
+	var key := kind + hex
+	if _tex.has(key): return _tex[key]
+	var base := Color(hex)
+	var n := 32
+	var img := Image.create(n,n,false,Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	for y in n:
+		for x in n:
+			var c := base
+			var r := rng.randf()
+			match kind:
+				"wood":
+					var grain := sin(x*0.9 + sin(y*0.21)*2.2)
+					c = base.darkened(0.18) if grain > 0.6 else (base.lightened(0.07) if grain < -0.7 else base)
+					if r < 0.03: c = base.darkened(0.3)
+				"steel":
+					c = base.lightened(0.06*sin(y*1.7+r)) 
+					if r < 0.05: c = base.lightened(0.25)
+					elif r > 0.97: c = base.darkened(0.3)
+				"paint":
+					c = base
+					if r < 0.018: c = base.darkened(0.45)
+					elif r < 0.05: c = base.darkened(0.15)
+				"rubber":
+					c = base.darkened(0.25) if (x+y)%4 == 0 or (x-y)%4 == 0 else base
+				"paper":
+					c = base
+					if y%6 == 0 and x > 3 and x < 28: c = base.darkened(0.25)
+					if r < 0.02: c = base.darkened(0.12)
+				"cloth":
+					c = base.darkened(0.12) if (x%2) != (y%2) else base
+					if r < 0.04: c = base.darkened(0.25)
+				"label":
+					c = base
+					if y > 9 and y < 22:
+						c = Color("efe8d6")
+						if (y == 12 or y == 15 or y == 18) and x > 4 and x < 26 and r > 0.25: c = Color("2a2a2a")
+				"map":
+					c = base
+					if absi(x - int(10+y*0.4)) < 1: c = Color("b03a2a")
+					if absi(y - int(20-x*0.3)) < 1: c = Color("3a5a8a")
+					if (x+y*3)%17 == 0: c = Color("6a8a4a")
+			img.set_pixel(x,y,c)
+	var tex := ImageTexture.create_from_image(img)
+	_tex[key] = tex
+	return tex
+
+static func texd(hex: String, kind: String, rough := 0.8, metal := 0.0, uv := Vector3.ONE) -> StandardMaterial3D:
+	var m := flat("ffffff",rough,metal)
+	m.albedo_texture = pix(kind,hex)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.uv1_scale = uv
+	return m
+
+# A flat shape cut out of a board: poly is (forward, up) with forward = -Z,
+# thickness along X. This gives tools a real silhouette (a bearded axe head,
+# a bent bar, a pointed blade, saw teeth) instead of stacked boxes.
+static func extrude(parent: Node3D, poly: PackedVector2Array, depth: float, mat: Material, at := Vector3.ZERO, rot := Vector3.ZERO) -> MeshInstance3D:
+	var idx := Geometry2D.triangulate_polygon(poly)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hx := depth*0.5
+	var p3 := func(v: Vector2, x: float) -> Vector3: return Vector3(x,v.y,-v.x)
+	for side in [1.0,-1.0]:
+		for k in range(0,idx.size(),3):
+			var tri := [idx[k],idx[k+1],idx[k+2]] if side > 0 else [idx[k],idx[k+2],idx[k+1]]
+			for i in tri:
+				st.set_uv(poly[i]*8.0)
+				st.add_vertex(p3.call(poly[i],hx*side))
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i+1)%poly.size()]
+		var quad := [p3.call(a,hx),p3.call(b,hx),p3.call(b,-hx),p3.call(a,hx),p3.call(b,-hx),p3.call(a,-hx)]
+		var uvs := [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(0,1)]
+		for j in 6:
+			st.set_uv(uvs[j])
+			st.add_vertex(quad[j])
+	st.generate_normals()
+	var n := MeshInstance3D.new()
+	n.mesh = st.commit()
+	n.material_override = mat
+	n.position = at
+	n.rotation_degrees = rot
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(n)
+	return n
+
+# A bar bent along a path (forward, up), as a thick line.
+static func bar(parent: Node3D, path: PackedVector2Array, thick: float, depth: float, mat: Material) -> MeshInstance3D:
+	var polys := Geometry2D.offset_polyline(path,thick*0.5,Geometry2D.JOIN_ROUND,Geometry2D.END_ROUND)
+	if polys.is_empty(): return null
+	return extrude(parent,polys[0],depth,mat)
 
 static func box(parent: Node3D, at: Vector3, size: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
@@ -56,41 +155,94 @@ static func build(label: String) -> Node3D:
 	root.name = label.replace(" ","_")
 	match label:
 		"Crowbar":
-			var red := flat("8e2a22",0.55,0.3)
-			var steel := flat("3c3c3e",0.45,0.6)
-			# Straight shaft, a hooked claw on top, a flat chisel at the bottom.
-			rod(root,Vector3(0,0.30,0),0.011,0.62,red)
-			rod(root,Vector3(0,0.66,-0.035),0.011,0.12,red,Vector3(-38,0,0))
-			rod(root,Vector3(0,0.70,-0.10),0.011,0.09,red,Vector3(-100,0,0))
-			box(root,Vector3(0,0.69,-0.145),Vector3(0.024,0.012,0.03),steel,Vector3(-14,0,0))
-			box(root,Vector3(0,-0.02,0.0),Vector3(0.026,0.05,0.008),steel)
-			# Worn paint near the grip.
-			box(root,Vector3(0,0.06,0),Vector3(0.024,0.1,0.024),flat("5a2018",0.9))
+			var red := texd("8e2a22","paint",0.55,0.2)
+			var steel := texd("4a4c50","steel",0.4,0.6)
+			# One bent hex-ish bar: a long shaft, a gooseneck, a split claw; a flat chisel below.
+			bar(root,PackedVector2Array([Vector2(0,-0.01),Vector2(0,0.58),Vector2(0.012,0.65),Vector2(0.045,0.705),Vector2(0.09,0.725),Vector2(0.135,0.71)]),0.024,0.02,red)
+			extrude(root,PackedVector2Array([Vector2(0.12,0.715),Vector2(0.165,0.69),Vector2(0.17,0.70),Vector2(0.13,0.73)]),0.022,steel)
+			box(root,Vector3(0,0.72,-0.15),Vector3(0.024,0.012,0.006),flat("1a1a1a"))
+			extrude(root,PackedVector2Array([Vector2(-0.011,0.02),Vector2(0.011,0.02),Vector2(0.016,-0.05),Vector2(0.006,-0.06),Vector2(-0.008,-0.05)]),0.018,steel)
+			box(root,Vector3(0,0.1,0),Vector3(0.026,0.12,0.026),texd("3a1c14","rubber",0.9))
 		"Hatchet":
-			var wood := flat("8a5a32",0.9)
-			var head := flat("4a4c50",0.4,0.7)
-			var edge := flat("b8bcc0",0.3,0.8)
-			rod(root,Vector3(0,0.19,0),0.016,0.40,wood)
-			box(root,Vector3(0,-0.01,0),Vector3(0.036,0.03,0.036),flat("3a2a1c",0.9))
-			box(root,Vector3(0,0.37,-0.035),Vector3(0.026,0.06,0.11),head)
-			box(root,Vector3(0,0.37,-0.10),Vector3(0.014,0.09,0.024),edge)
-			box(root,Vector3(0,0.37,0.035),Vector3(0.03,0.05,0.03),head)
+			var wood := texd("8a5a32","wood",0.85,0.0,Vector3(1,3,1))
+			var head := texd("44474c","steel",0.4,0.7)
+			var edge := texd("c4c8cc","steel",0.25,0.85)
+			# A slightly curved haft with a flared knob.
+			extrude(root,PackedVector2Array([Vector2(-0.016,-0.03),Vector2(0.02,-0.03),Vector2(0.016,0.0),Vector2(0.012,0.12),Vector2(0.016,0.26),Vector2(0.014,0.40),Vector2(-0.014,0.40),Vector2(-0.012,0.26),Vector2(-0.014,0.12),Vector2(-0.016,0.0)]),0.026,wood)
+			# Bearded head: poll behind, the bit sweeping down in front.
+			extrude(root,PackedVector2Array([Vector2(-0.04,0.34),Vector2(0.02,0.345),Vector2(0.06,0.32),Vector2(0.088,0.285),Vector2(0.1,0.29),Vector2(0.1,0.42),Vector2(0.075,0.405),Vector2(0.02,0.395),Vector2(-0.04,0.40)]),0.03,head)
+			extrude(root,PackedVector2Array([Vector2(0.098,0.288),Vector2(0.116,0.30),Vector2(0.12,0.36),Vector2(0.114,0.42),Vector2(0.098,0.42)]),0.014,edge)
+			box(root,Vector3(0,0.37,0.0),Vector3(0.032,0.02,0.012),flat("2a1a10"))
 		"Pocketknife":
-			var grip := flat("7a2a22",0.6)
-			var blade := flat("c4c8cc",0.25,0.85)
-			box(root,Vector3(0,0.04,0),Vector3(0.022,0.10,0.014),grip)
-			box(root,Vector3(0,0.06,0.0),Vector3(0.006,0.02,0.016),flat("d8d0b0",0.4,0.5))
-			box(root,Vector3(0,0.135,-0.002),Vector3(0.004,0.09,0.018),blade)
-			box(root,Vector3(0,0.185,-0.006),Vector3(0.004,0.02,0.010),blade,Vector3(18,0,0))
+			var grip := texd("7a2a22","paint",0.55)
+			var blade := texd("c4c8cc","steel",0.22,0.85)
+			var bolster := flat("9ea2a6",0.3,0.8)
+			extrude(root,PackedVector2Array([Vector2(-0.008,0.0),Vector2(0.008,0.0),Vector2(0.011,0.02),Vector2(0.011,0.085),Vector2(0.007,0.1),Vector2(-0.008,0.1),Vector2(-0.011,0.085),Vector2(-0.011,0.015)]),0.016,grip)
+			box(root,Vector3(0,0.096,0),Vector3(0.018,0.012,0.022),bolster)
+			box(root,Vector3(0,0.004,0),Vector3(0.018,0.01,0.018),bolster)
+			box(root,Vector3(0,0.06,0),Vector3(0.0175,0.012,0.008),flat("e8e0c0",0.4,0.5))
+			# Clip-point blade with a ground edge.
+			extrude(root,PackedVector2Array([Vector2(-0.008,0.1),Vector2(0.009,0.1),Vector2(0.011,0.15),Vector2(0.006,0.185),Vector2(0.0,0.2),Vector2(-0.004,0.18),Vector2(-0.008,0.16)]),0.004,blade)
+			extrude(root,PackedVector2Array([Vector2(0.006,0.1),Vector2(0.01,0.1),Vector2(0.012,0.15),Vector2(0.007,0.185),Vector2(0.004,0.18),Vector2(0.008,0.15)]),0.0015,flat("eef0f2",0.15,0.9))
 		"Hand saw":
-			var grip := flat("e0a020",0.6)
-			var blade := flat("9a9ea2",0.35,0.7)
-			box(root,Vector3(0,0.05,0),Vector3(0.026,0.13,0.034),grip)
-			box(root,Vector3(0,0.27,-0.006),Vector3(0.003,0.32,0.034),blade)
-			# Teeth: a darker strip on the cutting side.
-			box(root,Vector3(0,0.27,-0.026),Vector3(0.004,0.30,0.008),flat("5e6266",0.6,0.5))
+			var grip := texd("e0a020","rubber",0.6)
+			var blade := texd("9a9ea2","steel",0.3,0.75)
+			extrude(root,PackedVector2Array([Vector2(-0.016,-0.01),Vector2(0.018,-0.01),Vector2(0.02,0.02),Vector2(0.015,0.12),Vector2(-0.015,0.13),Vector2(-0.02,0.05)]),0.03,grip)
+			box(root,Vector3(0,0.125,0),Vector3(0.012,0.012,0.012),flat("3a3a3a",0.4,0.6))
+			# Tapered blade, teeth all along the front.
+			var pts := PackedVector2Array([Vector2(-0.012,0.12),Vector2(-0.008,0.46),Vector2(0.006,0.465)])
+			var y := 0.45
+			var out := true
+			while y > 0.125:
+				pts.append(Vector2(0.03 if out else 0.022, y))
+				y -= 0.009
+				out = not out
+			pts.append(Vector2(0.02,0.12))
+			extrude(root,pts,0.003,blade)
+		"Fishing rod":
+			var cork := texd("b08a5a","cloth",0.9)
+			var blank := texd("2e3a2c","paint",0.4,0.2)
+			rod(root,Vector3(0,0.09,0),0.014,0.18,cork,Vector3.ZERO,10)
+			rod(root,Vector3(0,-0.01,0),0.016,0.02,flat("3a3a3a",0.5,0.4),Vector3.ZERO,10)
+			rod(root,Vector3(0,0.6,0),0.006,0.84,blank,Vector3.ZERO,6)
+			rod(root,Vector3(0,0.97,0),0.0035,0.1,blank,Vector3.ZERO,6)
+			# Spinning reel under the rod: foot, body, spool, crank.
+			box(root,Vector3(0,0.2,0.012),Vector3(0.008,0.04,0.02),flat("5a5e62",0.4,0.6))
+			rod(root,Vector3(0,0.2,0.04),0.022,0.03,flat("2a2c2e",0.4,0.5),Vector3(90,0,0),12)
+			rod(root,Vector3(0,0.2,0.01),0.018,0.014,flat("b0b4b8",0.3,0.8),Vector3(90,0,0),12)
+			box(root,Vector3(0.024,0.2,0.04),Vector3(0.03,0.006,0.006),flat("2a2c2e",0.4,0.5))
+			rod(root,Vector3(0.04,0.2,0.048),0.005,0.014,flat("d8c8a0",0.7),Vector3(90,0,0),6)
+			var guide := flat("c8ccd0",0.3,0.8)
+			for gy in [0.38,0.58,0.78,0.95]:
+				var ring := MeshInstance3D.new()
+				var tor := TorusMesh.new()
+				tor.inner_radius = 0.004
+				tor.outer_radius = 0.007
+				tor.rings = 8
+				tor.ring_segments = 4
+				ring.mesh = tor
+				ring.material_override = guide
+				ring.position = Vector3(0,gy,0.012)
+				root.add_child(ring)
+			# The line hanging from the tip with a red and white float.
+			var line := flat("e8e8e0",0.5)
+			line.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			var hang := Node3D.new()
+			hang.name = "line"
+			hang.position = Vector3(0,1.02,0)
+			root.add_child(hang)
+			rod(hang,Vector3(0,-0.08,0),0.0012,0.16,line)
+			var bob := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.012
+			sm.height = 0.024
+			bob.mesh = sm
+			bob.material_override = flat("c42a1e",0.5)
+			bob.position = Vector3(0,-0.165,0)
+			hang.add_child(bob)
+			rod(hang,Vector3(0,-0.155,0),0.0122,0.006,flat("f4f4f0"),Vector3.ZERO,10)
 		"Flashlight":
-			var body := flat("2a2c2e",0.5,0.3)
+			var body := texd("2a2c2e","rubber",0.5,0.3)
 			rod(root,Vector3(0,0.08,0),0.016,0.16,body,Vector3.ZERO,8)
 			rod(root,Vector3(0,0.18,0),0.024,0.05,body,Vector3.ZERO,8)
 			var lens := flat("fff2c0")
@@ -99,21 +251,19 @@ static func build(label: String) -> Node3D:
 			box(root,Vector3(0,0.11,-0.017),Vector3(0.008,0.016,0.006),flat("7a1a14"))
 		# Agge 2026-12-17: every handheld item has a small 3D model that floats up
 		# in front of you when you use it. Never a hand: the thing moves on its own.
-		"Fishing rod":
-			var cork := flat("b08a5a",0.9)
-			var blank := flat("2e3a2c",0.5,0.2)
-			rod(root,Vector3(0,0.08,0),0.014,0.16,cork,Vector3.ZERO,8)
-			rod(root,Vector3(0,0.55,0),0.006,0.80,blank,Vector3.ZERO,6)
-			box(root,Vector3(0.02,0.19,0),Vector3(0.04,0.03,0.03),flat("6a6e72",0.4,0.6))
-			rod(root,Vector3(0.045,0.19,0),0.022,0.012,flat("9ea2a6",0.3,0.7),Vector3(0,0,90),10)
-			for y in [0.4,0.62,0.84]: box(root,Vector3(0,y,-0.01),Vector3(0.004,0.004,0.016),flat("c8ccd0",0.3,0.8))
 		"Flare":
-			var tube := flat("c4281c",0.6)
-			rod(root,Vector3(0,0.11,0),0.017,0.22,tube,Vector3.ZERO,8)
-			rod(root,Vector3(0,0.235,0),0.019,0.03,flat("2a2a2a",0.8),Vector3.ZERO,8)
-			box(root,Vector3(0,0.12,-0.018),Vector3(0.012,0.06,0.002),flat("f0e6c8",0.9))
+			var tube := texd("c4281c","paint",0.6)
+			rod(root,Vector3(0,0.11,0),0.017,0.22,tube,Vector3.ZERO,10)
+			rod(root,Vector3(0,0.11,0),0.0175,0.07,texd("c4281c","label",0.8),Vector3.ZERO,10)
+			rod(root,Vector3(0,-0.004,0),0.018,0.012,flat("2a2a2a",0.7),Vector3.ZERO,10)
+			var cap := Node3D.new()
+			cap.name = "cap"
+			cap.position = Vector3(0,0.235,0)
+			root.add_child(cap)
+			rod(cap,Vector3.ZERO,0.02,0.035,flat("1e1e1e",0.8),Vector3.ZERO,10)
+			rod(cap,Vector3(0,0.019,0),0.014,0.004,texd("6a4a3a","rubber",0.95),Vector3.ZERO,10)
 		"Matches":
-			var box_mat := flat("c9a24a",0.9)
+			var box_mat := texd("c9a24a","label",0.9)
 			box(root,Vector3(0,0.03,0),Vector3(0.05,0.07,0.016),box_mat)
 			box(root,Vector3(0,0.03,-0.0085),Vector3(0.04,0.05,0.001),flat("8a2a1c",0.9))
 			box(root,Vector3(0.026,0.03,0),Vector3(0.002,0.06,0.012),flat("5a3a2a",1.0))
@@ -124,7 +274,7 @@ static func build(label: String) -> Node3D:
 			box(stick,Vector3(0,0.02,0),Vector3(0.004,0.05,0.004),flat("e8d6a8",0.9))
 			box(stick,Vector3(0,0.048,0),Vector3(0.007,0.01,0.007),flat("9a1e14",0.8))
 		"Storm lighter":
-			var brass := flat("9c7a3c",0.35,0.7)
+			var brass := texd("9c7a3c","steel",0.3,0.75)
 			box(root,Vector3(0,0.03,0),Vector3(0.038,0.06,0.014),brass)
 			var lid := Node3D.new()
 			lid.name = "lid"
@@ -133,7 +283,7 @@ static func build(label: String) -> Node3D:
 			box(lid,Vector3(-0.019,0.012,0),Vector3(0.038,0.024,0.014),brass)
 			box(root,Vector3(0,0.068,0),Vector3(0.012,0.016,0.008),flat("4a4a4a",0.5,0.6))
 		"Binoculars":
-			var shell := flat("2c3328",0.7)
+			var shell := texd("2c3328","rubber",0.8)
 			for x in [-0.034,0.034]:
 				rod(root,Vector3(x,0,0),0.024,0.11,shell,Vector3(90,0,0),10)
 				rod(root,Vector3(x,0,0.058),0.018,0.012,flat("101214",0.4,0.4),Vector3(90,0,0),10)
@@ -141,12 +291,14 @@ static func build(label: String) -> Node3D:
 				rod(root,Vector3(x,0,-0.056),0.02,0.004,glass,Vector3(90,0,0),10)
 			box(root,Vector3(0,0.0,0),Vector3(0.04,0.018,0.05),shell)
 		"Canteen":
-			var tin := flat("5a6a4a",0.6,0.3)
-			rod(root,Vector3(0,0.09,0),0.07,0.17,tin,Vector3.ZERO,12)
+			var tin := texd("5a6a4a","cloth",0.9)
+			var can := rod(root,Vector3(0,0.09,0),0.07,0.17,tin,Vector3.ZERO,14)
+			can.scale = Vector3(1,1,0.55)
+			rod(root,Vector3(0,0.172,0),0.02,0.012,flat("8a8e90",0.4,0.6),Vector3.ZERO,8)
 			rod(root,Vector3(0,0.19,0),0.016,0.03,flat("2a2a2a",0.6),Vector3.ZERO,8)
 			box(root,Vector3(0,0.09,0.072),Vector3(0.11,0.13,0.004),flat("6a5236",0.9))
 		"Water filter":
-			var blue := flat("3a6a9a",0.5)
+			var blue := texd("3a6a9a","rubber",0.5)
 			rod(root,Vector3(0,0.08,0),0.022,0.16,blue,Vector3.ZERO,10)
 			rod(root,Vector3(0,0.17,0),0.01,0.03,flat("e0e0e0",0.6),Vector3.ZERO,8)
 			rod(root,Vector3(0,-0.005,0),0.016,0.012,flat("e0e0e0",0.6),Vector3.ZERO,8)
@@ -155,18 +307,21 @@ static func build(label: String) -> Node3D:
 			box(root,Vector3(0,0.04,0),Vector3(0.07,0.08,0.006),foil)
 			for i in 4: rod(root,Vector3(-0.018+0.036*(i%2),0.02+0.04*(i/2),-0.004),0.01,0.006,flat("f4f4f0"),Vector3(90,0,0),8)
 		"Medicine":
-			var amber := flat("9a5a1e",0.2,0.1)
+			var amber := flat("9a5a1e",0.15,0.1)
+			amber.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			amber.albedo_color.a = 0.85
 			rod(root,Vector3(0,0.045,0),0.025,0.09,amber,Vector3.ZERO,10)
 			rod(root,Vector3(0,0.1,0),0.027,0.02,flat("f0f0ec",0.7),Vector3.ZERO,10)
-			box(root,Vector3(0,0.045,-0.024),Vector3(0.036,0.05,0.002),flat("f4f0e4",0.9))
+			rod(root,Vector3(0,0.045,0),0.0255,0.05,texd("f4f0e4","label",0.9),Vector3.ZERO,10)
 		"Bandages":
-			var gauze := flat("efece2",0.95)
+			var gauze := texd("efece2","cloth",0.95)
 			rod(root,Vector3(0,0.04,0),0.035,0.07,gauze,Vector3.ZERO,12)
 			var tail := box(root,Vector3(0.0,-0.02,-0.04),Vector3(0.06,0.003,0.09),gauze,Vector3(-20,0,0))
 			tail.name = "tail"
 		"First aid":
-			var red := flat("b0281e",0.6)
+			var red := texd("b0281e","paint",0.6)
 			box(root,Vector3(0,0.06,0),Vector3(0.18,0.12,0.07),red)
+			for cx in [-0.086,0.086]: rod(root,Vector3(cx,0.06,0),0.008,0.12,red,Vector3.ZERO,6)
 			box(root,Vector3(0,0.06,-0.036),Vector3(0.05,0.016,0.002),flat("f4f0e8"))
 			box(root,Vector3(0,0.06,-0.036),Vector3(0.016,0.05,0.002),flat("f4f0e8"))
 			var lid := Node3D.new()
@@ -176,12 +331,12 @@ static func build(label: String) -> Node3D:
 			box(lid,Vector3(0,0.006,-0.035),Vector3(0.182,0.012,0.072),red)
 			box(root,Vector3(0,0.135,0.0),Vector3(0.06,0.012,0.012),flat("2a2a2a",0.6))
 		"Tape":
-			var grey := flat("8a8e90",0.6,0.2)
+			var grey := texd("8a8e90","cloth",0.6,0.2)
 			rod(root,Vector3(0,0,0),0.05,0.045,grey,Vector3(90,0,0),14)
 			rod(root,Vector3(0,0,0),0.03,0.047,flat("a88a5a",0.9),Vector3(90,0,0),12)
 			box(root,Vector3(0,-0.06,0),Vector3(0.045,0.04,0.001),grey,Vector3(0,0,0))
 		"Rope":
-			var yellow := flat("d4aa2a",0.95)
+			var yellow := texd("d4aa2a","cloth",0.95)
 			for i in 4:
 				var ring := MeshInstance3D.new()
 				var tor := TorusMesh.new()
@@ -210,14 +365,14 @@ static func build(label: String) -> Node3D:
 			rod(root,Vector3(0,0.05,0),0.003,0.12,wire)
 			box(root,Vector3(0,-0.01,0),Vector3(0.03,0.02,0.01),flat("5a4a3a",0.9))
 		"Road map":
-			var paper := flat("d8cfae",0.95)
+			var paper := texd("d8cfae","map",0.95)
 			for i in 3:
 				box(root,Vector3(-0.08+i*0.08,0.08,0),Vector3(0.08,0.16,0.002),paper,Vector3(0,(i-1)*14.0,0))
 			box(root,Vector3(0,0.1,-0.003),Vector3(0.14,0.004,0.001),flat("b03a2a"))
 			box(root,Vector3(0.02,0.06,-0.003),Vector3(0.004,0.08,0.001),flat("3a5a8a"))
 		"Batteries":
 			for x in [-0.016,0.016]:
-				rod(root,Vector3(x,0.025,0),0.014,0.05,flat("2a2a2a",0.5,0.3),Vector3.ZERO,8)
+				rod(root,Vector3(x,0.025,0),0.014,0.05,texd("2a2a2a","label",0.5,0.3),Vector3.ZERO,10)
 				rod(root,Vector3(x,0.044,0),0.0145,0.012,flat("c07a20",0.4,0.5),Vector3.ZERO,8)
 				rod(root,Vector3(x,0.053,0),0.004,0.004,flat("c8ccd0",0.3,0.8),Vector3.ZERO,6)
 		"Patch kit":
@@ -235,6 +390,7 @@ static func build(label: String) -> Node3D:
 			var glass := flat("ffd98a")
 			glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			rod(root,Vector3(0,0.09,0),0.04,0.12,glass,Vector3.ZERO,10)
+			for k in 6: box(root,Vector3(cos(k*TAU/6)*0.043,0.09,sin(k*TAU/6)*0.043),Vector3(0.006,0.12,0.006),green)
 			rod(root,Vector3(0,0.16,0),0.05,0.025,green,Vector3.ZERO,10)
 			var handle := MeshInstance3D.new()
 			var tor3 := TorusMesh.new()

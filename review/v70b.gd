@@ -17,7 +17,10 @@ func run() -> void:
 		if not g.anims.has_model(item):
 			print("V70B no model ",item); ok = false; continue
 		g.anims.held_use(item)
-		await create_timer(0.55).timeout
+		await create_timer(0.25).timeout
+		await RenderingServer.frame_post_draw
+		if dir != "": g.get_viewport().get_texture().get_image().save_png(dir+"/fly_"+item.replace(" ","_")+".png")
+		await create_timer(float(OS.get_environment("HOLD_AT")) if OS.get_environment("HOLD_AT") != "" else 0.5).timeout
 		await RenderingServer.frame_post_draw
 		var held = g.anims.held_node
 		if held == null or not is_instance_valid(held) or not held.is_inside_tree():

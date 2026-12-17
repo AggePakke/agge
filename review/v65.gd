@@ -81,7 +81,7 @@ func _initialize() -> void:
 			s.pick_prepared(flare)
 			await shot("n07_flare_up",0.42)
 			await shot("n08_flare_burns",0.35)
-			await create_timer(2.5).timeout
+			await create_timer(4.0).timeout
 			print("RESULT '", s.card_body.text, "'")
 	# 5. A calm night: no PREPARED line at all.
 	await night("fred")
