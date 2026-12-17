@@ -95,7 +95,8 @@ var bite_at := -1.0
 var bite_window := 0.0
 var bites_left := 0
 
-var water_mat: StandardMaterial3D
+var water_mat: ShaderMaterial
+var creek_mat: ShaderMaterial
 var bank_materials := []
 var mounds := []
 var shore := []
@@ -294,20 +295,32 @@ func build_common() -> void:
 
 func water_plane(z0: float, depth: float, width: float) -> void:
 	if water_mat == null:
-		water_mat = StandardMaterial3D.new()
-		water_mat.albedo_texture = ImageTexture.create_from_image(water_image())
-		water_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		water_mat.uv1_scale = Vector3(18,12,1)
-		water_mat.roughness = 0.25
-		water_mat.metallic = 0.35
-		water_mat.metallic_specular = 0.8
+		water_mat = ShaderMaterial.new()
+		water_mat.shader = preload("res://water.gdshader")
+		water_mat.set_shader_parameter("shore_z",SHORE_Z)
 	var plane := MeshInstance3D.new()
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(width,depth)
+	mesh.subdivide_width = int(width*0.5)
+	mesh.subdivide_depth = int(depth*0.5)
 	plane.mesh = mesh
 	plane.material_override = water_mat
 	plane.position = Vector3(0,WATER_Y,z0+depth*0.5)
 	hp.root.add_child(plane)
+
+# Running water: faster ripples, flowing one way, with foam streaks.
+func creek_material() -> ShaderMaterial:
+	if creek_mat == null:
+		creek_mat = ShaderMaterial.new()
+		creek_mat.shader = preload("res://water.gdshader")
+		creek_mat.set_shader_parameter("flow",Vector2(-0.9,0.0))
+		creek_mat.set_shader_parameter("creek",1.0)
+		creek_mat.set_shader_parameter("chop",1.5)
+		creek_mat.set_shader_parameter("ripple_scale",1.6)
+		creek_mat.set_shader_parameter("swell",0.35)
+		creek_mat.set_shader_parameter("chop",1.1)
+		creek_mat.set_shader_parameter("shallow",Color(0.24,0.33,0.31))
+	return creek_mat
 
 func build_lake() -> void:
 	# Mud at the waterline, the water, a dock to the right, the far shore.
@@ -389,10 +402,11 @@ func build_mountains() -> void:
 	var creek := MeshInstance3D.new()
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(70,1.8)
+	mesh.subdivide_width = 140
+	mesh.subdivide_depth = 4
 	creek.mesh = mesh
-	if water_mat == null: water_plane(500,1,1)
-	creek.material_override = water_mat
-	creek.position = Vector3(0,0.015,10.2)
+	creek.material_override = creek_material()
+	creek.position = Vector3(0,0.045,10.2)
 	hp.root.add_child(creek)
 	# v62: Codex' creek stones in among the plain rocks.
 	if art("creek_rocks") != null:
@@ -1465,6 +1479,13 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 	for material in ridges:
 		material.albedo_color = ridge_tint.lightened(0.20) if foggy else ridge_tint
 		material.disable_fog = not foggy and not wet
+	# The water shows the sky it is under, and lies still under winter ice.
+	for wm in [water_mat,creek_mat]:
+		if wm == null: continue
+		var s_col: Color = sky.sky_horizon_color
+		wm.set_shader_parameter("sky",s_col.lerp(Color("c9d3d6"),0.15))
+		wm.set_shader_parameter("deep",Color("17262b").lerp(s_col,0.12).darkened(0.25 if h.night else 0.0))
+		wm.set_shader_parameter("ice",1.0 if winter and wm == water_mat else 0.0)
 	h.stage.frost.camp_light(self,e,sky,sun)
 	preload("res://footing.gd").settle(self)
 	for patch in summer_cover: patch.visible = not winter
@@ -1512,7 +1533,6 @@ func _process(delta: float) -> void:
 	if last_light != h.energy or light_weather != h.survival.seasons.weather or light_winter != h.survival.seasons.winter or light_night != h.night: light_camp()
 	grove.tick(delta,kind if h.detail_mode=="camp" and not h.event_active and h.ambience.quiet_day!=h.day else "")
 	dusk_woods.tick(self,delta)
-	if water_mat != null: water_mat.uv1_offset.x = fmod(water_mat.uv1_offset.x+delta*0.004,1.0)
 	animate_fire(delta)
 
 	update_zombie(delta)

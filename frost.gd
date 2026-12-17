@@ -248,7 +248,7 @@ func coat(c):
 	for obj in c.root.find_children("*","MeshInstance3D",true,false):
 		var m = obj.material_override
 		if m==null: continue
-		if m==c.water_mat:
+		if m==c.water_mat or m==c.creek_mat:
 			var ice: Material = caps[3 if obj.position.z<11 else 2]
 			# Keep the original material for moving water.
 			var sheet := MeshInstance3D.new()
