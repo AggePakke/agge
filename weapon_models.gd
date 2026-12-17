@@ -30,13 +30,13 @@ static func pix(kind: String, hex: String) -> ImageTexture:
 			var r := rng.randf()
 			match kind:
 				"wood":
-					var grain := sin(x*0.9 + sin(y*0.21)*2.2)
-					c = base.darkened(0.18) if grain > 0.6 else (base.lightened(0.07) if grain < -0.7 else base)
-					if r < 0.03: c = base.darkened(0.3)
+					var grain := sin(x*0.6 + sin(y*0.15)*1.6)
+					c = base.darkened(0.12) if grain > 0.75 else (base.lightened(0.05) if grain < -0.8 else base)
+					if r < 0.01: c = base.darkened(0.25)
 				"steel":
-					c = base.lightened(0.06*sin(y*1.7+r)) 
-					if r < 0.05: c = base.lightened(0.25)
-					elif r > 0.97: c = base.darkened(0.3)
+					c = base.lightened(0.05*sin(y*1.7+r*0.5))
+					if r < 0.015: c = base.lightened(0.18)
+					elif r > 0.99: c = base.darkened(0.25)
 				"paint":
 					c = base
 					if r < 0.018: c = base.darkened(0.45)
@@ -75,26 +75,47 @@ static func texd(hex: String, kind: String, rough := 0.8, metal := 0.0, uv := Ve
 # A flat shape cut out of a board: poly is (forward, up) with forward = -Z,
 # thickness along X. This gives tools a real silhouette (a bearded axe head,
 # a bent bar, a pointed blade, saw teeth) instead of stacked boxes.
-static func extrude(parent: Node3D, poly: PackedVector2Array, depth: float, mat: Material, at := Vector3.ZERO, rot := Vector3.ZERO) -> MeshInstance3D:
-	var idx := Geometry2D.triangulate_polygon(poly)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+static func extrude(parent: Node3D, poly: PackedVector2Array, depth: float, mat: Material, at := Vector3.ZERO, rot := Vector3.ZERO, bevel := -1.0) -> MeshInstance3D:
+	# v70c: chamfered edges. The faces are inset a little and joined to the
+	# full outline by a slanted band, so edges catch the light like a real,
+	# worn tool instead of a cut-out card.
+	if bevel < 0.0: bevel = minf(depth*0.3,0.0035)
+	var inner := poly
+	if bevel > 0.0:
+		var shrunk := Geometry2D.offset_polygon(poly,-bevel,Geometry2D.JOIN_ROUND)
+		if shrunk.size() == 1 and shrunk[0].size() >= 3: inner = shrunk[0]
+		else: bevel = 0.0
 	var hx := depth*0.5
 	var p3 := func(v: Vector2, x: float) -> Vector3: return Vector3(x,v.y,-v.x)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var idx := Geometry2D.triangulate_polygon(inner)
 	for side in [1.0,-1.0]:
 		for k in range(0,idx.size(),3):
 			var tri := [idx[k],idx[k+1],idx[k+2]] if side > 0 else [idx[k],idx[k+2],idx[k+1]]
 			for i in tri:
-				st.set_uv(poly[i]*8.0)
-				st.add_vertex(p3.call(poly[i],hx*side))
-	for i in poly.size():
-		var a := poly[i]
-		var b := poly[(i+1)%poly.size()]
-		var quad := [p3.call(a,hx),p3.call(b,hx),p3.call(b,-hx),p3.call(a,hx),p3.call(b,-hx),p3.call(a,-hx)]
+				st.set_uv(inner[i]*8.0)
+				st.add_vertex(p3.call(inner[i],hx*side))
+	var band := func(a0: Vector3, b0: Vector3, a1: Vector3, b1: Vector3) -> void:
+		var quad := [a0,b0,b1,a0,b1,a1]
 		var uvs := [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(0,1)]
 		for j in 6:
 			st.set_uv(uvs[j])
 			st.add_vertex(quad[j])
+	var outer_hx := hx - bevel
+	for i in poly.size():
+		var a: Vector2 = poly[i]
+		var b: Vector2 = poly[(i+1)%poly.size()]
+		band.call(p3.call(a,outer_hx),p3.call(b,outer_hx),p3.call(a,-outer_hx),p3.call(b,-outer_hx))
+	if bevel > 0.0:
+		# Slanted bands from each face's inset outline to the full outline.
+		for i in inner.size():
+			var ia: Vector2 = inner[i]
+			var ib: Vector2 = inner[(i+1)%inner.size()]
+			var oa: Vector2 = poly[_nearest(poly,ia)]
+			var ob: Vector2 = poly[_nearest(poly,ib)]
+			for side in [1.0,-1.0]:
+				band.call(p3.call(ia,hx*side),p3.call(ib,hx*side),p3.call(oa,outer_hx*side),p3.call(ob,outer_hx*side))
 	st.generate_normals()
 	var n := MeshInstance3D.new()
 	n.mesh = st.commit()
@@ -104,6 +125,16 @@ static func extrude(parent: Node3D, poly: PackedVector2Array, depth: float, mat:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(n)
 	return n
+
+static func _nearest(poly: PackedVector2Array, p: Vector2) -> int:
+	var best := 0
+	var bd := INF
+	for i in poly.size():
+		var d := poly[i].distance_squared_to(p)
+		if d < bd:
+			bd = d
+			best = i
+	return best
 
 # A bar bent along a path (forward, up), as a thick line.
 static func bar(parent: Node3D, path: PackedVector2Array, thick: float, depth: float, mat: Material) -> MeshInstance3D:
@@ -164,7 +195,7 @@ static func build(label: String) -> Node3D:
 			extrude(root,PackedVector2Array([Vector2(-0.011,0.02),Vector2(0.011,0.02),Vector2(0.016,-0.05),Vector2(0.006,-0.06),Vector2(-0.008,-0.05)]),0.018,steel)
 			box(root,Vector3(0,0.1,0),Vector3(0.026,0.12,0.026),texd("3a1c14","rubber",0.9))
 		"Hatchet":
-			var wood := texd("8a5a32","wood",0.85,0.0,Vector3(1,3,1))
+			var wood := texd("74502e","wood",0.85,0.0,Vector3(1,3,1))
 			var head := texd("44474c","steel",0.4,0.7)
 			var edge := texd("c4c8cc","steel",0.25,0.85)
 			# A slightly curved haft with a flared knob.

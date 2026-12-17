@@ -42,7 +42,7 @@ func _initialize() -> void:
 	hover("Campfire")
 	o.click(area("Campfire"))
 	await shot("c03_fire_menu",0.3)
-	o.light_fire()
+	await o.light_fire()
 	g.interaction_visuals.hover(null)
 	await shot("c04_fire_lit",1.5)
 	o.click(area("Lake shore"))

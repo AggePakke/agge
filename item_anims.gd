@@ -88,6 +88,12 @@ func pot_pos() -> Vector3:
 # what: "match", "lighter" or "steel"; where: "stove" or "pot"
 func strike_flame(what: String, where: String) -> void:
 	var at := stove_pos() if where == "stove" else pot_pos() + Vector3(0,0.05,0)
+	# v70c (Agge): the match or lighter goes to the stove or the pot and lights it there.
+	var tool := fire_item(what)
+	if tool != "" and held_node == null:
+		var cam_to: Vector3 = (h.camera.global_position-at).normalized()
+		held_use(tool,1,at+cam_to*0.25+Vector3(0,0.05,0),true)
+		await wait(1.6)
 	if what == "steel": sparks(at,"ffd27a",28)
 	elif what == "match": sparks(at,"ffb24a",8)
 	flame_light(at,"ffae5a",2.6 if what == "match" else 1.8,0.9)
@@ -538,16 +544,35 @@ func cam_local(world: Vector3) -> Vector3:
 func bezier(a: Vector3, c: Vector3, b: Vector3, k: float) -> Vector3:
 	return a.lerp(c,k).lerp(c.lerp(b,k),k)
 
-func held_use(item: String, times := 1) -> bool:
+var hold_pos := HOLD
+
+# at: a point in the world where the thing does its work (the stove, the
+# fire, the branch). Without it the thing floats in front of you.
+func held_use(item: String, times := 1, at := Vector3.INF, look := false) -> bool:
 	if h == null or h.camera == null: return false
 	if held_node != null and is_instance_valid(held_node): return false
 	var model: Node3D = WM.model_for(item)
 	if model == null: return false
 	held_node = model
 	var cam: Camera3D = h.camera
+	var world := at != Vector3.INF
+	# The work point sits on the line from your eye to the target, close
+	# enough to read: the tool is seen right over the stove, the fire or the
+	# wood it works on, at a size you can make out. The head is not turned.
+	if world:
+		var dir: Vector3 = at - cam.global_position
+		var dist := dir.length()
+		if dist > 0.01:
+			at = cam.global_position + dir/dist*clampf(dist*0.55,0.55,1.25)
 	# The hover node floats and breathes; the model inside it does the work.
 	hover = Node3D.new()
-	cam.add_child(hover)
+	if world:
+		h.world.add_child(hover)
+		hover.global_basis = cam.global_basis
+		hold_pos = at
+	else:
+		cam.add_child(hover)
+		hold_pos = HOLD
 	hover.add_child(model)
 	var key := OmniLight3D.new()
 	key.light_color = Color("ffe2b8")
@@ -562,18 +587,21 @@ func held_use(item: String, times := 1) -> bool:
 	model.rotation_degrees = base_rot
 	var spr := item_sprite(item)
 	var spr_was := spr != null and spr.visible
-	var from := HOLD + Vector3(0.05,-0.55,0.05)
+	var below := HOLD + Vector3(0.05,-0.55,0.05)
+	var from: Vector3 = cam.global_transform*below if world else below
 	if spr_was:
-		from = cam_local(spr.global_position)
+		from = spr.global_position if world else cam_local(spr.global_position)
 		spr.visible = false
 	# Fly in from the shelf (or from below) in an arc, small to full size.
-	var mid := from.lerp(HOLD,0.5) + Vector3(0,0.18,0.1)
+	var lift := cam.global_basis.y*0.18 if world else Vector3(0,0.18,0.1)
+	var mid := from.lerp(hold_pos,0.5) + lift
 	model.scale = Vector3.ONE*size*0.55
 	hover.position = from
+	var fly := 0.42 + (0.18 if world else 0.0)
 	var t := tw()
-	t.tween_method(func(k: float): hover.position = bezier(from,mid,HOLD,k),0.0,1.0,0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(model,"scale",Vector3.ONE*size,0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(model,"rotation_degrees",base_rot,0.42).from(base_rot+Vector3(0,120,25)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_method(func(k: float): hover.position = bezier(from,mid,hold_pos,k),0.0,1.0,fly).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(model,"scale",Vector3.ONE*size,fly).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(model,"rotation_degrees",base_rot,fly).from(base_rot+Vector3(0,120,25)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await t.finished
 	if not item in ["Binoculars","Road map"]: start_hover()
 	for i in times:
@@ -583,8 +611,8 @@ func held_use(item: String, times := 1) -> bool:
 	if is_instance_valid(model):
 		# Settle, then fly home.
 		var home := from
-		if spr_was and is_instance_valid(spr): home = cam_local(spr.global_position)
-		var mid2 := HOLD.lerp(home,0.5) + Vector3(0,0.12,0.08)
+		if spr_was and is_instance_valid(spr): home = spr.global_position if world else cam_local(spr.global_position)
+		var mid2 := hover.position.lerp(home,0.5) + lift*0.7
 		var start := hover.position
 		var t2 := tw()
 		t2.tween_method(func(k: float): hover.position = bezier(start,mid2,home,k),0.0,1.0,0.36).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
@@ -597,12 +625,16 @@ func held_use(item: String, times := 1) -> bool:
 	if spr_was and is_instance_valid(spr): spr.visible = true
 	return true
 
+# Which model lights a fire, from gear.last_fire.
+func fire_item(what: String) -> String:
+	return {"match":"Matches","lighter":"Storm lighter"}.get(what,"")
+
 func start_hover() -> void:
 	if hover == null: return
 	hover_tween = tw().set_loops()
-	hover_tween.tween_property(hover,"position:y",HOLD.y+0.012,0.9).set_trans(Tween.TRANS_SINE)
+	hover_tween.tween_property(hover,"position:y",hold_pos.y+0.012,0.9).set_trans(Tween.TRANS_SINE)
 	hover_tween.parallel().tween_property(hover,"rotation_degrees:z",2.0,0.9).set_trans(Tween.TRANS_SINE)
-	hover_tween.tween_property(hover,"position:y",HOLD.y-0.008,0.9).set_trans(Tween.TRANS_SINE)
+	hover_tween.tween_property(hover,"position:y",hold_pos.y-0.008,0.9).set_trans(Tween.TRANS_SINE)
 	hover_tween.parallel().tween_property(hover,"rotation_degrees:z",-1.5,0.9).set_trans(Tween.TRANS_SINE)
 
 func stop_hover() -> void:
@@ -909,10 +941,19 @@ func burn(node: Node3D, at: Vector3, seconds: float, size := 1.0) -> void:
 	p.color_ramp = g
 	node.add_child(p)
 	p.emitting = true
-	h.get_tree().create_timer(seconds).timeout.connect(func():
-		if is_instance_valid(p):
-			p.emitting = false
-			h.get_tree().create_timer(0.5).timeout.connect(func(): if is_instance_valid(p): p.queue_free()))
+	# Timers live on the particles, so nothing calls into them once they're gone.
+	var stop := Timer.new()
+	stop.one_shot = true
+	stop.wait_time = seconds
+	p.add_child(stop)
+	stop.timeout.connect(p.set_emitting.bind(false))
+	var gone := Timer.new()
+	gone.one_shot = true
+	gone.wait_time = seconds+0.5
+	p.add_child(gone)
+	gone.timeout.connect(p.queue_free)
+	stop.start()
+	gone.start()
 
 # A fight at night: whatever you grabbed swings on its own, or nothing at all.
 func fight(weapon: String) -> void:

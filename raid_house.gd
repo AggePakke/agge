@@ -996,7 +996,7 @@ func _process(delta: float) -> void:
 	elif focus != null: prompt_label.text = preload("res://keys.gd").name_of("use") + "  " + str(focus.get_meta("label")).to_lower()
 	else: prompt_label.text = ""
 	# The swing.
-	if held_model != null:
+	if held_model != null and not prying:
 		if swing > 0.0:
 			swing -= delta
 			var k := 1.0-absf(swing-0.16)/0.16
@@ -1006,6 +1006,36 @@ func _process(delta: float) -> void:
 			var b := sin(bob)*0.012
 			held_model.rotation_degrees = Vector3(-28,-12,-14)
 			held_model.position = Vector3(0.30,-0.34+b,-0.55)
+
+# v70c (Agge): the crowbar (or hatchet) goes into the gap by the lock and
+# heaves in jerks until the door gives. Same held tool, no hands.
+var prying := false
+func pry_open() -> void:
+	prying = true
+	swing = 0.0
+	make_noise(6.0)
+	if held_model != null and is_instance_valid(held_model):
+		var m: Node3D = held_model
+		var t: Tween = h.create_tween()
+		t.tween_property(m,"position",Vector3(0.12,-0.22,-0.72),0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.parallel().tween_property(m,"rotation_degrees",Vector3(-95,-25,-30),0.25)
+		for k in 3:
+			t.tween_property(m,"rotation_degrees",Vector3(-95+14*(k+1),-25,-30+(12 if k%2==0 else -6)),0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			t.parallel().tween_property(m,"position",Vector3(0.12+0.02*(k+1),-0.22+0.015*(k+1),-0.7),0.14)
+			t.tween_callback(func():
+				if h.sound != null: h.sound.play_fx("creak",-8.0,1.2+0.2*k)
+				if h.anims != null: h.anims.rattle(0.02))
+			t.tween_interval(0.08)
+		await t.finished
+	make_noise(12.0)
+	if h.sound != null: h.sound.play_fx("slam",-4.0,0.9)
+	if h.anims != null: h.anims.rattle(0.05)
+	if locked_body != null and is_instance_valid(locked_body): locked_body.queue_free()
+	locked_body = null
+	if locked_leaf != null:
+		var d: Tween = h.create_tween()
+		d.tween_property(locked_leaf,"rotation_degrees:y",70.0,0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	prying = false
 
 func can_pry() -> bool:
 	return "Crowbar" in pack or "Hatchet" in pack
@@ -1040,11 +1070,8 @@ func raid_interact() -> void:
 		return
 	if locked_body != null and is_instance_valid(locked_body) and body.position.distance_to(locked_body.position) < 1.4:
 		if can_pry():
-			make_noise(12.0)
-			if h.sound != null: h.sound.play_fx("slam",-4.0,0.9)
-			locked_body.queue_free()
-			locked_body = null
-			if locked_leaf != null: locked_leaf.rotation_degrees.y = 70
+			if prying: return
+			pry_open()
 		else:
 			warn("LOCKED")
 		return

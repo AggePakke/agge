@@ -1609,7 +1609,10 @@ func cut_wood(area: Node3D, tool: String, helped := false) -> void:
 	area.set_meta("taken",true)
 	area.visible = false
 	h.interaction_visuals.hover(null)
-	if not helped and h.anims != null: h.anims.held_use(tool,2)
+	# v70c: the tool goes to the dead wood itself and works there.
+	if not helped and h.anims != null:
+		var to_cam: Vector3 = (camera.global_position-area.global_position).normalized()
+		h.anims.held_use(tool,2,area.global_position+to_cam*0.45+Vector3(0,0.35,0),true)
 	else: h.survival.sfx("chop")
 	noise(0.4)
 	var text := ("%s cuts and stacks it by the door. " % h.survival.passenger.name if helped else "You cut and stack it by the door. ") + "%s" % ("Plenty for tonight." if got >= 3 else ("Enough for the stove." if got >= 2 else "Not much, but it'll burn."))
@@ -1667,6 +1670,11 @@ func light_fire() -> void:
 		return
 	h.survival.give("wood",-2)
 	h.spend_energy()
+	var tool: String = h.anims.fire_item(g.last_fire) if h.anims != null else ""
+	if tool != "":
+		var to_cam: Vector3 = (camera.global_position-fire_node.global_position).normalized()
+		h.anims.held_use(tool,1,fire_node.global_position+to_cam*0.35+Vector3(0,0.3,0),true)
+		await get_tree().create_timer(1.8).timeout
 	fire_lit = true
 	fire_day = h.day
 	h.survival.noise += 1
