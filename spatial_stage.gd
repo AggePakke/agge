@@ -249,6 +249,7 @@ func setup(host) -> void:
 	cap_lamp.omni_range = 4.65
 	h.world.add_child(cap_lamp)
 
+var frost := preload("res://frost.gd").new()
 var grove := preload("res://grove.gd").new()
 
 func sync_grove(night: bool) -> void:
@@ -267,8 +268,6 @@ func set_sky(night: bool) -> void:
 	sky.sky_curve = 0.31
 	for panel in exterior_panels:
 		var c: Color = Color(0.35,0.43,0.55) if night else Color.WHITE
-		# v56: winter whitens the world outside the glass.
-		if h.survival != null and h.survival.seasons != null: c = h.survival.seasons.tint(c)
 		panel.material_override.albedo_color = c
 	h.peephole_picture.modulate = Color(0.72,0.80,0.91) if night else Color.WHITE
 
@@ -318,7 +317,7 @@ static func roll_texture(tex: Texture2D, degrees: float) -> Texture2D:
 	return ImageTexture.create_from_image(dst)
 
 func exterior_panel(name_value: String, at: Vector3, width: float, angle: float) -> MeshInstance3D:
-	var texture := load_picture(name_value)
+	var texture:Texture2D = h.v4.highway.view.get_texture() if name_value=="highway" else load_picture(name_value)
 	if texture == null: return null
 	var panel := MeshInstance3D.new()
 	var quad := QuadMesh.new()
@@ -339,8 +338,8 @@ func exterior_panel(name_value: String, at: Vector3, width: float, angle: float)
 	return panel
 
 func build_exterior_panels() -> void:
-	# Leave the cab model in front of this illustration. The stop uses its own 3D set.
-	windshield_landscape = exterior_panel("forrude",Vector3(0,1.75,5.67),5.24,180.0)
+	h.v4.highway.build(h)
+	windshield_landscape = exterior_panel("highway",Vector3(0,1.84,5.74),4.54,180.0)
 	# Pushed back from the glass so the view has depth instead of sitting on the wall.
 	var rear_view := exterior_panel("bagudsigt",Vector3(0,1.85,-6.2),4.6,0.0)
 	if rear_view != null: rear_view.material_override.albedo_color = Color(0.82,0.86,0.86)
@@ -358,6 +357,7 @@ func build_exterior_panels() -> void:
 	reflection.position.z = -0.046
 	reflection.rotation_degrees.y = 180.0
 	mirror.add_child(reflection)
+	frost.rear = reflection
 	h.peephole_picture.get_node("Background").texture = load_picture("kighul")
 	h.peephole_picture.get_node("Visitor").texture = art.get("Visitor sprite")
 
@@ -812,6 +812,7 @@ func build_door_scenery() -> void:
 		plate.position = Vector3(19.0,5.5,1.2)
 		plate.rotation_degrees.y = -90
 		h.world.add_child(plate)
+		frost.side = plate
 	for i in 9:
 		var x := 7.9+cos(float(i)*2.4)*1.42
 		var z := -2.0+float(i)*0.69

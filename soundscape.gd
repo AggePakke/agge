@@ -66,6 +66,7 @@ func _process(delta: float) -> void:
 	wind.volume_db = -80.0 if away else (-17.0 if h.night else -21.0)
 	# v69: wind days and storms are louder against the walls.
 	if not away and h.survival != null and h.survival.seasons != null:
+		if h.survival.seasons.winter: wind.volume_db += 1.5
 		match h.survival.seasons.weather:
 			"storm": wind.volume_db += 7.0
 			"wind": wind.volume_db += 4.0
@@ -77,12 +78,14 @@ func _process(delta: float) -> void:
 		life.stream = get_sound("crickets" if h.night else "birds")
 		life.volume_db = -26.0 if h.night else -30.0
 		life.play()
-	if away: life.volume_db = -80.0
+	if away or (h.survival!=null and h.survival.seasons!=null and h.survival.seasons.winter): life.volume_db = -80.0
 	elif not h.night and h.ambience != null and not h.ambience.birds_ok(): life.volume_db = -80.0
 	elif hush > 0.0: life.volume_db = -60.0
+	elif h.stage!=null and h.stage.frost.step in [1,2]: life.volume_db = -35.0 if h.stage.frost.step==1 else -39.0
 	elif life.volume_db < -40.0: life.volume_db = -26.0 if h.night else -30.0
 	# v69 (G): rain on the roof when it rains, the engine while driving.
 	var wet: bool = not away and h.nightfx != null and h.nightfx.raining
+	if h.survival!=null and h.survival.seasons!=null and h.survival.seasons.winter: wet=false
 	loop_to(rain_loop,-15.0 if wet else -80.0,delta)
 	var driving: bool = not away and h.v4 != null and h.v4.driving
 	loop_to(motor,-13.0 if driving else -80.0,delta)
@@ -218,7 +221,7 @@ func make(kind: String) -> AudioStreamWAV:
 	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2,"steps":3.0,"scrape":2.2,"chop":1.8,"splash":1.6,"pour":1.4,"strike":0.9,"tear":0.7,
 		"knock":1.5,"growl":2.0,"howl":2.6,"thunder":3.0,"whistle":1.2,"hiss":2.2,"shutter":0.35,"glass":1.0,
 		"engine":3.4,"shot":1.4,"snore":2.4,"squeak":1.2,"yawn":2.0,"drip":1.6,"thump":0.6,"bell":2.0,"rain":6.0,"motor":4.0,
-		"frogs":6.0,"creek":6.0,"branch":0.8,"loose_door":1.4,"owl":2.2,"car_far":5.0,"loon":3.0,"tick":1.0}[kind]
+		"frogs":6.0,"creek":6.0,"branch":0.8,"loose_door":1.4,"owl":2.2,"car_far":5.0,"loon":3.0,"tick":1.0,"powder":0.86,"lake_ice":1.7}[kind]
 	var n := int(RATE*length)
 	var data := PackedByteArray()
 	data.resize(n*2)
@@ -314,6 +317,16 @@ func make(kind: String) -> AudioStreamWAV:
 				var tone: float = (ph[0]*2.0-1.0)*0.45 + (ph[1]*2.0-1.0)*0.25
 				lp += (r.randf_range(-1,1)-lp)*0.5
 				v = (tone + lp*0.6)*sin(PI*clampf(t/1.4,0.0,1.0))*(0.8+0.2*sin(t*31.0))*1.3
+			"powder":
+				var k := fmod(t,0.43)
+				lp += (r.randf_range(-1,1)-lp)*0.19
+				v = (lp*1.6+r.randf_range(-0.15,0.15))*minf(1.0,k*90)*exp(-k*13.0)
+				if k>0.06: v+=lp*exp(-(k-0.06)*22)
+			"lake_ice":
+				var freq := 74.0+350.0*exp(-t*7.0)
+				ph[0] = fmod(ph[0]+freq/RATE,1.0)
+				v = (sin(TAU*ph[0])*0.35+sin(TAU*ph[0]*2.0)*0.09)*exp(-t*3.2)*minf(1.0,t*65)
+				v += r.randf_range(-0.36,0.36)*exp(-t*36)
 			"steps":
 				# v56: slow steps on gravel, coming closer.
 				var k := fmod(t,0.72)

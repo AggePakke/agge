@@ -81,6 +81,7 @@ var fridge_scene: Node3D
 var peephole_picture: Control
 var stage
 var survival
+var pines := preload("res://pines.gd").new()
 var ambience   # v69: the body, rain on glass, place sounds, cars at night
 var ui
 var pause_menu
@@ -643,6 +644,11 @@ func build_detail_scenes() -> void:
 	figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	peephole_picture.add_child(figure)
+	# The body overlay has already sampled the viewport. Capture the yard
+	# and the visitor together before the lens reads the screen again.
+	var lens_copy := BackBufferCopy.new()
+	lens_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	peephole_picture.add_child(lens_copy)
 	peephole_picture.hide()
 	detail_overlay = TextureRect.new()
 	var mask := Image.create(4,4,false,Image.FORMAT_RGBA8)
@@ -738,11 +744,11 @@ func close_detail(instant: bool = false) -> void:
 	if detail_mode == "camp" and outdoor != null: outdoor.on_close()
 	if instant or detail_mode in ["fridge","peephole","camp"]:
 		camera.transform = saved_camera_transform
-		camera.fov = 68
+		camera.fov = 55 if looking_forward else 68
 	else:
 		camera_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		camera_tween.tween_property(camera,"transform",saved_camera_transform,0.28)
-		camera_tween.tween_property(camera,"fov",68.0,0.28)
+		camera_tween.tween_property(camera,"fov",55.0 if looking_forward else 68.0,0.28)
 	detail_mode = ""
 	fridge_open = false
 	fridge_scene.visible = false
@@ -1112,9 +1118,17 @@ func build_cab() -> void:
 	world.add_child(fuel_needle)
 	box(Vector3(0,0.025,0),Vector3(0.006,0.05,0.004),"fuel_needle",fuel_needle)
 	update_fuel_gauge()
-	for x in [-0.8,0.83]:
-		var wiper := box(Vector3(x,1.42,5.27),Vector3(1.1,0.025,0.022),"black")
-		wiper.rotation_degrees.z = 9 if x<0 else -9
+	# Blades sit on the exterior face of the glass, parked at its lower seal.
+	for side in [-1,1]:
+		var pivot := Node3D.new()
+		world.add_child(pivot)
+		pivot.position = Vector3(side*1.59,1.306,5.493)
+		pivot.name = "WiperLeft" if side==1 else "WiperRight"
+		var arm := box(Vector3(-side*0.39,0.037,0.014),Vector3(0.79,0.016,0.012),"black",pivot)
+		arm.rotation_degrees.z = -side*5.4
+		box(Vector3(-side*0.78,0.074,0.0),Vector3(0.064,0.031,0.022),"trim",pivot)
+		box(Vector3(-side*0.78,0.074,-0.021),Vector3(1.25,0.018,0.018),"black",pivot)
+		box(Vector3(0,0,0),Vector3(0.075,0.046,0.04),"trim",pivot)
 	# Glovebox, radio face and mechanical switches.
 	box(Vector3(-1.32,1.05,4.277),Vector3(0.87,0.235,0.04),"dash_top")
 	box(Vector3(-1.32,1.10,4.255),Vector3(0.14,0.03,0.02),"metal")
@@ -1126,7 +1140,6 @@ func build_cab() -> void:
 		knob.rotation_degrees.x = 90
 	for x in [0.72,0.85,0.98,1.11]:
 		box(Vector3(x,1.065,4.225),Vector3(0.069,0.027,0.039),"cream")
-	box(Vector3(0,1.66,5.46),Vector3(0.045,0.98,0.075),"trim")
 	box(Vector3(0,2.47,5.47),Vector3(3.9,0.061,0.05),"trim")
 	for x in [0.03,0.30]:
 		var pedal := box(Vector3(x,0.33,4.54),Vector3(0.12,0.19,0.055),"black")
@@ -1180,6 +1193,7 @@ func build_side_window() -> void:
 		out.position = Vector3(2.32,1.85,4.84)
 		out.rotation_degrees.y = -90
 		world.add_child(out)
+		set_meta("cab_side",out)
 	var tex = load("res://textures.gd")
 	var gm: StandardMaterial3D = tex.material(tex.glass(160,80),false)
 	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -1241,13 +1255,10 @@ func build_seats() -> void:
 
 func build_cab_details() -> void:
 	build_side_window()
-	# Bonnet visible through the bottom of the windshield.
-	var bonnet := box(Vector3(0,1.38,5.60),Vector3(3.70,0.20,0.04),"cream")
-	var bm := StandardMaterial3D.new()
-	bm.albedo_color = Color("8f8a7c")
-	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bonnet.material_override = bm
-	box(Vector3(0,1.482,5.59),Vector3(3.60,0.012,0.045),"metal")
+	# Low folded metal cowl immediately beyond the lower rubber seal.
+	var cowl := box(Vector3(0,1.302,5.62),Vector3(3.55,0.036,0.18),"dash_top")
+	cowl.rotation_degrees.x = 6.0
+	set_meta("cowl",cowl)
 	# Defroster grille along the base of the glass.
 	box(Vector3(0,1.252,5.05),Vector3(3.10,0.012,0.10),"black")
 	for i in 30: box(Vector3(-1.5+i*0.103,1.26,5.05),Vector3(0.02,0.01,0.09),"trim")
@@ -1282,7 +1293,7 @@ func build_cab_details() -> void:
 	glass.mesh = quad
 	var gm: StandardMaterial3D = tex.material(tex.glass(384,112),false)
 	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	gm.albedo_color = Color(1,1,1,0.28)
+	gm.albedo_color = Color(1,1,1,0.14)
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	glass.material_override = gm
@@ -1293,7 +1304,7 @@ func build_cab_details() -> void:
 	box(Vector3(0,1.27,5.43),Vector3(3.86,0.05,0.05),"black")
 	box(Vector3(0,2.42,5.43),Vector3(3.86,0.05,0.05),"black")
 	# Things on the dashboard.
-	for item in [["letter_fragment",Vector3(0.95,2.30,5.10),0.13]]:
+	for item in [["letter_fragment",Vector3(0.95,2.29,5.15),0.13]]:
 		var t := load("res://art/%s.png" % item[0]) as Texture2D
 		if t == null: continue
 		var spr := Sprite3D.new()
@@ -1307,7 +1318,7 @@ func build_cab_details() -> void:
 	# A carved bird hangs from the mirror on a string.
 	var bird_tex := load("res://art/wooden_bird_charm.png") as Texture2D
 	if bird_tex != null:
-		box(Vector3(-0.42,2.10,5.00),Vector3(0.006,0.18,0.006),"trim")
+		box(Vector3(-0.42,2.14,5.00),Vector3(0.009,0.25,0.009),"trim")
 		var bird := Sprite3D.new()
 		bird.texture = bird_tex
 		bird.pixel_size = 0.10/bird_tex.get_height()
@@ -1375,7 +1386,8 @@ func turn_seat() -> void:
 	yaw = 0.0
 	pitch = 0.0
 	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(camera,"rotation_degrees",Vector3(-6,180 if looking_forward else 0,0),0.65)
+	tween.tween_property(camera,"rotation_degrees",Vector3(-2 if looking_forward else -6,180 if looking_forward else 0,0),0.65)
+	tween.parallel().tween_property(camera,"fov",55.0 if looking_forward else 68.0,0.65)
 	tween.tween_callback(func(): turning = false)
 	message.text = "You turn to face the windshield. Space turns you back." if looking_forward else "You turn back towards the camper, still in the driver's seat."
 
@@ -1895,6 +1907,7 @@ func start_event() -> void:
 	if event_active or turning or animation_busy or health <= 0 or night_resolved == day: return
 	if detail_mode != "": close_detail()
 	looking_forward = false
+	camera.fov = 68
 	camera.rotation_degrees = Vector3(-6,0,0)
 	clear_choices()
 	survival.start_night()
@@ -2248,7 +2261,7 @@ func update_head(delta: float) -> void:
 		if absf(dy) > 0.30 and m.y < 0.85: target_pitch = -signf(dy)*clampf((absf(dy)-0.30)/0.18,0,1)*12.0
 	yaw = lerpf(yaw,target_yaw,clampf(delta*3.0,0,1))
 	pitch = lerpf(pitch,target_pitch,clampf(delta*3.0,0,1))
-	camera.rotation_degrees = Vector3(-6+pitch,yaw+(180 if looking_forward else 0),0)
+	camera.rotation_degrees = Vector3((-2 if looking_forward else -6)+pitch,yaw+(180 if looking_forward else 0),0)
 
 # v35b: during an event with prepared items, the view keys only move the head
 # closer (the card and its choices stay), so items on the shelves can be found.
@@ -2285,7 +2298,7 @@ func end_peek() -> void:
 	if camera_tween != null and camera_tween.is_valid(): camera_tween.kill()
 	camera_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	camera_tween.tween_property(camera,"transform",peek_home,0.28)
-	camera_tween.tween_property(camera,"fov",68.0,0.28)
+	camera_tween.tween_property(camera,"fov",55.0 if looking_forward else 68.0,0.28)
 	camera_tween.chain().tween_callback(func(): peek_returning = false)
 
 func open_view_key(key: int) -> void:
@@ -2399,3 +2412,7 @@ func activate(collider: Object) -> void:
 			_:
 				if not survival.gear.click(name_value):
 					message.text = stage.DECOR_TEXT.get(name_value,name_value + " is ready to use.")
+
+func _exit_tree() -> void:
+	if survival != null:
+		survival.release_run()

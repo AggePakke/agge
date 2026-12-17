@@ -695,6 +695,7 @@ func log_text(kind: String, text: String) -> void:
 	f.close()
 
 func show_card(title: String, body: String) -> void:
+	h.pines.reset_picture(self)
 	log_text("CARD",title + " | " + words(body))
 	fight_kind = ""
 	live_choices.clear()
@@ -839,6 +840,7 @@ func card_picture(key: String) -> void:
 	card_pic.show()
 
 func hide_card() -> void:
+	h.pines.reset_picture(self)
 	card.hide()
 	clear_prepared()
 	if sight != null and is_instance_valid(sight): sight.queue_free()
@@ -2748,7 +2750,7 @@ func talk_menu() -> void:
 		say("Can we just sit for a while?")
 		h.button("Back",func(): passenger_menu(),h.choices)
 		return
-	h.message.text = "What do you want to talk about?" + (" They're getting tired of talking." if talks_today >= 2 else "")
+	h.message.text = h.pines.passenger(self)+" What do you want to talk about?" + (" They're getting tired of talking." if talks_today >= 2 else "")
 	h.button("How are you?",func(): talk_feelings(),h.choices)
 	var step: int = p.get("story_step",0)
 	if step < 3: h.button("Your story",func(): talk_story(),h.choices)
@@ -3242,7 +3244,7 @@ func listen_radio() -> void:
 	elif roll(35):
 		h.message.text = find_lore("Radio, a voice through the static","voice")
 	else:
-		h.message.text = "Radio: only static and a fragment of an old song. Mood +3."
+		h.message.text = "Radio: "+h.pines.broadcast(h.day)+" Mood +3."
 
 func cook_meal() -> void:
 	h.clear_choices()
@@ -3593,7 +3595,23 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 		col.add_child(l)
 		return l
 	var dead := ending == "death"
-	if photo != null and not photo.is_empty(): col.add_child(polaroid(photo))
+	if photo != null and not photo.is_empty():
+		var memory := polaroid(photo)
+		col.add_child(memory)
+		if dead:
+			var words := "Somewhere on 71"
+			if h.has_dog and dog_with=="": words = "The dog was with me"
+			elif not passenger.is_empty() and not away(): words = "With "+str(passenger.name)
+			elif h.has_cat: words = "The cat stayed close"
+			var pen := Label.new()
+			pen.text = words
+			pen.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			pen.position = Vector2(8,273)
+			pen.size = Vector2(270,32)
+			pen.add_theme_font_override("font",h.ui.font)
+			pen.add_theme_font_size_override("font_size",19)
+			pen.add_theme_color_override("font_color",Color("3c3028"))
+			memory.add_child(pen)
 	mk.call("THE JOURNEY IS OVER" if dead else "ENDING",18,Color("9b8b70"))
 	mk.call(("Day %d" % h.day) if dead else title.to_upper(),56,Color("c9563f") if dead else Color("e6d6aa"))
 	mk.call(reason,22,Color("e8dcc0"))
@@ -3623,3 +3641,35 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 	var t: Tween = h.create_tween()
 	t.tween_property(dark,"color:a",0.94,1.6)
 	t.tween_property(col,"modulate:a",1.0,1.0)
+
+# RefCounted cannot collect cycles between the run and its event handlers.
+# Release the owning links once the host leaves the scene tree.
+func release_run() -> void:
+	# Active choices can close over Story, including both voicemail buttons.
+	live_choices.clear()
+	night_hidden.clear()
+	prepared.clear()
+	night_choice = {}
+	after_card = Callable()
+	if ev != null:
+		ev.days = null
+		ev.rare = null
+		ev.side = null
+	ev = null
+	monsters = null
+	gear = null
+	goals = null
+	horde = null
+	up = null
+	jobs = null
+	fortune = null
+	seasons = null
+	evening = null
+	place = null
+	story = null
+	scars = null
+	rival = null
+	people = null
+	late = null
+	keep = null
+	outing = null

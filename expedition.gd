@@ -300,12 +300,12 @@ func leave_sound() -> void:
 	await t.finished
 	if h.sound != null:
 		await get_tree().create_timer(0.5).timeout
-		h.sound.play_fx("steps",-10.0,0.95)
+		h.sound.play_fx("powder" if s.seasons.winter else "steps",-10.0,0.95)
 	await get_tree().create_timer(1.2).timeout
 
 func come_back_sound() -> void:
 	if h.sound != null:
-		h.sound.play_fx("steps",-9.0,1.05)
+		h.sound.play_fx("powder" if s.seasons.winter else "steps",-9.0,1.05)
 		await get_tree().create_timer(1.0).timeout
 	if h.outdoor != null: h.outdoor.door_sound()
 	await get_tree().create_timer(0.5).timeout

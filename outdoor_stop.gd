@@ -92,6 +92,12 @@ var bite_window := 0.0
 var bites_left := 0
 
 var water_mat: StandardMaterial3D
+var bank_materials := []
+var mounds := []
+var shore := []
+var cover_materials := []
+var snow_tops := []
+var summer_cover := []
 var grass_mat: StandardMaterial3D
 var saved := {}
 var fade_layer: CanvasLayer
@@ -151,6 +157,13 @@ func build() -> void:
 	add_child(hp)
 	hp.build_materials()
 	build_common()
+	# Continue the treeline around the cabin's nose beyond the existing clearing.
+	var border_rng:=RandomNumberGenerator.new()
+	border_rng.seed=291
+	for row in 2:
+		for j in 9:
+			var at:=Vector3(-15-row*6+border_rng.randf_range(-1,1),0,-8+j*2.15)
+			plant(TREE_TYPES[(j+row*3)%TREE_TYPES.size()],at,border_rng.randf_range(7,12))
 	build_fire_ring()
 	var fire_spot := spot("Campfire",FIRE+Vector3(0,0.35,0),Vector3(1.7,0.8,1.7),"Fire")
 	fire_spot.set_meta("outline_root",fire_node)
@@ -203,7 +216,7 @@ func trees_at(points: Array, lo: float, hi: float) -> void:
 		var height := rng.randf_range(lo,hi)
 		if key.ends_with("sapling"): height *= 0.53
 		elif key.ends_with("cluster"): height *= 0.83
-		var tree := plant(key,Vector3(p.x,-0.05,p.y),height)
+		var tree := plant(key,Vector3(p.x,0,p.y),height)
 		if tree == null: continue
 		# The source art already contains branch shading. Billboard normals
 		# follow the viewer, so direct lighting would change as the player turns.
@@ -225,12 +238,14 @@ func build_common() -> void:
 	grass.albedo_color = Color(0.78,0.82,0.74)
 	hp.bx(Vector3(0,-0.06,0.2),Vector3(90,0.1,20.4),grass)
 	grass_mat = grass
+	cover_materials.append(grass)
 	# v64: worn ground round the fire, in soft overlapping patches instead of
 	# one hard octagon; ash in the middle.
 	for spec in [[Vector3(0,-0.008,0),1.35,"4f4a3a"],[Vector3(0.5,-0.006,-0.35),0.9,"575040"],[Vector3(-0.6,-0.007,0.4),0.95,"4a4536"],
 			[Vector3(0.2,-0.004,0.9),0.7,"5a533f"],[Vector3(-0.3,-0.003,-0.9),0.6,"534c3b"]]:
 		var dirt := mat(tex.grass(),0.4)
 		dirt.albedo_color = Color(spec[2]).lightened(0.25)*Color(1.25,1.15,1.0)
+		cover_materials.append(dirt)
 		var patch := hp.cyl(FIRE+spec[0],spec[1],0.02,dirt)
 		(patch.mesh as CylinderMesh).radial_segments = 16
 	var ash := hp.cyl(FIRE+Vector3(0,0.006,0),0.42,0.012,hp.flat("2b2724"))
@@ -244,7 +259,9 @@ func build_common() -> void:
 		var tm := mat(tex.grass(),0.55)
 		tm.albedo_color = tint
 		tones.append(tm)
+		cover_materials.append(tm)
 	var worn := mat(tex.grass(),0.55)
+	cover_materials.append(worn)
 	worn.albedo_color = Color(0.78,0.68,0.5)
 	for i in 22:
 		var at := Vector3(r.randf_range(-9,9),-0.009 + i*0.0001,r.randf_range(-1,10))
@@ -291,10 +308,12 @@ func water_plane(z0: float, depth: float, width: float) -> void:
 func build_lake() -> void:
 	# Mud at the waterline, the water, a dock to the right, the far shore.
 	var mud := hp.flat("4a4032")
+	bank_materials.append(mud)
 	for i in 16:
-		hp.bx(Vector3(-18.0+i*2.4,-0.004,SHORE_Z-0.4+rng.randf_range(-0.2,0.2)),Vector3(2.8,0.02,1.4),mud)
+		shore.append(hp.bx(Vector3(-18.0+i*2.4,-0.004,SHORE_Z-0.4+rng.randf_range(-0.2,0.2)),Vector3(2.8,0.02,1.4),mud))
 	water_plane(SHORE_Z,80,160)
 	var boards := mat(tex.boards("6e5a44"),1.4)
+	snow_tops.append(boards)
 	var posts := hp.flat("3a3128")
 	var z := SHORE_Z-0.8
 	while z < DOCK_END:
@@ -302,8 +321,13 @@ func build_lake() -> void:
 		board.rotation_degrees.y = rng.randf_range(-2,2)
 		z += 0.4
 		if absf(z-15.2) < 0.2: z += 0.4
+	# Beams support the planks across the broken section.
+	for x in [DOCK_X.x+0.17,DOCK_X.y-0.17]:
+		hp.bx(Vector3(x,DOCK_Y-0.13,13.98),Vector3(0.1,0.14,7.56),posts)
 	for zz in [SHORE_Z,13.5,15.6,DOCK_END-0.1]:
-		for x in [DOCK_X.x+0.05,DOCK_X.y-0.05]: hp.bx(Vector3(x,-0.2,zz),Vector3(0.14,0.9,0.14),posts)
+		for x in [DOCK_X.x-0.085,DOCK_X.y+0.085]:
+			hp.bx(Vector3(x,-0.095,zz),Vector3(0.14,1.11,0.14),posts)
+		hp.bx(Vector3(3.15,0.012,zz),Vector3(1.13,0.096,0.13),posts)
 	# v67: the far shore is a painted plate: low peaks, two wooded ridges.
 	var shore := preload("res://backdrops.gd").make("lake",11)
 	backdrop(shore,95)
@@ -320,9 +344,11 @@ func build_lake() -> void:
 		if at.x > DOCK_X.x-1 and at.x < DOCK_X.y+1: continue
 		var pad := hp.cyl(at,rng.randf_range(0.15,0.28),0.01,pad_mat)
 		(pad.mesh as CylinderMesh).radial_segments = 7
+		summer_cover.append(pad)
 	# An upside-down rowboat on the bank.
 	# v64: an upside-down rowboat on the bank: a painted hump with a keel.
 	var hull := hp.flat("6a3b2c")
+	snow_tops.append(hull)
 	var boat := hp.prism(Vector3(-6.6,0.22,SHORE_Z-1.3),Vector3(1.05,0.44,3.0),hull,14)
 	for side in [-1,1]:
 		for i in 2:
@@ -332,7 +358,7 @@ func build_lake() -> void:
 	var keel := hp.bx(Vector3(-6.6,0.45,SHORE_Z-1.3),Vector3(0.06,0.04,3.0),hp.flat("2c3a33"))
 	keel.rotation_degrees.y = 14
 	hp.bx(Vector3(-6.6,0.02,SHORE_Z-1.3),Vector3(1.12,0.05,3.05),hp.flat("6b5d48")).rotation_degrees.y = 14
-	trees_at([Vector2(-9,2),Vector2(-11,6),Vector2(-8.5,9.2),Vector2(9.5,2.5),Vector2(11.5,6.5),Vector2(8.6,9.4),Vector2(-14,0),Vector2(14,0.5)],6,9)
+	trees_at([Vector2(-11,2),Vector2(-13.5,6),Vector2(-11.8,9.2),Vector2(9.5,2.5),Vector2(11.5,6.5),Vector2(8.6,9.4),Vector2(-14,0),Vector2(14,0.5)],6,9)
 	scatter(["fern","dry_grass","gray_rock","white_flowers"],14,Rect2(-9,1,18,9))
 	# v64: Codex' cattails and round stones along the waterline.
 	for i in 6:
@@ -344,7 +370,7 @@ func build_lake() -> void:
 	spot("Lake shore",Vector3(-1.6,0.3,SHORE_Z+0.3),Vector3(2.0,0.7,1.2),"Fill water")
 	berries()
 	spot("Dock",Vector3((DOCK_X.x+DOCK_X.y)*0.5,0.4,15.0),Vector3(1.2,0.6,5.0),"Fish")
-	branch(Vector3(-4.6,0,6.6)); branch(Vector3(5.4,0,7.6)); branch(Vector3(-7.4,0,9.6))
+	branch(Vector3(-4.6,0,6.6)); branch(Vector3(5.4,0,7.6)); branch(Vector3(-4.9,0,8.65))
 
 func build_mountains() -> void:
 	hp.bx(Vector3(0,-0.06,45),Vector3(240,0.1,70),grass_mat)
@@ -354,6 +380,7 @@ func build_mountains() -> void:
 	backdrop(preload("res://backdrops.gd").make("mountains",7),120)
 	# The creek: a band of water with stones along both banks.
 	var bank := hp.flat("4f4a3e")
+	bank_materials.append(bank)
 	hp.bx(Vector3(0,0.0,10.2),Vector3(70,0.02,3.4),bank)
 	var creek := MeshInstance3D.new()
 	var mesh := PlaneMesh.new()
@@ -426,12 +453,15 @@ func build_house() -> void:
 	var shed: Material = hp.mats.outside
 	hp.neighbour(Vector3(7.5,0,20.0),Vector3(3.5,2.4,3.5),shed,-14)
 	var rail := mat(tex.boards("6a5a48"),1.2)
+	snow_tops.append(rail)
 	for i in 9:
 		var x := -12.0+i*3.0
-		if i == 4: continue   # the gap where the gate was
+		if i == 3: continue   # open the view to the porch and barrel
 		hp.bx(Vector3(x,0.5,11.5),Vector3(0.1,1.0,0.1),rail)
-		var bar := hp.bx(Vector3(x+1.5,0.7,11.5),Vector3(3.0,0.08,0.06),rail)
-		bar.rotation_degrees.z = rng.randf_range(-6,6) if i % 3 else 18.0
+		var tilt := rng.randf_range(-4,4) if i%3 and i!=4 else 3.0
+		if i in [2,8]: continue
+		var bar := hp.bx(Vector3(x+1.5,0.7,11.42),Vector3(3.04,0.08,0.06),rail)
+		bar.rotation_degrees.z = tilt
 	plant("fallen_moss_log",Vector3(5.2,0,9.0),0.45)
 	var tree_points: Array = []
 	for i in 12: tree_points.append(Vector2(-24.0+i*4.4+rng.randf_range(-1,1),rng.randf_range(25,32)))
@@ -461,7 +491,7 @@ func build_woods() -> void:
 			var z := 10.0+row*4.5+rng.randf_range(-1,1)
 			if absf(x-1.0) < 1.4 and row < 2: continue   # the game trail
 			tree_points.append(Vector2(x,z))
-	tree_points.append_array([Vector2(-7.5,2),Vector2(-8.5,6.5),Vector2(7.8,2.5),Vector2(8.6,7)])
+	tree_points.append_array([Vector2(-10,2),Vector2(-11,6.5),Vector2(7.8,2.5),Vector2(8.6,7)])
 	trees_at(tree_points,6,10)
 	plant("fallen_moss_log",Vector3(-3.8,0,8.8),0.5)
 	plant("fallen_moss_log",Vector3(4.5,0,10.4),0.45)
@@ -507,6 +537,16 @@ func backdrop(plate: Texture2D, z: float) -> void:
 	q.position = Vector3(0,height*0.5 - z*0.03,z)
 	q.rotation_degrees.y = 180
 	hp.root.add_child(q)
+	# Mirrored wings follow the horizon past the edges during the turn out of the doorway.
+	for sign_x in [-1,1]:
+		var wing:=MeshInstance3D.new()
+		wing.mesh=mesh
+		wing.material_override=m
+		wing.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wing.rotation_degrees.y=180+sign_x*90
+		wing.scale.x=-1
+		wing.position=Vector3(sign_x*(width*.5-.025),q.position.y,z-width*.5)
+		hp.root.add_child(wing)
 
 # A clickable thing in the camp. The label drives the click; the hint is the
 # verb shown on hover.
@@ -581,11 +621,11 @@ func build_fire_ring() -> void:
 		var dark_stone := hp.flat("4d4b46")
 		# v64: rounded field stones instead of cubes.
 		for i in 12:
-			var a := TAU*i/12.0 + rng.randf_range(-0.08,0.08)
-			var r := 0.6 + rng.randf_range(-0.03,0.04)
+			var a := TAU*i/12.0 + rng.randf_range(-0.024,0.024)
+			var r := 0.642 + rng.randf_range(-0.012,0.012)
 			var rock := MeshInstance3D.new()
 			var sm := SphereMesh.new()
-			var rad := rng.randf_range(0.09,0.13)
+			var rad := rng.randf_range(0.104,0.117)
 			sm.radius = rad
 			sm.height = rad*rng.randf_range(1.1,1.5)
 			sm.radial_segments = 7
@@ -593,8 +633,8 @@ func build_fire_ring() -> void:
 			rock.mesh = sm
 			var shade := hp.flat(["6c6a63","5f5d57","74716a","4d4b46"][i % 4])
 			rock.material_override = shade
-			rock.position = Vector3(cos(a)*r,sm.height*0.32,sin(a)*r)
-			rock.scale = Vector3(rng.randf_range(1.0,1.35),1.0,rng.randf_range(0.9,1.2))
+			rock.position = Vector3(cos(a)*r,sm.height*0.50,sin(a)*r)
+			rock.scale = Vector3(rng.randf_range(1.0,1.19),1.0,rng.randf_range(0.9,1.2))
 			rock.rotation_degrees.y = rng.randf_range(0,360)
 			fire_node.add_child(rock)
 		hp.cyl(Vector3(0,0.01,0),0.5,0.02,hp.flat("26221e")).reparent(fire_node,false)
@@ -604,7 +644,9 @@ func build_fire_ring() -> void:
 	bark.albedo_texture = ImageTexture.create_from_image(bark_image())
 	bark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	bark.uv1_scale = Vector3(3,2,1)
+	snow_tops.append(bark)
 	var cut := StandardMaterial3D.new()
+	snow_tops.append(cut)
 	cut.albedo_texture = ImageTexture.create_from_image(rings_image())
 	cut.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	for spec in [[Vector3(0,0.2,1.55),0.0,1.3],[Vector3(-1.5,0.2,-0.3),80.0,1.2]]:
@@ -632,11 +674,13 @@ func build_fire_ring() -> void:
 	fire_node.add_child(wood_pile)
 	var stick := hp.flat("5e4a35")
 	for i in 6:
-		var b := hp.cyl(Vector3.ZERO,0.04,0.75,bark,Vector3.ZERO)
+		var b := hp.cyl(Vector3.ZERO,0.04,0.70,stick,Vector3.ZERO)
 		(b.mesh as CylinderMesh).radial_segments = 6
 		b.reparent(wood_pile,false)
-		b.position = Vector3(0,0.08+0.04*(i/2),0)
-		b.rotation_degrees = Vector3(0,i*60+rng.randf_range(-10,10),90 + (12 if i % 2 else -12))
+		b.position = Vector3(0,0.06+0.08*(i/2),0)
+		var row_yaw := float(i/2)*90.0
+		b.position += Vector3(0,0,0.15 if i%2 else -0.15).rotated(Vector3.UP,deg_to_rad(row_yaw))
+		b.rotation_degrees = Vector3(0,row_yaw+rng.randf_range(-2,2),90)
 		b.visible = false
 	# v66: a chopping stump with split wood beside it, off to the right.
 	var stump_at := Vector3(2.5,0,-0.6)
@@ -649,8 +693,8 @@ func build_fire_ring() -> void:
 	for i in 4:
 		var split := hp.prism(Vector3.ZERO,Vector3(0.16,0.13,0.42),cut,0)
 		split.reparent(fire_node,false)
-		split.position = stump_at+Vector3(0.45+i*0.05,0.065+ (0.11 if i == 3 else 0.0),-0.25+i*0.17 - (0.25 if i == 3 else 0.0))
-		split.rotation_degrees = Vector3(0,80+rng.randf_range(-12,12),180 if i % 2 else 0)
+		split.position = stump_at+Vector3(0.63+0.045*(i%2),0.065,-0.39+i*0.265)
+		split.rotation_degrees = Vector3(0,90+rng.randf_range(-6,6),180 if i % 2 else 0)
 		split.material_override = bark if i % 2 else cut
 	# Flames: the sprite sheet if it exists, otherwise pixel particles.
 	var hearth := preload("res://hearth.gd")
@@ -789,6 +833,7 @@ func build_zombie() -> void:
 # lower right of the view, a reel, the line and a red-and-white bobber.
 func build_rod() -> void:
 	rod = Node3D.new()
+	root.add_child(rod)
 	rod.visible = false
 	var cast_art := art("fishing_rod_cast")
 	if cast_art != null:
@@ -970,10 +1015,65 @@ func set_up() -> void:
 
 # ---------------------------------------------------------------- enter / leave
 
+# In the interior +Z points through the windshield, +X through the side door.
+# The path beyond the door ends at the original camp viewpoint.
+const PARK_YAW:=-36.0
+const STEP_HEIGHT:=.34
+const CAMP_ROT:=Vector3(-9,180,0)
+const CAMP_FOV:=66.0
+
+func parking_pose()->Transform3D:
+	var hinge:Node3D=h.get_meta("side_door")
+	var threshold:Vector3=hinge.position+hinge.get_child(0).position
+	var basis:=Basis(Vector3.UP,deg_to_rad(PARK_YAW))
+	var foot:=Vector3(threshold.x+1.68,0,threshold.z)
+	return Transform3D(basis,ORIGIN+Vector3.UP*STEP_HEIGHT-basis*foot)
+
+func camp_layers(mask:int):
+	for item in root.find_children("*","GeometryInstance3D",true,false):
+		item.layers=mask
+	for area in branch_areas: area.get_meta("sprite").layers=mask
+
+func prepare_preview(k:String,stop_number:int,e:Environment,sky:ProceduralSkyMaterial,sun:DirectionalLight3D):
+	# No calls to enter, set_up, arrival events or survival RNG.
+	kind=k
+	for name_key in kind_roots: kind_roots[name_key].visible=name_key==kind
+	sync_berries()
+	for w in wildlife: w.hide()
+	dusk_woods.select_variant(self,stop_number)
+	var shown:=0
+	for area in branch_areas:
+		var same:bool=last_stock_stop==stop_number
+		var available:bool=not same or not area.get_meta("taken",false)
+		var present:bool=area.get_meta("kind")==kind and available and shown*2<h.survival.place.left("wood") and h.stop_number==stop_number
+		area.visible=present
+		area.get_meta("sprite").visible=present
+		if present: shown+=1
+	var old_fire:=fire_lit
+	fire_lit=old_fire and camp_stop==stop_number and camp_day==h.day
+	update_fire_visual()
+	fire_lit=old_fire
+	light_camp(e,sky,sun)
+	var w=h.hollow.wild
+	if not w.made:
+		w.made=true
+		w.seed_local.seed=318
+		w.build(h,self,e,sky,sun)
+	w.tracks.visible=h.day>=4 and posmod(h.day+2*stop_number,7)==0
+	for m in w.specks+w.leaves: m.visible=false
+	for m in w.haze: m.material_override.albedo_color.a=.03
+	for m in w.water: m.material_override.albedo_color.a=.1
+	camp_layers(8)
+
+
 func enter(fresh: bool = false) -> void:
 	if not built: build()
 	if active: return
 	h.clear_choices()
+	h.v4.highway.sunlight.visible=false
+	h.v4.highway.snapshot=""
+	camp_layers(1)
+	for area in branch_areas: area.get_meta("sprite").show()
 	kind = kind_for_stop()
 	for k in kind_roots: kind_roots[k].visible = k == kind
 	sync_berries()
@@ -1017,8 +1117,8 @@ func enter(fresh: bool = false) -> void:
 		"sun_e":h.sun.light_energy,"sun_c":h.sun.light_color,"sun_r":h.sun.rotation_degrees}
 	fade.color.a = 1.0
 	h.enter_detail("camp",ORIGIN+EYE,Vector3(-9,0,0))
-	camera.rotation_degrees = Vector3(-9,180,0)
-	camera.fov = 66
+	camera.rotation_degrees = CAMP_ROT
+	camera.fov = CAMP_FOV
 	look_yaw = 0.0
 	station = "camp"
 	base_rot = camera.rotation_degrees
@@ -1030,7 +1130,17 @@ func enter(fresh: bool = false) -> void:
 	light_camp()
 	dusk_woods.arrive(self)
 	root.visible = true
-	create_tween().tween_property(fade,"color:a",0.0,0.6)
+	# Clear the sill facing out along the actual door normal, then face the fire.
+	var pose:=parking_pose()
+	var finish:=camera.global_transform
+	var door_axis:=pose.basis.x
+	var start_at:=finish.origin-door_axis*1.25+Vector3.UP*STEP_HEIGHT
+	camera.global_transform=Transform3D(Basis(),start_at).looking_at(start_at+door_axis-Vector3.UP*.13,Vector3.UP)
+	walking=true
+	entry_tween=create_tween().set_parallel()
+	entry_tween.tween_property(fade,"color:a",0.0,.38)
+	entry_tween.tween_property(camera,"global_transform",finish,.98).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	entry_tween.chain().tween_callback(func(): walking=false)
 	if kind == "lake" or kind == "mountains": lapping.play()
 	if fire_lit: crackle.play()
 	h.message.text = KIND_TEXT[kind] if fresh else "Back out at the camp."
@@ -1050,7 +1160,8 @@ func show_traces() -> void:
 	var k: String = t.kind
 	trace_root = Node3D.new()
 	root.add_child(trace_root)
-	var mud := hp.flat("2e271f")
+	if light_winter: trace_root.position.y = 0.012
+	var mud := hp.flat("394653" if light_winter else "2e271f")
 	var r := RandomNumberGenerator.new()
 	r.seed = h.day*31 + h.stop_number
 	var side := -1.0 if r.randf() < 0.5 else 1.0
@@ -1075,7 +1186,7 @@ func show_traces() -> void:
 					for toe in 4:
 						var tp := p + off*0.6 + Vector3(r.randf_range(-0.03,0.03),0.004,r.randf_range(-0.03,0.03)) + dir*(0.06 if toe > 0 else -0.02) + Vector3(dir.z,0,-dir.x)*(toe-1.5)*0.035*(1 if toe > 0 else 0)
 						var c := hp.cyl(tp,0.045 if toe == 0 else 0.022,0.006,mud)
-						c.reparent(trace_root)
+						c.reparent(trace_root,false)
 				"hooves":
 					for half in [-1,1]:
 						var hm := hp.bx(p+off*0.7+Vector3(dir.z,0,-dir.x)*half*0.025+Vector3(0,0.004,0),Vector3(0.035,0.006,0.09),mud,trace_root)
@@ -1095,7 +1206,7 @@ func foot_print(at: Vector3, yaw: float, mud: Material) -> void:
 	var sole := hp.bx(at+fwd*0.04+Vector3(0,0.004,0),Vector3(0.1,0.006,0.16),mud,trace_root)
 	sole.rotation.y = yaw
 	var heel := hp.cyl(at-fwd*0.09+Vector3(0,0.004,0),0.045,0.006,mud)
-	heel.reparent(trace_root)
+	heel.reparent(trace_root,false)
 
 func camp_buttons() -> void:
 	h.clear_choices()
@@ -1115,12 +1226,13 @@ const STATIONS := {
 	"Creek":[Vector3(1.2,1.6,10.2-2.1),Vector3(1.2,0.0,10.4)],
 	"Farmhouse":[Vector3(-3.6,1.62,13.9-3.2),Vector3(-4.0,1.3,13.9)],
 	"Game trail":[Vector3(1.0,1.62,10.5-2.8),Vector3(1.0,0.2,12.5)],
-	"Rain barrel":[Vector3(-0.6,1.62,10.6),Vector3(-0.6,0.5,13.2)],
+	"Rain barrel":[Vector3(-0.92,1.62,11.8),Vector3(-0.6,0.56,13.2)],
 	"Berry bushes":[Vector3(-1.9,1.62,5.3),Vector3(-3.0,0.3,7.6)],
 }
 var station := "camp"
 var base_rot := Vector3(-9,180,0)
 var walking := false
+var entry_tween:Tween
 
 func station_transform(name: String) -> Transform3D:
 	var st: Array = STATIONS[name]
@@ -1135,7 +1247,7 @@ func walk_to(name: String) -> void:
 	await t.finished
 	if h.sound != null:
 		var steps = h.sound.get_sound("steps")
-		if steps != null: h.sound.sfx("steps",-8.0)
+		if steps != null: h.sound.sfx("powder" if h.survival.seasons.winter else "steps",-8.0)
 	await h.get_tree().create_timer(0.45).timeout
 	camera.global_transform = station_transform(name)
 	base_rot = camera.rotation_degrees
@@ -1148,7 +1260,10 @@ func walk_to(name: String) -> void:
 
 # Called from main.close_detail when the camp view closes.
 # A short winter day still reaches dusk before the last action.
-func light_camp() -> void:
+func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:DirectionalLight3D=null) -> void:
+	if not e: e=h.env.environment
+	if not sky: sky=h.stage.sky
+	if not sun: sun=h.sun
 	last_light = h.energy
 	var length := maxi(2,h.survival.day_len)
 	var phase := clampf(float(length - last_light)/(length - 1),0.0,1.0)
@@ -1158,7 +1273,6 @@ func light_camp() -> void:
 	var wet: bool = h.survival.seasons.weather in ["drizzle","storm"]
 	var winter: bool = h.survival.seasons.winter
 	var cloud := 0.72 if foggy or wet else 0.0
-	var sky: ProceduralSkyMaterial = h.stage.sky
 	var horizon := Color("e2b598") if dawn else Color("ed9968")
 	var zenith := Color("445a75") if dawn else Color("383d62")
 	var sun_color := Color("f8ce9a") if dawn else Color("ffad70")
@@ -1168,7 +1282,6 @@ func light_camp() -> void:
 	sky.sky_horizon_color = horizon.lerp(Color("b6c3c4"),daylight).lerp(mist,cloud)
 	sky.ground_horizon_color = sky.sky_horizon_color
 
-	var e: Environment = h.env.environment
 	e.ambient_light_color = Color("8397b3").lerp(Color("a0b6c4"),daylight)
 	e.ambient_light_energy = 0.38 + 0.14 * daylight
 	e.fog_light_color = Color("59697a").lerp(Color("829497"),daylight)
@@ -1191,9 +1304,9 @@ func light_camp() -> void:
 		pile.modulate = grove.palette(daylight,dawn,light_weather,winter,light_night)
 		pile.set_meta("shade",pile.modulate)
 		pile.set_meta("dusk_base",pile.modulate)
-	h.sun.light_energy = (0.50 + 0.29 * daylight) * (1.0 - cloud * 0.75)
-	h.sun.light_color = sun_color.lerp(Color("fff3dc"),daylight).lerp(mist,cloud)
-	h.sun.rotation_degrees = Vector3(-12.0 - 26.0 * daylight,119.0 + phase*116.0,0)
+	sun.light_energy = (0.50 + 0.29 * daylight) * (1.0 - cloud * 0.75)
+	sun.light_color = sun_color.lerp(Color("fff3dc"),daylight).lerp(mist,cloud)
+	sun.rotation_degrees = Vector3(-12.0 - 26.0 * daylight,119.0 + phase*116.0,0)
 	var ridge_tint := (Color("a3aabc") if dawn else Color("ad94a3")).lerp(Color("dae3e1"),daylight)
 	if light_night:
 		sky.sky_top_color = Color("10192c")
@@ -1202,16 +1315,22 @@ func light_camp() -> void:
 		e.fog_light_color = Color("2c3949")
 		e.ambient_light_color = Color("93a8cb")
 		e.ambient_light_energy = 0.29
-		h.sun.light_energy = 0.14
-		h.sun.light_color = Color("acc7ea")
+		sun.light_energy = 0.14
+		sun.light_color = Color("acc7ea")
 		ridge_tint = Color("586c85")
 	for material in ridges:
 		material.albedo_color = ridge_tint.lightened(0.20) if foggy else ridge_tint
 		material.disable_fog = not foggy and not wet
+	h.stage.frost.camp_light(self,e,sky,sun)
+	preload("res://footing.gd").settle(self)
+	for patch in summer_cover: patch.visible = not winter
 
 func on_close() -> void:
 	if not active: return
 	active = false
+	if entry_tween and entry_tween.is_valid(): entry_tween.kill()
+	walking=false
+	fade.color.a=0
 	dusk_woods.hide_watcher()
 	door_sound()
 	end_fishing()
@@ -1247,7 +1366,7 @@ func on_close() -> void:
 func _process(delta: float) -> void:
 	if not active: return
 	if last_light != h.energy or light_weather != h.survival.seasons.weather or light_winter != h.survival.seasons.winter or light_night != h.night: light_camp()
-	grove.tick(delta,kind)
+	grove.tick(delta,kind if h.detail_mode=="camp" and not h.event_active and h.ambience.quiet_day!=h.day else "")
 	dusk_woods.tick(self,delta)
 	if water_mat != null: water_mat.uv1_offset.x = fmod(water_mat.uv1_offset.x+delta*0.004,1.0)
 	animate_fire(delta)
@@ -1635,7 +1754,7 @@ func start_fishing() -> void:
 	var t := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_property(camera,"global_position",ORIGIN+Vector3(3.15,DOCK_Y+1.6,DOCK_END-0.6),0.9)
 	t.parallel().tween_property(camera,"rotation_degrees",Vector3(-12,180,0),0.9)
-	camera.add_child(rod)
+	rod.reparent(camera,false)
 	rod.visible = true
 	await t.finished
 	if not fishing: return
@@ -1774,7 +1893,7 @@ func end_fishing() -> void:
 	if bite_label != null: bite_label.visible = false
 	if rod != null:
 		rod.visible = false
-		if rod.get_parent() != null: rod.get_parent().remove_child(rod)
+		if rod.get_parent()==camera: rod.reparent(root,false)
 	if line != null: line.visible = false
 	if bobber != null: bobber.visible = false
 

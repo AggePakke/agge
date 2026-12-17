@@ -15,6 +15,9 @@ var fly := true
 func register(s: Sprite3D, key: String, tint := Color.WHITE) -> void:
 	s.shaded = false
 	sprites.append(s)
+	if not key.begins_with("wildlife") and key!="scenery_branch_pile":
+		s.set_meta("plant",key)
+		s.set_meta("leaf",s.texture)
 	depths.append(clampf((s.position.z-7.5)/32.0,0.0,1.0))
 	var strength := 1.0
 	if "birch" in key or "dead_snag" in key: strength = 0.70

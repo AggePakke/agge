@@ -5,6 +5,7 @@ var panes: Array[MeshInstance3D] = []
 var pickups: Array[Sprite3D] = []
 var actors: Array[Sprite3D] = []
 var scuffs: Array[MeshInstance3D] = []
+var thaw_marks: MeshInstance3D
 var shadow: MeshInstance3D
 var face: Sprite3D
 var time := 0.0
@@ -95,6 +96,10 @@ void fragment(){
 			img.fill_rect(Rect2i(eye-Vector2i(2,1),Vector2i(5,2)),Color("795237"))
 			img.fill_rect(Rect2i(eye+Vector2i(-2,1),Vector2i(5,1)),Color("342720"))
 		dog_closed = ImageTexture.create_from_image(img)
+	thaw_marks = plane(h.world,Vector2(0.62,1.32),Vector3(0.94,0.028,0.78),true)
+	thaw_marks.rotation.y = -0.75
+	thaw_marks.material_override = ink(h.stage.load_picture("ground_muddy_footprints"),Color(0.29,0.24,0.21,0.53))
+	thaw_marks.hide()
 	shadow = plane(h.world,Vector2(2.2,3.65),Vector3(0,0.019,1.5),true)
 	shadow.material_override = ink(h.stage.load_picture("forest_tree_spruce_dense"),Color(0.04,0.07,0.09,0.14))
 	var r := RandomNumberGenerator.new()
@@ -113,10 +118,11 @@ void fragment(){
 
 func tick(h,delta: float) -> void:
 	time += delta
+	h.stage.frost.update(h)
 	if face and h.detail_mode != "rear": face.visible = false
 	if h.outdoor.active: return
 	var wet: bool = h.survival.seasons.weather in ["drizzle","storm"] or h.survival.current_event == "regn" or h.stage.rain_mesh.emitting
-	for pane in panes: pane.visible = wet
+	for pane in panes: pane.visible = wet and not h.survival.seasons.winter
 	var phase := clampf(1.0-float(h.energy-1)/maxi(1,h.survival.day_len-1),0,1)
 	var daylight := sin(phase*PI)
 	var sky := Color("bdc4d2") if phase<0.5 else Color("c7aea6")
@@ -124,9 +130,14 @@ func tick(h,delta: float) -> void:
 	if wet: sky *= Color("cad7e4")
 	if h.survival.seasons.weather=="fog": sky = sky.lerp(Color("c2d0d5"),0.35)
 	if h.survival.seasons.winter: sky *= Color("e4efff")
+	elif h.stage.frost.step==2: sky *= Color("c5d3df")
+	elif h.stage.frost.step==1: sky *= Color("ffe6cb")
 	if h.night: sky = Color("697e98") if not wet else Color("5e758c")
+	if h.has_meta("cab_side"): h.get_meta("cab_side").modulate=h.v4.highway.tint(sky)
+	h.stage.frost.rear.modulate=sky*Color("b4c8c2")
+	h.v4.highway.refresh(h)
 	for panel in h.stage.exterior_panels:
-		panel.material_override.albedo_color = sky
+		panel.material_override.albedo_color = h.v4.highway.tint(sky) if panel==h.stage.windshield_landscape else sky
 	if not h.night and not h.event_active and not h.animation_busy:
 		var env: Environment = h.env.environment
 		env.ambient_light_color = Color("b3bac6").lerp(Color("d6c7ad"),daylight)
@@ -140,6 +151,7 @@ func tick(h,delta: float) -> void:
 	shadow.visible = not h.night and not wet and h.survival.seasons.weather != "fog"
 	shadow.position.x = -0.65+phase*1.24+gust*0.06
 	shadow.rotation.y = -0.65+phase*1.35+gust*0.03
+	thaw_marks.visible = h.survival.seasons.winter and h.survival.jobs.forest_day==h.day and not h.animation_busy
 	for i in scuffs.size(): scuffs[i].visible = h.day >= 4+i*8
 	var light := Color("d3c4b8").lerp(Color("f0e2ce"),daylight)
 	if h.night: light = Color("919ea7") if not h.stage.lantern_light.visible else Color("c9a285")

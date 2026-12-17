@@ -65,6 +65,7 @@ func setup(host) -> void:
 	build_raid_overlay()
 
 func clear_house() -> void:
+	view_tex = h.stage.load_picture("frost_forrude" if h.survival.seasons.winter else "forrude")
 	if root != null and is_instance_valid(root):
 		root.queue_free()
 	root = Node3D.new()

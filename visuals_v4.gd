@@ -7,6 +7,7 @@ var cat: Node3D
 var road_root: Node3D
 var moving: Array[Node3D] = []
 var driving := false
+var highway := preload("res://north_drive.gd").new()
 var drive_clock := 0.0
 var fade: ColorRect
 var sleep_caption: Label
@@ -276,19 +277,23 @@ func visitor_reply(which: int) -> void:
 func animate(delta: float) -> void:
 	if driving:
 		drive_clock += delta
-		if h.stage.windshield_landscape != null:
-			h.stage.windshield_landscape.scale = Vector3.ONE * (1.0 + drive_clock*0.035)
-		h.camera.position.y = 1.72+sin(drive_clock*7.0)*0.009
-		h.camera.rotation_degrees.z = sin(drive_clock*1.8)*0.35
+		highway.tick(drive_clock)
+		var strength:=sin(PI*clampf(drive_clock/highway.duration,0,1))
+		h.camera.position.y = 1.72+sin(drive_clock*7.0)*0.009*strength
+		h.camera.rotation_degrees.z = sin(drive_clock*1.8)*0.35*strength
 
 func engine_sound() -> void:
 	var bytes = PackedByteArray()
 	var rate = 22050
-	bytes.resize(rate*2*7)
-	for i in rate*7:
+	var samples:=int(rate*highway.duration)
+	bytes.resize(samples*2)
+	var phase:=0.0
+	for i in samples:
 		var t = float(i)/rate
-		var amplitude = minf(t*2.0,1.0)*minf((7.0-t)*2,1.0)
-		var value = (sin(t*TAU*65)+0.4*sin(t*TAU*132)+0.15*sin(t*TAU*293))*1100*amplitude
+		var amplitude = minf(t*2.0,1.0)*minf((highway.duration-t)*2,1.0)
+		var speed:=sin(PI*t/highway.duration)
+		phase+=TAU*(43+33*speed+1.6*sin(t*4))/rate
+		var value = (sin(phase)+0.4*sin(phase*2.02)+0.15*sin(phase*4.5))*(740+360*speed)*amplitude
 		bytes.encode_s16(i*2,int(value))
 	var wav = AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
@@ -319,16 +324,15 @@ func drive_now() -> void:
 	h.animation_busy = true
 	driving = true
 	drive_clock = 0.0
-	if h.survival.place != null: h.survival.place.set_windshield(true)
 	h.message.text = "The engine starts. You follow the road, away from what's behind you ..."
+	highway.start(h,12.0)
 	engine_sound()
-	await h.get_tree().create_timer(3.1).timeout
+	while drive_clock<highway.duration: await h.get_tree().process_frame
 	h.audio.stop()
 	driving = false
-	if h.stage.windshield_landscape != null:
-		h.stage.windshield_landscape.scale = Vector3.ONE
+	highway.stop()
 	h.camera.position = Vector3(0.1,1.72,2.72)
-	h.camera.rotation_degrees = Vector3(-6,180,0)
+	h.camera.rotation_degrees = Vector3(-2,180,0)
 	h.animation_busy = false
 	h.stop_number += 1
 	h.searched_stop = false
@@ -346,17 +350,17 @@ func opening_drive() -> void:
 	h.animation_busy = true
 	driving = true
 	drive_clock = 0.0
-	if h.survival.place != null: h.survival.place.set_windshield(true)
 	h.message.text = "North on 71. The house gets small in the mirror, then it's gone."
+	highway.start(h,12.0,true)
 	engine_sound()
-	await h.get_tree().create_timer(3.6).timeout
+	while drive_clock<highway.duration: await h.get_tree().process_frame
 	h.audio.stop()
 	driving = false
-	if h.stage.windshield_landscape != null:
-		h.stage.windshield_landscape.scale = Vector3.ONE
+	highway.stop()
 	h.camera.position = Vector3(0.1,1.72,2.72)
-	h.camera.rotation_degrees = Vector3(-6,180,0)
+	h.camera.rotation_degrees = Vector3(-2,180,0)
 	h.animation_busy = false
+	h.survival.place.set_windshield()
 	h.open_stop()
 
 func sleep_in_seat() -> void:
@@ -390,13 +394,18 @@ func sleep_in_seat() -> void:
 	sleep_caption.text = "DAY %d" % h.day
 	h.camera.position = Vector3(0.1,1.72,2.72)
 	h.camera.rotation_degrees = Vector3(-6,180,0)
-	h.looking_forward = false
-	h.camera.rotation_degrees.y = 0
+	var first_frost: bool = h.survival.seasons.first_snow_pending and h.day==h.survival.seasons.winter_day and h.health>0
+	h.looking_forward = first_frost
+	h.camera.rotation_degrees = Vector3(-2,180,0) if first_frost else Vector3(-6,0,0)
+	h.camera.fov = 55 if first_frost else 68
 	await h.get_tree().create_timer(0.5).timeout
 	var wake = h.create_tween()
 	wake.tween_property(fade,"color:a",0.0,1.0)
 	await wake.finished
 	sleep_caption.text = ""
+	if first_frost:
+		h.message.text = ""
+		await h.get_tree().create_timer(2.4).timeout
 	h.animation_busy = false
 	h.stage.cinematic = false
 	if h.health <= 0:

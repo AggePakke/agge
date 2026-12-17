@@ -144,6 +144,7 @@ func radio_line(now: bool = false) -> String:
 func car_card() -> void:
 	found_car = true
 	s.jobs.open_card("Cal's car","In the ditch past the bridge: Cal's blue Corolla, nose down, driver's door open. The keys are in it. No blood. On the passenger seat, a road atlas, and the old plaid blanket you gave him.",h.open_stop)
+	h.pines.picture(s,"car")
 	s.add_choice({"label":"Search the car","hint":"Whatever he left behind.","win":func():
 		var lines := ["You sit in his seat for a minute before you can do anything."]
 		var f: int = s.give("food",s.rng_int(1,2))

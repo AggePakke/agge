@@ -1,0 +1,347 @@
+extends RefCounted
+
+# A separate 3D world rendered at windshield resolution, frozen between drives.
+var view: SubViewport
+var cam: Camera3D
+var asphalt: ShaderMaterial
+var grove := preload("res://grove.gd").new()
+var distant: Sprite3D
+var panel: MeshInstance3D
+var duration: float
+var kinds:=["woods","woods","woods"]
+var slot:=0
+const LENGTH:=156.0
+var bends:=Vector3(8.5,-10.0,5.6)
+var season:=-1
+var shapes:=Vector3(.32,-.65,.87)
+var surfaces:=Vector3(2,0,1)
+var initialized:=false
+
+const PAVEMENT = """shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled;
+uniform bool snow;
+uniform float travel;
+uniform vec3 shapes;
+uniform vec3 bends;
+uniform vec3 routes;
+float curve(float s,float a,float shape){
+	float t=clamp((s-32.)/92.,0.,1.);
+	float b=sin(t*3.14159265);
+	return a*b*b*(1.-abs(shape)*.65+shape*1.52*cos(t*3.14159265));
+}
+float grain(vec2 p){
+	vec3 a=fract(vec3(p.xyx)*.1031);
+	a+=dot(a,a.yzx+33.33);
+	return fract((a.x+a.y)*a.z);
+}
+void fragment(){
+	float depth=(1.-UV.y)*165.;
+	float along=mod(depth+travel,468.);
+	int idx=int(floor(along/156.));
+	float local=mod(along,156.);
+	float near_stop=local>78.?local-156.:local;
+	float wx=UV.x*100.-50.;
+	float offset=wx-curve(local,bends[idx],shapes[idx]);
+	vec2 p=vec2(offset,along);
+	float g=grain(floor(p*vec2(8.,6.)));
+	float n=grain(floor(p*vec2(2.,1.)));
+	float x=abs(offset);
+	float edge=x+g*.16+n*.11;
+	float style=routes[idx];
+	float dirt=smoothstep(30.,48.,abs(near_stop))*(style<.5?1.:(style<1.5?.52:0.));
+	vec3 earth=snow?vec3(.62,.70,.74):mix(vec3(.24,.29,.16),vec3(.36,.34,.19),n);
+	vec3 road=snow?vec3(.51,.57,.60):mix(vec3(.31,.30,.29),vec3(.39,.32,.24),dirt);
+	float rut=abs(abs(x-1.6)-.74);
+	if(rut<.24+.13*g) road*=snow?.70:.90;
+	float width=3.1-dirt*.55;
+	if(edge>width)road=mix(road,earth,.65);
+	if(edge>width+.55)road=earth;
+	if(x<.068 && mod(p.y,6.)<2.8 && g>(snow?.68:.12)+dirt)road=vec3(.77,.63,.36);
+	float bay=length(vec2((wx-8.)/8.2,(near_stop-2.)/23.));
+	if(wx>3.1 && bay<.99+.045*n){
+		road=snow?vec3(.57,.64,.68):mix(vec3(.38,.33,.25),earth,smoothstep(7.,10.,near_stop));
+		float turn=1.1+6.6*(1.-smoothstep(1.,23.,abs(near_stop)));
+		if(abs(abs(wx-turn)-.74)<.24+g*.12)road*=snow?.79:.86;
+	}
+	road*=.82+g*.20+n*.14;
+	ALBEDO=mix(road,vec3(.34,.38,.39),smoothstep(30.,95.,depth)*.83);
+}
+"""
+
+func build(h):
+	view=SubViewport.new()
+	view.size=Vector2i(480,158)
+	view.own_world_3d=true
+	view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	h.add_child(view)
+	cam=Camera3D.new()
+	cam.fov=30
+	cam.position=Vector3(1.1,1.83,0)
+	cam.rotation_degrees.x=-3
+	cam.far=210
+	view.add_child(cam)
+	var floor_mesh=MeshInstance3D.new()
+	var plane=PlaneMesh.new()
+	plane.size=Vector2(100,165)
+	floor_mesh.mesh=plane
+	floor_mesh.position.z=-82.5
+	var shader=Shader.new()
+	shader.code=PAVEMENT
+	asphalt=ShaderMaterial.new()
+	asphalt.shader=shader
+	floor_mesh.material_override=asphalt
+	view.add_child(floor_mesh)
+	distant=Sprite3D.new()
+	var sky=Environment.new()
+	sky.background_mode=Environment.BG_COLOR
+	sky.background_color=Color("87979e")
+	sky.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	sky.ambient_light_color=Color("d4dce4")
+	sky.ambient_light_energy=.82
+	cam.environment=sky
+	var sun=DirectionalLight3D.new()
+	sun.rotation_degrees=Vector3(-42,-33,0)
+	sun.light_energy=.78
+	view.add_child(sun)
+	distant.texture=preload("res://backdrops.gd").make("mountains",5)
+	distant.pixel_size=.38
+	distant.position=Vector3(1.1,11,-112)
+	distant.transparent=true
+	distant.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	view.add_child(distant)
+	populate(h)
+	build_window(h)
+
+func plant(h,key:String,x:float,z:float,height:float,parent=null):
+	var s=Sprite3D.new()
+	s.texture=h.stage.load_picture(key)
+	s.pixel_size=height/s.texture.get_height()
+	s.position=Vector3(x,height*.5,-z)
+	s.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	s.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
+	s.shaded=false
+	s.set_meta("road_z",z)
+	if parent==null:
+		s.set_meta("offset_x",x)
+		s.position.x+=curve(z)
+	var container=parent if parent else view
+	container.add_child(s)
+	grove.register(s,key)
+
+func populate(h):
+	var rng=RandomNumberGenerator.new()
+	rng.seed=710
+	for side in [-1,1]:
+		for i in 156:
+			var z:float=1+i*3.0+rng.randf_range(-.45,.45)
+			var seg:=int(z/156.)
+			var local:=fposmod(z+78,156)-78
+			if side>0 and absf(local)<21: continue
+			var pool:Array=[["forest_tree_spruce_dense","forest_tree_pine_bent","forest_tree_spruce_tall"],["forest_tree_birch_cluster","forest_tree_alder_autumn","forest_tree_spruce_tall"],["forest_tree_dead_snag","forest_tree_pine_bent","forest_tree_spruce_dense"]][seg]
+			var key:String=pool[rng.randi_range(0,2)]
+			if seg!=1 or side<0 or absf(local)<45:
+				plant(h,key,side*rng.randf_range(6.6,10.8),z,rng.randf_range(7,13))
+			if i%2==0: plant(h,"forest_tree_spruce_dense",side*rng.randf_range(13,20),z+1,rng.randf_range(10,17))
+			plant(h,"forest_boulder_large" if seg==2 and i%3==0 else ("gray_rock" if i%5==1 else "dry_grass"),side*rng.randf_range(4.5,5.4),z+.6,1.35 if seg==2 and i%3==0 else rng.randf_range(.27,.72))
+func park(h,kind:String):
+	if not view: build(h)
+	if not initialized:
+		initialized=true
+		for i in 3: vary(i,int(h.survival.run_salt)*17+i*391+h.stop_number*7121)
+	var level:=preload("res://frost.gd").phase(h)
+	if level!=season:
+		season=level
+		asphalt.set_shader_parameter("snow",level>=3)
+		h.stage.frost.trees(grove,level)
+		for s in grove.sprites:
+			s.modulate=Color("abb9bf") if level>=3 else Color("b4ad99")
+	panel=h.stage.windshield_landscape
+	kinds[slot]=kind
+	snapshot=""
+	if h.is_node_ready(): refresh(h)
+	if not h.v4.driving:
+		position_road(0)
+		freeze_after_draw()
+
+func start(h,seconds:float,opening:=false):
+	if not view: park(h,h.survival.place.kind)
+	duration=seconds
+	next_stop=h.stop_number if opening else h.stop_number+1
+	var s=h.survival
+	var target:String=s.place.kind
+	if not opening:
+		target=s.next_kind
+		if target=="": target=h.outdoor.force_kind if h.outdoor.force_kind!="" else s.place.roll_kind(1)
+	var ahead:=(slot+1)%3
+	kinds[ahead]=target
+	# Vary the road beyond the arrival while it is still outside the visible range.
+	vary(ahead,int(s.run_salt)*17+h.stop_number*7121+ahead*391+target.hash())
+	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	tick(0)
+
+func vary(ahead:int,seed_value:int):
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=seed_value
+	bends[ahead]=rng.randf_range(6.5,10.8)*(-1 if rng.randi()%2==0 else 1)
+	shapes[ahead]=rng.randf_range(-1.,1.)
+	surfaces[ahead]=fposmod(surfaces[(ahead+2)%3]+rng.randi_range(1,2),3)
+	var gap:=rng.randf_range(51,105)
+	var clearing_side:=1 if rng.randi()%2 else -1
+	for spr in grove.sprites:
+		if spr.get_parent()!=view: continue
+		var z:float=spr.get_meta("road_z")
+		if int(z/LENGTH)!=ahead: continue
+		var x:float=spr.get_meta("offset_x")
+		var open:=signf(x)==clearing_side and absf(fposmod(z,LENGTH)-gap)<17.
+		var shift:=rng.randf_range(0,3.8) if absf(x)>6 else rng.randf_range(0,.65)
+		if open and absf(x)>6: shift+=9
+		spr.position.x=x+signf(x)*shift+curve(z)
+
+func curve(z:float)->float:
+	var t:=clampf((fposmod(z,LENGTH)-32.)/92.,0,1)
+	var i:=int(fposmod(z,468.)/LENGTH)
+	return bends[i]*pow(sin(t*PI),2)*(1.-absf(shapes[i])*.65+shapes[i]*1.52*cos(t*PI))
+
+func position_road(d:float):
+	var travel:=slot*LENGTH+d
+	var near_stop:=minf(d,LENGTH-d)
+	var pull:=1.-smoothstep(1.,23.,near_stop)
+	cam.position.x=curve(travel)+1.1+6.6*pull
+	var steering:=atan((curve(travel+3)-curve(travel-3))/6.)
+	steering+=.21*pull+(.26 if d>LENGTH*.5 else -.26)*sin(PI*pull)
+	cam.rotation.y=-steering
+	asphalt.set_shader_parameter("bends",bends)
+	asphalt.set_shader_parameter("routes",surfaces)
+	asphalt.set_shader_parameter("shapes",shapes)
+	asphalt.set_shader_parameter("travel",travel)
+	for s in grove.sprites:
+		if s.get_parent()==view:
+			s.position.z=-fposmod(float(s.get_meta("road_z"))-travel+2,468)+2
+			s.visible=s.position.z > -108
+
+func tick(time:float):
+	var u:=clampf(time/duration,0,1)
+	if u>=.09 and u<.91: show_road()
+	elif u>=.91: refresh(host)
+	position_road(LENGTH*u*u*(3.0-2.0*u))
+
+func stop():
+	slot=(slot+1)%3
+	position_road(0)
+	freeze_after_draw()
+
+func freeze_after_draw():
+	view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(view) and view.render_target_update_mode==SubViewport.UPDATE_ONCE:
+		view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+
+var side_view:SubViewport
+var side_eye:Camera3D
+var window:SubViewport
+var eye:Camera3D
+var sunlight:DirectionalLight3D
+var sky:ProceduralSkyMaterial
+var snapshot:=""
+var host
+var next_stop:=0
+var showing_camp:=false
+const PREVIEW_LAYER:=8
+
+func build_window(h):
+	host=h
+	window=SubViewport.new()
+	window.size=Vector2i(640,360)
+	window.world_3d=h.viewport.find_world_3d()
+	window.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	h.add_child(window)
+	eye=Camera3D.new()
+	eye.cull_mask=PREVIEW_LAYER
+	eye.far=340
+	eye.environment=h.env.environment.duplicate()
+	eye.environment.sky=Sky.new()
+	sky=ProceduralSkyMaterial.new()
+	sky.sun_angle_max=0
+	eye.environment.sky.sky_material=sky
+	window.add_child(eye)
+	side_view=SubViewport.new()
+	side_view.size=Vector2i(168,196)
+	side_view.world_3d=window.world_3d
+	side_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	h.add_child(side_view)
+	side_eye=Camera3D.new()
+	side_eye.cull_mask=PREVIEW_LAYER
+	side_eye.environment=eye.environment
+	side_eye.far=340
+	side_eye.fov=30
+	side_view.add_child(side_eye)
+	sunlight=DirectionalLight3D.new()
+	sunlight.layers=PREVIEW_LAYER
+	sunlight.light_cull_mask=PREVIEW_LAYER
+	sunlight.shadow_enabled=true
+	sunlight.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	sunlight.visible=false
+	window.add_child(sunlight)
+
+func show_road():
+	if not showing_camp: return
+	showing_camp=false
+	var pane:Sprite3D=host.get_meta("cab_side")
+	pane.texture=host.stage.load_picture("frost_forrude" if season>=3 else "forrude")
+	pane.region_enabled=true
+	pane.pixel_size=1.5/pane.region_rect.size.x
+	sunlight.visible=false
+	var c=host.outdoor
+	if not c.active: c.root.hide()
+	var mat:StandardMaterial3D=panel.material_override
+	mat.uv1_scale=Vector3.ONE
+	mat.uv1_offset=Vector3.ZERO
+	mat.albedo_texture=view.get_texture()
+	snapshot=""
+
+func refresh(h):
+	if not panel or not h.is_node_ready() or h.outdoor.active or h.intro_active or h.survival==null: return
+	if h.v4.driving:
+		if duration<=0 or h.v4.drive_clock/duration<.91: return
+		draw_camp(h,kinds[(slot+1)%3],next_stop)
+	else:
+		draw_camp(h,kinds[slot],h.stop_number)
+
+func draw_camp(h,k:String,stop_number:int):
+	var c=h.outdoor
+	var s=h.survival
+	var key:=str([k,stop_number,h.energy,h.night,h.day,s.seasons.weather,s.seasons.winter,s.place.left("wood"),s.place.left("forage"),c.fire_lit,h.v4.driving])
+	if snapshot==key and showing_camp: return
+	if not c.built: c.build()
+	snapshot=key
+	c.prepare_preview(k,stop_number,eye.environment,sky,sunlight)
+	var pose:Transform3D=c.parking_pose()
+	var seat:=Vector3(.1,1.72,2.72)
+	eye.global_position=pose*seat
+	eye.global_basis=pose.basis*Basis.from_euler(Vector3(deg_to_rad(-3),PI,0))
+	eye.fov=47
+	var pane:Sprite3D=h.get_meta("cab_side")
+	side_eye.global_position=eye.global_position
+	side_eye.look_at(pose*pane.position,Vector3.UP)
+	pane.region_enabled=false
+	pane.texture=side_view.get_texture()
+	pane.pixel_size=1.5/side_view.size.x
+	side_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	sunlight.light_cull_mask=PREVIEW_LAYER
+	sunlight.visible=true
+	c.root.show()
+	showing_camp=true
+	var mat:StandardMaterial3D=panel.material_override
+	mat.albedo_texture=window.get_texture()
+	mat.uv1_scale=Vector3(1,.585,1)
+	mat.uv1_offset=Vector3(0,.208,0)
+	window.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func tint(daylight:Color):
+	var shade:=1.0
+	if host.v4.driving and duration>0:
+		var u:float=host.v4.drive_clock/duration
+		var distance_to_cut:=absf(minf(u,1.-u)-.09)
+		shade=smoothstep(.011,.049,distance_to_cut)
+	return (Color.WHITE if showing_camp else daylight)*Color(shade,shade,shade)
+

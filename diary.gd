@@ -114,6 +114,7 @@ static func compose(s, event: String, choice: Dictionary, before: Dictionary, no
 
 var h
 var index := -1
+var reading_notes := false
 
 func open(host) -> void:
 	h = host
@@ -202,6 +203,18 @@ func build() -> void:
 	prev.disabled = index <= 0
 	prev.pressed.connect(func(): index -= 1; build())
 	nav.add_child(prev)
+	var notes := Button.new()
+	notes.text = "Field notes"
+	notes.pressed.connect(func():
+		if reading_notes: return
+		reading_notes = true
+		visible = false
+		var book = preload("res://field_notes.gd").new()
+		book.setup(self,false,func():
+			reading_notes = false
+			visible = true
+			notes.grab_focus()))
+	nav.add_child(notes)
 	var close_b := Button.new()
 	close_b.text = "Close"
 	close_b.pressed.connect(close)
@@ -211,7 +224,7 @@ func build() -> void:
 	nxt.disabled = index >= diary.size()-1
 	nxt.pressed.connect(func(): index += 1; build())
 	nav.add_child(nxt)
-	for b in [prev,close_b,nxt]: b.custom_minimum_size = Vector2(150,44)
+	for b in [prev,notes,close_b,nxt]: b.custom_minimum_size = Vector2(133,44)
 	close_b.grab_focus.call_deferred()
 
 func icon_for(k: String) -> Texture2D:
@@ -260,6 +273,7 @@ func close() -> void:
 	queue_free()
 
 func _input(event: InputEvent) -> void:
+	if reading_notes: return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE,KEY_J]:
 		close()
 		get_viewport().set_input_as_handled()

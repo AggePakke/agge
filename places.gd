@@ -17,7 +17,7 @@ var boost := 0.0
 
 const KIND_NAMES := {"lake":"a lake","mountains":"a creek under the mountains","house":"an empty farm","woods":"a logging road in the woods"}
 # What you see from the driver's seat when you pull in.
-const PLATES := {"lake":"","mountains":"stop_creek_crossing","house":"stop_ranger_station","woods":"forrude"}
+const PLATES := ["woods","lake","mountains","house"]
 
 func setup(survival) -> void:
 	s = survival
@@ -38,11 +38,11 @@ func ensure() -> void:
 
 # Same roll as outdoor_stop.roll_kind(), for runs without the outdoor scene
 # (the balance simulator), so it doesn't play every stop at a lake.
-func roll_kind() -> String:
+func roll_kind(ahead:=0) -> String:
 	# v68: a seeded generator, not hash() of a short string: that hash
 	# counts up by one per stop, which gave long runs of the same place kind.
 	var gen := RandomNumberGenerator.new()
-	gen.seed = int(s.run_salt) * 7919 + h.stop_number * 104729 + 17
+	gen.seed = int(s.run_salt) * 7919 + (h.stop_number+ahead) * 104729 + 17
 	var r: int = gen.randi_range(0,99)
 	if r < 25: return "lake"
 	if r < 45: return "mountains"
@@ -211,77 +211,11 @@ func worn_line() -> String:
 
 # ---------------------------------------------------------------- windshield
 
-var road_texture: Texture2D
 func set_windshield(driving: bool = false) -> void:
-	var panel: MeshInstance3D = h.stage.windshield_landscape if h.stage != null else null
-	if panel == null: return
-	var m := panel.material_override as StandardMaterial3D
-	if road_texture == null: road_texture = m.albedo_texture
-	var tex: Texture2D = road_texture
-	if not driving:
-		var key: String = PLATES.get(kind,"")
-		if key != "":
-			var t: Texture2D = h.stage.load_picture(key)
-			if t != null: tex = t
-		elif kind == "lake":
-			tex = lake_plate()
-	m.albedo_texture = tex
-	var q := panel.mesh as QuadMesh
-	if q != null: q.size = Vector2(q.size.x,q.size.x*float(tex.get_height())/tex.get_width())
-
-# The lake seen over the bonnet: the painted far shore, then open water.
-var _lake: Texture2D
-func lake_plate() -> Texture2D:
-	if _lake != null: return _lake
-	var W := 480
-	var H := 300
-	var img := Image.create(W,H,false,Image.FORMAT_RGBA8)
-	var sky_top := Color("6f7d86")
-	var sky_low := Color("a4adb0")
-	for y in H:
-		for x in W: img.set_pixel(x,y,sky_top.lerp(sky_low,clampf(y/150.0,0,1)))
-	# Use the same shoreline as the clearing. Only the middle of the plate
-	# is visible between the visor and dashboard.
-	var far := preload("res://backdrops.gd").make("lake",11).get_image()
-	far.resize(720,112,Image.INTERPOLATE_NEAREST)
-	var horizon := 137
-	img.blend_rect(far,Rect2i(120,0,W,112),Vector2i(0,horizon-112))
-	var r := RandomNumberGenerator.new()
-	r.seed = 9
-	for y in range(horizon,H):
-		var depth := y - horizon
-		var reflected_y := horizon - 1 - mini(105,depth*2)
-		var water := Color("778c92").lerp(Color("35464c"),floorf(depth/14.0)/12.0)
-		var offset := r.randi_range(-2,2)
-		for x in W:
-			if x % 9 == 0: offset = r.randi_range(-3,3)
-			var reflected := img.get_pixel(clampi(x+offset,0,W-1),reflected_y)
-			var color := water.lerp(reflected,0.52*clampf(1.0-depth/59.0,0,1))
-			img.set_pixel(x,y,color)
-		for stripe in 12:
-			var start := r.randi_range(0,W-1)
-			var length := r.randi_range(2,12)
-			var ripple := water.lightened(0.19) if stripe % 3 == 0 else water.darkened(0.12)
-			img.fill_rect(Rect2i(start,y,mini(length,W-start),1),ripple)
-	# A broken timber jetty at the left of the driver's view.
-	for row in 11:
-		var y := 153 + row*3
-		var x := 170 - row*8
-		var width := 24 + row*3
-		img.fill_rect(Rect2i(x,y,width,3),Color("322f2c"))
-		img.fill_rect(Rect2i(x,y,width,2),Color("796c57") if row%3 else Color("695e50"))
-		if row % 4 == 0:
-			for post in [x,x+width-3]:
-				img.fill_rect(Rect2i(post,y-7,3,14),Color("35312d"))
-				img.fill_rect(Rect2i(post,y-7,3,1),Color("a0967f"))
-	for i in 150:
-		var x := r.randi_range(0,104)
-		if i % 2: x = W-1-x
-		var height := r.randi_range(10,38)
-		var foot := 193 + r.randi_range(0,9)
-		var lean := r.randi_range(-7,7)
-		for k in height:
-			var px := clampi(x + roundi(float(lean)*k/height),0,W-1)
-			img.set_pixel(px,foot-k,Color("303a2b") if k < height-3 else Color("786243"))
-	_lake = ImageTexture.create_from_image(img)
-	return _lake
+	if h.stage==null: return
+	var panel: MeshInstance3D = h.stage.windshield_landscape
+	if panel==null: return
+	if driving: return
+	var road: String = kind if kind in PLATES else "woods"
+	h.v4.highway.park(h,road)
+	panel.set_meta("route","north_%s_%d" % [road,int(s.seasons.winter)])

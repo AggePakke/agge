@@ -32,6 +32,7 @@ shader_type canvas_item;
 uniform sampler2D screen: hint_screen_texture, filter_nearest;
 uniform float drain = 0.0;     // 0..1, colour leaves
 uniform float edge = 0.0;      // 0..1, the edges close in
+uniform float breath = 0.0;
 uniform float cold = 0.0;      // 0..1, blue and pale
 void fragment() {
 	vec3 c = texture(screen, SCREEN_UV).rgb;
@@ -43,6 +44,14 @@ void fragment() {
 	float v = smoothstep(0.62 - edge * 0.28, 0.2 - edge * 0.05, r);
 	c *= mix(1.0, v, edge);
 	c = mix(c, c * vec3(1.0, 0.82, 0.82), edge * 0.25 * (1.0 - v));
+	if (breath>0.0) {
+		float age=fract(TIME*0.23);
+		vec2 at=floor(SCREEN_UV*vec2(320.0,180.0))/vec2(320.0,180.0);
+		vec2 pos=at-vec2(0.52+age*0.08,1.02-age*0.34);
+		float noise=fract(sin(dot(floor(pos*80.0),vec2(12.99,78.2)))*256.9);
+		float a=1.0-smoothstep(0.02,0.05+age*0.13,length(pos)+0.04*noise);
+		c=mix(c,vec3(0.75,0.82,0.83),a*breath*sin(age*3.14159)*0.19);
+	}
 	COLOR = vec4(c, 1.0);
 }
 """
@@ -51,6 +60,7 @@ const RAIN_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 uniform float amount = 0.0;
+uniform float frost = 0.0;
 float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void fragment() {
 	vec2 uv = UV * vec2(36.0, 9.0);
@@ -64,7 +74,11 @@ void fragment() {
 	float still = step(0.93, h1(floor(UV * vec2(80.0, 40.0)))) * 0.5;
 	float a = (drop + trail) * step(0.45, rnd) + still * 0.4;
 	ALBEDO = vec3(0.75, 0.82, 0.9);
-	ALPHA = clamp(a, 0.0, 1.0) * 0.35 * amount;
+	vec2 grid = floor(UV * vec2(300.0,96.0));
+	float rim = min(min(UV.x,1.0-UV.x)*2.6,1.0-UV.y);
+	float shard = h1(floor(grid/4.0))*0.065+h1(grid)*0.036;
+	float ice = (1.0-smoothstep(0.005,0.09,rim-shard))*(0.14+0.22*h1(grid))*frost;
+	ALPHA = max(ice,clamp(a,0.0,1.0)*0.35*amount);
 }
 """
 
@@ -181,14 +195,21 @@ func _process(delta: float) -> void:
 	feel_mat.set_shader_parameter("drain",drain)
 	feel_mat.set_shader_parameter("edge",edge)
 	feel_mat.set_shader_parameter("cold",cold)
+	var steam: bool = s.seasons.winter and h.detail_mode in ["","camp"] and not h.event_active and not h.animation_busy
+	feel_mat.set_shader_parameter("breath",clampf((34.0-s.warmth)/17.0,0,1) if steam else 0.0)
 	feel.visible = not away
 	# Rain on the glass.
 	var wet: bool = (h.nightfx != null and h.nightfx.raining) or (not h.night and s.seasons != null and s.seasons.weather in ["drizzle","storm"])
+	wet = wet and not s.seasons.winter
 	rain_amount = move_toward(rain_amount,1.0 if wet else 0.0,delta*0.5)
 	for q in glass:
 		var mat: ShaderMaterial = q.material_override
 		mat.set_shader_parameter("amount",rain_amount)
-		q.visible = rain_amount > 0.01 and not away
+		var thaw: bool = s.seasons.winter and s.stove_day==h.day
+		if thaw: mat.set_shader_parameter("amount",0.38)
+		var frozen: bool = s.seasons.winter or (h.stage.frost.step==2 and h.energy>=s.day_len-1)
+		mat.set_shader_parameter("frost",(0.28 if thaw or s.warmth>=58 or not s.seasons.winter else (0.62 if h.night else 1.0)) if frozen else 0.0)
+		q.visible = (rain_amount>0.01 or frozen) and not away and h.detail_mode in ["","rear"]
 	if mist != null:
 		var a: float = mist_amount()
 		mist.visible = a > 0.01 and not away
@@ -214,6 +235,7 @@ func place_sounds(delta: float) -> void:
 	match kind:
 		"lake": loop = "frogs" if (h.night or h.energy <= 2) else ""
 		"mountains": loop = "creek"
+	if h.survival.seasons.winter: loop=""
 	if loop != "":
 		var stream: AudioStream = h.sound.get_sound(loop)
 		if place_loop.stream != stream:
@@ -231,6 +253,7 @@ func place_sounds(delta: float) -> void:
 		"woods", "grove": pick = "branch"
 		"farm", "house": pick = "loose_door"
 	if h.night and pick == "" and rng.randf() < 0.4: pick = "owl"
+	if h.survival.seasons.winter and kind in ["lake","mountains"]: pick = "lake_ice" if h.outdoor.active else ""
 	if pick == "": return
 	oneshot.stream = h.sound.get_sound(pick)
 	oneshot.volume_db = rng.randf_range(-30.0,-24.0)

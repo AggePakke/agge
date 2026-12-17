@@ -2073,6 +2073,11 @@ func build_overlay() -> void:
 
 # ---------------------------------------------------------------- flow
 
+var film
+var cuts := false
+var shot_time := 0.0
+var return_view: Transform3D
+
 func begin() -> void:
 	h.intro_active = true
 	camera = h.camera
@@ -2099,6 +2104,18 @@ func begin() -> void:
 	h.survival.matches = 0
 	look_yaw = 180.0
 	look_pitch = -4.0
+	cuts = "--skip-intro" not in OS.get_cmdline_user_args() or "--test-film" in OS.get_cmdline_user_args()
+	if cuts:
+		phase = "broadcast"
+		film = preload("res://bulletin.gd").new()
+		film.start(self)
+	else: start_clock()
+
+func start_clock():
+	layer.visible = true
+	camera.fov = 72.0
+	camera.global_position = body.global_position+Vector3.UP*EYE
+	camera.rotation_degrees = Vector3(look_pitch,look_yaw,0)
 	phase = "look"
 	clock = LOOK_TIME
 	title_label.text = "Look around. Soon you'll have to move fast."
@@ -2127,6 +2144,20 @@ func set_night(on: bool) -> void:
 		if h.stage != null: h.stage.set_sky(false)
 
 func _process(delta: float) -> void:
+	if phase=="broadcast": return
+	if phase=="breach":
+		shot_time += delta
+		camera.fov = lerpf(65,49,smoothstep(0,1.5,shot_time))
+		if shot_time>=1.55:
+			camera.global_transform = return_view
+			camera.fov = 72
+			layer.visible = true
+			phase = "pack"
+			clock = PACK_TIME
+			release_zombie()
+			get_tree().create_timer(3.5).timeout.connect(clear_title.bind("The back door"))
+		return
+	if phase=="leaving" and cuts: return
 	if phase == "off" or phase == "done" or phase == "dead": return
 	if phase in ["look","pack"]:
 		clock -= delta
@@ -2135,6 +2166,15 @@ func _process(delta: float) -> void:
 			clock = PACK_TIME
 			title_label.text = "The back door! Grab what you can and get to the camper."
 			open_back_door()
+			if cuts:
+				phase = "breach"
+				shot_time = 0.0
+				return_view = camera.global_transform
+				layer.visible = false
+				camera.global_position = root.global_position+Vector3(11.0,1.48,7.44)
+				camera.look_at(root.global_position+Vector3(11.2,1.24,9.0))
+				h.sound.play_fx("slam",-8)
+				return
 			release_zombie()
 			get_tree().create_timer(3.5).timeout.connect(clear_title.bind("The back door"))
 		elif phase == "pack" and clock <= 0.0:
@@ -2354,7 +2394,7 @@ func update_hud() -> void:
 
 # Mouse look is read in _input so nothing in the UI can swallow it.
 func _input(event: InputEvent) -> void:
-	if phase in ["off","done","leaving","dead"]: return
+	if phase in ["off","done","leaving","dead","broadcast","breach"]: return
 	if event is InputEventMouseMotion:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		var sens: float = 0.16*(h.pause_menu.sensitivity if h.pause_menu != null else 1.0)
@@ -2451,7 +2491,16 @@ func finish(early: bool) -> void:
 	title_label.text = "You pull the door shut and drive." if early else "Time's up. Something is moving between the trees. You drive."
 	prompt_label.text = ""
 	var t := create_tween()
-	t.tween_interval(1.4)
+	if cuts:
+		for control in layer.get_children():
+			if control is CanvasItem and control != fade: control.hide()
+		camera.global_position = root.global_position+Vector3(9.8,2.4,-5.7)
+		camera.look_at(root.global_position+Vector3(6,1.25,0))
+		camera.fov = 55
+		zone_material.albedo_color.a = 0.0
+		h.sound.play_fx("engine",-12)
+		t.tween_property(camera,"global_position:z",camera.global_position.z-2.6,1.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	else: t.tween_interval(1.4)
 	t.tween_property(fade,"color:a",1.0,1.2)
 	t.tween_callback(func(): hand_over(lost))
 	t.tween_interval(0.4)

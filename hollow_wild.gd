@@ -26,9 +26,9 @@ func arrive(h) -> void:
 	if c.kind=="woods" and c.dusk_woods.watcher:
 		var w: Sprite3D = c.dusk_woods.watcher
 		w.position.z = 12.0-minf(h.hollow.history.watch*1.35,5.5)
-		w.position.y = 0.86
+		w.position.y = 0.925 + (0.008 if c.light_winter else -0.01)
 
-func build(h,c) -> void:
+func build(h,c,e=null,sky=null,sun=null) -> void:
 	var r := seed_local
 	var ink = h.dusk
 	var shadow_img := Image.create(48,24,false,Image.FORMAT_RGBA8)
@@ -73,6 +73,7 @@ func build(h,c) -> void:
 				hill.position = pos+Vector3(0,-hill.scale.y*0.36,0.6)
 				hill.material_override = c.grass_mat
 				parent.add_child(hill)
+				c.mounds.append(hill)
 		if k=="woods":
 			for i in 12:
 				var path: MeshInstance3D = ink.plane(parent,Vector2(1.7,2.0),Vector3(0.55+sin(i*0.49)*0.81,0.016,6.6+i*0.85),true)
@@ -114,7 +115,7 @@ func build(h,c) -> void:
 	windows.omni_range = 5.2
 	windows.light_specular = 0.0
 	c.root.add_child(windows)
-	c.light_camp()
+	c.light_camp(e,sky,sun)
 
 func tick(h,dt: float) -> void:
 	var c = h.outdoor

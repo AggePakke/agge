@@ -35,6 +35,7 @@ func dress(c,k: String,parent: Node3D) -> void:
 		if absf(patch.position.x)<1.9: patch.position.x += 2.8*signf(patch.position.x)
 		patch.rotation.y = r.randf_range(0,TAU)
 		parent.add_child(patch)
+		c.summer_cover.append(patch)
 	# A second staggered tree line, lower saplings and roots in front.
 	if k != "lake":
 		for i in 17:
@@ -64,7 +65,7 @@ func dress(c,k: String,parent: Node3D) -> void:
 		sets.append(group)
 	variants[k] = sets
 	if k=="woods":
-		watcher = c.hp.sprite_at(c.art("monster_pale_woman"),Vector3(1.2,-0.12,11.1),1.85,parent)
+		watcher = c.hp.sprite_at(c.art("monster_pale_woman"),Vector3(1.2,-0.01,11.1),1.85,parent)
 		watcher.shaded = false
 		watcher.modulate = Color("586270")
 		watcher.visible = false
@@ -72,12 +73,7 @@ func dress(c,k: String,parent: Node3D) -> void:
 
 func arrive(c) -> void:
 	hide_watcher()
-	var sets: Array = variants[c.kind]
-	var choice := posmod(int(c.h.stop_number)+int(c.h.day/5),sets.size())
-	if picked.get("stop",-1)==c.h.stop_number: choice = picked.choice
-	else: picked = {"stop":c.h.stop_number,"choice":choice}
-	for i in sets.size():
-		for sprite in sets[i]: sprite.visible = i==choice
+	select_variant(c,c.h.stop_number)
 	if c.kind!="woods" or c.h.day<3 or seen==c.h.day or last_stop==c.h.stop_number: return
 	if c.h.energy>2 and c.h.survival.seasons.weather!="fog": return
 	last_stop = c.h.stop_number
@@ -98,3 +94,11 @@ func tick(c,delta: float) -> void:
 	elif timer<1.6:
 		watcher.visible = true
 		seen = c.h.day
+
+func select_variant(c,stop_number:int):
+	var sets: Array = variants[c.kind]
+	var choice := posmod(int(stop_number)+int(c.h.day/5),sets.size())
+	if picked.get("stop",-1)==stop_number: choice = picked.choice
+	else: picked = {"stop":stop_number,"choice":choice}
+	for i in sets.size():
+		for sprite in sets[i]: sprite.visible = i==choice
