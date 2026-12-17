@@ -139,18 +139,31 @@ func water_card() -> void:
 	var creek: bool = h.outdoor.kind_for_stop() == "mountains"
 	var body := "Cold water over stones." if creek else "Gray water behind the reeds."
 	if s.seasons.winter: body += " Ice along the edge."
+	if not creek and s.seasons.winter and s.gear.has("Fishing rod") and not s.gear.has("Hand saw"):
+		body += " The lake is frozen thick. A rod alone won't get through it."
 	open_card("The creek" if creek else "The lake",body,func(): pass)
 	water_jobs()
-	if not creek and s.gear.offer("Fishing rod"):
+	if not creek and can_fish() and s.gear.offer("Fishing rod"):
 		s.add_choice({"label":"Go fishing","pct":-1,"hint":"1 daylight a try.","win":func():
 			fish_card()
 			return null})
 	back_choice("Leave it")
 
+# Agge 2026-12-17: in winter the lake is ice. No fishing without a saw to cut a hole.
+func can_fish() -> bool:
+	if not s.gear.has("Fishing rod"): return false
+	return not s.seasons.winter or s.gear.has("Hand saw")
+
+func ice_wear() -> String:
+	if not s.seasons.winter: return ""
+	var worn: String = s.gear.wear("Hand saw")
+	return "" if worn == "" else " " + worn
+
 func fish_card() -> void:
-	if not s.gear.has("Fishing rod"): return
+	if not can_fish(): return
 	var tries := "" if fished_today == 0 else " The fish have gone quiet where you already tried."
-	open_card("The lake","Something rises now and then.%s" % tries,func(): pass)
+	var opening := "You saw a hole through the ice. Dark water underneath." if s.seasons.winter else "Something rises now and then."
+	open_card("The lake","%s%s" % [opening,tries],func(): pass)
 	var tired := fished_today*8
 	var line_bonus := [s.gear.has("Paracord"),8,"good line"]
 	var knife_bonus := [s.gear.has("Pocketknife"),4,"a sharp knife for bait"]
@@ -159,13 +172,13 @@ func fish_card() -> void:
 	var plain: Dictionary = s.chance(42-tired,[line_bonus,knife_bonus,trapper,quiet]+s.seasons.mods())
 	job({"label":"Fish without bait","pct":plain.pct,"reasons":plain.reasons,"perk":"trapper",
 		"hint":"Patience.",
-		"win":func(_n): return catch(false) + rod_wear(),"lose":func(_n): return miss() + rod_wear()})
+		"win":func(_n): return catch(false) + rod_wear() + ice_wear(),"lose":func(_n): return miss() + rod_wear() + ice_wear()})
 	if s.raw_meat > 0 or h.food > 0:
 		var bait_cost := {"raw_meat":1} if s.raw_meat > 0 else {"food":1}
 		var baited: Dictionary = s.chance(70-tired,[line_bonus,knife_bonus,trapper,quiet]+s.seasons.mods())
 		job({"label":"Fish with bait","cost":bait_cost,"pct":baited.pct,"reasons":baited.reasons,
 			"hint":"Bait brings the bigger ones.",
-			"win":func(_n): return catch(true) + rod_wear(),"lose":func(_n): return miss() + rod_wear()})
+			"win":func(_n): return catch(true) + rod_wear() + ice_wear(),"lose":func(_n): return miss() + rod_wear() + ice_wear()})
 	back_choice("Leave the lake")
 
 # v58 (Agge, sim): there's a lake behind every stop. Water is never the

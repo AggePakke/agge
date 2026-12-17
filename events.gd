@@ -1158,8 +1158,8 @@ func bridge() -> void:
 
 func lake() -> void:
 	card("A lake","A still lake right by the road. Fish rising in the reeds.")
-	# v60 rule: no fishing without the rod.
-	if s.gear.has("Fishing rod"):
+	# v60 rule: no fishing without the rod. Winter: no fishing without a saw for the ice.
+	if s.jobs.can_fish():
 		var fish = s.chance(50,[[s.has_trait("trapper"),20,"Walt knows fish"]])
 		choice({"label":"Fish from the bank · 1 daylight","pct":fish.pct,"reasons":fish.reasons,
 			"win":func():

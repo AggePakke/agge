@@ -66,6 +66,10 @@ var zgroan: AudioStreamPlayer3D
 var ztarget := Vector3.ZERO
 
 var fire_node: Node3D
+# Agge 2026-12-17: each camp is a little different. Same fire, same stations,
+# but who sat here before left different seats and leftovers.
+var camp_variants: Array = []   # [[nodes...], ...]
+var camp_variant := 0
 var fire_light: OmniLight3D
 var fire_sprite: Sprite3D
 var flames: CPUParticles3D
@@ -649,8 +653,10 @@ func build_fire_ring() -> void:
 	snow_tops.append(cut)
 	cut.albedo_texture = ImageTexture.create_from_image(rings_image())
 	cut.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	var seats := []
 	for spec in [[Vector3(0,0.2,1.55),0.0,1.3],[Vector3(-1.5,0.2,-0.3),80.0,1.2]]:
 		var seat := Node3D.new()
+		seats.append(seat)
 		fire_node.add_child(seat)
 		seat.position = spec[0]
 		seat.rotation_degrees = Vector3(0,spec[1],0)
@@ -669,6 +675,7 @@ func build_fire_ring() -> void:
 		stub.reparent(seat,false)
 		stub.position = Vector3(0.3,0.2,0.05)
 		stub.rotation_degrees = Vector3(20,0,-25)
+	build_camp_variants(seats,bark,cut)
 	# The wood you stack in it.
 	wood_pile = Node3D.new()
 	fire_node.add_child(wood_pile)
@@ -741,6 +748,106 @@ func build_fire_ring() -> void:
 	fire_light.light_energy = 0.0
 	fire_light.shadow_enabled = false
 	fire_node.add_child(fire_light)
+
+# Three camps: two logs; a log and a flat stone with an old tarp shelter;
+# a log and an upturned crate with a rusted grate and cans someone left.
+func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
+	var stone := hp.flat("55524b")
+	snow_tops.append(stone)
+	# Variant 1: a flat boulder in place of the side log, and a sagging tarp lean-to.
+	var boulder := MeshInstance3D.new()
+	var bm := SphereMesh.new()
+	bm.radius = 0.42
+	bm.height = 0.5
+	bm.radial_segments = 8
+	bm.rings = 4
+	boulder.mesh = bm
+	boulder.material_override = stone
+	boulder.position = Vector3(-1.5,0.16,-0.3)
+	boulder.scale = Vector3(1.1,0.75,0.9)
+	boulder.rotation_degrees = Vector3(6,25,-4)
+	fire_node.add_child(boulder)
+	var pebble := MeshInstance3D.new()
+	var pm := SphereMesh.new()
+	pm.radius = 0.16
+	pm.height = 0.2
+	pm.radial_segments = 6
+	pm.rings = 3
+	pebble.mesh = pm
+	pebble.material_override = hp.flat("4a4741")
+	pebble.position = Vector3(0.48,-0.08,0.3)
+	boulder.add_child(pebble)
+	var shelter := Node3D.new()
+	shelter.position = Vector3(-2.9,0,2.2)
+	shelter.rotation_degrees.y = -30
+	fire_node.add_child(shelter)
+	var pole_mat := hp.flat("4f4130")
+	for x in [-0.8,0.8]:
+		var pole := hp.cyl(Vector3.ZERO,0.035,1.5,pole_mat)
+		pole.reparent(shelter,false)
+		pole.position = Vector3(x,0.72,0)
+		pole.rotation_degrees = Vector3(-12,0,0)
+	var ridge := hp.cyl(Vector3.ZERO,0.03,1.8,pole_mat)
+	ridge.reparent(shelter,false)
+	ridge.position = Vector3(0,1.42,-0.15)
+	ridge.rotation_degrees = Vector3(0,0,90)
+	var tarp := MeshInstance3D.new()
+	var tm := PlaneMesh.new()
+	tm.size = Vector2(1.8,1.6)
+	tm.subdivide_width = 4
+	tm.subdivide_depth = 4
+	tarp.mesh = tm
+	var tarp_mat := hp.flat("37412f")
+	tarp_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	snow_tops.append(tarp_mat)
+	tarp.material_override = tarp_mat
+	tarp.position = Vector3(0,0.72,0.55)
+	tarp.rotation_degrees = Vector3(-52,0,0)
+	shelter.add_child(tarp)
+	# Variant 2: an upturned crate on the far side, a rusted grate on the ring, two cans.
+	var crate := MeshInstance3D.new()
+	var cm := BoxMesh.new()
+	cm.size = Vector3(0.55,0.42,0.42)
+	crate.mesh = cm
+	var crate_mat := hp.flat("5a4733")
+	snow_tops.append(crate_mat)
+	crate.material_override = crate_mat
+	crate.position = Vector3(0.1,0.21,1.6)
+	crate.rotation_degrees.y = 8
+	fire_node.add_child(crate)
+	var grate := MeshInstance3D.new()
+	var gm := BoxMesh.new()
+	gm.size = Vector3(0.62,0.02,0.42)
+	grate.mesh = gm
+	grate.material_override = hp.flat("5a3b2a")
+	grate.position = Vector3(0.35,0.2,-0.2)
+	grate.rotation_degrees = Vector3(0,22,9)
+	fire_node.add_child(grate)
+	var cans := Node3D.new()
+	fire_node.add_child(cans)
+	var tin := hp.flat("8a8378")
+	for spec in [[Vector3(-0.95,0.06,0.9),Vector3.ZERO],[Vector3(-1.1,0.05,1.1),Vector3(90,30,0)]]:
+		var can := hp.cyl(Vector3.ZERO,0.045,0.12,tin)
+		can.reparent(cans,false)
+		can.position = spec[0]
+		can.rotation_degrees = spec[1]
+	camp_variants = [
+		[seats[0],seats[1]],
+		[seats[0],boulder,shelter],
+		[seats[1],crate,grate,cans],
+	]
+	pick_camp_variant()
+
+func pick_camp_variant(stop := -1) -> void:
+	if camp_variants.is_empty(): return
+	var salt := 0
+	if h != null and h.survival != null: salt = int(h.survival.run_salt)
+	if stop < 0: stop = int(h.stop_number) if h != null else 0
+	camp_variant = posmod(salt*13 + stop*7 + 3, camp_variants.size())
+	var shown := {}
+	for node in camp_variants[camp_variant]: shown[node] = true
+	for group in camp_variants:
+		for node in group: node.visible = shown.has(node)
 
 # v66: bark in pixel stripes, and the rings of a sawn end.
 func bark_image() -> Image:
@@ -1041,6 +1148,7 @@ func prepare_preview(k:String,stop_number:int,e:Environment,sky:ProceduralSkyMat
 	sync_berries()
 	for w in wildlife: w.hide()
 	dusk_woods.select_variant(self,stop_number)
+	pick_camp_variant(stop_number)
 	var shown:=0
 	for area in branch_areas:
 		var same:bool=last_stock_stop==stop_number
@@ -1076,6 +1184,7 @@ func enter(fresh: bool = false) -> void:
 	for area in branch_areas: area.get_meta("sprite").show()
 	kind = kind_for_stop()
 	for k in kind_roots: kind_roots[k].visible = k == kind
+	pick_camp_variant()
 	sync_berries()
 	for w in wildlife: w.visible = false
 	if not wildlife.is_empty() and rng.randf() < 0.3:
@@ -1717,7 +1826,9 @@ func check_snare() -> String:
 func fish_menu() -> void:
 	camp_buttons()
 	var g = h.survival.gear
-	if g.has("Fishing rod"):
+	if h.survival.seasons.winter and g.has("Fishing rod") and not g.has("Hand saw"):
+		h.message.text = "The dock creaks. The lake is white and thick with ice. A rod alone won't get through it."
+	elif h.survival.jobs.can_fish():
 		h.message.text = "The dock creaks. Out past the reeds, something rises now and then." if h.survival.place.left("fish") > 0 else "The dock creaks. The water lies flat and still. You've had what this lake had to give."
 		var b: Button = h.button("Fish with the rod · 1 daylight",start_fishing,h.choices)
 		b.disabled = h.energy <= 0
@@ -1874,6 +1985,7 @@ func show_catch(text_value: String) -> void:
 func finish_fishing(text_value: String) -> void:
 	var worn: String = h.survival.gear.wear("Fishing rod")
 	if worn != "": text_value += " " + worn
+	text_value += h.survival.jobs.ice_wear()
 	h.message.text = text_value
 	report.append(text_value)
 	end_fishing()

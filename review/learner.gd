@@ -257,7 +257,7 @@ func play_run(i: int) -> Dictionary:
 		# Fish, snare, berries, firewood.
 		for k in 3:
 			if g.energy <= 0 or not hv("gather"): break
-			if place.kind == "lake" and s.gear.has("Fishing rod") and place.left("fish") > 0 and g.food < 10:
+			if place.kind == "lake" and s.jobs.can_fish() and place.left("fish") > 0 and g.food < 10:
 				g.spend_energy()
 				if randf() < 0.5: jobs.catch(true)
 				else: jobs.miss()
