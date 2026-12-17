@@ -136,6 +136,37 @@ static func _nearest(poly: PackedVector2Array, p: Vector2) -> int:
 			best = i
 	return best
 
+# v70d: a turned shape. profile is (radius, height) from bottom to top; it is
+# spun around Y. Bottles, torches, lanterns and flares get real shoulders,
+# necks, rims and bulges instead of plain cylinders.
+static func lathe(parent: Node3D, profile: Array, mat: Material, at := Vector3.ZERO, segments := 16, squash := 1.0) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in profile.size()-1:
+		var a: Vector2 = profile[i]
+		var b: Vector2 = profile[i+1]
+		for s in segments:
+			var t0 := TAU*s/segments
+			var t1 := TAU*(s+1)/segments
+			var p := [Vector3(cos(t0)*a.x,a.y,sin(t0)*a.x*squash),Vector3(cos(t1)*a.x,a.y,sin(t1)*a.x*squash),
+				Vector3(cos(t1)*b.x,b.y,sin(t1)*b.x*squash),Vector3(cos(t0)*b.x,b.y,sin(t0)*b.x*squash)]
+			var u0 := float(s)/segments
+			var u1 := float(s+1)/segments
+			var v0 := float(i)/(profile.size()-1)
+			var v1 := float(i+1)/(profile.size()-1)
+			var uv := [Vector2(u0,v0),Vector2(u1,v0),Vector2(u1,v1),Vector2(u0,v1)]
+			for j in [0,1,2,0,2,3]:
+				st.set_uv(uv[j])
+				st.add_vertex(p[j])
+	st.generate_normals()
+	var n := MeshInstance3D.new()
+	n.mesh = st.commit()
+	n.material_override = mat
+	n.position = at
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(n)
+	return n
+
 # A bar bent along a path (forward, up), as a thick line.
 static func bar(parent: Node3D, path: PackedVector2Array, thick: float, depth: float, mat: Material) -> MeshInstance3D:
 	var polys := Geometry2D.offset_polyline(path,thick*0.5,Geometry2D.JOIN_ROUND,Geometry2D.END_ROUND)
@@ -274,25 +305,24 @@ static func build(label: String) -> Node3D:
 			rod(hang,Vector3(0,-0.155,0),0.0122,0.006,flat("f4f4f0"),Vector3.ZERO,10)
 		"Flashlight":
 			var body := texd("2a2c2e","rubber",0.5,0.3)
-			rod(root,Vector3(0,0.08,0),0.016,0.16,body,Vector3.ZERO,8)
-			rod(root,Vector3(0,0.18,0),0.024,0.05,body,Vector3.ZERO,8)
+			# Tail cap, knurled grip, a flared head, the lens and the reflector.
+			lathe(root,[Vector2(0.0,0.0),Vector2(0.014,0.0),Vector2(0.016,0.006),Vector2(0.016,0.13),Vector2(0.018,0.14),Vector2(0.025,0.17),Vector2(0.026,0.2),Vector2(0.024,0.205),Vector2(0.0,0.205)],body,Vector3.ZERO,16)
+			lathe(root,[Vector2(0.0,0.03),Vector2(0.0165,0.03),Vector2(0.0165,0.1),Vector2(0.0,0.1)],texd("3a3c3e","rubber",0.8,0.2),Vector3.ZERO,16)
 			var lens := flat("fff2c0")
 			lens.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			rod(root,Vector3(0,0.206,0),0.019,0.004,lens,Vector3.ZERO,8)
-			box(root,Vector3(0,0.11,-0.017),Vector3(0.008,0.016,0.006),flat("7a1a14"))
-		# Agge 2026-12-17: every handheld item has a small 3D model that floats up
-		# in front of you when you use it. Never a hand: the thing moves on its own.
+			lathe(root,[Vector2(0.0,0.203),Vector2(0.021,0.203),Vector2(0.0,0.2035)],lens,Vector3(0,0.001,0),16)
+			box(root,Vector3(0,0.115,-0.017),Vector3(0.009,0.016,0.006),flat("7a1a14"))
 		"Flare":
 			var tube := texd("c4281c","paint",0.6)
-			rod(root,Vector3(0,0.11,0),0.017,0.22,tube,Vector3.ZERO,10)
-			rod(root,Vector3(0,0.11,0),0.0175,0.07,texd("c4281c","label",0.8),Vector3.ZERO,10)
-			rod(root,Vector3(0,-0.004,0),0.018,0.012,flat("2a2a2a",0.7),Vector3.ZERO,10)
+			lathe(root,[Vector2(0.0,0.0),Vector2(0.016,0.0),Vector2(0.018,0.008),Vector2(0.017,0.012),Vector2(0.017,0.222),Vector2(0.0,0.222)],tube,Vector3.ZERO,14)
+			lathe(root,[Vector2(0.0,0.08),Vector2(0.0175,0.08),Vector2(0.0175,0.15),Vector2(0.0,0.15)],texd("c4281c","label",0.8),Vector3.ZERO,14)
+			lathe(root,[Vector2(0.0,-0.004),Vector2(0.018,-0.004),Vector2(0.019,0.006),Vector2(0.0,0.006)],flat("2a2a2a",0.7),Vector3.ZERO,14)
 			var cap := Node3D.new()
 			cap.name = "cap"
 			cap.position = Vector3(0,0.235,0)
 			root.add_child(cap)
-			rod(cap,Vector3.ZERO,0.02,0.035,flat("1e1e1e",0.8),Vector3.ZERO,10)
-			rod(cap,Vector3(0,0.019,0),0.014,0.004,texd("6a4a3a","rubber",0.95),Vector3.ZERO,10)
+			lathe(cap,[Vector2(0.0,-0.018),Vector2(0.0195,-0.018),Vector2(0.0205,-0.012),Vector2(0.02,0.014),Vector2(0.016,0.019),Vector2(0.0,0.02)],flat("1e1e1e",0.8),Vector3.ZERO,14)
+			lathe(cap,[Vector2(0.0,0.018),Vector2(0.014,0.018),Vector2(0.014,0.021),Vector2(0.0,0.021)],texd("6a4a3a","rubber",0.95),Vector3.ZERO,12)
 		"Matches":
 			var box_mat := texd("c9a24a","label",0.9)
 			box(root,Vector3(0,0.03,0),Vector3(0.05,0.07,0.016),box_mat)
@@ -322,12 +352,12 @@ static func build(label: String) -> Node3D:
 				rod(root,Vector3(x,0,-0.056),0.02,0.004,glass,Vector3(90,0,0),10)
 			box(root,Vector3(0,0.0,0),Vector3(0.04,0.018,0.05),shell)
 		"Canteen":
-			var tin := texd("5a6a4a","cloth",0.9)
-			var can := rod(root,Vector3(0,0.09,0),0.07,0.17,tin,Vector3.ZERO,14)
-			can.scale = Vector3(1,1,0.55)
-			rod(root,Vector3(0,0.172,0),0.02,0.012,flat("8a8e90",0.4,0.6),Vector3.ZERO,8)
-			rod(root,Vector3(0,0.19,0),0.016,0.03,flat("2a2a2a",0.6),Vector3.ZERO,8)
-			box(root,Vector3(0,0.09,0.072),Vector3(0.11,0.13,0.004),flat("6a5236",0.9))
+			# A flat, round army canteen in a wool cover, a screw cap on a chain.
+			var tin := texd("5a6a4a","cloth",0.9,0.0,Vector3(5,3,1))
+			lathe(root,[Vector2(0.0,0.0),Vector2(0.045,0.003),Vector2(0.066,0.03),Vector2(0.072,0.09),Vector2(0.064,0.15),Vector2(0.04,0.172),Vector2(0.0,0.175)],tin,Vector3.ZERO,18,0.55)
+			lathe(root,[Vector2(0.0,0.168),Vector2(0.018,0.168),Vector2(0.018,0.182),Vector2(0.02,0.184),Vector2(0.02,0.198),Vector2(0.0,0.198)],flat("8a8e90",0.35,0.7),Vector3.ZERO,14)
+			box(root,Vector3(0,0.15,0.04),Vector3(0.05,0.008,0.004),flat("3a3228",0.9))
+			box(root,Vector3(0,0.09,0.041),Vector3(0.008,0.06,0.003),flat("8a8e90",0.35,0.7))
 		"Water filter":
 			var blue := texd("3a6a9a","rubber",0.5)
 			rod(root,Vector3(0,0.08,0),0.022,0.16,blue,Vector3.ZERO,10)
@@ -338,12 +368,23 @@ static func build(label: String) -> Node3D:
 			box(root,Vector3(0,0.04,0),Vector3(0.07,0.08,0.006),foil)
 			for i in 4: rod(root,Vector3(-0.018+0.036*(i%2),0.02+0.04*(i/2),-0.004),0.01,0.006,flat("f4f4f0"),Vector3(90,0,0),8)
 		"Medicine":
-			var amber := flat("9a5a1e",0.15,0.1)
+			var amber := flat("8a4a16",0.12,0.1)
 			amber.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			amber.albedo_color.a = 0.85
-			rod(root,Vector3(0,0.045,0),0.025,0.09,amber,Vector3.ZERO,10)
-			rod(root,Vector3(0,0.1,0),0.027,0.02,flat("f0f0ec",0.7),Vector3.ZERO,10)
-			rod(root,Vector3(0,0.045,0),0.0255,0.05,texd("f4f0e4","label",0.9),Vector3.ZERO,10)
+			amber.albedo_color.a = 0.82
+			lathe(root,[Vector2(0.0,0.0),Vector2(0.022,0.0),Vector2(0.025,0.004),Vector2(0.025,0.07),Vector2(0.021,0.08),Vector2(0.014,0.086),Vector2(0.014,0.094),Vector2(0.0,0.094)],amber)
+			lathe(root,[Vector2(0.0,0.015),Vector2(0.0255,0.015),Vector2(0.0255,0.062),Vector2(0.0,0.062)],texd("f4f0e4","label",0.9),Vector3.ZERO,16)
+			# A child-proof cap with ridges.
+			lathe(root,[Vector2(0.0,0.09),Vector2(0.018,0.09),Vector2(0.019,0.094),Vector2(0.019,0.112),Vector2(0.016,0.116),Vector2(0.0,0.116)],texd("f0f0ec","rubber",0.7),Vector3.ZERO,20)
+			for k in 3:
+				var pill := MeshInstance3D.new()
+				var cm := CapsuleMesh.new()
+				cm.radius = 0.005
+				cm.height = 0.016
+				pill.mesh = cm
+				pill.material_override = flat("f4f0e8",0.6)
+				pill.position = Vector3(-0.008+k*0.008,0.008+k*0.004,0.004*(k-1))
+				pill.rotation_degrees = Vector3(0,0,80+k*20)
+				root.add_child(pill)
 		"Bandages":
 			var gauze := texd("efece2","cloth",0.95)
 			rod(root,Vector3(0,0.04,0),0.035,0.07,gauze,Vector3.ZERO,12)
@@ -402,10 +443,13 @@ static func build(label: String) -> Node3D:
 			box(root,Vector3(0,0.1,-0.003),Vector3(0.14,0.004,0.001),flat("b03a2a"))
 			box(root,Vector3(0.02,0.06,-0.003),Vector3(0.004,0.08,0.001),flat("3a5a8a"))
 		"Batteries":
-			for x in [-0.016,0.016]:
-				rod(root,Vector3(x,0.025,0),0.014,0.05,texd("2a2a2a","label",0.5,0.3),Vector3.ZERO,10)
-				rod(root,Vector3(x,0.044,0),0.0145,0.012,flat("c07a20",0.4,0.5),Vector3.ZERO,8)
-				rod(root,Vector3(x,0.053,0),0.004,0.004,flat("c8ccd0",0.3,0.8),Vector3.ZERO,6)
+			for x in [-0.017,0.017]:
+				var b := Node3D.new()
+				b.position = Vector3(x,0,0)
+				root.add_child(b)
+				lathe(b,[Vector2(0.0,0.0),Vector2(0.013,0.0),Vector2(0.0145,0.002),Vector2(0.0145,0.048),Vector2(0.013,0.05),Vector2(0.0,0.05)],texd("2a2a2a","label",0.5,0.3),Vector3.ZERO,14)
+				lathe(b,[Vector2(0.0,0.036),Vector2(0.0147,0.036),Vector2(0.0147,0.049),Vector2(0.0,0.049)],flat("c07a20",0.35,0.6),Vector3.ZERO,14)
+				lathe(b,[Vector2(0.0,0.05),Vector2(0.005,0.05),Vector2(0.005,0.054),Vector2(0.0,0.055)],flat("c8ccd0",0.25,0.85),Vector3.ZERO,10)
 		"Patch kit":
 			box(root,Vector3(0,0.03,0),Vector3(0.1,0.06,0.025),flat("3a4a6a",0.8))
 			box(root,Vector3(0,0.065,0),Vector3(0.06,0.012,0.02),flat("c8a040",0.6))
@@ -416,21 +460,27 @@ static func build(label: String) -> Node3D:
 				box(root,Vector3(x,0.115,0),Vector3(0.016,0.03,0.006),flat("b0a070",0.4,0.6))
 				rod(root,Vector3(x,-0.06,0),0.006,0.12,c)
 		"Lantern":
-			var green := flat("3a5a3a",0.5,0.3)
-			rod(root,Vector3(0,0.015,0),0.055,0.03,green,Vector3.ZERO,10)
-			var glass := flat("ffd98a")
+			var green := texd("3a5a3a","paint",0.5,0.3)
+			lathe(root,[Vector2(0.0,0.0),Vector2(0.05,0.0),Vector2(0.056,0.012),Vector2(0.052,0.03),Vector2(0.036,0.036),Vector2(0.0,0.036)],green,Vector3.ZERO,18)
+			var glass := flat("ffd98a",0.1)
 			glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			rod(root,Vector3(0,0.09,0),0.04,0.12,glass,Vector3.ZERO,10)
-			for k in 6: box(root,Vector3(cos(k*TAU/6)*0.043,0.09,sin(k*TAU/6)*0.043),Vector3(0.006,0.12,0.006),green)
-			rod(root,Vector3(0,0.16,0),0.05,0.025,green,Vector3.ZERO,10)
+			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass.albedo_color.a = 0.85
+			lathe(root,[Vector2(0.0,0.036),Vector2(0.03,0.036),Vector2(0.042,0.07),Vector2(0.043,0.1),Vector2(0.034,0.14),Vector2(0.026,0.15),Vector2(0.0,0.15)],glass,Vector3.ZERO,18)
+			var flame := flat("ff9a2a")
+			flame.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			lathe(root,[Vector2(0.0,0.06),Vector2(0.006,0.07),Vector2(0.004,0.09),Vector2(0.0,0.1)],flame,Vector3.ZERO,8)
+			for k in 4: box(root,Vector3(cos(k*TAU/4+0.4)*0.046,0.095,sin(k*TAU/4+0.4)*0.046),Vector3(0.004,0.11,0.004),green)
+			lathe(root,[Vector2(0.0,0.15),Vector2(0.04,0.15),Vector2(0.046,0.158),Vector2(0.03,0.178),Vector2(0.012,0.186),Vector2(0.0,0.186)],green,Vector3.ZERO,18)
 			var handle := MeshInstance3D.new()
 			var tor3 := TorusMesh.new()
-			tor3.inner_radius = 0.035
-			tor3.outer_radius = 0.042
+			tor3.inner_radius = 0.04
+			tor3.outer_radius = 0.046
 			handle.mesh = tor3
-			handle.material_override = green
+			handle.material_override = flat("2a2c2a",0.4,0.6)
 			handle.position = Vector3(0,0.19,0)
 			handle.rotation_degrees = Vector3(90,0,0)
+			handle.scale = Vector3(1,1,0.7)
 			root.add_child(handle)
 		_:
 			return null

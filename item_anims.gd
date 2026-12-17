@@ -331,6 +331,15 @@ func use_item(item: String) -> void:
 	if has_model(item):
 		h.animation_busy = true
 		var cam_at: Vector3 = h.camera.global_position - h.camera.global_transform.basis.z*0.6
+		# v70d (Agge): at night the thing goes to where the trouble is: the flare
+		# to the window, the crowbar to the door, the light to the curtains.
+		var spot := night_spot()
+		if spot != Vector3.INF and item in AT_THE_EVENT:
+			if not item in ["Hatchet","Crowbar","Pocketknife","Hand saw","Flare","Matches","Storm lighter","Lighter","Binoculars","Fishing rod"]:
+				item_effect(item,null,spot)
+			await held_use(item,1,spot)
+			h.animation_busy = false
+			return
 		# Sound and light that have no motion of their own still play.
 		if not item in ["Hatchet","Crowbar","Pocketknife","Hand saw","Flare","Matches","Storm lighter","Lighter","Binoculars","Fishing rod"]:
 			item_effect(item,null,cam_at)
@@ -625,6 +634,15 @@ func held_use(item: String, times := 1, at := Vector3.INF, look := false) -> boo
 	if spr_was and is_instance_valid(spr): spr.visible = true
 	return true
 
+const AT_THE_EVENT := ["Flare","Flashlight","Lantern","Crowbar","Hatchet","Pocketknife","Hand saw","Rope","Tape","Duct tape","Binoculars"]
+func night_spot() -> Vector3:
+	if h.survival == null or not h.night or h.nightfx == null: return Vector3.INF
+	var where: String = h.nightfx.EVENT_FOCUS.get(str(h.survival.current_event),"")
+	if where == "" or not h.nightfx.FOCUS.has(where): return Vector3.INF
+	var p: Vector3 = h.nightfx.FOCUS[where][1]
+	var w: Node3D = h.world
+	return w.global_transform*p if w != null else p
+
 # Which model lights a fire, from gear.last_fire.
 func fire_item(what: String) -> String:
 	return {"match":"Matches","lighter":"Storm lighter"}.get(what,"")
@@ -848,17 +866,27 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.tween_property(m,"rotation_degrees",base,0.3)
 			t.parallel().tween_property(m,"position",Vector3.ZERO,0.3)
 		"Bandages":
+			# Down to the bottom of the view, where the wound is, and round and round it.
 			var tail: Node3D = m.get_node_or_null("tail")
-			t.tween_property(m,"rotation_degrees",base+Vector3(0,0,90),0.2)
-			t.tween_property(m,"rotation_degrees:x",base.x+720.0,1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-			if tail != null: t.parallel().tween_property(tail,"scale",Vector3(1,1,4.0),1.0).set_trans(Tween.TRANS_SINE)
+			var c0: Vector3 = hover.position
+			var wrap_at := c0 + Vector3(-0.1,-0.07,0.05)
+			t.tween_property(hover,"position",wrap_at,0.3).set_trans(Tween.TRANS_SINE)
+			t.parallel().tween_property(m,"rotation_degrees",base+Vector3(0,0,90),0.3)
 			t.tween_callback(func(): fx("tear",-6.0))
-			t.tween_interval(0.2)
+			t.tween_method(func(a: float):
+				hover.position = wrap_at + Vector3(cos(a)*0.06,sin(a)*0.025,sin(a)*0.05)
+				m.rotation_degrees.x = base.x + rad_to_deg(a)*1.5,0.0,TAU*3.0,1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			if tail != null: t.parallel().tween_property(tail,"scale",Vector3(1,1,3.5),1.4)
+			t.tween_callback(func(): fx("tear",-4.0,0.8))
+			t.tween_interval(0.15)
 			if tail != null: t.tween_property(tail,"scale",Vector3.ONE,0.2)
+			t.parallel().tween_property(hover,"position",c0,0.3)
 			t.parallel().tween_property(m,"rotation_degrees",base,0.3)
 		"First aid":
 			var lid2: Node3D = m.get_node_or_null("lid")
-			t.tween_property(m,"rotation_degrees",base+Vector3(35,0,0),0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			# Down into your lap, tipped toward you, and open.
+			t.tween_property(m,"position",Vector3(0.0,-0.1,0.06),0.3).set_trans(Tween.TRANS_SINE)
+			t.parallel().tween_property(m,"rotation_degrees",base+Vector3(35,0,0),0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.tween_callback(func(): fx("knock",-14.0,2.0))
 			if lid2 != null: t.tween_property(lid2,"rotation_degrees:x",-115.0,0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.tween_callback(func(): fx("tear",-8.0); sparks(tip_pos(m,0.13),"f4f0e8",6))
@@ -866,6 +894,7 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			if lid2 != null: t.tween_property(lid2,"rotation_degrees:x",0.0,0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			t.tween_callback(func(): thud())
 			t.tween_property(m,"rotation_degrees",base,0.25)
+			t.parallel().tween_property(m,"position",Vector3.ZERO,0.25)
 		"Tape", "Duct tape":
 			t.tween_property(m,"rotation_degrees:z",base.z+200.0,0.4).set_trans(Tween.TRANS_SINE)
 			t.parallel().tween_property(m,"position",Vector3(0.0,0.03,-0.05),0.4)

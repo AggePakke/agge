@@ -32,6 +32,24 @@ func run() -> void:
 	await create_timer(3.0).timeout
 	print("V70C stove at=",at_stove," done=",g.anims.held_node == null)
 	if not at_stove or g.anims.held_node != null: ok = false
+	# 1b. At night the flare goes to the rear window where the trouble is.
+	g.night = true
+	s.current_event = "vindue"
+	var spot: Vector3 = g.anims.night_spot()
+	g.anims.use_item("Flare")
+	await create_timer(1.5).timeout
+	var at_window: bool = on_line(g.anims.held_node,spot)
+	await shot("c2b_flare_window")
+	await create_timer(4.0).timeout
+	print("V70C flare window=",at_window)
+	if not at_window: ok = false
+	# 1c. A bandage wraps low in view, where the wound is.
+	s.current_event = ""
+	g.anims.held_use("Bandages")
+	await create_timer(1.2).timeout
+	await shot("c2c_bandage")
+	await create_timer(3.0).timeout
+	g.night = false
 	# 2. The hatchet cuts dead wood at the camp, at the wood.
 	g.outdoor.force_kind = "woods"
 	g.energy = 6
