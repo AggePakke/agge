@@ -18,6 +18,7 @@ func shot(label: String, wait: float = 0.5) -> void:
 		for c in s.live_choices: ls.append(str(c.label))
 		if s.card.visible: print("      choices: ",ls)
 		print("      MSG=",g.message.text.replace("\n"," "))
+		if g.guide != null: print("      GUIDE showing=",g.guide.showing," live=",g.guide.live," out=",g.outdoor.active if g.outdoor else null," busy=",g.animation_busy," turning=",g.turning)
 
 func choose(prefix: String) -> bool:
 	var s = g.survival
@@ -40,6 +41,11 @@ func run() -> void:
 	await create_timer(0.6).timeout
 	g.start_intro(true)
 	var house = g.house
+	if house.film != null and is_instance_valid(house.film):
+		await create_timer(1.0).timeout
+		await shot("tv_bulletin",0.2)
+		house.film.finish()
+		await create_timer(0.5).timeout
 	house.immortal = true
 	await shot("house_look",1.0)
 	house.look_yaw = 90.0
@@ -76,6 +82,7 @@ func run() -> void:
 	await choose("Start the engine")
 	await shot("day1_driving",1.6)
 	await shot("day1_stop_menu",3.0)
+	await shot("day1_stop_menu_b",4.0)
 	g.close_detail(true)
 	g.turn_seat()
 	await create_timer(0.8).timeout
@@ -83,6 +90,7 @@ func run() -> void:
 	if g.outdoor != null:
 		g.outdoor.step_outside()
 		await shot("day1_outside",1.6)
+		await shot("day1_outside_b",3.0)
 		g.close_detail()
 		await create_timer(1.5).timeout
 	# Spend the light and end the day.

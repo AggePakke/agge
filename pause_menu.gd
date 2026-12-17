@@ -24,6 +24,7 @@ var brightness := 1.0      # 0.8..1.3 on the 3D image
 var fullscreen := false
 var shake := true          # camera rattles during events
 var flashes := true        # v69: red and white screen flashes, lightning
+var guidance := true       # v71: road-book pages the first time things happen
 var big_text := false      # v69: larger card, message and button text
 var window_size := 0       # v69: index in SIZES, used when not fullscreen
 const SIZES := [Vector2i(1280,720),Vector2i(1600,900),Vector2i(1920,1080),Vector2i(2560,1440)]
@@ -132,6 +133,10 @@ func build() -> void:
 	toggle_row(s,"Camera shake",shake,func(on): shake = on; save_settings())
 	toggle_row(s,"Screen flashes",flashes,func(on): flashes = on; save_settings())
 	toggle_row(s,"Larger text",big_text,func(on): big_text = on; apply_text(); save_settings())
+	toggle_row(s,"Road book tips",guidance,func(on):
+		guidance = on
+		if h != null and h.guide != null: h.guide.enabled = on; h.guide.dismiss()
+		save_settings())
 	size_button = button("",func():
 		window_size = (window_size + 1) % SIZES.size()
 		apply()
@@ -318,6 +323,7 @@ func load_settings() -> void:
 	shake = cfg.get_value("video","shake",shake)
 	flashes = cfg.get_value("video","flashes",flashes)
 	big_text = cfg.get_value("video","big_text",big_text)
+	guidance = cfg.get_value("game","guidance",guidance)
 	window_size = cfg.get_value("video","window_size",window_size)
 	music_volume = cfg.get_value("audio","music",music_volume)
 
@@ -331,6 +337,7 @@ func save_settings() -> void:
 	cfg.set_value("video","shake",shake)
 	cfg.set_value("video","flashes",flashes)
 	cfg.set_value("video","big_text",big_text)
+	cfg.set_value("game","guidance",guidance)
 	cfg.set_value("video","window_size",window_size)
 	cfg.set_value("audio","music",music_volume)
 	cfg.save(PATH)

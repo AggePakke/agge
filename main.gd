@@ -82,6 +82,7 @@ var peephole_picture: Control
 var stage
 var survival
 var pines := preload("res://pines.gd").new()
+var guide
 var ambience   # v69: the body, rain on glass, place sounds, cars at night
 var ui
 var pause_menu
@@ -148,7 +149,10 @@ func _ready() -> void:
 	survival.gear.sync()
 	survival.jobs.build_box()
 	survival.set_seat()
-	message.text = "Day 1. Just you and what you carried out. (Mouse to the edges looks around, click to look closer, right-click goes back.)"
+	message.text = "Day 1. Just you and what you carried out."
+	# v71: first-time pages from the road book (how to play, never what to pick).
+	guide = preload("res://guide.gd").new()
+	guide.setup(self)
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
 		visual.layers = FRIDGE_LAYER
 	for light in world.find_children("*","Light3D",true,false):

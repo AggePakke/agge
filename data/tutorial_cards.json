@@ -94,5 +94,11 @@
     "title": "From the seat",
     "text": "Press {turn} to face the road.\nPress it again to look back\ninto the camper.",
     "trigger": "notebook"
+  },
+  {
+    "id": "outside",
+    "title": "Outside",
+    "text": "Click a place to walk over to it.\nWhat you can use there glows.\nPress Esc to go back inside.",
+    "trigger": "notebook"
   }
 ]

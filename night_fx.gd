@@ -94,7 +94,11 @@ func play(event: String) -> void:
 			storm()
 			sound_at(0.8,"thunder",-4.0)
 			if event == "hagl": sound_at(0.2,"glass",-6.0,1.3)
-		"regn": rain()
+		"regn":
+			rain()
+			# v71: the first night of a run is always rain, and on it someone
+			# walks past in the dark. Nothing happens. That's the point.
+			if h.day == 1: first_night_walker()
 		"laek": leak()
 		"banken":
 			later(0.4,func(): h.anims.rattle(0.03))
@@ -815,6 +819,19 @@ func alert(hostile: bool) -> void:
 # v69 (Agge's idea 8): the dog lifts its head a moment before the sound.
 # A pose, not a movement: it just is that way now.
 var head_only := false
+func first_night_walker() -> void:
+	later(2.6,func(): head_up())
+	sound_at(2.8,"growl",-16.0,0.9)
+	later(3.4,func():
+		if h.detail_mode == "" and not h.looking_forward:
+			focused = true
+			h.peek_frame(FOCUS["curtains"]))
+	later(4.0,func(): shadows_pass(1,"passenger_older_man",1.75,0.42))
+	sound_at(4.2,"steps",-13.0,0.8)
+	sound_at(9.0,"steps",-15.0,0.75)
+	later(15.5,func():
+		if focused: h.peek_frame(FOCUS["hatch"]))
+
 func head_up() -> void:
 	var dog: Node3D = h.v4.dog
 	if not h.has_dog or dog == null or not dog.visible or alerted.has(dog): return
