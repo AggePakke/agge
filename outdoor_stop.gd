@@ -412,6 +412,27 @@ func build_mountains() -> void:
 	tree_points.append_array([Vector2(-9,3),Vector2(-11.5,7),Vector2(10,4),Vector2(12,8)])
 	trees_at(tree_points,5,8)
 	scatter(["dry_grass","gray_rock","dry_grass","pine_boughs"],16,Rect2(-9,1,18,8))
+	# Agge 2026-12-17: the creek gets a fallen log across it and stepping stones,
+	# so it reads as moving water and not a lake edge.
+	var wet := hp.flat("4a4740")
+	bank_materials.append(wet)
+	for i in 5:
+		var st := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = rng.randf_range(0.17,0.24)
+		sm.height = sm.radius*1.1
+		sm.radial_segments = 7
+		sm.rings = 3
+		st.mesh = sm
+		st.material_override = wet
+		st.position = Vector3(-0.5+rng.randf_range(-0.15,0.15),0.03,9.35+i*0.43)
+		st.scale = Vector3(1.3,0.7,1.0)
+		hp.root.add_child(st)
+	var trunk := hp.cyl(Vector3(-2.8,0.22,10.2),0.22,4.4,hp.flat("4e3f2e"),Vector3(90,12,0))
+	trunk.name = "creek_log"
+	for k in 3:
+		var foam := hp.bx(Vector3(-2.4+k*0.35,0.025,10.4-k*0.25+0.3),Vector3(0.5,0.01,0.12),hp.flat("b9c3c2"))
+		foam.rotation_degrees.y = 12
 	spot("Creek",Vector3(1.2,0.25,10.2),Vector3(3.0,0.5,1.6),"Fill water")
 	branch(Vector3(-4.2,0,7.4)); branch(Vector3(5.0,0,6.2)); branch(Vector3(-6.8,0,3.6))
 
@@ -511,6 +532,19 @@ func build_woods() -> void:
 		if absf(at.x) < 2.0 and at.z < 8.0: at.x += 3.0*signf(at.x+0.01)
 		plant(key,at,heights[key]*rng.randf_range(0.85,1.15))
 	backdrop(preload("res://backdrops.gd").make("woods",3),80)
+	# Agge 2026-12-17: the game trail is a trodden line of bare earth with
+	# hoof prints and a bent sapling, so you can see why the snare goes here.
+	var dirt := hp.flat("4b3f2f")
+	bank_materials.append(dirt)
+	for k in 6:
+		var seg := hp.bx(Vector3(1.0+sin(k*0.9)*0.25,-0.005,7.4+k*1.5),Vector3(0.75,0.02,1.7),dirt)
+		seg.rotation_degrees.y = sin(k*1.3)*10.0
+	var hoof := hp.flat("2f281e")
+	for k in 7:
+		for side in [-0.04,0.04]:
+			hp.bx(Vector3(1.0+sin(k*0.7)*0.12+side+(0.12 if k%2 else -0.12),0.008,7.8+k*0.75),Vector3(0.035,0.004,0.07),hoof)
+	var sapling := hp.cyl(Vector3(2.0,0.45,10.8),0.025,1.0,hp.flat("5a4a33"),Vector3(0,0,-35))
+	sapling.name = "bent_sapling"
 	spot("Game trail",Vector3(1.0,0.3,10.5),Vector3(1.6,0.6,2.0),"Snare")
 	berries()
 	branch(Vector3(-4.4,0,6.2)); branch(Vector3(4.8,0,6.0)); branch(Vector3(-6.2,0,9.2)); branch(Vector3(2.8,0,8.4))
@@ -778,32 +812,33 @@ func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
 	pebble.position = Vector3(0.48,-0.08,0.3)
 	boulder.add_child(pebble)
 	var shelter := Node3D.new()
-	shelter.position = Vector3(-2.9,0,2.2)
-	shelter.rotation_degrees.y = -30
+	# Off to the stump side, clear of the berry bushes and the paths to the water.
+	shelter.position = Vector3(3.6,0,2.3)
+	shelter.rotation_degrees.y = 200
 	fire_node.add_child(shelter)
+	# A low tarp tent: a ridge pole, the tarp over it, a pole at each end.
 	var pole_mat := hp.flat("4f4130")
-	for x in [-0.8,0.8]:
-		var pole := hp.cyl(Vector3.ZERO,0.035,1.5,pole_mat)
-		pole.reparent(shelter,false)
-		pole.position = Vector3(x,0.72,0)
-		pole.rotation_degrees = Vector3(-12,0,0)
-	var ridge := hp.cyl(Vector3.ZERO,0.03,1.8,pole_mat)
-	ridge.reparent(shelter,false)
-	ridge.position = Vector3(0,1.42,-0.15)
-	ridge.rotation_degrees = Vector3(0,0,90)
-	var tarp := MeshInstance3D.new()
-	var tm := PlaneMesh.new()
-	tm.size = Vector2(1.8,1.6)
-	tm.subdivide_width = 4
-	tm.subdivide_depth = 4
-	tarp.mesh = tm
-	var tarp_mat := hp.flat("37412f")
-	tarp_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var tarp_mat := hp.flat("3b4733")
 	snow_tops.append(tarp_mat)
-	tarp.material_override = tarp_mat
-	tarp.position = Vector3(0,0.72,0.55)
-	tarp.rotation_degrees = Vector3(-52,0,0)
-	shelter.add_child(tarp)
+	var tent := MeshInstance3D.new()
+	var tm := PrismMesh.new()
+	tm.size = Vector3(1.5,0.95,1.9)
+	tent.mesh = tm
+	tent.material_override = tarp_mat
+	tent.position = Vector3(0,0.475,0)
+	shelter.add_child(tent)
+	var mouth := hp.flat("1d211a")
+	var gap := MeshInstance3D.new()
+	var gm2 := PrismMesh.new()
+	gm2.size = Vector3(0.7,0.55,0.02)
+	gap.mesh = gm2
+	gap.material_override = mouth
+	gap.position = Vector3(0,0.28,-0.955)
+	shelter.add_child(gap)
+	for z in [-0.98,0.98]:
+		var pole := hp.cyl(Vector3.ZERO,0.03,1.1,pole_mat)
+		pole.reparent(shelter,false)
+		pole.position = Vector3(0,0.55,z)
 	# Variant 2: an upturned crate on the far side, a rusted grate on the ring, two cans.
 	var crate := MeshInstance3D.new()
 	var cm := BoxMesh.new()
