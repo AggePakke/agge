@@ -1222,6 +1222,7 @@ func weapon() -> String:
 
 func zombie_fight(dmg: int) -> int:
 	var w := weapon()
+	if h.anims != null: h.anims.fight(w)
 	var bite_pct: int = {"Crowbar":1,"Hatchet":1,"Pocketknife":2}.get(w,4)
 	dmg = maxi(2,int(dmg*float({"Crowbar":0.4,"Hatchet":0.5,"Pocketknife":0.6}.get(w,0.75))))
 	var lines := []

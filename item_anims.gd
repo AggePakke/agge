@@ -322,6 +322,15 @@ func item_sprite(item: String) -> Sprite3D:
 
 func use_item(item: String) -> void:
 	if item in ["Bucket","Pot"]: return  # they have their own walk out into the rain
+	if has_model(item):
+		h.animation_busy = true
+		var cam_at: Vector3 = h.camera.global_position - h.camera.global_transform.basis.z*0.6
+		# Sound and light that have no motion of their own still play.
+		if not item in ["Hatchet","Crowbar","Pocketknife","Hand saw","Flare","Matches","Storm lighter","Lighter","Binoculars","Fishing rod"]:
+			item_effect(item,null,cam_at)
+		await held_use(item)
+		h.animation_busy = false
+		return
 	var spr := item_sprite(item)
 	var cam: Camera3D = h.camera
 	h.animation_busy = true
@@ -464,6 +473,9 @@ func throw_out() -> void:
 # v66: a daytime use, without holding the game up: the thing hops up off its
 # shelf a little, does its effect, and settles.
 func flourish(item: String) -> void:
+	if has_model(item):
+		held_use(item)
+		return
 	var spr := item_sprite(item)
 	if spr == null: return
 	var base := spr.position
@@ -494,3 +506,197 @@ func lift_away(node: Node3D) -> void:
 	t.tween_property(copy,"global_position",target,0.35).set_trans(Tween.TRANS_QUAD)
 	t.parallel().tween_property(copy,"scale",copy.scale*0.6,0.35)
 	t.tween_callback(copy.queue_free)
+
+# ---------------------------------------------------------------- floating 3D items
+# Agge 2026-12-17: a used item is a small 3D model that floats up in front of
+# you and does its job on its own: the hatchet chops, the lighter flicks open,
+# the binoculars come up to your eyes. No hands, ever. The shelf sprite is
+# hidden while its model is out, so the thing is never in two places.
+
+const WM := preload("res://weapon_models.gd")
+const HOLD := Vector3(0.17,-0.2,-0.62)
+var held_node: Node3D = null
+
+func has_model(item: String) -> bool:
+	var m: Node3D = WM.model_for(item)
+	if m == null: return false
+	m.free()
+	return true
+
+func held_use(item: String, times := 1) -> bool:
+	if h == null or h.camera == null: return false
+	if held_node != null and is_instance_valid(held_node): return false
+	var model: Node3D = WM.model_for(item)
+	if model == null: return false
+	held_node = model
+	var cam: Camera3D = h.camera
+	cam.add_child(model)
+	var upright: bool = not item in ["Binoculars","Tape","Road map","Rope"]
+	var base_rot := Vector3(-15,-10,-8) if upright else Vector3(0,-8,0)
+	model.rotation_degrees = base_rot
+	# A touch larger than life, like the cabin (about 1.3x), so it reads.
+	if item != "Binoculars": model.scale = Vector3.ONE*1.4
+	model.position = HOLD + Vector3(0,-0.45,0)
+	var spr := item_sprite(item)
+	var spr_was := spr != null and spr.visible
+	if spr_was: spr.visible = false
+	var t := tw()
+	t.tween_property(model,"position",HOLD,0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await t.finished
+	for i in times:
+		if not is_instance_valid(model): break
+		await motion(item,model,base_rot)
+	if is_instance_valid(model):
+		var t2 := tw()
+		t2.tween_property(model,"position",HOLD+Vector3(0.05,-0.5,0),0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await t2.finished
+		model.queue_free()
+	held_node = null
+	if spr_was and is_instance_valid(spr): spr.visible = true
+	return true
+
+func tip_pos(model: Node3D, up := 0.2) -> Vector3:
+	return model.global_transform * Vector3(0,up,0)
+
+func motion(item: String, m: Node3D, base: Vector3) -> void:
+	var t := tw()
+	match item:
+		"Hatchet":
+			# Wind back, then down hard.
+			t.tween_property(m,"rotation_degrees:x",base.x+45.0,0.22).set_trans(Tween.TRANS_SINE)
+			t.tween_property(m,"rotation_degrees:x",base.x-90.0,0.08)
+			t.parallel().tween_property(m,"position",HOLD+Vector3(-0.04,-0.06,-0.08),0.08)
+			t.tween_callback(func(): thud(); fx("chop",-6.0); rattle(0.03))
+			t.tween_interval(0.12)
+			t.tween_property(m,"rotation_degrees:x",base.x,0.25)
+			t.parallel().tween_property(m,"position",HOLD,0.25)
+		"Crowbar":
+			# The claw goes in, and it heaves.
+			t.tween_property(m,"rotation_degrees",base+Vector3(-55,0,0),0.18)
+			t.parallel().tween_property(m,"position",HOLD+Vector3(0,0,-0.12),0.18)
+			for k in 3:
+				t.tween_property(m,"rotation_degrees:z",base.z+(16.0 if k%2==0 else -10.0),0.09)
+				t.tween_callback(func(): thud())
+			t.tween_property(m,"rotation_degrees",base,0.22)
+			t.parallel().tween_property(m,"position",HOLD,0.22)
+		"Pocketknife":
+			t.tween_property(m,"rotation_degrees:x",base.x-75.0,0.12)
+			for k in 2:
+				t.tween_property(m,"position",HOLD+Vector3(-0.03,0.02,-0.2),0.06)
+				t.tween_callback(func(): fx("tear",-8.0,1.3))
+				t.tween_property(m,"position",HOLD,0.12)
+			t.tween_property(m,"rotation_degrees:x",base.x,0.15)
+		"Hand saw":
+			t.tween_property(m,"rotation_degrees",base+Vector3(-70,0,10),0.16)
+			for k in 4:
+				t.tween_property(m,"position",HOLD+Vector3(0,-0.03,-0.1),0.11)
+				t.tween_property(m,"position",HOLD+Vector3(0,-0.03,0.02),0.11)
+			t.tween_callback(func(): fx("chop",-10.0,1.5))
+			t.tween_property(m,"rotation_degrees",base,0.2)
+			t.parallel().tween_property(m,"position",HOLD,0.2)
+		"Fishing rod":
+			t.tween_property(m,"rotation_degrees:x",base.x+35.0,0.25).set_trans(Tween.TRANS_SINE)
+			t.tween_property(m,"rotation_degrees:x",base.x-60.0,0.1)
+			t.tween_interval(0.45)
+			t.tween_callback(func(): fx("splash",-8.0))
+			t.tween_property(m,"rotation_degrees:x",base.x-30.0,0.4)
+			t.tween_property(m,"rotation_degrees:x",base.x,0.3)
+		"Flare":
+			t.tween_property(m,"rotation_degrees:y",base.y+200.0,0.25)
+			t.tween_callback(func():
+				fx("hiss",-4.0)
+				sparks(tip_pos(m,0.25),"ff5030",30)
+				flame_light(tip_pos(m,0.25),"ff3a22",5.0,1.8))
+			t.tween_property(m,"position",HOLD+Vector3(0,0.12,-0.05),0.3)
+			for k in 2:
+				t.tween_property(m,"position:x",HOLD.x+0.06,0.22)
+				t.tween_property(m,"position:x",HOLD.x-0.04,0.22)
+			t.tween_property(m,"position",HOLD,0.3)
+		"Matches":
+			var stick: Node3D = m.get_node_or_null("stick")
+			if stick != null:
+				t.tween_property(stick,"position:x",0.05,0.12)
+				t.tween_property(stick,"position:y",0.11,0.08)
+				t.tween_callback(func():
+					fx("strike",-4.0)
+					sparks(stick.global_position+Vector3(0,0.05,0),"ffb24a",8)
+					flame_light(stick.global_position,"ffae5a",2.0,1.0))
+				t.tween_interval(0.6)
+			else: t.tween_interval(0.5)
+		"Storm lighter", "Lighter":
+			var lid: Node3D = m.get_node_or_null("lid")
+			if lid != null: t.tween_property(lid,"rotation_degrees:z",-115.0,0.1)
+			t.tween_callback(func():
+				fx("strike",-6.0,1.4)
+				sparks(tip_pos(m,0.08),"ffb24a",6)
+				flame_light(tip_pos(m,0.09),"ffae5a",2.2,1.2))
+			t.tween_interval(0.7)
+			if lid != null: t.tween_property(lid,"rotation_degrees:z",0.0,0.1)
+		"Binoculars":
+			t.tween_property(m,"position",Vector3(0,-0.01,-0.16),0.35).set_trans(Tween.TRANS_SINE)
+			t.tween_callback(func(): screen_flash(Color(0,0,0),0.75,0.9))
+			t.tween_interval(0.9)
+			t.tween_property(m,"position",HOLD,0.3)
+		"Canteen", "Water filter", "Water bladder":
+			t.tween_property(m,"position",HOLD+Vector3(-0.08,0.1,0.12),0.3)
+			t.parallel().tween_property(m,"rotation_degrees:x",base.x+75.0,0.3)
+			t.tween_callback(func(): fx("pour",-8.0))
+			t.tween_interval(0.6)
+			t.tween_property(m,"position",HOLD,0.25)
+			t.parallel().tween_property(m,"rotation_degrees:x",base.x,0.25)
+		"Medicine", "Water tablets":
+			for k in 4:
+				t.tween_property(m,"position:y",HOLD.y+0.03,0.06)
+				t.tween_property(m,"position:y",HOLD.y-0.02,0.06)
+			t.tween_callback(func(): fx("pour",-12.0,1.6))
+			t.tween_interval(0.3)
+		"Bandages":
+			var tail: Node3D = m.get_node_or_null("tail")
+			t.tween_property(m,"rotation_degrees:y",base.y+540.0,0.9)
+			if tail != null: t.parallel().tween_property(tail,"scale",Vector3(1,1,3.0),0.9)
+			t.tween_callback(func(): fx("tear",-6.0))
+			t.tween_interval(0.2)
+		"First aid":
+			var lid2: Node3D = m.get_node_or_null("lid")
+			if lid2 != null: t.tween_property(lid2,"rotation_degrees:x",-105.0,0.25)
+			t.tween_callback(func(): fx("tear",-8.0))
+			t.tween_interval(0.7)
+			if lid2 != null: t.tween_property(lid2,"rotation_degrees:x",0.0,0.2)
+		"Tape", "Duct tape":
+			t.tween_property(m,"rotation_degrees:z",base.z+300.0,0.5)
+			t.tween_callback(func(): fx("tear",-4.0))
+			t.tween_interval(0.25)
+		"Rope", "Snare":
+			t.tween_property(m,"rotation_degrees:y",base.y+360.0,0.7)
+			t.parallel().tween_property(m,"position:y",HOLD.y+0.05,0.35)
+			t.tween_property(m,"position:y",HOLD.y,0.25)
+		"Road map":
+			m.scale = Vector3(0.3,1,1)
+			t.tween_property(m,"scale",Vector3.ONE,0.35)
+			t.parallel().tween_property(m,"position",Vector3(0,-0.02,-0.4),0.35)
+			t.tween_interval(0.9)
+			t.tween_property(m,"scale",Vector3(0.3,1,1),0.25)
+			t.parallel().tween_property(m,"position",HOLD,0.25)
+		"Lantern":
+			t.tween_property(m,"position:y",HOLD.y+0.08,0.3)
+			t.tween_callback(func(): flame_light(tip_pos(m,0.09),"ffcf7a",3.0,1.4))
+			t.tween_interval(0.8)
+		"Flashlight":
+			t.tween_property(m,"rotation_degrees:x",base.x-70.0,0.2)
+			t.tween_callback(func():
+				fx("shutter",-14.0,0.6)
+				flame_light(tip_pos(m,0.22),"fff0c8",2.5,1.0))
+			t.tween_interval(0.8)
+			t.tween_property(m,"rotation_degrees:x",base.x,0.2)
+		_:
+			t.tween_property(m,"rotation_degrees:y",base.y+25.0,0.25)
+			t.tween_property(m,"rotation_degrees:y",base.y,0.25)
+	await t.finished
+
+# A fight at night: whatever you grabbed swings on its own, or nothing at all.
+func fight(weapon: String) -> void:
+	if weapon == "":
+		thud()
+		rattle(0.06)
+		return
+	held_use(weapon,2)

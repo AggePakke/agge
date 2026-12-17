@@ -1589,7 +1589,8 @@ func cut_wood(area: Node3D, tool: String, helped := false) -> void:
 	area.set_meta("taken",true)
 	area.visible = false
 	h.interaction_visuals.hover(null)
-	h.survival.sfx("chop")
+	if not helped and h.anims != null: h.anims.held_use(tool,2)
+	else: h.survival.sfx("chop")
 	noise(0.4)
 	var text := ("%s cuts and stacks it by the door. " % h.survival.passenger.name if helped else "You cut and stack it by the door. ") + "%s" % ("Plenty for tonight." if got >= 3 else ("Enough for the stove." if got >= 2 else "Not much, but it'll burn."))
 	var worn: String = h.survival.gear.wear(tool)
