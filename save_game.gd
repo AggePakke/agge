@@ -38,10 +38,11 @@ func _init(host) -> void:
 	h = host
 
 static func exists() -> bool:
-	return FileAccess.file_exists(PATH)
+	return not read_file().is_empty()
 
 static func delete() -> void:
-	if FileAccess.file_exists(PATH): DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	for p in [PATH,PATH+".bak",PATH+".tmp"]:
+		if FileAccess.file_exists(p): DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 # Day and a few words for the title screen, without loading the run.
 static func peek() -> Dictionary:
@@ -50,8 +51,13 @@ static func peek() -> Dictionary:
 	return {"day":data.get("main",{}).get("day",1),"saved":data.get("saved","")}
 
 static func read_file() -> Dictionary:
-	if not FileAccess.file_exists(PATH): return {}
-	var f := FileAccess.open(PATH,FileAccess.READ)
+	var v := read_one(PATH)
+	if v.is_empty(): v = read_one(PATH+".bak")
+	return v
+
+static func read_one(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path): return {}
+	var f := FileAccess.open(path,FileAccess.READ)
 	if f == null: return {}
 	var v = str_to_var(f.get_as_text())
 	if typeof(v) != TYPE_DICTIONARY or v.get("version",0) != VERSION: return {}
@@ -129,11 +135,19 @@ func save() -> void:
 		"shown":shown,
 		"rng":h.rng.state,
 	}
-	var f := FileAccess.open(PATH,FileAccess.WRITE)
+	# v71: written to a side file first and then swapped in, with the last good
+	# save kept as .bak, so a crash or power cut mid-write can't eat the run.
+	var f := FileAccess.open(PATH+".tmp",FileAccess.WRITE)
 	if f == null:
 		push_warning("Could not save the run")
 		return
 	f.store_string(var_to_str(data))
+	f.close()
+	var real := ProjectSettings.globalize_path(PATH)
+	if FileAccess.file_exists(PATH):
+		DirAccess.remove_absolute(real+".bak")
+		DirAccess.rename_absolute(real,real+".bak")
+	DirAccess.rename_absolute(real+".tmp",real)
 
 # Puts the saved run into a freshly started camper (the house is skipped).
 func load_run() -> bool:

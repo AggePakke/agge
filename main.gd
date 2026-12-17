@@ -96,6 +96,10 @@ var dusk := preload("res://dusk.gd").new()
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# v71: the window says the game's name; config/name stays as it is so the
+	# saved runs and records keep their folder.
+	if get_tree().current_scene == self or get_tree().current_scene == null:
+		DisplayServer.window_set_title("Still Here")
 	rng.seed = 42019
 	var container := SubViewportContainer.new()
 	container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
