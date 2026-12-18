@@ -86,7 +86,7 @@ func build() -> void:
 		var l := label(str(titles[id]) if on else "???",14,Color("d8ccb0") if on else Color("5f5444"))
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		l.clip_text = true
-		l.custom_minimum_size = Vector2(178,0)
+		l.custom_minimum_size = Vector2(118,0)
 		grid.add_child(l)
 	# v69 (D): what you know about the world, gathered across runs.
 	var lore = preload("res://lore.gd")
@@ -99,16 +99,16 @@ func build() -> void:
 	left.add_child(lgap)
 	left.add_child(label("What you know  %d / %d" % [pieces,lore.FRAGMENTS.size()],22,Color("cfa75a")))
 	var lgrid := GridContainer.new()
-	lgrid.columns = 2
-	lgrid.add_theme_constant_override("h_separation",14)
-	lgrid.add_theme_constant_override("v_separation",2)
+	lgrid.columns = 3
+	lgrid.add_theme_constant_override("h_separation",10)
+	lgrid.add_theme_constant_override("v_separation",0)
 	left.add_child(lgrid)
 	for i in lore.FRAGMENTS.size():
 		var on: bool = i in have
-		var l := label(str(lore.FRAGMENTS[i][0]) if on else "???",14,Color("d8ccb0") if on else Color("5f5444"))
+		var l := label(str(lore.FRAGMENTS[i][0]) if on else "???",13,Color("d8ccb0") if on else Color("5f5444"))
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		l.clip_text = true
-		l.custom_minimum_size = Vector2(178,0)
+		l.custom_minimum_size = Vector2(118,0)
 		if on:
 			l.tooltip_text = str(lore.FRAGMENTS[i][1])
 			l.mouse_filter = Control.MOUSE_FILTER_PASS

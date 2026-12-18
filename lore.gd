@@ -26,6 +26,23 @@ const FRAGMENTS := [
 	["Ferry","The Sioux Narrows ferry runs when it runs. Bring food. They don't take money any more."],
 	["Quiet","Three nights of nothing. That's when you get careless. That's when they come."],
 	["The last broadcast","This is the emergency broadcast system. Stay indoors. Do not travel. This message will repeat.","voice"],
+	# v72: more of the world, and of the people in it.
+	["Duluth General","We locked the ER doors from the inside on the fourth night. The knocking went on until morning. Then it was quieter knocking."],
+	["Marks on the road","People leave marks for the ones behind them. A letter and an arrow. If the arrow is crossed out, don't follow it."],
+	["The bus","A school bus in the median with every window painted over from the inside. Nobody opened it. Nobody had to."],
+	["Sleep","The ones who change always sleep first. Long and heavy, and they're warm when you touch them. Too warm."],
+	["Rain","They don't like the rain. They don't hide from it either. They just stand in it, faces up, like they're listening."],
+	["Hunters","Deer season never ended up here. Every truck has a rifle, and every rifle is a noise you can't take back."],
+	["Campers","We saw a camper with the door torn off and the curtains still drawn. Somebody thought curtains would be enough.","note"],
+	["The rink","Fort Frances arena, lights on, generator running. Somebody's still in there, or something wants us to think so."],
+	["Mothers","A woman walked the shoulder of the highway calling a name. She walked right past them. They didn't touch her. Nobody knows why."],
+	["Dogs again","Keep the dog. Feed the dog before you feed yourself if you have to. The dog will hear it before the door does."],
+	["Phone lines","Some of the old landlines still have a dial tone. There's no one on the other end. Sometimes there is breathing."],
+	["Hospital rules","Rule one: nobody comes in with a wound covered. Rule two: nobody stays if they won't show it. We broke rule two once.","note"],
+	["North","Everyone says north. North is islands and cold and fewer people. Fewer people is the point."],
+	["The smell","You smell them before you see them. Wet leaves and old pennies. If you smell pennies, turn off the engine and wait."],
+	["Thank you","To whoever left the water by the mailbox: thank you. We left you the matches. Good luck.","note"],
+	["Static","On the dead channels, if you listen long enough, the static has a rhythm. Like walking.","voice"],
 ]
 
 static func seen() -> Array:

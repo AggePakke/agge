@@ -57,6 +57,7 @@ func build(camp) -> void:
 		heads.append((nxt-prv).normalized())
 	heads[heads.size()-1] = f
 	dress(p0,p3)
+	cal_board()
 
 # Camper transform (global) at fraction s of the approach.
 func at(s: float) -> Transform3D:
@@ -179,3 +180,65 @@ func dress(turn: Vector3, end: Vector3) -> void:
 	flat_box(Vector3(turn.x-4.0,0.55,ROAD_Z+ROAD_W*0.5+1.1),Vector3(0.08,1.1,0.08),post)
 	flat_box(Vector3(turn.x-4.0,0.95,ROAD_Z+ROAD_W*0.5+1.06),Vector3(0.1,0.16,0.02),c.hp.flat("b0502e"))
 	flat_box(Vector3(turn.x+16.0,0.5,ROAD_Z-ROAD_W*0.5-1.1),Vector3(0.08,1.0,0.08),post)
+
+# v72: Cal's mark. Once the story has shown his first mark, some later
+# turn-ins have one too: an orange C and an arrow on a board by the road,
+# pointing up the track you are about to take. You see it as you turn in.
+var cal_sign: Node3D
+var cal_noted := {}
+
+func cal_board() -> void:
+	cal_sign = Node3D.new()
+	root.add_child(cal_sign)
+	# Beside the track, on the driver's side, where the camper is already slow.
+	# On the gravel at the far edge of the road, right where you turn in.
+	cal_sign.position = Vector3(TURN_X-6.8,0,ROAD_Z+ROAD_W*0.5+0.9)
+	cal_sign.rotation.y = deg_to_rad(110)
+	var wood: StandardMaterial3D = c.hp.flat("5a4632")
+	c.hp.bx(Vector3(0,0.6,0),Vector3(0.1,1.2,0.1),wood,cal_sign)
+	var img := Image.create(24,16,false,Image.FORMAT_RGBA8)
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	for y in 16:
+		for x in 24:
+			var v := r.randf_range(-0.04,0.04)
+			img.set_pixel(x,y,Color(0.55+v,0.47+v,0.36+v) if y%5 != 0 else Color(0.42,0.35,0.26))
+	var paint := Color(0.92,0.45,0.12)
+	# The C.
+	for y in range(4,12):
+		img.set_pixel(4,y,paint); img.set_pixel(5,y,paint)
+	for x in range(5,10):
+		img.set_pixel(x,3,paint); img.set_pixel(x,12,paint)
+	img.set_pixel(10,4,paint); img.set_pixel(10,11,paint)
+	# The arrow, pointing up the track.
+	for x in range(14,22): img.set_pixel(x,8,paint); img.set_pixel(x,7,paint)
+	for d in 4:
+		img.set_pixel(14+d,7-d,paint); img.set_pixel(14+d,8+d,paint)
+	# A drip where the paint ran.
+	for y in range(13,16): img.set_pixel(8,y,Color(paint,0.8))
+	var board := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.9,0.6)
+	board.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 1.0
+	board.material_override = m
+	board.position = Vector3(0,1.05,0.06)
+	board.rotation.z = deg_to_rad(-4)
+	cal_sign.add_child(board)
+	cal_sign.visible = false
+
+func mark(stop: int, arrived: bool) -> void:
+	if cal_sign == null: cal_board()
+	var s = c.h.survival if c.h != null else null
+	var on := false
+	if s != null and s.story != null and int(s.story.step) >= 1:
+		on = posmod(int(s.run_salt)*31 + stop*17, 100) < 35
+	cal_sign.visible = on
+	if on and arrived and not cal_noted.has(stop):
+		cal_noted[stop] = true
+		s.story.add_page("Another mark","An orange C on a board where I turned in. He stopped here too. Same road. I'm not that far behind.")
+		s.change_mood(2)

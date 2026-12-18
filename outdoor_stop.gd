@@ -900,7 +900,9 @@ func pick_camp_variant(stop := -1) -> void:
 	if camp_variants.is_empty(): return
 	var salt := 0
 	if h != null and h.survival != null: salt = int(h.survival.run_salt)
+	var arrived := stop < 0
 	if stop < 0: stop = int(h.stop_number) if h != null else 0
+	if approach != null: approach.mark(stop,arrived)
 	camp_variant = posmod(salt*13 + stop*7 + 3, camp_variants.size())
 	var shown := {}
 	for node in camp_variants[camp_variant]: shown[node] = true

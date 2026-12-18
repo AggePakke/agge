@@ -46,6 +46,13 @@ func run():
 				if t2 != "": break
 			if c.THREAD.has(str(s.passenger.id)) and t2 == "": print("V72 no thread beat ",s.passenger.name," ",b); ok = false
 			if digits(t2): ok = false
+		for ev in ["vandrere","stille","m_deer","fred"]:
+			var ml := []
+			c.morning(ml,ev)
+			for l in ml:
+				if digits(l): print("V72 digits ",l); ok = false
+		var al: String = c.on_arrive()
+		if digits(al): ok = false
 		s.passenger.aboard = 5
 		s.passenger.trust = 80
 		s.passenger.bonded = false

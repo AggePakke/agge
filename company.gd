@@ -339,12 +339,12 @@ func on_drive() -> String:
 	if not present(): return ""
 	var p: Dictionary = s.passenger
 	var id := str(p.get("id",""))
-	if not THREAD.has(id) or p.get("liar",false): return ""
+	if not THREAD.has(id) or p.get("liar",false): return on_arrive()
 	var beat: int = int(p.get("thread",0))
-	if beat >= 3: return ""
+	if beat >= 3: return on_arrive()
 	# They have to have told you enough, and trust you enough to show it.
-	if int(p.get("story_step",0)) < beat or int(p.trust) < 30 + beat*12: return ""
-	if int(p.get("thread_day",-9)) >= h.day - 1 or not s.roll(45): return ""
+	if int(p.get("story_step",0)) < beat or int(p.trust) < 30 + beat*12: return on_arrive()
+	if int(p.get("thread_day",-9)) >= h.day - 1 or not s.roll(45): return on_arrive()
 	p.thread = beat + 1
 	p.thread_day = h.day
 	var line: String = THREAD[id][beat]
@@ -352,3 +352,47 @@ func on_drive() -> String:
 	s.change_mood(3 if beat < 2 else 6)
 	if s.story != null: s.story.add_page(name_of(),line)
 	return line
+
+# ---------- they react: the morning after, and the place you stop ----------
+
+func morning(lines: Array, event: String) -> void:
+	if s == null: s = h.survival
+	if not present() or event == "": return
+	var p: Dictionary = s.passenger
+	var n := name_of()
+	var trust: int = int(p.trust)
+	var line := ""
+	if event in s.HOSTILE_EVENTS or event.begins_with("m_"):
+		if s.has_trait("guard") or s.has_weakness("temper"):
+			line = ["%s sat up all night by the door with one hand on the latch." % n,"%s is already up, checking the marks on the door in daylight." % n][randi()%2]
+		elif s.has_weakness("worrier") or s.has_weakness("grief"):
+			line = "%s's hands are still shaking at breakfast. They won't say why." % n
+			s.change_mood(-2)
+		elif trust >= 60:
+			line = "%s finds your eyes over the cold coffee. \"We made it. Again.\"" % n
+			s.change_mood(2)
+		else:
+			line = "%s looks at the door, then at you, like they're doing a sum." % n
+			s.trust_change(-2)
+	elif event in s.CALM_EVENTS and randf() < 0.4:
+		line = ["%s slept the whole night through for once, and says so twice." % n,
+			"%s is up first and has the kettle going." % n,
+			"%s says they dreamt of a kitchen with all the lights on." % n][randi()%3]
+		s.change_mood(1)
+	if line != "": lines.append(line)
+
+const PLACE := {
+	"lake":["%s goes down to the water and just looks at it for a while.","%s skips a flat stone. It goes a long way. Nobody claps.","%s washes their face in the lake and comes back looking younger."],
+	"mountains":["%s cups their hands at the creek and drinks like it's the first time.","%s says the mountains make them feel small, and that it helps.","%s listens to the creek. \"Sounds like traffic. Remember traffic?\""],
+	"house":["%s looks at the house a long time. \"Somebody grew up in there.\"","%s won't go near the house until you do.","%s counts the windows on the house. Twice."],
+	"woods":["%s doesn't like the woods here. Too close. Too quiet.","%s finds a deer trail and follows it with their eyes into the dark.","%s stands at the tree line and listens, then comes back and doesn't say."],
+}
+
+func on_arrive() -> String:
+	if s == null: s = h.survival
+	if not present() or randf() > 0.4: return ""
+	var kind: String = str(s.place.kind) if s.place != null else ""
+	if not PLACE.has(kind): return ""
+	var pool: Array = PLACE[kind]
+	if s.seasons.winter: pool = ["%s stamps the snow off their boots and stares at the white.","%s breathes out and watches it hang there."]
+	return pool[randi() % pool.size()] % name_of()

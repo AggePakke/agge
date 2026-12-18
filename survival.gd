@@ -2150,6 +2150,7 @@ func overnight_passenger(lines: Array) -> void:
 	elif p.trust < 25:
 		lines.append("%s seems distant and talks about making it alone." % p.name)
 	if not passenger.is_empty(): set_seat()
+	if not passenger.is_empty() and h.company != null: h.company.morning(lines,night_event)
 
 func remember(what: String, trust: int) -> void:
 	if passenger.is_empty() or away(): return
