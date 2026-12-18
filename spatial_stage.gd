@@ -190,6 +190,7 @@ var cinematic := false
 var sky: ProceduralSkyMaterial
 var exterior_panels: Array[MeshInstance3D] = []
 var windshield_landscape: MeshInstance3D
+var rear_panel: MeshInstance3D   # v71: shows the camp behind the camper when parked
 var hatch: Node3D
 var leak_drops: GPUParticles3D
 var matches_pickup: Node3D
@@ -343,6 +344,7 @@ func build_exterior_panels() -> void:
 	# Pushed back from the glass so the view has depth instead of sitting on the wall.
 	var rear_view := exterior_panel("bagudsigt",Vector3(0,1.85,-6.2),4.6,0.0)
 	if rear_view != null: rear_view.material_override.albedo_color = Color(0.82,0.86,0.86)
+	rear_panel = rear_view
 	var mirror: Node3D = h.get_meta("rear_view_mirror")
 	var reflection := Sprite3D.new()
 	reflection.texture = load_picture("bagudsigt")

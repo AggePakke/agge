@@ -243,6 +243,19 @@ func coat(c):
 	cover.position = Vector3(0,0.008,0.2)
 	cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	c.root.add_child(cover)
+	# v71: the ground on the road side too, but not the road itself.
+	if c.approach != null:
+		for spec in [[Vector2(220,10.0),Vector3(0,0.008,-15.0)],[Vector2(220,52.0),Vector3(0,0.008,-54.0)],
+				[Vector2(65,20.36),Vector3(-77.5,0.008,0.2)],[Vector2(65,20.36),Vector3(77.5,0.008,0.2)]]:
+			var more := MeshInstance3D.new()
+			more.name = "SnowSurface"
+			var pm := PlaneMesh.new()
+			pm.size = spec[0]
+			more.mesh = pm
+			more.material_override = caps[0]
+			more.position = spec[1]
+			more.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			c.root.add_child(more)
 	c.grass_mat.next_pass = caps[0]
 	for m in c.bank_materials: m.next_pass = caps[0]
 	for obj in c.root.find_children("*","MeshInstance3D",true,false):

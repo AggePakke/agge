@@ -40,7 +40,9 @@ func run():
 	assert(g.stage.frost.rear_tracks.visible)
 	g.close_detail(true)
 	g.open_peephole()
-	assert(g.peephole_picture.get_node("Background").texture.resource_path.ends_with("frost_kighul.png"))
+	# v71: parked, the peephole shows the camp itself (snowed over), not a plate.
+	var bg = g.peephole_picture.get_node("Background").texture
+	assert(bg is ViewportTexture or bg.resource_path.ends_with("frost_kighul.png"))
 	await shot("eye")
 	s.visitor=s.new_visitor()
 	s.open_door_view()

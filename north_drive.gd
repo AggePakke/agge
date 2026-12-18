@@ -219,11 +219,46 @@ func position_road(d:float):
 			s.position.z=-fposmod(float(s.get_meta("road_z"))-travel+2,468)+2
 			s.visible=s.position.z > -108
 
+# v71 (Agge): the last seconds of a drive happen in the camp's own world: you
+# see the road, slow down, turn onto the track and stop where you then stand.
+const APPROACH:=5.5
+var approaching:=false
+
+func switch_u()->float:
+	return 1.0-APPROACH/duration if duration>APPROACH*1.5 else .91
+
 func tick(time:float):
 	var u:=clampf(time/duration,0,1)
-	if u>=.09 and u<.91: show_road()
-	elif u>=.91: refresh(host)
-	position_road(LENGTH*u*u*(3.0-2.0*u))
+	var sw:=switch_u()
+	if u<sw:
+		approaching=false
+		if u>=.09: show_road()
+		var x:=u/sw
+		position_road(LENGTH*.72*x*x)
+		return
+	if not approaching:
+		approaching=true
+		begin_approach()
+	var p:=clampf((u-sw)/(1.0-sw),0,1)
+	var s:=1.0-(1.0-p)*(1.0-p)
+	var c=host.outdoor
+	if c.approach!=null:
+		place_eye(c.approach.at(s))
+		eye.near=lerpf(.3,9.0,smoothstep(.82,1.0,p))
+
+func begin_approach():
+	snapshot=""
+	draw_camp(host,kinds[(slot+1)%3],next_stop)
+	window.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	side_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+
+func place_eye(pose:Transform3D):
+	var seat:=Vector3(.1,1.72,2.72)
+	eye.global_position=pose*seat
+	eye.global_basis=pose.basis*Basis.from_euler(Vector3(deg_to_rad(-3),PI,0))
+	var pane:Sprite3D=host.get_meta("cab_side")
+	side_eye.global_position=eye.global_position
+	side_eye.look_at(pose*pane.position,Vector3.UP)
 
 func stop():
 	slot=(slot+1)%3
@@ -236,6 +271,11 @@ func freeze_after_draw():
 	if is_instance_valid(view) and view.render_target_update_mode==SubViewport.UPDATE_ONCE:
 		view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 
+var rear_view:SubViewport
+var rear_eye:Camera3D
+var door_view:SubViewport
+var door_eye:Camera3D
+var plate_region:=Rect2()
 var side_view:SubViewport
 var side_eye:Camera3D
 var window:SubViewport
@@ -275,6 +315,32 @@ func build_window(h):
 	side_eye.far=340
 	side_eye.fov=30
 	side_view.add_child(side_eye)
+	# v71: the rear window and the peephole look at the same camp from the
+	# camper's real place and direction.
+	rear_view=SubViewport.new()
+	rear_view.size=Vector2i(480,300)
+	rear_view.world_3d=window.world_3d
+	rear_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	h.add_child(rear_view)
+	rear_eye=Camera3D.new()
+	rear_eye.cull_mask=PREVIEW_LAYER
+	rear_eye.environment=eye.environment
+	rear_eye.far=340
+	rear_eye.fov=44
+	rear_eye.near=1.0
+	rear_view.add_child(rear_eye)
+	door_view=SubViewport.new()
+	door_view.size=Vector2i(640,360)
+	door_view.world_3d=window.world_3d
+	door_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	h.add_child(door_view)
+	door_eye=Camera3D.new()
+	door_eye.cull_mask=PREVIEW_LAYER
+	door_eye.environment=eye.environment
+	door_eye.far=340
+	door_eye.fov=78
+	door_eye.near=0.3
+	door_view.add_child(door_eye)
 	sunlight=DirectionalLight3D.new()
 	sunlight.layers=PREVIEW_LAYER
 	sunlight.light_cull_mask=PREVIEW_LAYER
@@ -291,6 +357,7 @@ func show_road():
 	pane.region_enabled=true
 	pane.pixel_size=1.5/pane.region_rect.size.x
 	sunlight.visible=false
+	restore_plates(host)
 	var c=host.outdoor
 	if not c.active: c.root.hide()
 	var mat:StandardMaterial3D=panel.material_override
@@ -302,7 +369,7 @@ func show_road():
 func refresh(h):
 	if not panel or not h.is_node_ready() or h.outdoor.active or h.intro_active or h.survival==null: return
 	if h.v4.driving:
-		if duration<=0 or h.v4.drive_clock/duration<.91: return
+		if duration<=0 or h.v4.drive_clock/duration<switch_u(): return
 		draw_camp(h,kinds[(slot+1)%3],next_stop)
 	else:
 		draw_camp(h,kinds[slot],h.stop_number)
@@ -311,22 +378,20 @@ func draw_camp(h,k:String,stop_number:int):
 	var c=h.outdoor
 	var s=h.survival
 	var key:=str([k,stop_number,h.energy,h.night,h.day,s.seasons.weather,s.seasons.winter,s.place.left("wood"),s.place.left("forage"),c.fire_lit,h.v4.driving])
-	if snapshot==key and showing_camp: return
+	if snapshot==key and showing_camp:
+		apply_views(h)
+		return
 	if not c.built: c.build()
 	snapshot=key
 	c.prepare_preview(k,stop_number,eye.environment,sky,sunlight)
 	var pose:Transform3D=c.parking_pose()
-	var seat:=Vector3(.1,1.72,2.72)
-	eye.global_position=pose*seat
-	eye.global_basis=pose.basis*Basis.from_euler(Vector3(deg_to_rad(-3),PI,0))
+	place_eye(pose)
 	eye.fov=47
 	# v69: the camper never parks nose-first into a tree; whatever stands right
 	# in front of the glass is not drawn.
 	eye.near=9.0
 	side_eye.near=3.0
 	var pane:Sprite3D=h.get_meta("cab_side")
-	side_eye.global_position=eye.global_position
-	side_eye.look_at(pose*pane.position,Vector3.UP)
 	pane.region_enabled=false
 	pane.texture=side_view.get_texture()
 	pane.pixel_size=1.5/side_view.size.x
@@ -340,12 +405,54 @@ func draw_camp(h,k:String,stop_number:int):
 	mat.uv1_scale=Vector3(1,.585,1)
 	mat.uv1_offset=Vector3(0,.208,0)
 	window.render_target_update_mode=SubViewport.UPDATE_ONCE
+	place_back(pose)
+	rear_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	door_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	apply_views(h)
+
+func place_back(pose:Transform3D):
+	# Rear window: from the back of the camper, looking back up the track.
+	rear_eye.global_position=pose*Vector3(0,1.94,-4.7)
+	rear_eye.global_basis=pose.basis*Basis.from_euler(Vector3(deg_to_rad(-11),0,0))
+	# Peephole: from the door, at eye height, looking straight out.
+	var hinge:Node3D=host.get_meta("side_door")
+	var at:Vector3=hinge.position+hinge.get_child(0).position
+	var out:Vector3=pose.basis.x.normalized()
+	door_eye.global_position=pose*Vector3(at.x,1.62,at.z)+out*0.15
+	door_eye.look_at(door_eye.global_position+out*10.0+Vector3(0,-1.2,0),Vector3.UP)
+
+func apply_views(h):
+	var panel:MeshInstance3D=h.stage.rear_panel
+	if panel!=null:
+		var q:Vector2=(panel.mesh as QuadMesh).size
+		var want:=Vector2i(480,int(480.0*q.y/q.x))
+		if rear_view.size!=want:
+			rear_view.size=want
+			rear_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+		panel.material_override.albedo_texture=rear_view.get_texture()
+	var mirror:Sprite3D=h.stage.frost.rear
+	if mirror!=null:
+		if plate_region==Rect2(): plate_region=mirror.region_rect
+		mirror.texture=rear_view.get_texture()
+		mirror.region_rect=Rect2(48,60,384,128)
+	h.peephole_picture.get_node("Background").texture=door_view.get_texture()
+
+func restore_plates(h):
+	var deep:bool=season>=3
+	var back:Texture2D=h.stage.load_picture("frost_bagudsigt" if deep else "bagudsigt")
+	var panel:MeshInstance3D=h.stage.rear_panel
+	if panel!=null: panel.material_override.albedo_texture=back
+	var mirror:Sprite3D=h.stage.frost.rear
+	if mirror!=null and plate_region!=Rect2():
+		mirror.texture=back
+		mirror.region_rect=plate_region
+	h.peephole_picture.get_node("Background").texture=h.stage.load_picture("frost_kighul" if deep else "kighul")
 
 func tint(daylight:Color):
 	var shade:=1.0
 	if host.v4.driving and duration>0:
 		var u:float=host.v4.drive_clock/duration
-		var distance_to_cut:=absf(minf(u,1.-u)-.09)
+		var distance_to_cut:=minf(absf(u-.09),absf(u-switch_u()))
 		shade=smoothstep(.011,.049,distance_to_cut)
 	return (Color.WHITE if showing_camp else daylight)*Color(shade,shade,shade)
 

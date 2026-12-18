@@ -101,6 +101,7 @@ var bank_materials := []
 var mounds := []
 var shore := []
 var cover_materials := []
+var approach
 var snow_tops := []
 var summer_cover := []
 var grass_mat: StandardMaterial3D
@@ -162,6 +163,9 @@ func build() -> void:
 	add_child(hp)
 	hp.build_materials()
 	build_common()
+	# v71: the road you came along and the track you turned in on.
+	approach = preload("res://approach_road.gd").new()
+	approach.build(self)
 	# Continue the treeline around the cabin's nose beyond the existing clearing.
 	var border_rng:=RandomNumberGenerator.new()
 	border_rng.seed=291
