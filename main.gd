@@ -83,6 +83,7 @@ var stage
 var survival
 var pines := preload("res://pines.gd").new()
 var guide
+var company
 var ambience   # v69: the body, rain on glass, place sounds, cars at night
 var ui
 var pause_menu
@@ -157,6 +158,8 @@ func _ready() -> void:
 	# v71: first-time pages from the road book (how to play, never what to pick).
 	guide = preload("res://guide.gd").new()
 	guide.setup(self)
+	company = preload("res://company.gd").new()
+	company.setup(self)
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
 		visual.layers = FRIDGE_LAYER
 	for light in world.find_children("*","Light3D",true,false):

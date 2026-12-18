@@ -1450,8 +1450,9 @@ func start_night() -> void:
 	h.nightfx.play(event)
 	# v69 (night list D15): some quiet nights aren't. Steps around the camper,
 	# then nothing. No card says so.
-	if event in ["stille","fred"] and not no_cues and h.sound != null and roll(35):
-		h.sound.play_fx("steps",-15.0)
+	# v72: and the deeper into the run, the more often.
+	if event in ["stille","fred"] and not no_cues and h.sound != null and roll(mini(30+h.day*2,65)):
+		h.nightfx.silent(h.day,h.rng)
 	if not event in ["fred","stille","stjerner"]: h.nightfx.alert(event in HOSTILE_EVENTS or event.begins_with("m_") or event in ZOMBIE_EVENTS)
 	if not no_cues and not talk_night(event): await h.get_tree().create_timer(h.nightfx.lead_time(event)).timeout
 	# v67: the head goes back so the camper (and what you could use) is in view.

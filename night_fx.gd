@@ -850,3 +850,44 @@ func settle() -> void:
 		t.parallel().tween_property(n,"scale",v[2],0.5)
 	alerted.clear()
 	head_only = false
+
+# v72 (night plan): quiet nights stop being safe to ignore. The later the run,
+# the more often a quiet night has something in it that never becomes an event:
+# a car that doesn't stop, one knock, someone walking past the curtain, the
+# dog staring at the back window. Nothing happens. You still don't sleep.
+func silent(day: int, rng: RandomNumberGenerator) -> void:
+	var pool := ["steps"]
+	if day >= 3: pool += ["lights","knock"]
+	if day >= 6: pool += ["walker","stare"]
+	if day >= 12: pool += ["walker","stare","lights"]
+	match pool[rng.randi() % pool.size()]:
+		"steps":
+			sound_at(1.2,"steps",-15.0)
+			sound_at(5.5,"steps",-17.0,0.9)
+		"lights":
+			later(0.4,func(): headlights())
+			later(1.2,func(): head_up())
+		"knock":
+			later(2.0,func(): head_up())
+			sound_at(2.6,"knock",-9.0)
+		"walker":
+			later(1.6,func(): head_up())
+			sound_at(1.8,"growl",-17.0,0.9)
+			later(2.4,func():
+				if h.detail_mode == "" and not h.looking_forward:
+					focused = true
+					h.peek_frame(FOCUS["curtains"]))
+			later(3.0,func(): shadows_pass(1,["passenger_older_man","passenger_beanie","zombie_camp_hunched"][rng.randi()%3],1.75,0.4))
+			sound_at(3.2,"steps",-14.0,0.8)
+			later(13.0,func():
+				if focused: h.peek_frame(FOCUS["hatch"]))
+		"stare":
+			later(0.8,func(): head_up())
+			sound_at(1.0,"growl",-18.0,0.85)
+			later(1.6,func():
+				if h.detail_mode == "" and not h.looking_forward:
+					focused = true
+					h.peek_frame(FOCUS["rear"]))
+			sound_at(6.0,"scrape",-16.0,0.7)
+			later(11.0,func():
+				if focused: h.peek_frame(FOCUS["hatch"]))
