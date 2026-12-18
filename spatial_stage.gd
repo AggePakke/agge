@@ -83,8 +83,10 @@ const DECOR := [
 	["Closure strips","wound_closure_strips",Vector3(-1.0,0.7625,-4.02),0.1,"storage","cabin"],
 	["Compression bandage","compression_bandage",Vector3(-1.62,1.2125,-4.0),0.12,"storage","cabin"],
 	["Hatchet","hatchet",Vector3(-0.45,0.1325,-4.0),0.22,"storage","cabin"],
-	["Crowbar","crowbar",Vector3(-1.30,1.7125,-4.02),0.3,"storage","cabin"],
+	# v71: too long to stand on any board; it lies on top of the shelf unit.
+	["Crowbar","crowbar",Vector3(-1.22,2.2625,-3.98),0.3,"storage","cabin"],
 ]
+const LIE := {"Crowbar":90.0}
 const MIN_DECOR_SIZE := {"storage":0.2,"kitchen":0.14,"cabin":0.13,"shelf_left":0.14,"shelf_right":0.14}
 
 # v38: every item has its real largest dimension (meters). The cabin is ~1.3x
@@ -597,6 +599,16 @@ func build_decor() -> void:
 		if REAL_SIZE.has(label): hw = fit(label,shown_size(label,entry[4],entry[3]))
 		var item := make_pickup(h.world,label,entry[2],hw.x,hw.y,entry[4])
 		if entry[5] != "": item.set_meta("alternate_view",entry[5])
+		if LIE.has(label):
+			# Laid on its side: the long edge rests on the surface.
+			var card: Sprite3D = item.find_children("*","Sprite3D",false,false)[0]
+			var img: Image = card.texture.get_image()
+			var thick: float = card.pixel_size*(img.get_used_rect().size.x if img != null else card.texture.get_width())
+			card.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+			item.rotation.z = deg_to_rad(LIE[label])
+			item.position = entry[2] + Vector3(0,thick*0.5+0.005,0)
+			for child in item.get_children():
+				if child is MeshInstance3D: child.hide()
 		if label == "Matches": h.set_meta("shelf_matches",item)
 
 # Scenery at the stop: plants, rocks and goods, sized like the real thing.

@@ -868,14 +868,19 @@ func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
 	crate.position = Vector3(0.1,0.21,1.6)
 	crate.rotation_degrees.y = 8
 	fire_node.add_child(crate)
-	var grate := MeshInstance3D.new()
-	var gm := BoxMesh.new()
-	gm.size = Vector3(0.62,0.02,0.42)
-	grate.mesh = gm
-	grate.material_override = hp.flat("5a3b2a")
-	grate.position = Vector3(0.35,0.2,-0.2)
-	grate.rotation_degrees = Vector3(0,22,9)
+	# v71: an old oven rack laid across the ring, its ends resting on the
+	# stones: two rails and a row of thin bars, rusted dark.
+	var grate := Node3D.new()
+	grate.position = Vector3(0.0,0.165,0.05)
+	grate.rotation_degrees = Vector3(0,22,1.5)
 	fire_node.add_child(grate)
+	var rust := hp.flat("4a3328")
+	for z in [-0.24,0.24]:
+		var rail := hp.bx(Vector3(0,0,z),Vector3(1.4,0.022,0.022),rust,grate)
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for i in 10:
+		var x := -0.6 + i*0.1333
+		hp.bx(Vector3(x,0.004,0),Vector3(0.012,0.012,0.5),rust,grate)
 	var cans := Node3D.new()
 	fire_node.add_child(cans)
 	var tin := hp.flat("8a8378")
