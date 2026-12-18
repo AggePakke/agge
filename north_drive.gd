@@ -269,6 +269,7 @@ func start(h,seconds:float,opening:=false):
 	for c in cars: c.set_meta("on",rv.randf()<.55)
 	var walk_odds:=.1 if h.day<3 else .3
 	for w in walkers: w.set_meta("on",rv.randf()<walk_odds)
+	weather(s)
 	# v71: leaving a camp you first back out along the track you came in on.
 	depart_u=0.0
 	if not opening and showing_camp and h.outdoor.approach!=null and duration>DEPART+APPROACH+4.0:
@@ -583,3 +584,44 @@ func tint(daylight:Color):
 		shade=smoothstep(.011,.049,distance_to_cut)
 	return (Color.WHITE if showing_camp else daylight)*Color(shade,shade,shade)
 
+
+
+# v72: the road has the day's weather too. Fog closes the road in, a storm
+# darkens it and drives rain at the glass, drizzle hangs a grey veil.
+var rain_fx:CPUParticles3D
+var base_bg:=Color("87979e")
+func weather(s)->void:
+	if cam==null or cam.environment==null: return
+	var e:Environment=cam.environment
+	var w:String=str(s.seasons.weather)
+	e.fog_enabled=w in ["fog","storm","drizzle"]
+	e.fog_light_color=Color("8e9a9f") if w!="storm" else Color("4e575c")
+	e.fog_density={"fog":.045,"storm":.022,"drizzle":.012}.get(w,0.0)
+	e.background_color=base_bg.darkened(.45) if w=="storm" else (base_bg.lerp(Color("a9b3b6"),.5) if w=="fog" else base_bg)
+	e.ambient_light_energy=.55 if w=="storm" else .82
+	if rain_fx==null:
+		rain_fx=CPUParticles3D.new()
+		var q:=QuadMesh.new()
+		q.size=Vector2(.018,.55)
+		var m:=StandardMaterial3D.new()
+		m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color=Color(.8,.86,.9,.22)
+		m.billboard_mode=BaseMaterial3D.BILLBOARD_FIXED_Y
+		q.material=m
+		rain_fx.mesh=q
+		rain_fx.amount=700
+		rain_fx.lifetime=.7
+		rain_fx.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+		rain_fx.emission_box_extents=Vector3(9,4,9)
+		rain_fx.position=Vector3(0,3,-9)
+		rain_fx.direction=Vector3(0,-1,.5)
+		rain_fx.spread=4
+		rain_fx.gravity=Vector3(0,-9,0)
+		rain_fx.initial_velocity_min=9
+		rain_fx.initial_velocity_max=12
+		rain_fx.local_coords=true
+		cam.add_child(rain_fx)
+	rain_fx.emitting=w in ["storm","drizzle"] and not s.seasons.winter
+	rain_fx.visible=rain_fx.emitting
+	rain_fx.amount=480 if w=="storm" else 200

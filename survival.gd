@@ -315,6 +315,7 @@ func diary_hints(i: int) -> Array:
 var night_snap := {}
 var night_choice := {}
 var night_event := ""
+var edge_day := -1   # v72: the figure at the edge of the peephole
 var last_day_events := []
 var rare_left := []
 
@@ -2260,9 +2261,26 @@ func open_door_view() -> void:
 		figure.texture = null
 		h.stage.hide_visitor_dialogue()
 		h.message.text = "No one is outside. Just the wind in the trees."
+		# v72: later in a run, now and then, someone stands far out at the
+		# edge of the lens, half behind the frame. Look again and they're gone.
+		if h.day >= 4 and edge_day != h.day and roll(mini(6+h.day,24)):
+			edge_day = h.day
+			var tex: Texture2D = h.stage.load_picture(["zombie_camp_hunched","passenger_older_man","passenger_beanie"][h.rng.randi()%3])
+			if tex != null:
+				figure.texture = tex
+				figure.offset_left = 250
+				figure.offset_right = 335
+				figure.offset_top = -95
+				figure.offset_bottom = 40
+				figure.modulate = Color(0.22,0.24,0.27) if h.night else Color(0.45,0.47,0.5)
+				h.message.text = "Just the wind in the trees."
+				if h.sound != null: h.sound.play_fx("steps",-20.0,0.8)
+				if h.nightfx != null: h.nightfx.head_up()
 		h.button("Back [Esc]",h.close_detail,h.choices)
 		return
 	figure.texture = visitor_texture(visitor)
+	figure.offset_left = -300
+	figure.offset_right = 130
 	# The wide coat and luggage shrink the trucker in the fixed lens crop.
 	var lift := 68.0 if visitor.sprite == "passenger_trucker" else 0.0
 	figure.offset_top = -95.0 - lift
