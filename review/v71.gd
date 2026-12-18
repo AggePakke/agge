@@ -48,7 +48,7 @@ func run() -> void:
 		await create_timer(1.0).timeout
 	g.survival.place.forks_enabled = false
 	g.v4.drive_now()
-	for t in [3.0,8.0,9.8,11.0,12.5,14.0,15.6]:
+	for t in [1.0,2.8,5.0,7.0,9.5,12.5,14.0,15.5,17.6]:
 		while g.v4.drive_clock < t and g.v4.driving: await process_frame
 		await shot("drive_%04.1f" % t)
 	while g.v4.driving: await process_frame

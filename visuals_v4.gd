@@ -278,7 +278,7 @@ func animate(delta: float) -> void:
 	if driving:
 		drive_clock += delta
 		highway.tick(drive_clock)
-		var strength:=sin(PI*clampf(drive_clock/highway.duration,0,1))
+		var strength:=highway.speed_at(drive_clock)
 		h.camera.position.y = 1.72+sin(drive_clock*7.0)*0.009*strength
 		h.camera.rotation_degrees.z = sin(drive_clock*1.8)*0.35*strength
 
@@ -291,7 +291,7 @@ func engine_sound() -> void:
 	for i in samples:
 		var t = float(i)/rate
 		var amplitude = minf(t*2.0,1.0)*minf((highway.duration-t)*2,1.0)
-		var speed:=sin(PI*t/highway.duration)
+		var speed:float=highway.speed_at(t)
 		phase+=TAU*(43+33*speed+1.6*sin(t*4))/rate
 		var value = (sin(phase)+0.4*sin(phase*2.02)+0.15*sin(phase*4.5))*(740+360*speed)*amplitude
 		bytes.encode_s16(i*2,int(value))
@@ -325,7 +325,7 @@ func drive_now() -> void:
 	driving = true
 	drive_clock = 0.0
 	h.message.text = "The engine starts. You follow the road, away from what's behind you ..."
-	highway.start(h,15.0)
+	highway.start(h,17.0)
 	engine_sound()
 	while drive_clock<highway.duration: await h.get_tree().process_frame
 	h.audio.stop()

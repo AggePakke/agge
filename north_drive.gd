@@ -110,6 +110,7 @@ func build(h):
 	distant.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	view.add_child(distant)
 	populate(h)
+	build_props(h)
 	build_window(h)
 
 func plant(h,key:String,x:float,z:float,height:float,parent=null):
@@ -127,6 +128,91 @@ func plant(h,key:String,x:float,z:float,height:float,parent=null):
 	var container=parent if parent else view
 	container.add_child(s)
 	grove.register(s,key)
+
+# v71: the road is lived in: poles, reflector posts, cars left on the
+# shoulder, and now and then someone walking where no one should be.
+var props:Array=[]
+var cars:Array=[]
+var walkers:Array=[]
+
+func prop_at(n:Node3D,x:float,z:float,yaw:=0.0)->Node3D:
+	n.set_meta("road_z",z)
+	n.set_meta("offset_x",x)
+	n.set_meta("yaw",yaw)
+	view.add_child(n)
+	props.append(n)
+	return n
+
+func cube(parent:Node3D,at:Vector3,size:Vector3,color:String)->MeshInstance3D:
+	var m:=MeshInstance3D.new()
+	var b:=BoxMesh.new()
+	b.size=size
+	m.mesh=b
+	var mat:=StandardMaterial3D.new()
+	mat.albedo_color=Color(color)
+	mat.roughness=.9
+	m.material_override=mat
+	m.position=at
+	parent.add_child(m)
+	return m
+
+func car(paint:String,burnt:bool)->Node3D:
+	var c:=Node3D.new()
+	var body:=paint if not burnt else "2b2622"
+	cube(c,Vector3(0,.55,0),Vector3(1.75,.55,4.3),body)
+	cube(c,Vector3(0,1.05,-.25),Vector3(1.55,.5,2.1),body)
+	cube(c,Vector3(0,1.06,-.25),Vector3(1.58,.36,1.9),"1d2226" if not burnt else "141210")
+	for x in [-.82,.82]:
+		for z in [-1.35,1.35]:
+			cube(c,Vector3(x,.32,z),Vector3(.24,.62,.62),"151515")
+	cube(c,Vector3(0,.62,2.16),Vector3(1.4,.14,.04),"8b2a22" if not burnt else "1a1714")
+	if not burnt:
+		# One door hangs open.
+		var door:=cube(c,Vector3(-1.2,.75,.35),Vector3(.06,.6,1.0),paint)
+		door.rotation_degrees.y=-38
+	return c
+
+func build_props(h):
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=4471
+	var z:=8.0
+	while z<468.0:
+		var pole:=Node3D.new()
+		cube(pole,Vector3(0,4.0,0),Vector3(.26,8.0,.26),"4a3a2c")
+		cube(pole,Vector3(0,7.4,0),Vector3(2.2,.16,.16),"4a3a2c")
+		for x in [-.9,.9]: cube(pole,Vector3(x,7.55,0),Vector3(.1,.16,.1),"9aa7a0")
+		prop_at(pole,-5.9,z)
+		z+=31.0+rng.randf_range(-2,2)
+	z=4.0
+	while z<468.0:
+		for side in [-1,1]:
+			var post:=Node3D.new()
+			cube(post,Vector3(0,.55,0),Vector3(.1,1.1,.1),"d8d6cc")
+			cube(post,Vector3(0,1.0,.06),Vector3(.1,.14,.02),"c2702a" if side<0 else "d8d6cc")
+			prop_at(post,side*4.6,z+rng.randf_range(-1,1))
+		z+=24.0
+	for i in 6:
+		var burnt:=i%3==2
+		var paint:String=["5f6f7c","7c3b32","8a8468","3f4f44","6d6a64","4a4f63"][i]
+		var c:=car(paint,burnt)
+		var side:=1 if i%2==0 else -1
+		prop_at(c,side*rng.randf_range(5.6,6.6),40.0+i*72.0+rng.randf_range(0,20),deg_to_rad(rng.randf_range(-25,25)+(180 if rng.randf()<.3 else 0)))
+		cars.append(c)
+	var tex:Texture2D=h.stage.load_picture("zombie_camp_hunched")
+	for i in 3:
+		if tex==null: break
+		var s:=Sprite3D.new()
+		s.texture=tex
+		s.pixel_size=1.8/tex.get_height()
+		s.position.y=.9
+		s.billboard=BaseMaterial3D.BILLBOARD_FIXED_Y
+		s.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		s.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
+		s.modulate=Color(.75,.78,.8)
+		var holder:=Node3D.new()
+		holder.add_child(s)
+		prop_at(holder,(1 if i%2==0 else -1)*rng.randf_range(4.2,5.2),100.0+i*150.0)
+		walkers.append(holder)
 
 func populate(h):
 	var rng=RandomNumberGenerator.new()
@@ -177,6 +263,17 @@ func start(h,seconds:float,opening:=false):
 	# Vary the road beyond the arrival while it is still outside the visible range.
 	vary(ahead,int(s.run_salt)*17+h.stop_number*7121+ahead*391+target.hash())
 	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	# Cars come and go; most drives meet no one on foot, some do.
+	var rv:=RandomNumberGenerator.new()
+	rv.seed=int(s.run_salt)*31+h.stop_number*977
+	for c in cars: c.set_meta("on",rv.randf()<.55)
+	var walk_odds:=.1 if h.day<3 else .3
+	for w in walkers: w.set_meta("on",rv.randf()<walk_odds)
+	# v71: leaving a camp you first back out along the track you came in on.
+	depart_u=0.0
+	if not opening and showing_camp and h.outdoor.approach!=null and duration>DEPART+APPROACH+4.0:
+		depart_u=DEPART/duration
+	departing=false
 	tick(0)
 
 func vary(ahead:int,seed_value:int):
@@ -218,11 +315,20 @@ func position_road(d:float):
 		if s.get_parent()==view:
 			s.position.z=-fposmod(float(s.get_meta("road_z"))-travel+2,468)+2
 			s.visible=s.position.z > -108
+	for n in props:
+		var rz:float=n.get_meta("road_z")
+		n.position.z=-fposmod(rz-travel+2,468)+2
+		n.position.x=float(n.get_meta("offset_x"))+curve(rz)
+		n.rotation.y=-atan((curve(rz+3)-curve(rz-3))/6.)+float(n.get_meta("yaw",0.0))
+		n.visible=n.position.z > -150 and n.get_meta("on",true)
 
 # v71 (Agge): the last seconds of a drive happen in the camp's own world: you
 # see the road, slow down, turn onto the track and stop where you then stand.
 const APPROACH:=5.5
+const DEPART:=3.5
 var approaching:=false
+var departing:=false
+var depart_u:=0.0
 
 func switch_u()->float:
 	return 1.0-APPROACH/duration if duration>APPROACH*1.5 else .91
@@ -230,10 +336,21 @@ func switch_u()->float:
 func tick(time:float):
 	var u:=clampf(time/duration,0,1)
 	var sw:=switch_u()
+	if u<depart_u:
+		if not departing:
+			departing=true
+			window.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+			side_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		var q:=u/depart_u
+		var c0=host.outdoor
+		place_eye(c0.approach.at(1.0-.4*q*q))
+		eye.near=lerpf(9.0,.3,smoothstep(0,.2,q))
+		position_road(0)
+		return
 	if u<sw:
 		approaching=false
-		if u>=.09: show_road()
-		var x:=u/sw
+		if u>=maxf(depart_u,.09) or depart_u>0: show_road()
+		var x:=(u-depart_u)/(sw-depart_u)
 		position_road(LENGTH*.72*x*x)
 		return
 	if not approaching:
@@ -245,6 +362,15 @@ func tick(time:float):
 	if c.approach!=null:
 		place_eye(c.approach.at(s))
 		eye.near=lerpf(.3,9.0,smoothstep(.82,1.0,p))
+
+# How fast the camper is going at time t (0..1), for the engine and the sway.
+func speed_at(time:float)->float:
+	if duration<=0: return 0.0
+	var u:=clampf(time/duration,0,1)
+	var sw:=switch_u()
+	if u<depart_u: return .22*sin(PI*u/depart_u)
+	if u<sw: return .25+.75*clampf((u-depart_u)/(sw-depart_u),0,1)
+	return 1.0-clampf((u-sw)/(1.0-sw),0,1)
 
 func begin_approach():
 	snapshot=""
@@ -452,7 +578,8 @@ func tint(daylight:Color):
 	var shade:=1.0
 	if host.v4.driving and duration>0:
 		var u:float=host.v4.drive_clock/duration
-		var distance_to_cut:=minf(absf(u-.09),absf(u-switch_u()))
+		var first_cut:=depart_u if depart_u>0 else .09
+		var distance_to_cut:=minf(absf(u-first_cut),absf(u-switch_u()))
 		shade=smoothstep(.011,.049,distance_to_cut)
 	return (Color.WHITE if showing_camp else daylight)*Color(shade,shade,shade)
 

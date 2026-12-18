@@ -143,6 +143,8 @@ func dress(turn: Vector3, end: Vector3) -> void:
 	var start := 24
 	for i in range(start,points.size()):
 		var p: Vector3 = points[i]
+		# Only where it leaves the asphalt.
+		if p.z < ROAD_Z + ROAD_W*0.5 - 0.2: continue
 		var h: Vector3 = heads[i]
 		var yaw := atan2(h.x,h.z)
 		var step := 0.7
