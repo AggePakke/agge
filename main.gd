@@ -1129,6 +1129,19 @@ func build_cab() -> void:
 	world.add_child(fuel_needle)
 	box(Vector3(0,0.025,0),Vector3(0.006,0.05,0.004),"fuel_needle",fuel_needle)
 	update_fuel_gauge()
+	# v73: the left turn signal on the binnacle. It blinks while you slow down
+	# for the turn-in (north_drive.tick).
+	var blink_mat := StandardMaterial3D.new()
+	blink_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	blink_mat.albedo_color = Color("1f3a22")
+	var blinker := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.035,0.022,0.006)
+	blinker.mesh = bm
+	blinker.material_override = blink_mat
+	blinker.position = Vector3(-0.20,1.445,4.636)
+	world.add_child(blinker)
+	set_meta("blinker",blink_mat)
 	# Blades sit on the exterior face of the glass, parked at its lower seal.
 	for side in [-1,1]:
 		var pivot := Node3D.new()

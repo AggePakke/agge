@@ -325,7 +325,7 @@ func drive_now() -> void:
 	driving = true
 	drive_clock = 0.0
 	h.message.text = "The engine starts. You follow the road, away from what's behind you ..."
-	highway.start(h,17.0)
+	highway.start(h,20.0)
 	engine_sound()
 	while drive_clock<highway.duration: await h.get_tree().process_frame
 	h.audio.stop()

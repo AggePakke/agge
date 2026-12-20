@@ -12,7 +12,7 @@ extends RefCounted
 const ROAD_Z := -24.0
 const LANE := 1.15
 const ROAD_W := 7.4
-const START_X := 46.0
+const START_X := 92.0  # v73: a longer run-up, so you see the turn-in coming
 const TURN_X := 7.0
 
 var c
@@ -90,7 +90,7 @@ func asphalt_image() -> Image:
 	r.seed = 2471
 	for y in 32:
 		for x in 32:
-			var v := 0.25 + r.randf_range(-0.035,0.035)
+			var v := 0.17 + r.randf_range(-0.03,0.03)
 			if r.randf() < 0.05: v += 0.07
 			img.set_pixel(x,y,Color(v,v*1.01,v*1.04))
 	return img
@@ -161,12 +161,12 @@ func dress(turn: Vector3, end: Vector3) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 7121
 	var types: Array = c.TREE_TYPES
-	for i in 150:
-		var p := Vector3(r.randf_range(-70,70),0,r.randf_range(-62,-30))
+	for i in 210:
+		var p := Vector3(r.randf_range(-70,108),0,r.randf_range(-62,-30))
 		c.plant(types[i % types.size()],c.ORIGIN*0.0+p,r.randf_range(8,14))
-	for i in 90:
-		var p := Vector3(r.randf_range(-60,60),0,r.randf_range(-19.0,-10.5))
-		if near_track(p,4.2): continue
+	for i in 150:
+		var p := Vector3(r.randf_range(-60,104),0,r.randf_range(-19.0,-10.5))
+		if near_track(p,5.4): continue
 		# Keep the clearing open behind the camper and the door side free.
 		if Vector2(p.x-end.x,p.z-end.z).length() < 7.5: continue
 		# Keep a view from the rear window back up the track to the road.
@@ -180,6 +180,28 @@ func dress(turn: Vector3, end: Vector3) -> void:
 	flat_box(Vector3(turn.x-4.0,0.55,ROAD_Z+ROAD_W*0.5+1.1),Vector3(0.08,1.1,0.08),post)
 	flat_box(Vector3(turn.x-4.0,0.95,ROAD_Z+ROAD_W*0.5+1.06),Vector3(0.1,0.16,0.02),c.hp.flat("b0502e"))
 	flat_box(Vector3(turn.x+16.0,0.5,ROAD_Z-ROAD_W*0.5-1.1),Vector3(0.08,1.0,0.08),post)
+	landmarks(turn,post)
+
+# v73: the turn-in reads from a distance: a gravel mouth off the shoulder,
+# an old mailbox on a post and a pair of orange reflector posts.
+func landmarks(turn: Vector3, post: StandardMaterial3D) -> void:
+	var gravel: StandardMaterial3D = c.mat(dirt_image(Color(0.5,0.47,0.4)),0.4)
+	c.cover_materials.append(gravel)
+	var edge := ROAD_Z+ROAD_W*0.5
+	flat_box(Vector3(turn.x-3.0,0.003,edge+1.0),Vector3(9.0,0.02,2.2),gravel)
+	var orange: StandardMaterial3D = c.hp.flat("c2702a")
+	for x in [turn.x+3.2,turn.x-9.6]:
+		var at := Vector3(x,0,edge+1.5)
+		if near_track(at,1.6): continue
+		flat_box(at+Vector3(0,0.55,0),Vector3(0.09,1.1,0.09),post)
+		flat_box(at+Vector3(0,0.98,-0.05),Vector3(0.1,0.16,0.02),orange)
+	var box_at := Vector3(turn.x+5.0,0,edge+1.3)
+	if not near_track(box_at,1.8):
+		var wood: StandardMaterial3D = c.hp.flat("5a4632")
+		flat_box(box_at+Vector3(0,0.55,0),Vector3(0.1,1.1,0.1),wood)
+		flat_box(box_at+Vector3(0,1.17,0),Vector3(0.48,0.24,0.24),c.hp.flat("3f5a48"))
+		flat_box(box_at+Vector3(0,1.30,0),Vector3(0.48,0.04,0.2),c.hp.flat("35493c"))
+		flat_box(box_at+Vector3(0.18,1.38,0.13),Vector3(0.03,0.2,0.02),c.hp.flat("a83a2a"))
 
 # v72: Cal's mark. Once the story has shown his first mark, some later
 # turn-ins have one too: an orange C and an arrow on a board by the road,

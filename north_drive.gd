@@ -21,18 +21,31 @@ const PAVEMENT = """shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 uniform bool snow;
 uniform float travel;
+uniform float cam_h;
 uniform vec3 shapes;
 uniform vec3 bends;
 uniform vec3 routes;
+uniform vec3 tint = vec3(1.0);
 float curve(float s,float a,float shape){
 	float t=clamp((s-32.)/92.,0.,1.);
 	float b=sin(t*3.14159265);
 	return a*b*b*(1.-abs(shape)*.65+shape*1.52*cos(t*3.14159265));
 }
+// v73: rolling hills, flat where a turn-in is (must match hill() in GDScript).
+float hill(float along){
+	float local=mod(along,156.);
+	float near_stop=min(local,156.-local);
+	float a=6.2831853*along/468.;
+	return (1.7*sin(a*3.+.7)+.8*sin(a*7.+2.1))*smoothstep(28.,62.,near_stop);
+}
 float grain(vec2 p){
 	vec3 a=fract(vec3(p.xyx)*.1031);
 	a+=dot(a,a.yzx+33.33);
 	return fract((a.x+a.y)*a.z);
+}
+void vertex(){
+	float depth=(1.-UV.y)*165.;
+	VERTEX.y+=hill(mod(depth+travel,468.))-cam_h;
 }
 void fragment(){
 	float depth=(1.-UV.y)*165.;
@@ -45,26 +58,40 @@ void fragment(){
 	vec2 p=vec2(offset,along);
 	float g=grain(floor(p*vec2(8.,6.)));
 	float n=grain(floor(p*vec2(2.,1.)));
+	float m=grain(floor(p*vec2(.35,.12)));
 	float x=abs(offset);
-	float edge=x+g*.16+n*.11;
+	float edge=x+g*.12+n*.08;
 	float style=routes[idx];
 	float dirt=smoothstep(30.,48.,abs(near_stop))*(style<.5?1.:(style<1.5?.52:0.));
-	vec3 earth=snow?vec3(.62,.70,.74):mix(vec3(.24,.29,.16),vec3(.36,.34,.19),n);
-	vec3 road=snow?vec3(.51,.57,.60):mix(vec3(.31,.30,.29),vec3(.39,.32,.24),dirt);
+	// Grass: patchy greens with dry straw, darker in the ditch.
+	vec3 grass=mix(vec3(.22,.29,.14),vec3(.31,.36,.17),n);
+	grass=mix(grass,vec3(.42,.39,.22),step(.72,m)*.7);
+	grass=mix(grass,vec3(.17,.23,.12),step(m,.18)*.6);
+	vec3 earth=snow?vec3(.64,.71,.75):grass;
+	float ditch=smoothstep(.0,.5,x-3.9)*(1.-smoothstep(.0,.6,x-5.0));
+	earth*=1.-ditch*.32;
+	vec3 gravel=snow?vec3(.56,.62,.65):mix(vec3(.37,.35,.30),vec3(.46,.43,.37),g);
+	vec3 road=snow?vec3(.47,.53,.56):mix(vec3(.29,.29,.30),vec3(.37,.31,.23),dirt);
+	road*=.9+n*.14;
+	// Patches and cracks.
+	if(!snow && m>.86 && x<2.6) road*=.82;
 	float rut=abs(abs(x-1.6)-.74);
-	if(rut<.24+.13*g) road*=snow?.70:.90;
-	float width=3.1-dirt*.55;
-	if(edge>width)road=mix(road,earth,.65);
-	if(edge>width+.55)road=earth;
-	if(x<.068 && mod(p.y,6.)<2.8 && g>(snow?.68:.12)+dirt)road=vec3(.77,.63,.36);
+	if(rut<.22+.12*g) road*=snow?.70:.92;
+	float width=3.15-dirt*.55;
+	if(edge>width) road=gravel;
+	if(edge>width+.62) road=earth;
+	// White edge lines and a broken yellow centre line.
+	float paint=(1.-dirt)*(snow?.35:1.);
+	if(abs(x-2.88)<.07 && g>.18 && paint>.2) road=mix(road,vec3(.80,.80,.74),paint);
+	if(x<.075 && mod(p.y,9.)<3.2 && g>(snow?.7:.1)+dirt) road=mix(road,vec3(.80,.64,.30),paint);
 	float bay=length(vec2((wx-8.)/8.2,(near_stop-2.)/23.));
 	if(wx>3.1 && bay<.99+.045*n){
 		road=snow?vec3(.57,.64,.68):mix(vec3(.38,.33,.25),earth,smoothstep(7.,10.,near_stop));
 		float turn=1.1+6.6*(1.-smoothstep(1.,23.,abs(near_stop)));
 		if(abs(abs(wx-turn)-.74)<.24+g*.12)road*=snow?.79:.86;
 	}
-	road*=.82+g*.20+n*.14;
-	ALBEDO=mix(road,vec3(.34,.38,.39),smoothstep(30.,95.,depth)*.83);
+	road*=.86+g*.16;
+	ALBEDO=mix(road*tint,vec3(.34,.38,.39)*tint,smoothstep(30.,110.,depth)*.8);
 }
 """
 
@@ -83,6 +110,8 @@ func build(h):
 	var floor_mesh=MeshInstance3D.new()
 	var plane=PlaneMesh.new()
 	plane.size=Vector2(100,165)
+	plane.subdivide_depth=165
+	plane.subdivide_width=8
 	floor_mesh.mesh=plane
 	floor_mesh.position.z=-82.5
 	var shader=Shader.new()
@@ -122,6 +151,7 @@ func plant(h,key:String,x:float,z:float,height:float,parent=null):
 	s.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
 	s.shaded=false
 	s.set_meta("road_z",z)
+	s.set_meta("base_y",s.position.y)
 	if parent==null:
 		s.set_meta("offset_x",x)
 		s.position.x+=curve(z)
@@ -137,6 +167,7 @@ var walkers:Array=[]
 
 func prop_at(n:Node3D,x:float,z:float,yaw:=0.0)->Node3D:
 	n.set_meta("road_z",z)
+	n.set_meta("base_y",n.position.y)
 	n.set_meta("offset_x",x)
 	n.set_meta("yaw",yaw)
 	view.add_child(n)
@@ -228,6 +259,8 @@ func populate(h):
 			if seg!=1 or side<0 or absf(local)<45:
 				plant(h,key,side*rng.randf_range(6.6,10.8),z,rng.randf_range(7,13))
 			if i%2==0: plant(h,"forest_tree_spruce_dense",side*rng.randf_range(13,20),z+1,rng.randf_range(10,17))
+			# v73: young spruce right at the ditch, so the forest crowds the road.
+			if i%3==1 and absf(local)>30: plant(h,"forest_tree_spruce_dense",side*rng.randf_range(5.9,6.6),z+1.4,rng.randf_range(3.2,5.5))
 			plant(h,"forest_boulder_large" if seg==2 and i%3==0 else ("gray_rock" if i%5==1 else "dry_grass"),side*rng.randf_range(4.5,5.4),z+.6,1.35 if seg==2 and i%3==0 else rng.randf_range(.27,.72))
 func park(h,kind:String):
 	if not view: build(h)
@@ -295,6 +328,14 @@ func vary(ahead:int,seed_value:int):
 		if open and absf(x)>6: shift+=9
 		spr.position.x=x+signf(x)*shift+curve(z)
 
+# v73: must match hill() in the PAVEMENT shader.
+func hill(along:float)->float:
+	along=fposmod(along,468.)
+	var local:=fposmod(along,156.)
+	var near:=minf(local,156.-local)
+	var a:=TAU*along/468.
+	return (1.7*sin(a*3.+.7)+.8*sin(a*7.+2.1))*smoothstep(28.,62.,near)
+
 func curve(z:float)->float:
 	var t:=clampf((fposmod(z,LENGTH)-32.)/92.,0,1)
 	var i:=int(fposmod(z,468.)/LENGTH)
@@ -308,6 +349,11 @@ func position_road(d:float):
 	var steering:=atan((curve(travel+3)-curve(travel-3))/6.)
 	steering+=.21*pull+(.26 if d>LENGTH*.5 else -.26)*sin(PI*pull)
 	cam.rotation.y=-steering
+	# v73: over the crest and down: the world moves, the camera pitches.
+	var ch:=hill(travel)
+	var slope:=(hill(travel+5.)-hill(travel-5.))/10.
+	cam.rotation.x=deg_to_rad(-3)+atan(slope)*.8
+	asphalt.set_shader_parameter("cam_h",ch)
 	asphalt.set_shader_parameter("bends",bends)
 	asphalt.set_shader_parameter("routes",surfaces)
 	asphalt.set_shader_parameter("shapes",shapes)
@@ -315,17 +361,19 @@ func position_road(d:float):
 	for s in grove.sprites:
 		if s.get_parent()==view:
 			s.position.z=-fposmod(float(s.get_meta("road_z"))-travel+2,468)+2
+			s.position.y=float(s.get_meta("base_y",0.0))+hill(travel-s.position.z)-ch
 			s.visible=s.position.z > -108
 	for n in props:
 		var rz:float=n.get_meta("road_z")
 		n.position.z=-fposmod(rz-travel+2,468)+2
 		n.position.x=float(n.get_meta("offset_x"))+curve(rz)
+		n.position.y=float(n.get_meta("base_y",0.0))+hill(travel-n.position.z)-ch
 		n.rotation.y=-atan((curve(rz+3)-curve(rz-3))/6.)+float(n.get_meta("yaw",0.0))
 		n.visible=n.position.z > -150 and n.get_meta("on",true)
 
 # v71 (Agge): the last seconds of a drive happen in the camp's own world: you
 # see the road, slow down, turn onto the track and stop where you then stand.
-const APPROACH:=5.5
+const APPROACH:=8.0
 const DEPART:=3.5
 var approaching:=false
 var departing:=false
@@ -352,13 +400,16 @@ func tick(time:float):
 		approaching=false
 		if u>=maxf(depart_u,.09) or depart_u>0: show_road()
 		var x:=(u-depart_u)/(sw-depart_u)
-		position_road(LENGTH*.72*x*x)
+		# v73: you are already in the lane when the road comes into view, not
+		# parked on the grass in a lay-by.
+		position_road(22.+98.*x*(.35+.65*x))
 		return
 	if not approaching:
 		approaching=true
 		begin_approach()
 	var p:=clampf((u-sw)/(1.0-sw),0,1)
 	var s:=1.0-(1.0-p)*(1.0-p)
+	blink(p<.8 and fmod(time,.7)<.35)
 	var c=host.outdoor
 	if c.approach!=null:
 		place_eye(c.approach.at(s))
@@ -372,6 +423,11 @@ func speed_at(time:float)->float:
 	if u<depart_u: return .22*sin(PI*u/depart_u)
 	if u<sw: return .25+.75*clampf((u-depart_u)/(sw-depart_u),0,1)
 	return 1.0-clampf((u-sw)/(1.0-sw),0,1)
+
+func blink(on:bool):
+	if host==null or not host.has_meta("blinker"): return
+	var m:StandardMaterial3D=host.get_meta("blinker")
+	m.albedo_color=Color("62e070") if on else Color("1f3a22")
 
 func begin_approach():
 	snapshot=""
@@ -388,6 +444,7 @@ func place_eye(pose:Transform3D):
 	side_eye.look_at(pose*pane.position,Vector3.UP)
 
 func stop():
+	blink(false)
 	slot=(slot+1)%3
 	position_road(0)
 	freeze_after_draw()
@@ -581,7 +638,7 @@ func tint(daylight:Color):
 		var u:float=host.v4.drive_clock/duration
 		var first_cut:=depart_u if depart_u>0 else .09
 		var distance_to_cut:=minf(absf(u-first_cut),absf(u-switch_u()))
-		shade=smoothstep(.011,.049,distance_to_cut)
+		shade=smoothstep(.006,.032,distance_to_cut)
 	return (Color.WHITE if showing_camp else daylight)*Color(shade,shade,shade)
 
 
@@ -599,6 +656,18 @@ func weather(s)->void:
 	e.fog_density={"fog":.045,"storm":.022,"drizzle":.012}.get(w,0.0)
 	e.background_color=base_bg.darkened(.45) if w=="storm" else (base_bg.lerp(Color("a9b3b6"),.5) if w=="fog" else base_bg)
 	e.ambient_light_energy=.55 if w=="storm" else .82
+	# v73: the time of day colours the road: cool at dawn, gold in the evening,
+	# dim and red at dusk. Grey weather mutes it.
+	var part:int=s.daylight_index(maxi(1,int(s.h.energy))) if s.h!=null else 2
+	var tints:=[Color(.80,.80,.90),Color(.96,.97,.98),Color(1,1,1),Color(1,.96,.88),Color(1,.82,.62),Color(.66,.52,.50)]
+	var t:Color=tints[clampi(part,0,5)]
+	if w in ["fog","storm","drizzle"]: t=t.lerp(Color(.9,.92,.94),.6)
+	e.background_color*=t
+	asphalt.set_shader_parameter("tint",Vector3(t.r,t.g,t.b))
+	var base:=Color("abb9bf") if season>=3 else Color("b4ad99")
+	for spr in grove.sprites:
+		if spr.get_parent()==view: spr.modulate=base*t
+	if distant!=null: distant.modulate=t.lerp(Color.WHITE,.3)
 	if rain_fx==null:
 		rain_fx=CPUParticles3D.new()
 		var q:=QuadMesh.new()
