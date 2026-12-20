@@ -920,7 +920,9 @@ func build_stop() -> void:
 
 func build_actors() -> void:
 	h.companion = Node3D.new()
-	h.companion.position = Vector3(-1.22,0.83,-1.12)
+	# v73: further down the bench and toward the aisle, so the jug on the
+	# table never hides the passenger from the seat.
+	h.companion.position = Vector3(-1.20,0.83,-1.72)
 	h.world.add_child(h.companion)
 	prop(h.companion,"Passenger",Vector3.ZERO,0.99)
 	var dog := Node3D.new()
