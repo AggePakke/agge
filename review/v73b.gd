@@ -48,7 +48,8 @@ func run() -> void:
 		await create_timer(1.0).timeout
 	g.survival.place.forks_enabled = false
 	g.v4.drive_now()
-	for t in [1.0,3.0,4.5,6.0,7.5,9.0,10.5,12.0,13.5,15.0,16.5,18.0,19.5]:
+	for t in (OS.get_environment("V73B_T").split(",") if OS.get_environment("V73B_T") != "" else ["1.0","3.0","4.5","6.0","7.5","9.0","10.5","12.0","13.5","15.0","16.5","18.0","19.5"]):
+		t = float(t)
 		while g.v4.drive_clock < t and g.v4.driving: await process_frame
 		await shot("drive_%04.1f" % t)
 	while g.v4.driving: await process_frame

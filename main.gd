@@ -1136,10 +1136,10 @@ func build_cab() -> void:
 	blink_mat.albedo_color = Color("1f3a22")
 	var blinker := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.035,0.022,0.006)
+	bm.size = Vector3(0.045,0.026,0.004)
 	blinker.mesh = bm
 	blinker.material_override = blink_mat
-	blinker.position = Vector3(-0.20,1.445,4.636)
+	blinker.position = Vector3(0.36,1.30,4.612)
 	world.add_child(blinker)
 	set_meta("blinker",blink_mat)
 	# Blades sit on the exterior face of the glass, parked at its lower seal.
