@@ -2,7 +2,7 @@
 
 **v0.73, 2026-12-20.** This is the version everyone builds on (Agge, Claude and Codex).
 
-- Git: branch `claude/project-thread-mry7pm`, tag `v0.73`. Start new work from the tag.
+- Git: branch `claude/project-thread-mry7pm` (commit 8b3ebf4 and later). Once the pull request into `main` is merged, `main` holds the same version. Start new work from there.
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
