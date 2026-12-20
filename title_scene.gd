@@ -29,6 +29,7 @@ func setup(host) -> void:
 	for n in [h.message, h.ui.sign if h.ui != null else null]:
 		if n != null: n.visible = false
 	h.sun.visible = false
+	dusk()
 	place_camera(0.0)
 
 func place_camera(sway: float) -> void:
@@ -48,6 +49,7 @@ func leave() -> void:
 	for n in [h.message, h.ui.sign if h.ui != null else null]:
 		if n != null: n.visible = true
 	h.sun.visible = true
+	restore_env()
 	if house != null and is_instance_valid(house):
 		if house.root != null: house.root.queue_free()
 		house.queue_free()
@@ -84,3 +86,85 @@ func build() -> void:
 	moon.light_energy = 0.5
 	moon.shadow_enabled = true
 	add_child(moon)
+
+
+# ---------- v73 (Agge): dusk, rain and a light left on ----------
+var env_saved := {}
+var rain_sound: AudioStreamPlayer
+const ENV_KEYS := ["background_color","ambient_light_color","ambient_light_energy","fog_enabled","fog_light_color","fog_density","tonemap_exposure"]
+
+func dusk() -> void:
+	var e: Environment = h.env.environment
+	for k in ENV_KEYS: env_saved[k] = e.get(k)
+	e.background_color = Color("1c2430")
+	e.ambient_light_color = Color("5d6c88")
+	e.ambient_light_energy = 0.30
+	e.fog_enabled = true
+	e.fog_light_color = Color("26303e")
+	e.fog_density = 0.012
+	# Cold sky light from the west, and warm light where people were.
+	var sky := DirectionalLight3D.new()
+	sky.rotation_degrees = Vector3(-24,-60,0)
+	sky.light_color = Color("6f7fa6")
+	sky.light_energy = 0.35
+	add_child(sky)
+	var warm := [[Vector3(6,2.1,-0.6),Color("ffc77a"),2.6,8.0],     # porch
+		[Vector3(5.5,2.2,-7.9),Color("ffd38a"),1.0,4.5],            # camper door
+		[Vector3(2.0,1.4,-1.2),Color("ffb860"),1.1,3.5]]            # spill from the lit room
+	for w in warm:
+		var l := OmniLight3D.new()
+		l.position = AT + w[0]
+		l.light_color = w[1]
+		l.light_energy = w[2]
+		l.omni_range = w[3]
+		l.shadow_enabled = true
+		add_child(l)
+	# The living room is still lit; the other window is dark.
+	var glow := MeshInstance3D.new()
+	var gq := QuadMesh.new()
+	gq.size = Vector2(1.18,0.98)
+	glow.mesh = gq
+	var gm := StandardMaterial3D.new()
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.albedo_color = Color("e7a85a")
+	glow.material_override = gm
+	glow.position = AT + Vector3(2.0,1.5,-0.105)
+	glow.rotation_degrees.y = 180
+	add_child(glow)
+	# Rain across the yard.
+	var rain := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.03,0.7)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.72,0.8,0.9,0.28)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	q.material = m
+	rain.mesh = q
+	rain.amount = 1400
+	rain.lifetime = 1.1
+	rain.preprocess = 1.2
+	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain.emission_box_extents = Vector3(16,1,14)
+	rain.position = AT + LOOK + Vector3(2,12,-4)
+	rain.direction = Vector3(0.15,-1,0)
+	rain.spread = 3
+	rain.gravity = Vector3(0,-12,0)
+	rain.initial_velocity_min = 8
+	rain.initial_velocity_max = 11
+	add_child(rain)
+	var path := "res://sounds/rain.ogg"
+	if ResourceLoader.exists(path):
+		rain_sound = AudioStreamPlayer.new()
+		rain_sound.stream = load(path)
+		if rain_sound.stream is AudioStreamOggVorbis: rain_sound.stream.loop = true
+		rain_sound.volume_db = -16.0
+		rain_sound.bus = "Master"
+		add_child(rain_sound)
+		rain_sound.play()
+
+func restore_env() -> void:
+	var e: Environment = h.env.environment
+	for k in env_saved: e.set(k,env_saved[k])
+	if rain_sound != null: rain_sound.stop()
