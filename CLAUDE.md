@@ -8,3 +8,7 @@ This is the existing, playable Godot 4.7.2 project Still Here v15. The project r
 - The sprite library now includes 16 survival props, 16 nature props and eight passengers. See ASSET_CATALOG.md for filenames and suggested use. Add sprites in world space with a collision hotspot that fits the visible silhouette.
 - A new item should have a visible place, a correctly fitted hover target and a clear use. Keep the current camper loop playable. Use the actual camera, doors and props for sequences.
 - Capture new images from the game engine. Compare the normal arrival view and the relevant close-up. The current peephole scene uses a new pixelated woodland plate and chooses among eight full-body visitor sprites. The review script does not move the desktop pointer. Keep generated caches and new review outputs out of the gameplay source.
+
+## Asset pipeline (added 2026-12-20)
+
+New 3D models, animations, renders and pixel sprites are made with the free CPU pipeline in `asset_pipeline/` (Sculta, Hullyeah, Jolteon, BoneDry, RootCause, Blender 5.3.1 bpy, Godot 4.7.2 import checks). Use the `still-here-asset-pipeline` skill in `.claude/skills/`, and read `asset_pipeline/README.md` for tool choice, validation and Godot export. The tools install to `/opt/assetpipe` with `bash asset_pipeline/install/install.sh`. `asset_pipeline/` has a `.gdignore`, so it is never part of the game. Generated assets are proposals: they enter `art/` or the game only when the user approves.
