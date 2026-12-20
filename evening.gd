@@ -38,7 +38,7 @@ func show() -> void:
 	var p: Dictionary = s.passenger
 	var here: bool = not p.is_empty() and not s.away()
 	if s.watch_night == h.day: lines.append("Someone will keep watch.")
-	elif here: lines.append("%s is already half asleep." % p.name)
+	elif here: lines.append(h.company.evening_line() if h.get("company") != null else "%s is already half asleep." % p.name)
 	if s.satiety < 40: lines.append("You're going to bed hungry.")
 	if s.hydration < 40: lines.append("Your mouth is dry.")
 	if s.noise >= 2: lines.append("It was loud today.")

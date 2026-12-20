@@ -396,3 +396,96 @@ func on_arrive() -> String:
 	var pool: Array = PLACE[kind]
 	if s.seasons.winter: pool = ["%s stamps the snow off their boots and stares at the white.","%s breathes out and watches it hang there."]
 	return pool[randi() % pool.size()] % name_of()
+
+
+# ---------- v73: their place at the table ----------
+# What lies on the table at the passenger's end says where trust stands,
+# without a number: a bedroll rolled tight and tied means they are ready to
+# go; something of their own set out means they mean to stay. The first time
+# either shows, one line in the message bar points it out.
+const KEEPSAKE := {"nurse":"cracked_glasses","pharmacist":"cracked_glasses","scholar":"cracked_glasses",
+	"optimist":"audio_cassette","painter":"audio_cassette","mechanic":"driving_goggles",
+	"trapper":"driving_goggles","scout":"driving_goggles"}
+const KEEPSAKE_WORD := {"cracked_glasses":"reading glasses","audio_cassette":"a cassette with no case",
+	"driving_goggles":"old goggles","death_polaroid_frame":"an old photo"}
+var things: Node3D
+var bedroll: Sprite3D
+var keepsake: Sprite3D
+var shown_state := ""
+
+func thing(key: String, at: Vector3, width: float) -> Sprite3D:
+	var sp := Sprite3D.new()
+	var path := "res://art/%s.png" % key
+	if ResourceLoader.exists(path): sp.texture = load(path)
+	if sp.texture != null:
+		sp.pixel_size = width/sp.texture.get_width()
+		sp.position = at + Vector3.UP*sp.texture.get_height()*sp.pixel_size*0.5
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sp.shaded = true
+	sp.double_sided = true
+	sp.set_meta("label",key)
+	things.add_child(sp)
+	return sp
+
+func state_now() -> String:
+	if s == null or s.passenger.is_empty() or s.away(): return ""
+	var p: Dictionary = s.passenger
+	var trust: int = int(p.trust)
+	if trust < 30 and not p.get("loyal",false): return "packed"
+	if trust >= 60 or p.get("bonded",false): return "settled"
+	return ""
+
+func sync_things() -> void:
+	if h == null or h.world == null: return
+	if s == null: s = h.survival
+	if things == null:
+		things = Node3D.new()
+		things.name = "PassengerThings"
+		h.world.add_child(things)
+		# The far end of the table, on the aisle side, past the bottles.
+		bedroll = thing("gear_sleeping_bag_rolled",Vector3(-0.40,1.0525,-0.16),0.34)
+		keepsake = thing("death_polaroid_frame",Vector3(-0.40,1.0525,-0.22),0.13)
+	var st := state_now()
+	bedroll.visible = st == "packed"
+	keepsake.visible = st == "settled"
+	if st == "settled":
+		var key: String = KEEPSAKE.get(str(s.passenger.get("trait","")),"death_polaroid_frame")
+		if str(keepsake.get_meta("label","")) != key:
+			var t: Texture2D = load("res://art/%s.png" % key)
+			keepsake.texture = t
+			var w := 0.19 if key == "death_polaroid_frame" else 0.27
+			keepsake.pixel_size = w/t.get_width()
+			keepsake.position.y = 1.0525 + t.get_height()*keepsake.pixel_size*0.5
+			keepsake.set_meta("label",key)
+	var who := "" if s.passenger.is_empty() else str(s.passenger.get("id",""))
+	var tag := who + ":" + st
+	if st != "" and tag != shown_state and shown_state.begins_with(who + ":") and h.message != null and not h.night:
+		var n := name_of()
+		if st == "packed":
+			h.message.text = "%s's bedroll is rolled tight and tied, on the table by the door." % n
+		else:
+			h.message.text = "%s has set %s out on the table. Like they mean to stay." % [n,KEEPSAKE_WORD.get(str(keepsake.get_meta("label","")),"something")]
+	shown_state = tag
+
+# ---------- v73: before you sleep, they react to the day ----------
+func evening_line() -> String:
+	if s == null or s.passenger.is_empty() or s.away(): return ""
+	var p: Dictionary = s.passenger
+	var n := name_of()
+	var trust: int = int(p.trust)
+	var portions := 2 if s.has_weakness("hungry") else 1
+	if h.food < portions:
+		return "%s opens the fridge, looks for a long time and closes it again without a word." % n
+	if h.water < 1:
+		return "%s shakes the jug next to their ear and sets it down very gently." % n
+	if s.noise >= 2:
+		return "%s stands at the curtain a long while. \"We were loud today.\"" % n
+	if h.health < 40:
+		return "%s watches you lie down. \"You should let me look at that tomorrow.\"" % n
+	if trust < 30:
+		return "%s sleeps sitting up, boots on, the bedroll under one arm." % n
+	if trust >= 75:
+		return "%s says good night, and then, after a while, says it again." % n
+	return "%s is already half asleep." % n

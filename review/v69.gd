@@ -164,7 +164,7 @@ func _initialize() -> void:
 	var stop_before: int = g.stop_number
 	await s.pick(choice_named(s,"Take the right road"))
 	# Codex' drive is longer now (fade out, the road, park, fade in).
-	for i in 60:
+	for i in 110:
 		if g.stop_number != stop_before: break
 		await create_timer(0.25).timeout
 	check(g.stop_number == stop_before+1,"the drive happened")

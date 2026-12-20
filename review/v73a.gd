@@ -34,6 +34,24 @@ func run():
 		var cut := pr.intersection(jr)
 		if cut.get_area() > 0.0:
 			print("V73A_HIDDEN ",s.passenger.name," by the jug ",snappedf(cut.get_area()/pr.get_area(),0.01)); bad += 1
+	# Their things on the table: packed at low trust, a keepsake at high trust.
+	for i in [8,0,3]:
+		for tr in [20,45,80]:
+			s.passenger = s.person(i)
+			s.passenger.aboard = 2
+			s.passenger.trust = tr
+			s.passenger.liar = false
+			s.passenger.infection = 0
+			s.passenger.bitten = false
+			s.set_seat()
+			await create_timer(0.3).timeout
+			await shot("t%d_%d" % [i,tr])
+			var st: String = g.company.state_now()
+			var want := "packed" if tr < 30 else ("settled" if tr >= 60 else "")
+			if st != want or g.company.bedroll.visible != (want == "packed") or g.company.keepsake.visible != (want == "settled"):
+				print("V73A_THINGS wrong ",i," ",tr," ",st); bad += 1
+			var line: String = g.company.evening_line()
+			print("V73A evening ",tr,": ",line," | ",g.message.text)
 	print("V73A_OK" if bad == 0 else "V73A_FAIL")
 	quit(0)
 

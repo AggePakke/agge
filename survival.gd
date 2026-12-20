@@ -2442,6 +2442,8 @@ func finish_door(text: String) -> void:
 		show_result(text)
 
 func set_seat() -> void:
+	# v73: their things on the table show where trust stands.
+	if h.get("company") != null: h.company.call_deferred("sync_things")
 	var seat: Sprite3D = h.companion.get_child(0)
 	var area: Node3D
 	for a in h.interactables:
