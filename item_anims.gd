@@ -606,7 +606,7 @@ const POSE := {
 	"Canned food":Vector3(26,-18,0),"Pot":Vector3(26,-16,0),"Bucket":Vector3(24,-18,0),"Water bladder":Vector3(8,-20,-4),
 	"Tool roll":Vector3(16,-20,8),
 }
-const SIZE := {"Crowbar":1.15,"Field ration":1.05,"Canned food":1.15,"Jam":1.2,"Peaches":1.2,"Sardines":1.2,"Binoculars":1.0,"First aid":0.95,"Road map":0.85,"Canteen":1.0,"Lantern":1.1,"Jumper cables":1.1,"Radio":0.95,
+const SIZE := {"Hatchet":1.0,"Crowbar":1.15,"Field ration":1.05,"Canned food":1.15,"Jam":1.2,"Peaches":1.2,"Sardines":1.2,"Binoculars":1.0,"First aid":0.95,"Road map":0.85,"Canteen":1.0,"Lantern":1.1,"Jumper cables":1.1,"Radio":0.95,
 	"Wool socks":1.0,"Cutting board":0.75,"Water bottle":1.0,"Empty bottle":1.0,"Emergency blanket":1.0,"Dog food":0.95,
 	"Pot":0.8,"Bucket":0.55,"Water bladder":0.8,"Tool roll":0.75}
 var held_node: Node3D = null
@@ -1256,7 +1256,13 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.tween_callback(func(): sheet.visible = false)
 			t.tween_interval(0.1)
 		"Wool socks":
-			# Down out of sight, where your feet are. A tug, and another.
+			# Shaken out in front of you first, then down out of sight, where
+			# your feet are. A tug, and another.
+			for k in 2:
+				t.tween_property(m,"rotation_degrees",base+Vector3(-16,8,5),0.12).set_trans(Tween.TRANS_SINE)
+				t.tween_property(m,"rotation_degrees",base+Vector3(10,-4,-3),0.16).set_trans(Tween.TRANS_SINE)
+			t.tween_property(m,"rotation_degrees",base,0.14)
+			t.tween_interval(0.15)
 			t.tween_property(m,"position",Vector3(-0.08,-0.36,0.05),0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 			for k in 2:
 				t.tween_callback(func(): fx("tear",-18.0,0.6))
