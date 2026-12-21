@@ -32,15 +32,31 @@ func run():
 	root.get_texture().get_image().save_png(out.path_join("camper_before.png"))
 	var who := OS.get_environment("PS1_WHO")
 	if who == "": who = "mira"
-	var p := load_glb(dir.path_join("person_%s.glb" % who))
+	var rigged := OS.get_environment("PS1_RIG") != ""
+	var p := load_glb(dir.path_join(("rigged_%s.glb" if rigged else "person_%s.glb") % who))
 	g.world.add_child(p)
 	nearest(p)
 	p.position = Vector3(0.15,0.0,-0.9)
 	p.rotation_degrees.y = -12.0
+	var ap: AnimationPlayer = null
+	if rigged:
+		ap = p.find_children("*","AnimationPlayer",true,false)[0]
+		var sit := OS.get_environment("PS1_SIT")
+		if sit != "":
+			# On the bench where the passenger sits, turned to the aisle.
+			var v := sit.split_floats(",")
+			p.position = Vector3(v[0],v[1],v[2])
+			p.rotation_degrees.y = v[3]
+			if g.get("companion") != null: g.companion.visible = false
+			ap.play("Sit-loop")
+		else:
+			ap.play("WarmHands-loop")
 	var lan := load_glb(dir.path_join("item_lantern.glb"))
-	g.world.add_child(lan)
-	nearest(lan)
-	lan.position = Vector3(-0.95,0.78,-1.25)
+	if lan == null: lan = load_glb(dir.path_join("../out/item_lantern.glb"))
+	if lan != null:
+		g.world.add_child(lan)
+		nearest(lan)
+		lan.position = Vector3(-0.95,0.78,-1.25)
 	await create_timer(0.6).timeout
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(out.path_join("camper_%s.png" % who))
