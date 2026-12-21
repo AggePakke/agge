@@ -28,6 +28,7 @@ func run():
 	await create_timer(1.).timeout
 	var c=g.outdoor
 	var road=g.v4.highway
+	g.set_process(false)
 	for k in ["lake","woods","house","mountains"]:
 		s.place.kind=k
 		c.force_kind=k
@@ -38,11 +39,13 @@ func run():
 		var d:=0.
 		for i in 401:
 			var pose:Transform3D=c.approach.at(i/400.)
-			if pose.origin.x<=28.5:
-				d=pose.origin.x
+			if (pose.origin-c.ORIGIN).x<=30.5:
+				d=(pose.origin-c.ORIGIN).x
 				road.place_eye(pose)
 				break
-		await create_timer(.45).timeout
+		assert(d>29.9 and d<=30.5)
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
 		await shot(k)
 		print("BOARD ",k," ",d)
 	print("SIGNS_OK")
