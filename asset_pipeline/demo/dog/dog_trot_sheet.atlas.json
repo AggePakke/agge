@@ -1,0 +1,13 @@
+{
+ "image": "dog_trot_sheet.png",
+ "frame_w": 74,
+ "frame_h": 64,
+ "cols": 8,
+ "rows": 1,
+ "angles": 1,
+ "frames_per_angle": 8,
+ "fps": 12,
+ "loop": true,
+ "angle_step_deg": 360.0,
+ "light": "cabin"
+}

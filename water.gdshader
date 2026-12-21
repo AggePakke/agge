@@ -1,0 +1,101 @@
+// Still Here (Agge 2026-12-17): water that moves. Two layers of drifting
+// ripples bend the surface, the sky shows in it at a low angle (fresnel), a
+// soft swell lifts the mesh, sun glints come and go, a creek carries foam
+// streaks downstream and a lake laps a thin line of foam on the shore.
+shader_type spatial;
+render_mode cull_disabled, specular_schlick_ggx;
+
+uniform vec4 deep : source_color = vec4(0.09, 0.15, 0.17, 1.0);
+uniform vec4 shallow : source_color = vec4(0.20, 0.29, 0.29, 1.0);
+uniform vec4 sky : source_color = vec4(0.60, 0.68, 0.72, 1.0);
+uniform vec4 foam_color : source_color = vec4(0.80, 0.84, 0.84, 1.0);
+uniform vec2 flow = vec2(0.0, 0.0);      // world units per second the pattern drifts
+uniform float swell = 1.0;               // vertex wave height
+uniform float chop = 1.0;                // ripple strength in the normal
+uniform float ripple_scale = 1.0;
+uniform float creek = 0.0;               // 1 = foam streaks along the flow
+uniform float shore_z = -9999.0;         // lake: foam line where the water meets the bank
+uniform float sky_mix = 0.6;
+uniform float ice = 0.0;
+uniform vec4 far_tint : source_color = vec4(0.13, 0.18, 0.16, 1.0); // the treeline mirrored far out                 // winter: calmer, greyer
+
+varying vec3 wpos;
+varying vec2 luv;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vec2 p) {
+	float v = 0.0;
+	float a = 0.5;
+	for (int i = 0; i < 4; i++) {
+		v += a * vnoise(p);
+		p = p * 2.03 + vec2(1.7, 9.2);
+		a *= 0.5;
+	}
+	return v;
+}
+float surface(vec2 p, float t) {
+	vec2 f = flow * t;
+	float a = fbm(p * 0.85 * ripple_scale - f + vec2(t * 0.06, t * 0.035));
+	float b = fbm(p * 1.9 * ripple_scale - f * 1.35 + vec2(-t * 0.05, t * 0.07));
+	return a * 0.6 + b * 0.4;
+}
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	luv = UV;
+	float t = TIME;
+	float calm = 1.0 - ice * 0.85;
+	float h = sin(wpos.x * 0.55 + wpos.z * 0.2 + t * 0.9) * 0.025
+		+ sin(wpos.z * 1.1 - t * 1.4 + wpos.x * 0.35) * 0.016
+		+ sin((wpos.x - flow.x * t * 3.0) * 2.2) * 0.008 * length(flow);
+	VERTEX.y += h * swell * calm;
+}
+
+void fragment() {
+	float t = TIME;
+	vec2 p = wpos.xz;
+	float e = 0.06;
+	float n = surface(p, t);
+	float nx = surface(p + vec2(e, 0.0), t);
+	float nz = surface(p + vec2(0.0, e), t);
+	float calm = 1.0 - ice * 0.8;
+	// Far water is smoother: small ripples blur together with distance.
+	float dist = length(wpos - CAMERA_POSITION_WORLD);
+	float near = clamp(7.0 / max(dist, 0.1), 0.12, 1.0);
+	vec3 nw = normalize(vec3((n - nx) * chop * calm * near * 9.0, 1.0, (n - nz) * chop * calm * near * 9.0));
+	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	vec3 col = mix(deep.rgb, shallow.rgb, smoothstep(0.25, 0.75, n));
+	col = mix(col, sky.rgb, clamp(fres * sky_mix, 0.0, 0.55));
+	// Far out, the dark far shore lies mirrored in the water.
+	col = mix(col, far_tint.rgb, smoothstep(0.35, 0.13, near) * 0.55);
+	// Sun glints that wink in and out.
+	float g = fbm(p * 3.1 + vec2(t * 0.25, -t * 0.18));
+	col += smoothstep(0.76, 0.84, g) * 0.10 * sky.rgb * calm * near;
+	// Creek: foam streaks pulled downstream, more of them near the banks and over stones.
+	if (creek > 0.0) {
+		float edge = abs(luv.y - 0.5) * 2.0;
+		float streak = fbm(vec2((p.x - flow.x * t * 1.6) * 0.9, p.y * 7.0));
+		float foam = smoothstep(0.62, 0.78, streak + edge * edge * 0.25) * creek;
+		col = mix(col, foam_color.rgb, foam * 0.4);
+	}
+	// Lake: a thin line of foam that comes and goes with the lap of the water.
+	float d = wpos.z - shore_z;
+	if (d > -0.5 && d < 1.6) {
+		float lap = 0.35 + 0.25 * sin(t * 1.3 + p.x * 0.6);
+		float line = smoothstep(lap + 0.25, lap, d) * smoothstep(0.0, 0.08, d + 0.05);
+		float broken = smoothstep(0.35, 0.6, fbm(vec2(p.x * 2.5, t * 0.3)));
+		col = mix(col, foam_color.rgb, line * broken * 0.65);
+	}
+	col = mix(col, vec3(0.55, 0.6, 0.62), ice * 0.25);
+	ALBEDO = col;
+	ROUGHNESS = mix(mix(0.65, 0.08, near), 0.4, ice);
+	METALLIC = 0.0;
+	SPECULAR = mix(0.02, 0.5, near * near);
+}

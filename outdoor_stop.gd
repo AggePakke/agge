@@ -1,0 +1,2259 @@
+extends Node
+# Still Here v35: setting up camp outside. From the door you can spend 1 energy
+# to set up camp; then you step out into a fixed outdoor view (no walking, as
+# in DSWTF) with a fire ring in the middle and a background that changes from
+# stop to stop: a lake with a dock, mountains with a creek, an abandoned
+# farmhouse, or deep woods. Click things to use them: dry branches become
+# firewood, the fire cooks raw meat, boils lake water and warms you, the lake
+# and the creek give water, the dock is for fishing (the rod from the house
+# makes it much better). Every action makes noise or smoke, and sooner or
+# later something comes out of the trees.
+# Art from the ChatGPT list (art/bg_lake_dusk.png, fire_flames_sheet.png,
+# fishing_rod.png, fish_*.png ...) is used automatically when the file exists.
+
+const ORIGIN := Vector3(-300,0,0)
+const EYE := Vector3(0,1.62,0)
+const FIRE := Vector3(0,0,4.4)
+const SHORE_Z := 11.0
+const WATER_Y := -0.12
+const DOCK_X := Vector2(2.6,3.7)
+const DOCK_END := 17.5
+const DOCK_Y := 0.26
+const KINDS := ["lake","mountains","house","woods"]
+const KIND_TEXT := {
+	"lake":"Cold air. Water lapping somewhere.",
+	"mountains":"Cold air. Running water, close.",
+	"house":"Cold air. A door creaks in the wind.",
+	"woods":"Cold air. Only the wind in the spruce.",
+}
+
+var h
+const HousePhase = preload("res://house_phase.gd")
+var hp: HousePhase   # used only for its block helpers and the zombie model
+var tex
+var font: Font
+var rng := RandomNumberGenerator.new()
+var root: Node3D
+var kind_roots := {}
+var kind := "lake"
+var wildlife: Array = []
+var built := false
+var active := false
+var camera: Camera3D
+
+var camp_day := -1
+var camp_stop := -99
+var closed_day := -1   # chased in: no more camp today
+var fire_lit := false
+var fire_day := -1
+var sat_day := -1
+var searched_house := -99
+var snare_set_day := -1   # checked the next morning
+var report: Array = []
+
+var spots: Array = []     # hotspot areas in the camp (cleared per kind)
+var branch_areas: Array = []
+var last_stock_stop := -999
+var threat := 0.0
+var threat_limit := 4.0
+var look_yaw := 0.0
+
+var zombie: Node3D
+var zparts := {}
+var zstate := "hidden"
+var zclock := 0.0
+var zgroan: AudioStreamPlayer3D
+var ztarget := Vector3.ZERO
+
+var fire_node: Node3D
+# Agge 2026-12-17: each camp is a little different. Same fire, same stations,
+# but who sat here before left different seats and leftovers.
+var camp_variants: Array = []   # [[nodes...], ...]
+var camp_variant := 0
+var fire_light: OmniLight3D
+var fire_sprite: Sprite3D
+var flames: CPUParticles3D
+var embers: CPUParticles3D
+var smoke: CPUParticles3D
+var wood_pile: Node3D
+var crackle: AudioStreamPlayer3D
+var lapping: AudioStreamPlayer
+var splash: AudioStreamPlayer
+var fire_frame := 0.0
+
+var rod: Node3D
+var line: MeshInstance3D
+var bobber: Node3D
+var fishing := false
+var returning := false
+
+# No hover or clicks on camp spots while fishing or walking back.
+func busy() -> bool:
+	return fishing or returning
+var fish_clock := 0.0
+var bite_at := -1.0
+var bite_window := 0.0
+var bites_left := 0
+
+var water_mat: ShaderMaterial
+var creek_mat: ShaderMaterial
+var bank_materials := []
+var mounds := []
+var shore := []
+var cover_materials := []
+var approach
+var snow_tops := []
+var summer_cover := []
+var grass_mat: StandardMaterial3D
+var saved := {}
+var fade_layer: CanvasLayer
+var fade: ColorRect
+var bite_label: Label
+
+func setup(host) -> void:
+	h = host
+	rng.seed = 5501
+	tex = load("res://textures.gd")
+	font = load("res://fonts/PixelifySans.ttf")
+
+# ---------------------------------------------------------------- art
+
+func art(key: String) -> Texture2D:
+	if h.stage != null:
+		var t: Texture2D = h.stage.load_picture(key)
+		if t != null: return t
+	return null
+
+# Placeholder rod until art/fishing_rod.png exists: a fibreglass rod with a cork
+# grip and a reel, 12 x 96 pixels, drawn in the camper palette.
+static func rod_placeholder() -> Texture2D:
+	var img := Image.create(16,96,false,Image.FORMAT_RGBA8)
+	img.fill(Color(0,0,0,0))
+	for y in 96:
+		var x := 7 if y > 18 else 6+int(y/20.0)
+		img.set_pixel(x,y,Color("3c3a35"))
+		img.set_pixel(x+1,y,Color("57534a") if y > 30 else Color("4a4741"))
+		if y > 50: img.set_pixel(x-1,y,Color("2a2825"))
+		if y % 13 == 4 and y < 70:
+			img.set_pixel(x-1,y,Color("b9bcb6"))
+			img.set_pixel(x+2,y,Color("b9bcb6"))
+	for y in range(76,94):
+		for x in range(5,11): img.set_pixel(x,y,Color("a8804e") if (x+y) % 3 else Color("8a653a"))
+	for y in range(64,74):
+		for x in range(1,7): img.set_pixel(x,y,Color("6f7a7c") if y in [64,73] or x in [1,6] else Color("9aa3a1"))
+	img.set_pixel(3,68,Color("2a2825"))
+	img.set_pixel(4,68,Color("2a2825"))
+	for y in range(94,96):
+		for x in range(6,10): img.set_pixel(x,y,Color("2a2825"))
+	return ImageTexture.create_from_image(img)
+
+# ---------------------------------------------------------------- build
+
+func build() -> void:
+	built = true
+	root = Node3D.new()
+	root.name = "Camp"
+	root.position = ORIGIN
+	h.world.add_child(root)
+	hp = preload("res://house_phase.gd").new()
+	hp.h = h
+	hp.tex = tex
+	hp.root = root
+	hp.font = font
+	add_child(hp)
+	hp.build_materials()
+	build_common()
+	# v71: the road you came along and the track you turned in on.
+	approach = preload("res://approach_road.gd").new()
+	approach.build(self)
+	# Continue the treeline around the cabin's nose beyond the existing clearing.
+	var border_rng:=RandomNumberGenerator.new()
+	border_rng.seed=291
+	for row in 2:
+		for j in 9:
+			var at:=Vector3(-15-row*6+border_rng.randf_range(-1,1),0,-8+j*2.15)
+			plant(TREE_TYPES[(j+row*3)%TREE_TYPES.size()],at,border_rng.randf_range(7,12))
+	build_fire_ring()
+	var fire_spot := spot("Campfire",FIRE+Vector3(0,0.35,0),Vector3(1.7,0.8,1.7),"Fire")
+	fire_spot.set_meta("outline_root",fire_node)
+	for k in KINDS:
+		var r := Node3D.new()
+		r.name = k
+		root.add_child(r)
+		kind_roots[k] = r
+		hp.root = r
+		call("build_" + k)
+		dusk_woods.dress(self,k,r)
+	hp.root = root
+	grove.flock(root)
+	# v63: now and then an animal stands far off at the edge of the clearing.
+	# Static, never close; it's just there, and then you're gone.
+	for pair in [["wildlife_fox",0.6],["wildlife_moose",2.1],["wildlife_crow",0.3]]:
+		var w := plant(pair[0],Vector3(0,0,0),pair[1])
+		if w != null:
+			w.visible = false
+			wildlife.append(w)
+	build_zombie()
+	build_rod()
+	root.add_child(line)
+	root.add_child(bobber)
+	build_sounds()
+	build_overlay()
+	root.visible = false
+	for area in spots: area.visible = false
+
+func plant(key: String, foot: Vector3, height: float, tint: Color = Color.WHITE) -> Sprite3D:
+	var t := art(key)
+	if t == null: return null
+	var s: Sprite3D = hp.sprite_at(t,foot,height)
+	grove.register(s,key,tint)
+	return s
+
+var dusk_woods := preload("res://dusk_woods.gd").new()
+var grove := preload("res://grove.gd").new()
+var light_weather := ""
+var light_winter := false
+var light_night := false
+const TREE_TYPES := ["forest_tree_spruce_dense", "forest_tree_birch_cluster",
+	"forest_tree_spruce_dense", "forest_tree_spruce_tall", "forest_tree_pine_bent",
+	"forest_tree_spruce_dense", "forest_tree_balsam_sapling", "forest_tree_spruce_dense"]
+
+func trees_at(points: Array, lo: float, hi: float) -> void:
+	for i in points.size():
+		var p: Vector2 = points[i]
+		var key: String = TREE_TYPES[i % TREE_TYPES.size()]
+		var height := rng.randf_range(lo,hi)
+		if key.ends_with("sapling"): height *= 0.53
+		elif key.ends_with("cluster"): height *= 0.83
+		var tree := plant(key,Vector3(p.x,0,p.y),height)
+		if tree == null: continue
+		# The source art already contains branch shading. Billboard normals
+		# follow the viewer, so direct lighting would change as the player turns.
+		tree.shaded = false
+		tree.flip_h = i % 3 == 2
+
+func scatter(keys: Array, count: int, area: Rect2, scale_lo: float = 0.8, scale_hi: float = 1.2) -> void:
+	# v64: tall grass from Codex' set mixed into every scatter.
+	if art("forest_grass_tall") != null and not "forest_grass_tall" in keys: keys = keys + ["forest_grass_tall"]
+	var heights := {"forest_grass_tall":0.55,"fern":0.7,"dry_grass":0.45,"brown_mushrooms":0.14,"white_flowers":0.2,"gray_rock":0.35,"mossy_rock":0.4,"pine_boughs":0.25,"amanita_mushrooms":0.18,"reeds":1.0}
+	for i in count:
+		var key: String = keys[i % keys.size()]
+		var at := Vector3(rng.randf_range(area.position.x,area.end.x),0,rng.randf_range(area.position.y,area.end.y))
+		if absf(at.x) < 1.6 and at.z < 7.5: continue   # keep the fire clear
+		plant(key,at,heights.get(key,0.5)*rng.randf_range(scale_lo,scale_hi))
+
+func build_common() -> void:
+	var grass := mat(tex.grass(),0.55)
+	grass.albedo_color = Color(0.78,0.82,0.74)
+	hp.bx(Vector3(0,-0.06,0.2),Vector3(90,0.1,20.4),grass)
+	grass_mat = grass
+	cover_materials.append(grass)
+	# v64: worn ground round the fire, in soft overlapping patches instead of
+	# one hard octagon; ash in the middle.
+	for spec in [[Vector3(0,-0.008,0),1.35,"4f4a3a"],[Vector3(0.5,-0.006,-0.35),0.9,"575040"],[Vector3(-0.6,-0.007,0.4),0.95,"4a4536"],
+			[Vector3(0.2,-0.004,0.9),0.7,"5a533f"],[Vector3(-0.3,-0.003,-0.9),0.6,"534c3b"]]:
+		var dirt := mat(tex.grass(),0.4)
+		dirt.albedo_color = Color(spec[2]).lightened(0.25)*Color(1.25,1.15,1.0)
+		cover_materials.append(dirt)
+		var patch := hp.cyl(FIRE+spec[0],spec[1],0.02,dirt)
+		(patch.mesh as CylinderMesh).radial_segments = 16
+	var ash := hp.cyl(FIRE+Vector3(0,0.006,0),0.42,0.012,hp.flat("2b2724"))
+	(ash.mesh as CylinderMesh).radial_segments = 12
+	# v66: the clearing isn't one flat green: worn paths, darker damp
+	# hollows, a few pebbles near your feet.
+	var r := RandomNumberGenerator.new()
+	r.seed = 66
+	var tones := []
+	for tint in [Color(0.62,0.66,0.52),Color(0.9,0.92,0.7),Color(0.55,0.6,0.5),Color(0.85,0.78,0.6)]:
+		var tm := mat(tex.grass(),0.55)
+		tm.albedo_color = tint
+		tones.append(tm)
+		cover_materials.append(tm)
+	var worn := mat(tex.grass(),0.55)
+	cover_materials.append(worn)
+	worn.albedo_color = Color(0.78,0.68,0.5)
+	for i in 22:
+		var at := Vector3(r.randf_range(-9,9),-0.009 + i*0.0001,r.randf_range(-1,10))
+		if at.distance_to(FIRE) < 1.8: continue
+		var p := hp.cyl(at,r.randf_range(0.4,1.3),0.01,tones[i % tones.size()])
+		(p.mesh as CylinderMesh).radial_segments = 7
+		p.scale = Vector3(r.randf_range(0.8,1.8),1,r.randf_range(0.6,1.2))
+		p.rotation_degrees.y = r.randf_range(0,180)
+	# A worn path from where you stand to the fire.
+	for i in 6:
+		var pp := hp.cyl(Vector3(r.randf_range(-0.2,0.2),-0.0075,0.4+i*0.62),0.32,0.01,worn)
+		(pp.mesh as CylinderMesh).radial_segments = 8
+		pp.scale = Vector3(1.3,1,0.8)
+	var pebble := hp.flat("77746c")
+	for i in 18:
+		var pb := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = r.randf_range(0.025,0.06)
+		sm.height = sm.radius*1.2
+		sm.radial_segments = 5
+		sm.rings = 3
+		pb.mesh = sm
+		pb.material_override = pebble if i % 3 else hp.flat("5e5b54")
+		pb.position = Vector3(r.randf_range(-3,3),0.0,r.randf_range(0.2,3.5))
+		hp.root.add_child(pb)
+
+func water_plane(z0: float, depth: float, width: float) -> void:
+	if water_mat == null:
+		water_mat = ShaderMaterial.new()
+		water_mat.shader = preload("res://water.gdshader")
+		water_mat.set_shader_parameter("shore_z",SHORE_Z)
+	var plane := MeshInstance3D.new()
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(width,depth)
+	mesh.subdivide_width = int(width*0.5)
+	mesh.subdivide_depth = int(depth*0.5)
+	plane.mesh = mesh
+	plane.material_override = water_mat
+	plane.position = Vector3(0,WATER_Y,z0+depth*0.5)
+	hp.root.add_child(plane)
+
+# Running water: faster ripples, flowing one way, with foam streaks.
+func creek_material() -> ShaderMaterial:
+	if creek_mat == null:
+		creek_mat = ShaderMaterial.new()
+		creek_mat.shader = preload("res://water.gdshader")
+		creek_mat.set_shader_parameter("flow",Vector2(-0.9,0.0))
+		creek_mat.set_shader_parameter("creek",1.0)
+		creek_mat.set_shader_parameter("chop",1.5)
+		creek_mat.set_shader_parameter("ripple_scale",1.6)
+		creek_mat.set_shader_parameter("swell",0.35)
+		creek_mat.set_shader_parameter("chop",1.1)
+		creek_mat.set_shader_parameter("shallow",Color(0.24,0.33,0.31))
+	return creek_mat
+
+func build_lake() -> void:
+	# Mud at the waterline, the water, a dock to the right, the far shore.
+	var mud := hp.flat("4a4032")
+	bank_materials.append(mud)
+	for i in 16:
+		shore.append(hp.bx(Vector3(-18.0+i*2.4,-0.004,SHORE_Z-0.4+rng.randf_range(-0.2,0.2)),Vector3(2.8,0.02,1.4),mud))
+	water_plane(SHORE_Z,80,160)
+	var boards := mat(tex.boards("6e5a44"),1.4)
+	snow_tops.append(boards)
+	var posts := hp.flat("3a3128")
+	var z := SHORE_Z-0.8
+	while z < DOCK_END:
+		var board := hp.bx(Vector3((DOCK_X.x+DOCK_X.y)*0.5,DOCK_Y-0.03,z+0.2),Vector3(DOCK_X.y-DOCK_X.x,0.06,0.34),boards)
+		board.rotation_degrees.y = rng.randf_range(-2,2)
+		z += 0.4
+		if absf(z-15.2) < 0.2: z += 0.4
+	# Beams support the planks across the broken section.
+	for x in [DOCK_X.x+0.17,DOCK_X.y-0.17]:
+		hp.bx(Vector3(x,DOCK_Y-0.13,13.98),Vector3(0.1,0.14,7.56),posts)
+	for zz in [SHORE_Z,13.5,15.6,DOCK_END-0.1]:
+		for x in [DOCK_X.x-0.085,DOCK_X.y+0.085]:
+			hp.bx(Vector3(x,-0.095,zz),Vector3(0.14,1.11,0.14),posts)
+		hp.bx(Vector3(3.15,0.012,zz),Vector3(1.13,0.096,0.13),posts)
+	# v67: the far shore is a painted plate: low peaks, two wooded ridges.
+	var shore := preload("res://backdrops.gd").make("lake",11)
+	backdrop(shore,95)
+	grove.lake(hp.root,shore,WATER_Y)
+	for i in 16:
+		var x := -16.0+i*2.0+rng.randf_range(-0.5,0.5)
+		if x > DOCK_X.x-0.8 and x < DOCK_X.y+0.8: continue
+		if x > -2.6 and x < -0.6: continue   # the filling spot stays open
+		plant("shore_reeds_tall" if art("shore_reeds_tall") != null else "reeds",Vector3(x,0,SHORE_Z+0.2),rng.randf_range(0.8,1.25))
+	for spec in [[Vector3(-2.2,0,SHORE_Z+0.05),0.32],[Vector3(-0.9,0,SHORE_Z+0.1),0.26]]: plant("mossy_rock",spec[0],spec[1])
+	var pad_mat := hp.flat("3f5a3a")
+	for i in 10:
+		var at := Vector3(rng.randf_range(-12,12),WATER_Y+0.015,SHORE_Z+rng.randf_range(1.5,6))
+		if at.x > DOCK_X.x-1 and at.x < DOCK_X.y+1: continue
+		var pad := hp.cyl(at,rng.randf_range(0.15,0.28),0.01,pad_mat)
+		(pad.mesh as CylinderMesh).radial_segments = 7
+		summer_cover.append(pad)
+	# An upside-down rowboat on the bank.
+	# v64: an upside-down rowboat on the bank: a painted hump with a keel.
+	var hull := hp.flat("6a3b2c")
+	snow_tops.append(hull)
+	var boat := hp.prism(Vector3(-6.6,0.22,SHORE_Z-1.3),Vector3(1.05,0.44,3.0),hull,14)
+	for side in [-1,1]:
+		for i in 2:
+			var offset := Vector3(side*(0.37-i*0.15),0.157+i*0.123,0).rotated(Vector3.UP,deg_to_rad(14))
+			var rib := hp.bx(Vector3(-6.6,0,SHORE_Z-1.3)+offset,Vector3(0.049,0.036,2.99),hp.flat("454e44"))
+			rib.rotation_degrees.y = 14
+	var keel := hp.bx(Vector3(-6.6,0.45,SHORE_Z-1.3),Vector3(0.06,0.04,3.0),hp.flat("2c3a33"))
+	keel.rotation_degrees.y = 14
+	hp.bx(Vector3(-6.6,0.02,SHORE_Z-1.3),Vector3(1.12,0.05,3.05),hp.flat("6b5d48")).rotation_degrees.y = 14
+	trees_at([Vector2(-11,2),Vector2(-13.5,6),Vector2(-11.8,9.2),Vector2(9.5,2.5),Vector2(11.5,6.5),Vector2(8.6,9.4),Vector2(-14,0),Vector2(14,0.5)],6,9)
+	scatter(["fern","dry_grass","gray_rock","white_flowers"],14,Rect2(-9,1,18,9))
+	# v64: Codex' cattails and round stones along the waterline.
+	for i in 6:
+		var x := -12.0+i*4.6+rng.randf_range(-0.8,0.8)
+		if x > DOCK_X.x-1.0 and x < DOCK_X.y+1.0: continue
+		if x > -3.0 and x < -0.2: continue
+		plant("forest_cattails_clump",Vector3(x,0,SHORE_Z-0.1),rng.randf_range(0.9,1.3))
+	for i in 4: plant("forest_rocks_round",Vector3(rng.randf_range(-10,10),0,SHORE_Z-0.9+rng.randf_range(-0.4,0.2)),rng.randf_range(0.25,0.4))
+	spot("Lake shore",Vector3(-1.6,0.3,SHORE_Z+0.3),Vector3(2.0,0.7,1.2),"Fill water")
+	berries()
+	spot("Dock",Vector3((DOCK_X.x+DOCK_X.y)*0.5,0.4,15.0),Vector3(1.2,0.6,5.0),"Fish")
+	branch(Vector3(-4.6,0,6.6)); branch(Vector3(5.4,0,7.6)); branch(Vector3(-4.9,0,8.65))
+
+func build_mountains() -> void:
+	hp.bx(Vector3(0,-0.06,45),Vector3(240,0.1,70),grass_mat)
+	# Peaks far off, a creek across the clearing, scrubby spruce.
+	# v67 (Agge): real mountains, painted as pixel art: snow, lit and shaded
+	# faces, haze at their feet, a forested foothill line in front.
+	backdrop(preload("res://backdrops.gd").make("mountains",7),120)
+	# The creek: a band of water with stones along both banks.
+	var bank := hp.flat("4f4a3e")
+	bank_materials.append(bank)
+	hp.bx(Vector3(0,0.0,10.2),Vector3(70,0.02,3.4),bank)
+	var creek := MeshInstance3D.new()
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(70,1.8)
+	mesh.subdivide_width = 140
+	mesh.subdivide_depth = 4
+	creek.mesh = mesh
+	creek.material_override = creek_material()
+	creek.position = Vector3(0,0.045,10.2)
+	hp.root.add_child(creek)
+	# v62: Codex' creek stones in among the plain rocks.
+	if art("creek_rocks") != null:
+		for i in 7: plant("creek_rocks" if i % 2 else ("creek_rocks_alt" if art("creek_rocks_alt") != null else "creek_rocks"),Vector3(-9.0+i*3.0+rng.randf_range(-0.6,0.6),0,10.2+(1.25 if i % 2 else -1.25)),rng.randf_range(0.3,0.45))
+	# Shelves of stone along the banks. Leave the water collection spot open.
+	var banks := [-10.2,-7.2,-4.6,-2.8,3.8,5.1,8.2,10.1]
+	for i in 26:
+		var group := i % banks.size()
+		var x := float(banks[group])+rng.randf_range(-0.65,0.65)
+		var z := 10.2+(1.1 if group % 2 else -1.1)+rng.randf_range(-0.38,0.41)
+		var size := rng.randf_range(0.16,0.38)
+		plant("gray_rock" if i % 3 else "mossy_rock",Vector3(x,0,z),size if i<8 else size*0.49)
+		if i<8:
+			plant("forest_cattails_clump" if i%3 else "forest_grass_tall",Vector3(x+0.32,0,z+0.14),0.38+size)
+	var tree_points: Array = []
+	for i in 14: tree_points.append(Vector2(-22.0+i*3.4+rng.randf_range(-1,1),rng.randf_range(15,26)))
+	tree_points.append_array([Vector2(-9,3),Vector2(-11.5,7),Vector2(10,4),Vector2(12,8)])
+	trees_at(tree_points,5,8)
+	scatter(["dry_grass","gray_rock","dry_grass","pine_boughs"],16,Rect2(-9,1,18,8))
+	# Agge 2026-12-17: the creek gets a fallen log across it and stepping stones,
+	# so it reads as moving water and not a lake edge.
+	var wet := hp.flat("4a4740")
+	bank_materials.append(wet)
+	for i in 5:
+		var st := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = rng.randf_range(0.17,0.24)
+		sm.height = sm.radius*1.1
+		sm.radial_segments = 7
+		sm.rings = 3
+		st.mesh = sm
+		st.material_override = wet
+		st.position = Vector3(-0.5+rng.randf_range(-0.15,0.15),0.03,9.35+i*0.43)
+		st.scale = Vector3(1.3,0.7,1.0)
+		hp.root.add_child(st)
+	var trunk := hp.cyl(Vector3(-2.8,0.22,10.2),0.22,4.4,hp.flat("4e3f2e"),Vector3(90,12,0))
+	trunk.name = "creek_log"
+	for k in 3:
+		var foam := hp.bx(Vector3(-2.4+k*0.35,0.025,10.4-k*0.25+0.3),Vector3(0.5,0.01,0.12),hp.flat("b9c3c2"))
+		foam.rotation_degrees.y = 12
+	spot("Creek",Vector3(1.2,0.25,10.2),Vector3(3.0,0.5,1.6),"Fill water")
+	branch(Vector3(-4.2,0,7.4)); branch(Vector3(5.0,0,6.2)); branch(Vector3(-6.8,0,3.6))
+
+func farmhouse_details() -> void:
+	var porch := Node3D.new()
+	porch.position = Vector3(-4.5,0,17)
+	porch.rotation_degrees.y = 8
+	hp.root.add_child(porch)
+	var oak := hp.flat("675443")
+	var trim := hp.flat("413c33")
+	var zinc := hp.flat("485356")
+	var brick := hp.flat("814e3d")
+	hp.bx(Vector3(0,0.10,-3.50),Vector3(2.15,0.2,1.0),oak,porch)
+	hp.bx(Vector3(0,0.05,-4.16),Vector3(1.58,0.1,0.32),trim,porch)
+	for x in [-0.95,0.95]:
+		hp.bx(Vector3(x,1.24,-3.89),Vector3(0.115,2.1,0.115),oak,porch)
+		var brace := hp.bx(Vector3(x*0.81,2.02,-3.89),Vector3(0.08,0.57,0.09),trim,porch)
+		brace.rotation_degrees.z = x*45
+	hp.bx(Vector3(0,2.24,-3.9),Vector3(2.32,0.15,0.15),trim,porch)
+	for side in [-1,1]:
+		hp.bx(Vector3(side*0.96,1.0,-3.48),Vector3(0.11,0.075,0.86),trim,porch)
+		for j in 4:
+			if side==1 and j==2: continue
+			hp.bx(Vector3(side*0.96,0.59,-3.2-j*0.17),Vector3(0.05,0.79,0.05),oak,porch)
+	var hood := hp.bx(Vector3(0,2.43,-3.55),Vector3(2.5,0.12,1.37),hp.mats.roof,porch)
+	hood.rotation_degrees.x = -12
+	for i in 3:
+		var plank := hp.bx(Vector3(-2.24,1.22+i*0.28,-3.10-i*0.05),Vector3(1.55,0.165,0.05),trim if i == 1 else oak,porch)
+		plank.rotation_degrees.z = [7,-21,5][i]
+	hp.bx(Vector3(2.15,4.52,-0.72),Vector3(0.55,1.82,0.54),brick,porch)
+	hp.bx(Vector3(2.15,5.36,-0.72),Vector3(0.68,0.13,0.66),trim,porch)
+	hp.bx(Vector3(0,3,-3.17),Vector3(7.6,0.10,0.13),zinc,porch)
+	hp.bx(Vector3(3.41,2.13,-3.17),Vector3(0.11,1.78,0.11),zinc,porch)
+	var spout := hp.bx(Vector3(3.92,1.16,-3.18),Vector3(1.14,0.11,0.11),zinc,porch)
+	spout.rotation_degrees.z = -10
+
+func build_house() -> void:
+	hp.bx(Vector3(0,-0.06,45),Vector3(240,0.1,70),grass_mat)
+	# An abandoned farmhouse behind a broken fence, a dead tree, the woods.
+	var wall: Material = hp.mats.outside_c
+	hp.neighbour(Vector3(-4.5,0,17.0),Vector3(7,3.0,6),wall,8)
+	farmhouse_details()
+	var shed: Material = hp.mats.outside
+	hp.neighbour(Vector3(7.5,0,20.0),Vector3(3.5,2.4,3.5),shed,-14)
+	var rail := mat(tex.boards("6a5a48"),1.2)
+	snow_tops.append(rail)
+	for i in 9:
+		var x := -12.0+i*3.0
+		if i == 3: continue   # open the view to the porch and barrel
+		hp.bx(Vector3(x,0.5,11.5),Vector3(0.1,1.0,0.1),rail)
+		var tilt := rng.randf_range(-4,4) if i%3 and i!=4 else 3.0
+		if i in [2,8]: continue
+		var bar := hp.bx(Vector3(x+1.5,0.7,11.42),Vector3(3.04,0.08,0.06),rail)
+		bar.rotation_degrees.z = tilt
+	plant("fallen_moss_log",Vector3(5.2,0,9.0),0.45)
+	var tree_points: Array = []
+	for i in 12: tree_points.append(Vector2(-24.0+i*4.4+rng.randf_range(-1,1),rng.randf_range(25,32)))
+	tree_points.append_array([Vector2(-10,4),Vector2(10.5,5),Vector2(13,10)])
+	trees_at(tree_points,6,9)
+	scatter(["dry_grass","dry_grass","white_flowers","gray_rock"],18,Rect2(-9,1,18,10))
+	backdrop(preload("res://backdrops.gd").make("house",5),110)
+	spot("Farmhouse",Vector3(-4.0,1.3,13.9),Vector3(1.6,2.4,0.6),"Search")
+	# v67: a rain barrel under the gutter. A few fills, then it's dry.
+	var blue := hp.flat("3d5a6e")
+	var barrel := hp.cyl(Vector3(-0.6,0.45,13.2),0.32,0.9,blue)
+	(barrel.mesh as CylinderMesh).radial_segments = 10
+	for y in [0.18,0.72]:
+		var hoop := hp.cyl(Vector3(-0.6,y,13.2),0.335,0.05,hp.flat("2c3e4a"))
+		(hoop.mesh as CylinderMesh).radial_segments = 10
+	hp.cyl(Vector3(-0.6,0.905,13.2),0.28,0.01,hp.flat("26363d"))
+	spot("Rain barrel",Vector3(-0.6,0.45,13.2),Vector3(0.8,1.0,0.8),"Fill water")
+	branch(Vector3(-5.0,0,6.0)); branch(Vector3(4.2,0,6.8))
+
+func build_woods() -> void:
+	hp.bx(Vector3(0,-0.06,45),Vector3(240,0.1,70),grass_mat)
+	# Close spruce on every side, deadfall, a game trail.
+	var tree_points: Array = []
+	for row in 4:
+		for i in 9:
+			var x := -16.0+i*4.0+rng.randf_range(-1.2,1.2)+row*1.3
+			var z := 10.0+row*4.5+rng.randf_range(-1,1)
+			if absf(x-1.0) < 1.4 and row < 2: continue   # the game trail
+			tree_points.append(Vector2(x,z))
+	tree_points.append_array([Vector2(-10,2),Vector2(-11,6.5),Vector2(7.8,2.5),Vector2(8.6,7)])
+	trees_at(tree_points,6,10)
+	plant("fallen_moss_log",Vector3(-3.8,0,8.8),0.5)
+	plant("fallen_moss_log",Vector3(4.5,0,10.4),0.45)
+	scatter(["fern","fern","brown_mushrooms","amanita_mushrooms","pine_boughs","mossy_rock"],22,Rect2(-9,1,18,11))
+	# v62: a few of Codex' forest props, different each stop.
+	var extra := ["forest_stump_rooted","forest_deadfall_branches","forest_bush_blueberry","forest_boulder_large","forest_fern_low","forest_tree_dead_snag"]
+	var heights := {"forest_stump_rooted":0.55,"forest_deadfall_branches":0.45,"forest_bush_blueberry":0.5,"forest_boulder_large":0.8,"forest_fern_low":0.4,"forest_tree_dead_snag":4.5}
+	extra.shuffle()
+	for i in 4:
+		var key: String = extra[i]
+		if art(key) == null: continue
+		var at := Vector3(rng.randf_range(-8,8),0,rng.randf_range(4,12))
+		if absf(at.x) < 2.0 and at.z < 8.0: at.x += 3.0*signf(at.x+0.01)
+		plant(key,at,heights[key]*rng.randf_range(0.85,1.15))
+	backdrop(preload("res://backdrops.gd").make("woods",3),80)
+	# Agge 2026-12-17: the game trail is a trodden line of bare earth with
+	# hoof prints and a bent sapling, so you can see why the snare goes here.
+	var dirt := hp.flat("4b3f2f")
+	bank_materials.append(dirt)
+	for k in 6:
+		var seg := hp.bx(Vector3(1.0+sin(k*0.9)*0.25,-0.005,7.4+k*1.5),Vector3(0.75,0.02,1.7),dirt)
+		seg.rotation_degrees.y = sin(k*1.3)*10.0
+	var hoof := hp.flat("2f281e")
+	for k in 7:
+		for side in [-0.04,0.04]:
+			hp.bx(Vector3(1.0+sin(k*0.7)*0.12+side+(0.12 if k%2 else -0.12),0.008,7.8+k*0.75),Vector3(0.035,0.004,0.07),hoof)
+	var sapling := hp.cyl(Vector3(2.0,0.45,10.8),0.025,1.0,hp.flat("5a4a33"),Vector3(0,0,-35))
+	sapling.name = "bent_sapling"
+	spot("Game trail",Vector3(1.0,0.3,10.5),Vector3(1.6,0.6,2.0),"Snare")
+	berries()
+	branch(Vector3(-4.4,0,6.2)); branch(Vector3(4.8,0,6.0)); branch(Vector3(-6.2,0,9.2)); branch(Vector3(2.8,0,8.4))
+
+# v67: a wide quad that ignores the fog (the haze is painted in), so the
+# far range stays readable instead of dissolving into grey.
+var ridges: Array[StandardMaterial3D] = []
+var last_light := -1
+
+func backdrop(plate: Texture2D, z: float) -> void:
+	var height := z*0.42
+	var width := height*plate.get_width()/plate.get_height()
+	var q := MeshInstance3D.new()
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(width,height)
+	q.mesh = mesh
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = plate
+	ridges.append(m)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.disable_fog = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	q.material_override = m
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.position = Vector3(0,height*0.5 - z*0.03,z)
+	q.rotation_degrees.y = 180
+	hp.root.add_child(q)
+	# Mirrored wings follow the horizon past the edges during the turn out of the doorway.
+	for sign_x in [-1,1]:
+		var wing:=MeshInstance3D.new()
+		wing.mesh=mesh
+		wing.material_override=m
+		wing.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wing.rotation_degrees.y=180+sign_x*90
+		wing.scale.x=-1
+		wing.position=Vector3(sign_x*(width*.5-.025),q.position.y,z-width*.5)
+		hp.root.add_child(wing)
+
+# A clickable thing in the camp. The label drives the click; the hint is the
+# verb shown on hover.
+func spot(label: String, at: Vector3, size: Vector3, hint: String) -> Node3D:
+	var area: Node3D = h.hotspot(label,ORIGIN+at,size)
+	area.set_meta("view","camp")
+	area.set_meta("camp",true)
+	area.set_meta("hint",hint)
+	area.set_meta("kind",kind_of(hp.root))
+	spots.append(area)
+	return area
+
+# v68: picked clean (or winter) looks picked clean: two sets of bushes,
+# shown by what the place still has.
+var berry_full: Array = []
+var berry_bare: Array = []
+func berries() -> void:
+	var key := "forest_bush_blueberry" if art("forest_bush_blueberry") != null else "fern"
+	for off in [Vector3(0,0,0),Vector3(0.7,0,0.4),Vector3(-0.6,0,0.5)]:
+		berry_full.append(plant(key,Vector3(-3.0,0,7.6)+off,0.55 + off.x*0.05))
+		var bare: Sprite3D = plant("pine_boughs" if art("pine_boughs") != null else "fern",Vector3(-3.0,0,7.6)+off,0.45,Color(0.62,0.55,0.45))
+		if bare != null:
+			bare.visible = false
+			berry_bare.append(bare)
+	spot("Berry bushes",Vector3(-3.0,0.3,7.8),Vector3(1.9,0.7,1.2),"Pick")
+
+func sync_berries() -> void:
+	var full: bool = h.survival == null or h.survival.place == null or h.survival.place.left("forage") > 0
+	for sp in berry_full: if is_instance_valid(sp): sp.visible = full
+	for sp in berry_bare: if is_instance_valid(sp): sp.visible = not full
+
+func kind_of(r: Node3D) -> String:
+	for k in kind_roots:
+		if kind_roots[k] == r: return k
+	return ""
+
+func branch(at: Vector3) -> void:
+	var t := art("branch_pile")
+	if t == null: return
+	var w := 0.42*float(t.get_width())/t.get_height()
+	var area := spot("Dry branches",at+Vector3(0,0.21,0),Vector3(maxf(w,0.6),0.5,0.4),"Take firewood")
+	var s: Sprite3D = hp.sprite_at(t,Vector3(0,-0.21,0),0.42,area)
+	s.shaded = false
+	area.set_meta("sprite",s)
+	branch_areas.append(area)
+
+func mat(img: Image, scale: float) -> StandardMaterial3D:
+	return tex.material(img,true,scale)
+
+func water_image() -> Image:
+	var img := Image.create(64,64,false,Image.FORMAT_RGB8)
+	var base := Color("2b3a40")
+	for y in 64:
+		for x in 64:
+			var n := sin(x*0.35+y*0.09)*0.5+sin(x*0.11-y*0.27)*0.5
+			var c := base
+			if n > 0.72: c = Color("4d6168")
+			elif n > 0.45: c = Color("37484f")
+			elif n < -0.8: c = Color("223036")
+			img.set_pixel(x,y,c)
+	return img
+
+func build_fire_ring() -> void:
+	fire_node = Node3D.new()
+	fire_node.position = FIRE
+	root.add_child(fire_node)
+	var ring_art := art("fire_ring")
+	if ring_art != null:
+		hp.sprite_at(ring_art,Vector3.ZERO,0.45,fire_node)
+	else:
+		var stone := hp.flat("6c6a63")
+		var dark_stone := hp.flat("4d4b46")
+		# v64: rounded field stones instead of cubes.
+		for i in 12:
+			var a := TAU*i/12.0 + rng.randf_range(-0.024,0.024)
+			var r := 0.642 + rng.randf_range(-0.012,0.012)
+			var rock := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			var rad := rng.randf_range(0.104,0.117)
+			sm.radius = rad
+			sm.height = rad*rng.randf_range(1.1,1.5)
+			sm.radial_segments = 7
+			sm.rings = 4
+			rock.mesh = sm
+			var shade := hp.flat(["6c6a63","5f5d57","74716a","4d4b46"][i % 4])
+			rock.material_override = shade
+			rock.position = Vector3(cos(a)*r,sm.height*0.50,sin(a)*r)
+			rock.scale = Vector3(rng.randf_range(1.0,1.19),1.0,rng.randf_range(0.9,1.2))
+			rock.rotation_degrees.y = rng.randf_range(0,360)
+			fire_node.add_child(rock)
+		hp.cyl(Vector3(0,0.01,0),0.5,0.02,hp.flat("26221e")).reparent(fire_node,false)
+	# Two log seats. v66: round logs with bark, a sawn end showing rings,
+	# and a stub where a branch was.
+	var bark := StandardMaterial3D.new()
+	bark.albedo_texture = ImageTexture.create_from_image(bark_image())
+	bark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	bark.uv1_scale = Vector3(3,2,1)
+	snow_tops.append(bark)
+	var cut := StandardMaterial3D.new()
+	snow_tops.append(cut)
+	cut.albedo_texture = ImageTexture.create_from_image(rings_image())
+	cut.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	var seats := []
+	for spec in [[Vector3(0,0.2,1.55),0.0,1.3],[Vector3(-1.5,0.2,-0.3),80.0,1.2]]:
+		var seat := Node3D.new()
+		seats.append(seat)
+		fire_node.add_child(seat)
+		seat.position = spec[0]
+		seat.rotation_degrees = Vector3(0,spec[1],0)
+		var log_seat := hp.cyl(Vector3.ZERO,0.2,spec[2],bark,Vector3(0,0,90))
+		(log_seat.mesh as CylinderMesh).radial_segments = 10
+		log_seat.reparent(seat,false)
+		log_seat.position = Vector3.ZERO
+		log_seat.rotation_degrees = Vector3(0,0,90)
+		for end in [-1,1]:
+			var cap := hp.cyl(Vector3.ZERO,0.19,0.012,cut,Vector3(0,0,90))
+			(cap.mesh as CylinderMesh).radial_segments = 10
+			cap.reparent(seat,false)
+			cap.position = Vector3(end*spec[2]*0.5,0,0)
+			cap.rotation_degrees = Vector3(0,0,90)
+		var stub := hp.cyl(Vector3.ZERO,0.035,0.16,bark)
+		stub.reparent(seat,false)
+		stub.position = Vector3(0.3,0.2,0.05)
+		stub.rotation_degrees = Vector3(20,0,-25)
+	build_camp_variants(seats,bark,cut)
+	# The wood you stack in it.
+	wood_pile = Node3D.new()
+	fire_node.add_child(wood_pile)
+	var stick := hp.flat("5e4a35")
+	for i in 6:
+		var b := hp.cyl(Vector3.ZERO,0.04,0.70,stick,Vector3.ZERO)
+		(b.mesh as CylinderMesh).radial_segments = 6
+		b.reparent(wood_pile,false)
+		b.position = Vector3(0,0.06+0.08*(i/2),0)
+		var row_yaw := float(i/2)*90.0
+		b.position += Vector3(0,0,0.15 if i%2 else -0.15).rotated(Vector3.UP,deg_to_rad(row_yaw))
+		b.rotation_degrees = Vector3(0,row_yaw+rng.randf_range(-2,2),90)
+		b.visible = false
+	# v66: a chopping stump with split wood beside it, off to the right.
+	var stump_at := Vector3(2.5,0,-0.6)
+	var stump := hp.cyl(stump_at+Vector3(0,0.22,0),0.3,0.44,bark)
+	stump.reparent(fire_node,false)
+	stump.position = stump_at+Vector3(0,0.22,0)
+	var top := hp.cyl(Vector3.ZERO,0.29,0.012,cut)
+	top.reparent(fire_node,false)
+	top.position = stump_at+Vector3(0,0.445,0)
+	for i in 4:
+		var split := hp.prism(Vector3.ZERO,Vector3(0.16,0.13,0.42),cut,0)
+		split.reparent(fire_node,false)
+		split.position = stump_at+Vector3(0.63+0.045*(i%2),0.065,-0.39+i*0.265)
+		split.rotation_degrees = Vector3(0,90+rng.randf_range(-6,6),180 if i % 2 else 0)
+		split.material_override = bark if i % 2 else cut
+	# Flames: the sprite sheet if it exists, otherwise pixel particles.
+	var hearth := preload("res://hearth.gd")
+	hearth.build()
+	var sheet: Texture2D = hearth.camp_sheet
+	if sheet != null:
+		fire_sprite = Sprite3D.new()
+		fire_sprite.texture = sheet
+		fire_sprite.hframes = 12
+		fire_sprite.pixel_size = 0.9/sheet.get_height()
+		fire_sprite.position = Vector3(0,0.45,0)
+		fire_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		fire_sprite.shaded = false
+		fire_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		fire_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		fire_sprite.visible = false
+		fire_node.add_child(fire_sprite)
+	flames = particles(Vector3(0,0.12,0),48,0.7,0.09,Vector3(0,0.9,0),[Color("fff1a0"),Color("ffb347"),Color("e0552a"),Color(0.5,0.1,0.05,0)])
+	flames.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	flames.emission_sphere_radius = 0.2
+	embers = particles(Vector3(0,0.2,0),14,1.8,0.025,Vector3(0,0.7,0),[Color("ffd27a"),Color("ff7a3a"),Color(0.6,0.15,0.05,0)])
+	embers.initial_velocity_min = 0.5
+	embers.initial_velocity_max = 1.1
+	embers.spread = 35.0
+	smoke = particles(Vector3(0,0.8,0),18,4.5,0.35,Vector3(0.12,0.35,0.05),[Color(0.45,0.45,0.45,0.0),Color(0.5,0.5,0.5,0.35),Color(0.55,0.55,0.55,0)])
+	smoke.scale_amount_max = 2.6
+	# Vertex colour turned the smoke into a black square in GL compatibility; plain grey instead.
+	var smoke_mat: StandardMaterial3D = (smoke.mesh as QuadMesh).material
+	smoke_mat.vertex_color_use_as_albedo = false
+	smoke_mat.albedo_color = Color(0.61,0.59,0.56,0.19)
+	var puff := Image.create(16,16,false,Image.FORMAT_RGBA8)
+	for y in 16:
+		for x in 16:
+			var radius := Vector2(x-7.5,y-7.5).length()+0.75*sin(x*1.6+y*0.9)
+			puff.set_pixel(x,y,Color(1,1,1,clampf(floorf(7.5-radius)/6.0,0.0,1.0)))
+	smoke_mat.albedo_texture = ImageTexture.create_from_image(puff)
+	smoke_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	smoke.color_ramp = null
+	if fire_sprite != null: flames.amount = 16
+	fire_light = OmniLight3D.new()
+	fire_light.position = Vector3(0,0.7,0)
+	fire_light.light_color = Color("ffa04a")
+	fire_light.omni_range = 7.5
+	fire_light.light_energy = 0.0
+	fire_light.shadow_enabled = false
+	fire_node.add_child(fire_light)
+
+# Three camps: two logs; a log and a flat stone with an old tarp shelter;
+# a log and an upturned crate with a rusted grate and cans someone left.
+func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
+	var stone := hp.flat("55524b")
+	snow_tops.append(stone)
+	# Variant 1: a flat boulder in place of the side log, and a sagging tarp lean-to.
+	var boulder := MeshInstance3D.new()
+	var bm := SphereMesh.new()
+	bm.radius = 0.42
+	bm.height = 0.5
+	bm.radial_segments = 8
+	bm.rings = 4
+	boulder.mesh = bm
+	boulder.material_override = stone
+	boulder.position = Vector3(-1.5,0.16,-0.3)
+	boulder.scale = Vector3(1.1,0.75,0.9)
+	boulder.rotation_degrees = Vector3(6,25,-4)
+	fire_node.add_child(boulder)
+	var pebble := MeshInstance3D.new()
+	var pm := SphereMesh.new()
+	pm.radius = 0.16
+	pm.height = 0.2
+	pm.radial_segments = 6
+	pm.rings = 3
+	pebble.mesh = pm
+	pebble.material_override = hp.flat("4a4741")
+	pebble.position = Vector3(0.48,-0.08,0.3)
+	boulder.add_child(pebble)
+	var shelter := Node3D.new()
+	# Off to the stump side, clear of the berry bushes and the paths to the water.
+	shelter.position = Vector3(3.6,0,2.3)
+	shelter.rotation_degrees.y = 200
+	fire_node.add_child(shelter)
+	# A low tarp tent: a ridge pole, the tarp over it, a pole at each end.
+	var pole_mat := hp.flat("4f4130")
+	var tarp_mat := hp.flat("3b4733")
+	snow_tops.append(tarp_mat)
+	var tent := MeshInstance3D.new()
+	var tm := PrismMesh.new()
+	tm.size = Vector3(1.5,0.95,1.9)
+	tent.mesh = tm
+	tent.material_override = tarp_mat
+	tent.position = Vector3(0,0.475,0)
+	shelter.add_child(tent)
+	var mouth := hp.flat("1d211a")
+	var gap := MeshInstance3D.new()
+	var gm2 := PrismMesh.new()
+	gm2.size = Vector3(0.7,0.55,0.02)
+	gap.mesh = gm2
+	gap.material_override = mouth
+	gap.position = Vector3(0,0.28,-0.955)
+	shelter.add_child(gap)
+	for z in [-0.98,0.98]:
+		var pole := hp.cyl(Vector3.ZERO,0.03,1.1,pole_mat)
+		pole.reparent(shelter,false)
+		pole.position = Vector3(0,0.55,z)
+	# Variant 2: an upturned crate on the far side, a rusted grate on the ring, two cans.
+	var crate := MeshInstance3D.new()
+	var cm := BoxMesh.new()
+	cm.size = Vector3(0.55,0.42,0.42)
+	crate.mesh = cm
+	var crate_mat := hp.flat("5a4733")
+	snow_tops.append(crate_mat)
+	crate.material_override = crate_mat
+	crate.position = Vector3(0.1,0.21,1.6)
+	crate.rotation_degrees.y = 8
+	fire_node.add_child(crate)
+	# v71: an old oven rack laid across the ring, its ends resting on the
+	# stones: two rails and a row of thin bars, rusted dark.
+	var grate := Node3D.new()
+	grate.position = Vector3(0.0,0.165,0.05)
+	grate.rotation_degrees = Vector3(0,22,1.5)
+	fire_node.add_child(grate)
+	var rust := hp.flat("4a3328")
+	for z in [-0.24,0.24]:
+		var rail := hp.bx(Vector3(0,0,z),Vector3(1.4,0.022,0.022),rust,grate)
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for i in 10:
+		var x := -0.6 + i*0.1333
+		hp.bx(Vector3(x,0.004,0),Vector3(0.012,0.012,0.5),rust,grate)
+	var cans := Node3D.new()
+	fire_node.add_child(cans)
+	var tin := hp.flat("8a8378")
+	for spec in [[Vector3(-0.95,0.06,0.9),Vector3.ZERO],[Vector3(-1.1,0.05,1.1),Vector3(90,30,0)]]:
+		var can := hp.cyl(Vector3.ZERO,0.045,0.12,tin)
+		can.reparent(cans,false)
+		can.position = spec[0]
+		can.rotation_degrees = spec[1]
+	camp_variants = [
+		[seats[0],seats[1]],
+		[seats[0],boulder,shelter],
+		[seats[1],crate,grate,cans],
+	]
+	pick_camp_variant()
+
+func pick_camp_variant(stop := -1) -> void:
+	if camp_variants.is_empty(): return
+	var salt := 0
+	if h != null and h.survival != null: salt = int(h.survival.run_salt)
+	var arrived := stop < 0
+	if stop < 0: stop = int(h.stop_number) if h != null else 0
+	if approach != null: approach.mark(stop,arrived)
+	camp_variant = posmod(salt*13 + stop*7 + 3, camp_variants.size())
+	var shown := {}
+	for node in camp_variants[camp_variant]: shown[node] = true
+	for group in camp_variants:
+		for node in group: node.visible = shown.has(node)
+
+# v66: bark in pixel stripes, and the rings of a sawn end.
+func bark_image() -> Image:
+	var img := Image.create(16,16,false,Image.FORMAT_RGBA8)
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	for x in 16:
+		var base := Color("4e3d2c") if x % 4 == 0 else (Color("5f4a35") if x % 3 else Color("6a543c"))
+		for y in 16:
+			var c := base.darkened(0.25) if r.randf() < 0.18 else base
+			img.set_pixel(x,y,c)
+	return img
+
+func rings_image() -> Image:
+	var img := Image.create(16,16,false,Image.FORMAT_RGBA8)
+	for y in 16:
+		for x in 16:
+			var d := Vector2(x-7.5,y-7.5).length()
+			var c := Color("c9a273") if int(d) % 3 else Color("9c7a52")
+			if d > 7.0: c = Color("5a4632")
+			img.set_pixel(x,y,c)
+	return img
+
+func particles(at: Vector3, amount: int, life: float, size: float, gravity: Vector3, colors: Array) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.position = at
+	p.amount = amount
+	p.lifetime = life
+	p.direction = Vector3.UP
+	p.spread = 14.0
+	p.initial_velocity_min = 0.15
+	p.initial_velocity_max = 0.4
+	p.gravity = gravity
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.4
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(size,size)
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.vertex_color_use_as_albedo = true
+	mesh.material = m
+	p.mesh = mesh
+	var g := Gradient.new()
+	var offs := PackedFloat32Array()
+	var cols := PackedColorArray()
+	for i in colors.size():
+		offs.append(float(i)/(colors.size()-1))
+		cols.append(colors[i])
+	g.offsets = offs
+	g.colors = cols
+	p.color_ramp = g
+	p.emitting = false
+	fire_node.add_child(p)
+	return p
+
+func build_zombie() -> void:
+	var model = preload("res://zombie_model.gd").new(hp)
+	var parts: Dictionary = model.build(rng.randi_range(0,2))
+	zombie = parts.root
+	parts.erase("root")
+	zombie.visible = false
+	root.add_child(zombie)
+	zparts = parts
+	hp.zparts = parts
+	# v62: Codex' painted camp zombie, standing in for the 3D body.
+	var keys := ["zombie_camp","zombie_camp_hunched","zombie_camp_alt"]
+	var key: String = keys[rng.randi_range(0,2)]
+	if ResourceLoader.exists("res://art/%s.png" % key):
+		for c in zombie.get_children():
+			if c is Node3D: (c as Node3D).visible = false
+		var tex: Texture2D = load("res://art/%s.png" % key)
+		var sp := Sprite3D.new()
+		sp.texture = tex
+		sp.pixel_size = 1.8/tex.get_height()
+		sp.offset = Vector2(0,tex.get_height()*0.5)
+		sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		zombie.add_child(sp)
+	zgroan = AudioStreamPlayer3D.new()
+	zgroan.stream = hp.groan_stream()
+	zgroan.unit_size = 4.0
+	zgroan.max_distance = 30.0
+	zgroan.position = Vector3(0,1.6,0)
+	zombie.add_child(zgroan)
+
+# The rod held out over the water: no hands, just the rod coming in from the
+# lower right of the view, a reel, the line and a red-and-white bobber.
+func build_rod() -> void:
+	rod = Node3D.new()
+	root.add_child(rod)
+	rod.visible = false
+	var cast_art := art("fishing_rod_cast")
+	if cast_art != null:
+		var s := Sprite3D.new()
+		s.texture = cast_art
+		s.pixel_size = 1.1/cast_art.get_width()
+		s.position = Vector3(0.35,-0.25,-1.0)
+		s.shaded = false
+		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		rod.add_child(s)
+	else:
+		var blank := hp.flat("2f2c27")
+		var pole := hp.bx(Vector3(0,0,-0.9),Vector3(0.022,0.022,1.9),blank,rod)
+		pole.name = "Pole"
+		hp.bx(Vector3(0,0,0.0),Vector3(0.05,0.05,0.32),hp.flat("a8804e"),rod)
+		var reel := hp.cyl(Vector3.ZERO,0.055,0.04,hp.flat("8e9796"),Vector3(0,0,90))
+		reel.reparent(rod,false)
+		reel.position = Vector3(-0.05,-0.06,-0.18)
+		for i in 5: hp.bx(Vector3(0,-0.018,-0.35-i*0.33),Vector3(0.012,0.02,0.012),hp.flat("b9bcb6"),rod)
+	rod.position = Vector3(0.36,-0.42,-0.35)
+	rod.rotation_degrees = Vector3(24,8,0)
+	line = MeshInstance3D.new()
+	var lm := BoxMesh.new()
+	lm.size = Vector3(0.006,0.006,1.0)
+	line.mesh = lm
+	line.material_override = hp.flat("d9d6cc")
+	line.visible = false
+	bobber = Node3D.new()
+	var bob_art := art("bobber")
+	if bob_art != null:
+		hp.sprite_at(bob_art,Vector3(0,-0.03,0),0.12,bobber).shaded = false
+	else:
+		var red := hp.flat("c33a2c")
+		red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var white := hp.flat("eee8da")
+		white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hp.bx(Vector3(0,0.035,0),Vector3(0.07,0.06,0.07),red,bobber)
+		hp.bx(Vector3(0,-0.01,0),Vector3(0.075,0.04,0.075),white,bobber)
+		hp.bx(Vector3(0,0.09,0),Vector3(0.012,0.06,0.012),hp.flat("2f2c27"),bobber)
+	bobber.visible = false
+
+func noise_stream(seconds: float, seed_value: int, shape: Callable, loop: bool = false) -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate*seconds)
+	var data := PackedByteArray()
+	data.resize(n*2)
+	var noise := RandomNumberGenerator.new()
+	noise.seed = seed_value
+	var lp := 0.0
+	for i in n:
+		var t := float(i)/rate
+		var params: Vector2 = shape.call(t,noise)
+		lp += (noise.randf_range(-1,1)-lp)*params.y
+		data.encode_s16(i*2,int(clampf(lp*params.x,-1,1)*28000))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.data = data
+	if loop:
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_end = n
+	return wav
+
+func build_sounds() -> void:
+	# Fire: soft roar with random pops.
+	crackle = AudioStreamPlayer3D.new()
+	var pops := {}
+	crackle.stream = noise_stream(3.0,77,func(t: float, r: RandomNumberGenerator) -> Vector2:
+		var k := int(t*40)
+		if not pops.has(k): pops[k] = r.randf() < 0.18
+		var pop := 2.6 if pops[k] and fmod(t*40,1.0) < 0.12 else 0.0
+		return Vector2(0.55+pop,0.12+0.5*float(pop > 0)),true)
+	crackle.unit_size = 3.0
+	crackle.max_distance = 18.0
+	crackle.position = Vector3(0,0.4,0)
+	fire_node.add_child(crackle)
+	# Water lapping on the shore: slow swells of filtered noise.
+	lapping = AudioStreamPlayer.new()
+	lapping.stream = noise_stream(6.0,31,func(t: float, _r: RandomNumberGenerator) -> Vector2:
+		var swell := 0.35+0.65*pow(maxf(0.0,sin(t*TAU/3.0)),3.0)
+		return Vector2(1.4*swell*minf(1.0,minf(t,6.0-t)*4.0),0.05),true)
+	lapping.volume_db = -14.0
+	add_child(lapping)
+	splash = AudioStreamPlayer.new()
+	splash.stream = noise_stream(0.7,12,func(t: float, _r: RandomNumberGenerator) -> Vector2:
+		return Vector2(2.2*exp(-t*7.0),0.35))
+	splash.volume_db = -6.0
+	add_child(splash)
+
+func build_overlay() -> void:
+	fade_layer = CanvasLayer.new()
+	fade_layer.layer = 6
+	h.add_child(fade_layer)
+	fade = ColorRect.new()
+	fade.color = Color(0,0,0,0)
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_layer.add_child(fade)
+	bite_label = Label.new()
+	bite_label.add_theme_font_override("font",font)
+	bite_label.add_theme_font_size_override("font_size",44)
+	bite_label.add_theme_color_override("font_color",Color("ff6a4a"))
+	bite_label.add_theme_color_override("font_shadow_color",Color(0,0,0,0.9))
+	bite_label.add_theme_constant_override("shadow_offset_x",3)
+	bite_label.add_theme_constant_override("shadow_offset_y",3)
+	bite_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bite_label.position = Vector2(340,250)
+	bite_label.size = Vector2(600,60)
+	bite_label.text = "PULL!  [click]"
+	bite_label.visible = false
+	bite_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_layer.add_child(bite_label)
+
+# ---------------------------------------------------------------- door menu
+
+# v58 (Agge): not every stop has water. Which kind a stop is depends on the
+# run and the stop, so it's random but the same if you look twice.
+var force_kind := ""   # tests only
+func kind_for_stop() -> String:
+	if force_kind != "": return force_kind
+	# v68: the place decides (a tip can have chosen it).
+	if h.survival != null and h.survival.place != null and h.survival.place.stop == h.stop_number: return h.survival.place.kind
+	return roll_kind()
+
+func roll_kind() -> String:
+	if force_kind != "": return force_kind
+	if h.survival != null and h.survival.place != null: return h.survival.place.roll_kind()
+	return "lake"
+
+func has_water() -> bool:
+	if h.survival != null and h.survival.place != null and h.survival.place.stop == h.stop_number: return h.survival.place.has_water()
+	return kind_for_stop() in ["lake","mountains"]
+
+func camp_ready() -> bool:
+	return camp_day == h.day and camp_stop == h.stop_number
+
+# v61 (Agge): no more peeking. You step outside to see what this place is:
+# a door sound, a moment of black, and you're standing in it. Free; the work
+# out there is what takes daylight.
+func door_buttons() -> void:
+	var b: Button = h.button("Step outside",func(): step_outside(),h.choices)
+	b.disabled = h.night or closed_day == h.day
+	if closed_day == h.day: b.tooltip_text = "Something is still out there."
+	elif h.night: b.tooltip_text = "Not in the dark."
+
+func door_sound() -> void:
+	if h.sound == null: return
+	var p := AudioStreamPlayer.new()
+	p.stream = h.sound.get_sound("creak")
+	p.volume_db = -4.0
+	h.add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
+
+func step_outside() -> void:
+	if h.night or closed_day == h.day or active: return
+	if not built: build()
+	h.clear_choices()
+	door_sound()
+	var t := create_tween()
+	t.tween_property(fade,"color:a",1.0,0.35)
+	await t.finished
+	await get_tree().create_timer(0.5).timeout
+	if camp_ready():
+		enter()
+	else:
+		set_up()
+
+func set_up() -> void:
+	if h.night or closed_day == h.day: return
+	camp_day = h.day
+	camp_stop = h.stop_number
+	fire_lit = false
+	report.clear()
+	threat = 0.0
+	threat_limit = rng.randf_range(3.5,5.5)
+	enter(true)
+
+# ---------------------------------------------------------------- enter / leave
+
+# In the interior +Z points through the windshield, +X through the side door.
+# The path beyond the door ends at the original camp viewpoint.
+const PARK_YAW:=-36.0
+const STEP_HEIGHT:=.34
+const CAMP_ROT:=Vector3(-9,180,0)
+const CAMP_FOV:=66.0
+
+func parking_pose()->Transform3D:
+	var hinge:Node3D=h.get_meta("side_door")
+	var threshold:Vector3=hinge.position+hinge.get_child(0).position
+	var basis:=Basis(Vector3.UP,deg_to_rad(PARK_YAW))
+	var foot:=Vector3(threshold.x+1.68,0,threshold.z)
+	return Transform3D(basis,ORIGIN+Vector3.UP*STEP_HEIGHT-basis*foot)
+
+func camp_layers(mask:int):
+	for item in root.find_children("*","GeometryInstance3D",true,false):
+		item.layers=mask
+	for area in branch_areas: area.get_meta("sprite").layers=mask
+
+func prepare_preview(k:String,stop_number:int,e:Environment,sky:ProceduralSkyMaterial,sun:DirectionalLight3D):
+	# No calls to enter, set_up, arrival events or survival RNG.
+	kind=k
+	for name_key in kind_roots: kind_roots[name_key].visible=name_key==kind
+	sync_berries()
+	for w in wildlife: w.hide()
+	dusk_woods.select_variant(self,stop_number)
+	pick_camp_variant(stop_number)
+	var shown:=0
+	for area in branch_areas:
+		var same:bool=last_stock_stop==stop_number
+		var available:bool=not same or not area.get_meta("taken",false)
+		var present:bool=area.get_meta("kind")==kind and available and shown*2<h.survival.place.left("wood") and h.stop_number==stop_number
+		area.visible=present
+		area.get_meta("sprite").visible=present
+		if present: shown+=1
+	var old_fire:=fire_lit
+	fire_lit=old_fire and camp_stop==stop_number and camp_day==h.day
+	update_fire_visual()
+	fire_lit=old_fire
+	light_camp(e,sky,sun)
+	var w=h.hollow.wild
+	if not w.made:
+		w.made=true
+		w.seed_local.seed=318
+		w.build(h,self,e,sky,sun)
+	w.tracks.visible=h.day>=4 and posmod(h.day+2*stop_number,7)==0
+	for m in w.specks+w.leaves: m.visible=false
+	for m in w.haze: m.material_override.albedo_color.a=.03
+	for m in w.water: m.material_override.albedo_color.a=.1
+	camp_layers(8)
+
+
+func enter(fresh: bool = false) -> void:
+	if not built: build()
+	if active: return
+	h.clear_choices()
+	h.v4.highway.sunlight.visible=false
+	h.v4.highway.snapshot=""
+	camp_layers(1)
+	for area in branch_areas: area.get_meta("sprite").show()
+	kind = kind_for_stop()
+	for k in kind_roots: kind_roots[k].visible = k == kind
+	pick_camp_variant()
+	sync_berries()
+	for w in wildlife: w.visible = false
+	if not wildlife.is_empty() and rng.randf() < 0.3:
+		var w: Sprite3D = wildlife[rng.randi_range(0,wildlife.size()-1)]
+		var far := 15.0 if w.texture.resource_path.contains("moose") else 7.5
+		var foot := Vector3(rng.randf_range(-7,7),0,far+rng.randf_range(-1,1.2))
+		if kind == "lake":
+			foot.z = minf(foot.z,SHORE_Z-2.0)
+			if foot.x > DOCK_X.x-1.0 and foot.x < DOCK_X.y+1.0:
+				foot.x = DOCK_X.y+1.5
+		w.position = Vector3(foot.x,w.position.y,foot.z)
+		w.flip_h = rng.randf() < 0.5
+		w.visible = true
+	for area in spots:
+		var k: String = area.get_meta("kind","")
+		area.visible = k == "" or k == kind
+	# v67: the dead wood you see is the dead wood this place has left.
+	var place = h.survival.place
+	place.ensure()
+	if place.stop != last_stock_stop:
+		last_stock_stop = place.stop
+		for area in branch_areas: area.set_meta("taken",false)
+	var wood_left: int = place.left("wood")
+	var shown := 0
+	for area in branch_areas:
+		if area.get_meta("kind") != kind: continue
+		var show: bool = not area.get_meta("taken",false) and shown*2 < wood_left
+		area.visible = show
+		if show: shown += 1
+	update_fire_visual()
+	zstate = "hidden"
+	zombie.visible = false
+	beast_kind = ""
+	if beast != null: beast.visible = false
+	active = true
+	camera = h.camera
+	var e: Environment = h.env.environment
+	saved = {"amb":e.ambient_light_color,"amb_e":e.ambient_light_energy,"fog":e.fog_light_color,"fog_d":e.fog_density,
+		"sun_e":h.sun.light_energy,"sun_c":h.sun.light_color,"sun_r":h.sun.rotation_degrees}
+	fade.color.a = 1.0
+	h.enter_detail("camp",ORIGIN+EYE,Vector3(-9,0,0))
+	camera.rotation_degrees = CAMP_ROT
+	camera.fov = CAMP_FOV
+	look_yaw = 0.0
+	station = "camp"
+	base_rot = camera.rotation_degrees
+	walking = false
+	var sky: ProceduralSkyMaterial = h.stage.sky
+	saved.sky_top = sky.sky_top_color
+	saved.sky_horizon = sky.sky_horizon_color
+	saved.ground_horizon = sky.ground_horizon_color
+	light_camp()
+	dusk_woods.arrive(self)
+	root.visible = true
+	# Clear the sill facing out along the actual door normal, then face the fire.
+	var pose:=parking_pose()
+	var finish:=camera.global_transform
+	var door_axis:=pose.basis.x
+	var start_at:=finish.origin-door_axis*1.25+Vector3.UP*STEP_HEIGHT
+	camera.global_transform=Transform3D(Basis(),start_at).looking_at(start_at+door_axis-Vector3.UP*.13,Vector3.UP)
+	walking=true
+	entry_tween=create_tween().set_parallel()
+	entry_tween.tween_property(fade,"color:a",0.0,.38)
+	entry_tween.tween_property(camera,"global_transform",finish,.98).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	entry_tween.chain().tween_callback(func(): walking=false)
+	if kind == "lake" or kind == "mountains": lapping.play()
+	if fire_lit: crackle.play()
+	h.message.text = KIND_TEXT[kind] if fresh else "Back out at the camp."
+	show_traces()
+	if fresh and kind == "woods" and h.survival.gear.has("Snare") and snare_set_day == h.day-1:
+		h.message.text += " " + check_snare()
+	camp_buttons()
+
+# v66 (Agge): the night shows in the morning. Prints come out of the trees,
+# circle the camper and go back; nothing says what made them.
+var trace_root: Node3D
+func show_traces() -> void:
+	if trace_root != null and is_instance_valid(trace_root): trace_root.queue_free()
+	trace_root = null
+	var t: Dictionary = h.survival.trace
+	if t.is_empty() or int(t.get("day",-1)) != h.day or str(t.get("kind","")) == "": return
+	var k: String = t.kind
+	trace_root = Node3D.new()
+	root.add_child(trace_root)
+	if light_winter: trace_root.position.y = 0.012
+	var mud := hp.flat("394653" if light_winter else "2e271f")
+	var r := RandomNumberGenerator.new()
+	r.seed = h.day*31 + h.stop_number
+	var side := -1.0 if r.randf() < 0.5 else 1.0
+	# From the tree line, past the fire, to just behind where you stand.
+	var pts := [Vector3(side*9.0,0,9.5),Vector3(side*4.5,0,7.0),Vector3(side*1.9,0,4.6),Vector3(side*1.2,0,1.6),Vector3(side*0.4,0,-0.6)]
+	var step := 0.55 if k == "feet" else (0.4 if k == "paws" else 0.5)
+	var n := 0
+	for i in pts.size()-1:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i+1]
+		var dist := a.distance_to(b)
+		var dir := (b-a).normalized()
+		var yaw := atan2(dir.x,dir.z)
+		var d := 0.0
+		while d < dist:
+			var p: Vector3 = a + dir*d
+			var off := Vector3(dir.z,0,-dir.x)*(0.11 if n % 2 == 0 else -0.11)
+			match k:
+				"feet":
+					foot_print(p+off,yaw + r.randf_range(-0.15,0.15),mud)
+				"paws":
+					for toe in 4:
+						var tp := p + off*0.6 + Vector3(r.randf_range(-0.03,0.03),0.004,r.randf_range(-0.03,0.03)) + dir*(0.06 if toe > 0 else -0.02) + Vector3(dir.z,0,-dir.x)*(toe-1.5)*0.035*(1 if toe > 0 else 0)
+						var c := hp.cyl(tp,0.045 if toe == 0 else 0.022,0.006,mud)
+						c.reparent(trace_root,false)
+				"hooves":
+					for half in [-1,1]:
+						var hm := hp.bx(p+off*0.7+Vector3(dir.z,0,-dir.x)*half*0.025+Vector3(0,0.004,0),Vector3(0.035,0.006,0.09),mud,trace_root)
+						hm.rotation.y = yaw
+				"drag":
+					var dm := hp.bx(p+Vector3(0,0.004,0),Vector3(0.32,0.006,step*0.9),mud,trace_root)
+					dm.rotation.y = yaw + r.randf_range(-0.08,0.08)
+			d += step
+			n += 1
+	# Feet stop by the camper and mill about there.
+	if k == "feet":
+		for i in 7:
+			foot_print(Vector3(r.randf_range(-1.2,1.2),0,r.randf_range(-1.4,-0.3)),r.randf_range(0,TAU),mud)
+
+func foot_print(at: Vector3, yaw: float, mud: Material) -> void:
+	var fwd := Vector3(sin(yaw),0,cos(yaw))
+	var sole := hp.bx(at+fwd*0.04+Vector3(0,0.004,0),Vector3(0.1,0.006,0.16),mud,trace_root)
+	sole.rotation.y = yaw
+	var heel := hp.cyl(at-fwd*0.09+Vector3(0,0.004,0),0.045,0.006,mud)
+	heel.reparent(trace_root,false)
+
+func camp_buttons() -> void:
+	h.clear_choices()
+	if station != "camp":
+		h.button("Back to the camper",func(): walk_to("camp"),h.choices)
+	h.button("Back inside [Esc]",func(): h.close_detail(),h.choices)
+
+# ---------------------------------------------------------------- stations
+# v64 (Agge): no free roaming, but you can go where you click. Each place
+# has one fixed spot to stand; going there is a short fade with footsteps,
+# like the door. [where you stand, what you look at]
+const STATIONS := {
+	"camp":[Vector3(0,1.62,0),Vector3(0,0.9,6.0)],
+	"Campfire":[Vector3(0.55,1.45,FIRE.z-1.55),Vector3(0,0.15,FIRE.z)],
+	"Lake shore":[Vector3(-1.6,1.62,SHORE_Z-1.7),Vector3(-1.6,0.1,SHORE_Z+3.5)],
+	"Dock":[Vector3(3.15,DOCK_Y+1.6,SHORE_Z-0.3),Vector3(3.15,0.5,DOCK_END+3.0)],
+	"Creek":[Vector3(1.2,1.6,10.2-2.1),Vector3(1.2,0.0,10.4)],
+	"Farmhouse":[Vector3(-3.6,1.62,13.9-3.2),Vector3(-4.0,1.3,13.9)],
+	"Game trail":[Vector3(1.0,1.62,10.5-2.8),Vector3(1.0,0.2,12.5)],
+	"Rain barrel":[Vector3(-0.92,1.62,11.8),Vector3(-0.6,0.56,13.2)],
+	"Berry bushes":[Vector3(-1.9,1.62,5.3),Vector3(-3.0,0.3,7.6)],
+}
+var station := "camp"
+var base_rot := Vector3(-9,180,0)
+var walking := false
+var entry_tween:Tween
+
+func station_transform(name: String) -> Transform3D:
+	var st: Array = STATIONS[name]
+	return Transform3D(Basis(),ORIGIN+st[0]).looking_at(ORIGIN+st[1],Vector3.UP)
+
+func walk_to(name: String) -> void:
+	if walking or not STATIONS.has(name) or name == station: return
+	walking = true
+	h.clear_choices()
+	var t := create_tween()
+	t.tween_property(fade,"color:a",1.0,0.28)
+	await t.finished
+	if h.sound != null:
+		var steps = h.sound.get_sound("steps")
+		if steps != null: h.sound.sfx("powder" if h.survival.seasons.winter else "steps",-8.0)
+	await h.get_tree().create_timer(0.45).timeout
+	camera.global_transform = station_transform(name)
+	base_rot = camera.rotation_degrees
+	look_yaw = 0.0
+	station = name
+	var t2 := create_tween()
+	t2.tween_property(fade,"color:a",0.0,0.4)
+	walking = false
+	camp_buttons()
+
+# Called from main.close_detail when the camp view closes.
+# A short winter day still reaches dusk before the last action.
+func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:DirectionalLight3D=null) -> void:
+	if not e: e=h.env.environment
+	if not sky: sky=h.stage.sky
+	if not sun: sun=h.sun
+	last_light = h.energy
+	var length := maxi(2,h.survival.day_len)
+	var phase := clampf(float(length - last_light)/(length - 1),0.0,1.0)
+	var daylight := sin(phase * PI)
+	var dawn := phase < 0.5
+	var foggy: bool = h.survival.seasons.weather == "fog"
+	var wet: bool = h.survival.seasons.weather in ["drizzle","storm"]
+	var winter: bool = h.survival.seasons.winter
+	var cloud := 0.72 if foggy or wet else 0.0
+	var horizon := Color("e2b598") if dawn else Color("ed9968")
+	var zenith := Color("445a75") if dawn else Color("383d62")
+	var sun_color := Color("f8ce9a") if dawn else Color("ffad70")
+	if winter: horizon = horizon.lerp(Color("b1b8c5"),0.36)
+	var mist := Color("99a6aa")
+	sky.sky_top_color = zenith.lerp(Color("405f76"),daylight).lerp(mist,cloud)
+	sky.sky_horizon_color = horizon.lerp(Color("b6c3c4"),daylight).lerp(mist,cloud)
+	sky.ground_horizon_color = sky.sky_horizon_color
+
+	e.ambient_light_color = Color("8397b3").lerp(Color("a0b6c4"),daylight)
+	e.ambient_light_energy = 0.38 + 0.14 * daylight
+	e.fog_light_color = Color("59697a").lerp(Color("829497"),daylight)
+	e.fog_density = 0.004 + 0.002 * (1.0 - daylight)
+	if foggy:
+		e.fog_density = 0.024
+		e.fog_light_color = Color("89989d")
+	elif wet: e.fog_density = 0.012
+	light_weather = h.survival.seasons.weather
+	light_winter = winter
+	light_night = h.night
+	grove.expose(daylight,dawn,light_weather,winter,light_night)
+	for holder in [rod,bobber,fire_node]:
+		for child in holder.get_children():
+			if child is Sprite3D and child != fire_sprite:
+				child.shaded = false
+				child.modulate = grove.palette(daylight,dawn,light_weather,winter,light_night)
+	for area in branch_areas:
+		var pile: Sprite3D = area.get_meta("sprite")
+		pile.modulate = grove.palette(daylight,dawn,light_weather,winter,light_night)
+		pile.set_meta("shade",pile.modulate)
+		pile.set_meta("dusk_base",pile.modulate)
+	sun.light_energy = (0.50 + 0.29 * daylight) * (1.0 - cloud * 0.75)
+	sun.light_color = sun_color.lerp(Color("fff3dc"),daylight).lerp(mist,cloud)
+	sun.rotation_degrees = Vector3(-12.0 - 26.0 * daylight,119.0 + phase*116.0,0)
+	var ridge_tint := (Color("a3aabc") if dawn else Color("ad94a3")).lerp(Color("dae3e1"),daylight)
+	if light_night:
+		sky.sky_top_color = Color("10192c")
+		sky.sky_horizon_color = Color("354354") if not foggy else Color("465563")
+		sky.ground_horizon_color = sky.sky_horizon_color
+		e.fog_light_color = Color("2c3949")
+		e.ambient_light_color = Color("93a8cb")
+		e.ambient_light_energy = 0.29
+		sun.light_energy = 0.14
+		sun.light_color = Color("acc7ea")
+		ridge_tint = Color("586c85")
+	for material in ridges:
+		material.albedo_color = ridge_tint.lightened(0.20) if foggy else ridge_tint
+		material.disable_fog = not foggy and not wet
+	# The water shows the sky it is under, and lies still under winter ice.
+	for wm in [water_mat,creek_mat]:
+		if wm == null: continue
+		var s_col: Color = sky.sky_horizon_color
+		wm.set_shader_parameter("sky",s_col.lerp(Color("c9d3d6"),0.15))
+		wm.set_shader_parameter("deep",Color("17262b").lerp(s_col,0.12).darkened(0.25 if h.night else 0.0))
+		wm.set_shader_parameter("ice",1.0 if winter and wm == water_mat else 0.0)
+	h.stage.frost.camp_light(self,e,sky,sun)
+	preload("res://footing.gd").settle(self)
+	for patch in summer_cover: patch.visible = not winter
+
+func on_close() -> void:
+	if not active: return
+	active = false
+	if entry_tween and entry_tween.is_valid(): entry_tween.kill()
+	walking=false
+	fade.color.a=0
+	dusk_woods.hide_watcher()
+	door_sound()
+	end_fishing()
+	returning = false
+	lapping.stop()
+	crackle.stop()
+	if zgroan.playing: zgroan.stop()
+	zombie.visible = false
+	if beast != null: beast.visible = false
+	zstate = "hidden"
+	root.visible = false
+	for area in spots: area.visible = false
+	var e: Environment = h.env.environment
+	# v69 merge: closing a view that never opened the stop has nothing to restore.
+	if saved.has("sky_top"):
+		h.stage.sky.sky_top_color = saved.sky_top
+		h.stage.sky.sky_horizon_color = saved.sky_horizon
+		h.stage.sky.ground_horizon_color = saved.ground_horizon
+		e.ambient_light_color = saved.amb
+		e.ambient_light_energy = saved.amb_e
+		e.fog_light_color = saved.fog
+		e.fog_density = saved.fog_d
+		h.sun.light_energy = saved.sun_e
+		h.sun.light_color = saved.sun_c
+		h.sun.rotation_degrees = saved.sun_r
+	bite_label.visible = false
+	if not report.is_empty():
+		h.message.text = "Back in the camper. " + " ".join(report.slice(maxi(0,report.size()-3)))
+		report.clear()
+
+# ---------------------------------------------------------------- per frame
+
+func _process(delta: float) -> void:
+	if not active: return
+	if last_light != h.energy or light_weather != h.survival.seasons.weather or light_winter != h.survival.seasons.winter or light_night != h.night: light_camp()
+	grove.tick(delta,kind if h.detail_mode=="camp" and not h.event_active and h.ambience.quiet_day!=h.day else "")
+	dusk_woods.tick(self,delta)
+	animate_fire(delta)
+
+	update_zombie(delta)
+	if fishing: update_fishing(delta)
+	elif h.detail_mode == "camp" and not h.animation_busy:
+		# Look a little left and right with the mouse near the edges, like inside.
+		var target: float = h.head_key*30.0
+		if h.mouse_seen and h.head_key == 0.0:
+			var m: Vector2 = h.get_viewport().get_mouse_position()/Vector2(h.get_viewport().get_visible_rect().size)
+			var dx: float = m.x-0.5
+			if absf(dx) > 0.3 and m.y < 0.82: target = -signf(dx)*clampf((absf(dx)-0.3)/0.18,0,1)*30.0
+		look_yaw = lerpf(look_yaw,target,clampf(delta*3.0,0,1))
+		if not walking: camera.rotation_degrees = Vector3(base_rot.x,base_rot.y+look_yaw,base_rot.z)
+
+# Branches twinkle softly so you can tell what can be taken.
+func shimmer() -> void:
+	var t := Time.get_ticks_msec()*0.001
+	for i in branch_areas.size():
+		var area: Node3D = branch_areas[i]
+		if not area.visible or h.interaction_visuals.current == area: continue
+		var s: Sprite3D = area.get_meta("sprite")
+		var p := 0.5+0.5*sin(t*2.4+i*1.7)
+		var base: Color = s.get_meta("shade",Color.WHITE)
+		s.modulate = base * Color.WHITE.lerp(Color(1.20,1.15,1.05),p*p*p)
+		s.set_meta("dusk_base",base)
+
+# ---------------------------------------------------------------- clicks
+
+func click(area: Node3D) -> void:
+	if not active or fishing or walking or h.animation_busy or zstate == "coming": return
+	var label := str(area.get_meta("label"))
+	if STATIONS.has(label) and station != label:
+		await walk_to(label)
+		if not active: return
+	match label:
+		"Dry branches": take_branch(area)
+		"Campfire": fire_menu()
+		"Lake shore", "Creek", "Rain barrel": water_menu(str(area.get_meta("label")))
+		"Berry bushes": forage_menu()
+		"Dock": fish_menu()
+		"Farmhouse": house_menu()
+		"Game trail": snare_menu()
+
+# v67 (Agge): firewood is work. Dead branches are too thick to snap by hand:
+# it takes the hatchet, the saw or at least a knife, and a part of the day.
+func cutting_tool() -> String:
+	var g = h.survival.gear
+	for t in ["Hatchet","Hand saw","Pocketknife"]:
+		if g.has(t): return t
+	return ""
+
+func take_branch(area: Node3D) -> void:
+	camp_buttons()
+	var tool := cutting_tool()
+	if tool == "":
+		h.message.text = "Dead branches, gray and dry. Too thick to snap by hand. A hatchet would do it. A saw. Even a knife."
+		return
+	if h.survival.wood >= 4:
+		h.message.text = "Dry branches. You already have all the firewood you can store."
+		return
+	h.message.text = "Dry branches. Enough for a fire, and the stove tonight."
+	var b: Button = h.button("Cut firewood with the %s · 1 daylight" % tool.to_lower(),func(): cut_wood(area,tool),h.choices)
+	b.disabled = h.energy <= 0
+	# v69 (Agge): Earl farmed for forty years; he cuts it for you.
+	var earl: String = h.survival.helper("farmer")
+	if earl != "": h.button("Get %s to cut it" % earl,func(): cut_wood(area,tool,true),h.choices)
+
+func cut_wood(area: Node3D, tool: String, helped := false) -> void:
+	if helped: h.survival.use_helper()
+	elif not h.spend_energy(): return
+	var want := 3 if tool == "Hatchet" else (2 if tool == "Hand saw" else 1)
+	var got: int = h.survival.place.take("wood",want)
+	got = h.survival.give("wood",got)
+	area.set_meta("taken",true)
+	area.visible = false
+	h.interaction_visuals.hover(null)
+	# v70c: the tool goes to the dead wood itself and works there.
+	if not helped and h.anims != null:
+		var to_cam: Vector3 = (camera.global_position-area.global_position).normalized()
+		h.anims.held_use(tool,2,area.global_position+to_cam*0.45+Vector3(0,0.35,0),true)
+	else: h.survival.sfx("chop")
+	noise(0.4)
+	var text := ("%s cuts and stacks it by the door. " % h.survival.passenger.name if helped else "You cut and stack it by the door. ") + "%s" % ("Plenty for tonight." if got >= 3 else ("Enough for the stove." if got >= 2 else "Not much, but it'll burn."))
+	var worn: String = h.survival.gear.wear(tool)
+	if worn != "": text += " " + worn
+	h.message.text = text
+	report.append("Cut firewood.")
+	camp_buttons()
+
+# v67: berries along the edge, while they last. Not all of them are kind.
+func forage_menu() -> void:
+	camp_buttons()
+	var place = h.survival.place
+	if place.left("forage") <= 0:
+		h.message.text = "Bare twigs. Whatever grew here has been picked, by you or by something else."
+		return
+	h.message.text = "Low bushes heavy with dark berries. Some of them you know. Some of them you don't."
+	var b: Button = h.button("Pick berries · 1 daylight",func():
+		if not h.spend_energy(): return
+		place.take("forage")
+		sync_berries()
+		var s = h.survival
+		var got: int = s.give("food",1 if s.roll(60) else 2)
+		var text := "Your fingers go purple. A bag of berries for the fridge."
+		if s.roll(18):
+			s.sick = maxi(s.sick,1)
+			text += " A few tasted wrong. Your stomach has opinions about it later."
+		report.append("Picked berries.")
+		h.message.text = text
+		camp_buttons(),h.choices)
+	b.disabled = h.energy <= 0
+
+func fire_menu() -> void:
+	var g = h.survival.gear
+	camp_buttons()
+	if not fire_lit:
+		h.message.text = "A ring of blackened stones. A fire takes firewood and something to light it. Smoke carries a long way."
+		if h.survival.wood < 2 or not g.can_light(): return
+		var b: Button = h.button("Build and light a fire · 1 daylight",light_fire,h.choices)
+		b.disabled = h.energy <= 0
+		return
+	h.message.text = "The fire crackles. Warmth on your face, cold at your back."
+	if h.survival.raw_meat > 0:
+		h.button("Roast the raw meat (%d)" % h.survival.raw_meat,roast,h.choices)
+	var sit: Button = h.button("Sit by the fire",sit_by_fire,h.choices)
+	sit.disabled = sat_day == h.day
+	if sit.disabled: sit.tooltip_text = "You've already rested by the fire today."
+
+func light_fire() -> void:
+	var g = h.survival.gear
+	if h.survival.wood < 2 or not g.can_light() or h.energy <= 0: return
+	if not g.light_fire():
+		h.spend_energy()
+		h.message.text = "The fire steel only throws sparks into the damp wood. Try again."
+		return
+	h.survival.give("wood",-2)
+	h.spend_energy()
+	var tool: String = h.anims.fire_item(g.last_fire) if h.anims != null else ""
+	if tool != "":
+		var to_cam: Vector3 = (camera.global_position-fire_node.global_position).normalized()
+		h.anims.held_use(tool,1,fire_node.global_position+to_cam*0.35+Vector3(0,0.3,0),true)
+		await get_tree().create_timer(1.8).timeout
+	fire_lit = true
+	fire_day = h.day
+	h.survival.noise += 1
+	update_fire_visual()
+	crackle.play()
+	noise(1.2)
+	h.survival.change_mood(3)
+	# v67: a fire that matters. Animals keep away from it tonight, you go to
+	# bed warm, and meat cooks on it without the pot. Things that walk on
+	# two legs see the smoke, though.
+	h.survival.camp_fire_day = h.day
+	h.message.text = "The branches catch. A real fire. The smoke will carry, though."
+	report.append("You lit a fire.")
+	fire_menu.call_deferred()
+
+func roast() -> void:
+	var n: int = h.survival.raw_meat
+	if n <= 0: return
+	h.survival.give("raw_meat",-n)
+	var per := 2 + (1 if h.survival.gear.has("Pocketknife") else 0)
+	var got: int = h.survival.give("food",n*per)
+	h.survival.change_mood(4)
+	steam_puff()
+	noise(0.8)
+	h.message.text = "You roast %d raw meat on sticks over the flames. Food +%d. Mood +4. The smell drifts into the trees." % [n,got]
+	report.append("Roasted meat: food +%d." % got)
+	camp_buttons()
+
+func sit_by_fire() -> void:
+	sat_day = h.day
+	h.survival.change_mood(6)
+	h.survival.warmth = mini(100,h.survival.warmth+20)
+	h.survival.fire_warm_day = h.day
+	h.update_status()
+	h.message.text = "You sit on the log and let the heat into your hands, your feet, your back. You'll go to bed warm."
+	report.append("Rested by the fire.")
+	camp_buttons()
+
+# v59: same rule as the stop menu. 1 energy to carry it, in whatever you
+# have; boiling, filtering or drinking it raw is a free choice after.
+func water_menu(label: String) -> void:
+	camp_buttons()
+	var j = h.survival.jobs
+	h.message.text = "Cold water over stones. You can't see what's upstream." if label == "Creek" else "Brown-gray lake water. It smells of weeds."
+	if label == "Rain barrel":
+		if h.survival.place.left("barrel") <= 0:
+			h.message.text = "The barrel is down to sludge and drowned leaves."
+			return
+		h.message.text = "Rainwater, dark under a skin of leaves."
+	if j.water_day == h.day:
+		h.message.text += " You've carried all the water you can today."
+		return
+	var own: Array = j.owned_vessels()
+	if own.is_empty(): h.message.text += " You have nothing to carry water in."
+	for i in mini(own.size(),3):
+		var v: Array = own[i]
+		var b: Button = h.button("Fill %s · 1 daylight" % v[1],func(): fill(label,v),h.choices)
+		b.disabled = h.energy <= 0
+	h.button("Drink from your hands",func():
+		var text: String = j.drink_raw(h.survival.roll(40))
+		h.message.text = text
+		report.append(text)
+		camp_buttons(),h.choices)
+
+func fill(label: String, v: Array) -> void:
+	var j = h.survival.jobs
+	if j.water_day == h.day or not h.spend_energy(): return
+	j.water_day = h.day
+	if label == "Rain barrel": h.survival.place.take("barrel")
+	splash.play()
+	ripple(Vector3(-1.6 if label != "Creek" else 1.2,0,(SHORE_Z if label != "Creek" else 10.2)+0.8),1.4)
+	noise(0.5)
+	var n: int = j.vessel_liters(v)
+	camp_buttons()
+	h.message.text = "You fill %s. Now what?" % v[1]
+	var g = h.survival.gear
+	# v67 (Agge): boiling needs the pot, wherever the flame is.
+	if not g.has("Pot"): pass
+	elif fire_lit and fire_day == h.day:
+		var bf: Button = h.button("Boil it over the fire · 1 daylight",func():
+			if h.spend_energy(): treated(n,"fire"),h.choices)
+		bf.disabled = h.energy <= 0
+	elif g.can_light():
+		var bs: Button = h.button("Boil it on the stove · 1 daylight",func():
+			if h.spend_energy(): treated(n,"boil"),h.choices)
+		bs.disabled = h.energy <= 0
+	if g.has("Gravity filter") or g.has("Water filter"):
+		h.button("Run it through the filter",func(): treated(n,"filter"),h.choices)
+	if g.has("Water tablets"):
+		h.button("Drop in a tablet",func(): treated(n,"tablet"),h.choices)
+	h.button("Drink your fill, keep the rest as it is",func(): treated(n,"raw",true),h.choices)
+	h.button("Keep it as it is",func(): treated(n,"raw"),h.choices)
+
+func treated(n: int, how: String, drink: bool = false) -> void:
+	var j = h.survival.jobs
+	if how == "fire":
+		steam_puff()
+	var sick: bool = how == "raw" and h.survival.roll(25)
+	var text: String = j.pour(n,how,drink,sick)
+	h.message.text = text
+	report.append(text)
+	camp_buttons()
+
+# v67 (Agge): the farm is searched room by room. Each room is a part of the
+# day and some noise; what's in it depends on the room and on how many
+# people came before you.
+const ROOM_WORDS := {"kitchen":"the kitchen","cellar":"the cellar","barn":"the barn"}
+func house_menu() -> void:
+	camp_buttons()
+	var place = h.survival.place
+	var rooms: Array = place.stock.get("rooms",[])
+	if rooms.is_empty():
+		h.message.text = "You've been through every room that's still standing. You don't want to go back in."
+		return
+	h.message.text = "The door hangs open. Dark inside. Something could be there, or something useful."
+	for room in rooms:
+		var b: Button = h.button("Search %s · 1 daylight" % ROOM_WORDS[room],search_room.bind(room),h.choices)
+		b.disabled = h.energy <= 0
+
+func search_room(room: String) -> void:
+	if not h.spend_energy(): return
+	var s = h.survival
+	var place = s.place
+	(place.stock.rooms as Array).erase(room)
+	searched_house = h.stop_number
+	var lamp: bool = h.has_flashlight and h.flashlight_uses > 0
+	var odds: Dictionary = s.chance(70,[[lamp,10,"a light"],[s.has_trait("scout"),10,"a scout"]])
+	noise(1.0)
+	if not s.roll(odds.pct):
+		var dmg := rng.randi_range(6,13)
+		h.health = maxi(1,h.health-dmg)
+		h.update_status()
+		var bad := ["The floor gives way under you. You climb out bruised, with nothing.",
+			"Something was living in there. It comes at you out of the dark and you get out, scratched and shaking.",
+			"A shelf comes down on you. Nothing on it worth the bruise."]
+		h.message.text = bad[["cellar","kitchen","barn"].find(room) % bad.size()] + " Health -%d." % dmg
+		report.append("Hurt in the farmhouse.")
+		camp_buttons()
+		return
+	var rich: float = place.richness()
+	var found := []
+	var extra := ""
+	match room:
+		"kitchen":
+			if s.give("food",maxi(1,int(round(rng.randi_range(1,3)*rich)))) > 0: found.append("tins at the back of a cupboard")
+			if s.roll(35) and s.give("matches",1) > 0: found.append("a box of matches")
+		"cellar":
+			if s.give("water",maxi(1,int(round(rng.randi_range(2,4)*rich)))) > 0: found.append("sealed jugs of water")
+			if s.pharmacy_keys:
+				s.pharmacy_keys = false
+				if s.give("medicine",2) > 0: found.append("a locked steel cabinet the pharmacy keys open, pills inside")
+			elif s.roll(30) and s.give("medicine",1) > 0: found.append("a bottle of pills")
+			if s.roll(25) and s.give("food",1) > 0: found.append("a jar of preserves")
+		"barn":
+			if s.roll(60) and s.give("scrap",rng.randi_range(1,2)) > 0: found.append("scrap metal")
+			if s.roll(35):
+				s.jobs.add_fuel(rng.randi_range(8,16))
+				found.append("a can with fuel in it")
+			if s.roll(30):
+				var tool: String = s.jobs.find_gear()
+				if tool != "": found.append("a %s on a nail" % tool.to_lower())
+			if h.day >= 4 and s.roll(12):
+				var part: String = s.goals.find_part()
+				if part != "": extra = " " + part
+	# v69 (night list B6): now and then, a room nobody touched. It's never quiet.
+	if s.roll(3 + (3 if rich >= 0.9 else 0)):
+		s.noise += 1
+		s.ach("untouched")
+		match room:
+			"kitchen":
+				if s.give("food",5) > 0: found.append("a whole pantry nobody touched")
+			"cellar":
+				if s.give("water",8) > 0: found.append("a cistern, clean and full")
+			"barn":
+				s.jobs.add_fuel(40)
+				found.append("two full jerrycans under a tarp")
+	if found.is_empty(): h.message.text = "Someone got here first. %s is stripped bare." % ROOM_WORDS[room].capitalize()
+	else: h.message.text = "In %s: %s." % [ROOM_WORDS[room],", ".join(found)]
+	h.message.text += extra
+	report.append("Searched %s." % ROOM_WORDS[room])
+	camp_buttons()
+
+func snare_menu() -> void:
+	camp_buttons()
+	if not h.survival.gear.has("Snare"):
+		h.message.text = "A narrow game trail through the spruce. Rabbit droppings. A snare would work here."
+		return
+	if snare_set_day == h.day:
+		h.message.text = "The snare is set. Check it tomorrow morning, if you camp here again."
+		return
+	h.message.text = "A narrow game trail. Set the snare tonight and check it in the morning. You'll have to stay here."
+	var b: Button = h.button("Set the snare · 1 daylight",func():
+		if not h.spend_energy(): return
+		snare_set_day = h.day
+		h.message.text = "You set the snare across the trail and cover it with needles. Camp here again tomorrow to check it."
+		var worn: String = h.survival.gear.wear("Snare")
+		if worn != "": h.message.text += " " + worn
+		report.append("Snare set on the game trail.")
+		camp_buttons(),h.choices)
+	b.disabled = h.energy <= 0
+
+# Next day, same stop: something might be in the snare.
+func check_snare() -> String:
+	snare_set_day = -1
+	if h.stop_number != camp_stop: return ""
+	if h.survival.place.left("game") > 0 and h.survival.roll(60):
+		h.survival.place.take("game")
+		var got: int = h.survival.give("raw_meat",2)
+		return "The snare has a rabbit in it. Raw meat +%d." % got
+	if h.survival.roll(30): return "The snare is torn apart. Something bigger found it first."
+	return "The snare is empty."
+
+func fish_menu() -> void:
+	camp_buttons()
+	var g = h.survival.gear
+	if h.survival.seasons.winter and g.has("Fishing rod") and not g.has("Hand saw"):
+		h.message.text = "The dock creaks. The lake is white and thick with ice. A rod alone won't get through it."
+	elif h.survival.jobs.can_fish():
+		h.message.text = "The dock creaks. Out past the reeds, something rises now and then." if h.survival.place.left("fish") > 0 else "The dock creaks. The water lies flat and still. You've had what this lake had to give."
+		var b: Button = h.button("Fish with the rod · 1 daylight",start_fishing,h.choices)
+		b.disabled = h.energy <= 0
+	else:
+		h.message.text = "The dock creaks. Something rises out past the reeds. Without a rod, all you can do is watch."
+
+# ---------------------------------------------------------------- fire visuals
+
+func update_fire_visual() -> void:
+	if wood_pile == null: return
+	for i in wood_pile.get_child_count(): wood_pile.get_child(i).visible = fire_lit or i < 2
+	# Hidden when out: an idle CPUParticles3D draws its empty quads at the emitter in GL compatibility.
+	for p in [flames,embers,smoke]:
+		p.emitting = fire_lit
+		p.visible = fire_lit
+	if fire_sprite != null: fire_sprite.visible = fire_lit
+	if not fire_lit: fire_light.light_energy = 0.0
+
+func animate_fire(delta: float) -> void:
+	if not fire_lit: return
+	var t := Time.get_ticks_msec()*0.001
+	fire_light.light_energy = 2.2+0.5*sin(t*11.0)+0.35*sin(t*23.0+1.3)+rng.randf_range(-0.15,0.15)
+	if fire_sprite != null:
+		fire_frame += delta*8.0
+		fire_sprite.frame = int(fire_frame) % fire_sprite.hframes
+
+# ---------------------------------------------------------------- fishing
+
+func start_fishing() -> void:
+	if not h.spend_energy(): return
+	fishing = true
+	h.clear_choices()
+	# Walk out to the end of the dock and cast.
+	var t := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_property(camera,"global_position",ORIGIN+Vector3(3.15,DOCK_Y+1.6,DOCK_END-0.6),0.9)
+	t.parallel().tween_property(camera,"rotation_degrees",Vector3(-12,180,0),0.9)
+	rod.reparent(camera,false)
+	rod.visible = true
+	await t.finished
+	if not fishing: return
+	line.visible = true
+	bobber.visible = true
+	bobber.position = Vector3(3.15+rng.randf_range(-0.8,0.8),WATER_Y,DOCK_END+5.0)
+	splash.pitch_scale = 1.3
+	splash.play()
+	ripple(bobber.position,0.9)
+	noise(0.6)
+	fish_clock = 0.0
+	var s = h.survival
+	var jobs = h.survival.jobs
+	var odds: Dictionary = s.chance(76-jobs.fished_today*8,[[s.gear.has("Paracord"),4,"good line"],[s.has_trait("trapper"),10,"trapper"],[s.has_weakness("loud"),-8,"loud"]])
+	bites_left = 2 if s.roll(odds.pct) and s.place.left("fish") > 0 else 0
+	bite_at = rng.randf_range(3.0,6.0) if bites_left > 0 else -1.0
+	bite_window = 0.0
+	h.message.text = "You cast out past the reeds. Watch the bobber. Click when it goes under."
+	h.button("Reel in",func(): finish_fishing("You reel in before anything bites."),h.choices)
+
+func update_fishing(delta: float) -> void:
+	if not line.visible: return
+	fish_clock += delta
+	var tip: Vector3 = rod.global_transform*Vector3(0,0,-1.85)
+	var line_end := root.global_transform*(bobber.position+Vector3(0,0.09,0))
+	line.global_position = (tip+line_end)*0.5
+	line.look_at(line_end,Vector3.UP)
+	line.scale = Vector3(1,1,tip.distance_to(line_end))
+	var rest_y := WATER_Y+0.01*sin(fish_clock*2.2)
+	if bite_window > 0.0:
+		bite_window -= delta
+		bobber.position.y = WATER_Y-0.09+0.02*sin(fish_clock*30.0)
+		if bite_window <= 0.0:
+			bite_label.visible = false
+			bobber.position.y = rest_y
+			bites_left -= 1
+			if bites_left > 0:
+				bite_at = fish_clock+rng.randf_range(2.5,4.0)
+				h.message.text = "It let go. The bobber settles... wait for it."
+			else:
+				finish_fishing("Something took the bait and was gone. An empty hook.")
+		return
+	var twitch := 0.0
+	if bite_at > 0 and bite_at-fish_clock < 1.6: twitch = 0.025*sin(fish_clock*40.0)*float(fmod(fish_clock,0.5) < 0.2)
+	bobber.position.y = rest_y-absf(twitch)
+	if bite_at > 0 and fish_clock >= bite_at:
+		bite_at = -1.0
+		bite_window = 2.2
+		bite_label.visible = true
+		splash.pitch_scale = 1.6
+		splash.play()
+		ripple(bobber.position,0.7)
+	elif bites_left == 0 and fish_clock > 8.0:
+		finish_fishing(h.survival.jobs.miss())
+
+# Any click while fishing pulls.
+func pull() -> bool:
+	if not fishing or not line.visible: return false
+	if bite_window > 0.0:
+		bite_window = 0.0
+		bite_label.visible = false
+		var text_value: String = h.survival.jobs.catch(true)
+		h.message.text = text_value
+		h.clear_choices()
+		await show_catch(text_value)
+		finish_fishing(text_value)
+	elif fish_clock > 0.6:
+		h.message.text = "Too early. Wait for the bobber to go under."
+	return true
+
+# The catch: it comes up on the line, swinging, then you land it on the dock
+# boards and look down at it. Uses Agge's fish sprites.
+func show_catch(text_value: String) -> void:
+	var key := "fish_perch"
+	if "pike" in text_value: key = "fish_pike"
+	elif "trout" in text_value: key = "fish_trout"
+	var fwd := -camera.global_transform.basis.z
+	fwd.y = 0
+	fwd = fwd.normalized()
+	var hang := art("fish_on_line")
+	if hang != null:
+		var f: Sprite3D = hp.sprite_at(hang,Vector3.ZERO,0.55,root)
+		f.shaded = false
+		f.modulate = grove.palette(sin(PI*h.energy/maxi(2,h.survival.day_len)),false,light_weather,light_winter,light_night)
+		f.global_position = camera.global_position+fwd*1.25+Vector3(0.15,-0.05,0)
+		var tw := create_tween()
+		for i in 5: tw.tween_property(f,"rotation_degrees:z",10.0 if i % 2 else -10.0,0.18)
+		await tw.finished
+		f.queue_free()
+	if not active: return
+	rod.visible = false
+	line.visible = false
+	bobber.visible = false
+	var t := art(key)
+	if t == null: return
+	var fish := Sprite3D.new()
+	fish.texture = t
+	var length: float = {"fish_perch":0.28,"fish_trout":0.42,"fish_pike":0.7}[key]
+	fish.pixel_size = length*1.7/t.get_width()
+	fish.rotation_degrees = Vector3(-90,camera.global_rotation_degrees.y,0)
+	fish.shaded = false
+	fish.modulate = grove.palette(sin(PI*h.energy/maxi(2,h.survival.day_len)),false,light_weather,light_winter,light_night)
+	fish.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	fish.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	root.add_child(fish)
+	fish.global_position = camera.global_position+fwd*0.4+Vector3(0,-1.58,0)
+	var look := create_tween().set_trans(Tween.TRANS_SINE)
+	look.tween_property(camera,"rotation_degrees:x",-76.0,0.5)
+	# A couple of flops on the boards.
+	for i in 3:
+		look.tween_property(fish,"position:y",fish.position.y+0.04,0.08)
+		look.tween_property(fish,"position:y",fish.position.y,0.1)
+	look.tween_interval(1.4)
+	await look.finished
+	fish.queue_free()
+
+func finish_fishing(text_value: String) -> void:
+	var worn: String = h.survival.gear.wear("Fishing rod")
+	if worn != "": text_value += " " + worn
+	text_value += h.survival.jobs.ice_wear()
+	h.message.text = text_value
+	report.append(text_value)
+	end_fishing()
+	if not active: return
+	var t := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_interval(1.2)
+	var back := station_transform(station)
+	t.tween_property(camera,"global_position",back.origin,0.9)
+	t.parallel().tween_property(camera,"rotation_degrees",back.basis.get_euler()*180.0/PI,0.9)
+	returning = true
+	t.finished.connect(func(): returning = false)
+	camp_buttons()
+
+func end_fishing() -> void:
+	fishing = false
+	bite_window = 0.0
+	if bite_label != null: bite_label.visible = false
+	if rod != null:
+		rod.visible = false
+		if rod.get_parent()==camera: rod.reparent(root,false)
+	if line != null: line.visible = false
+	if bobber != null: bobber.visible = false
+
+# ---------------------------------------------------------------- danger
+
+# Every action adds noise; past a hidden limit something comes out of the trees.
+func noise(amount: float) -> void:
+	threat += amount*(1.4 if fire_lit else 1.0)
+	if threat >= threat_limit and zstate == "hidden" and active: release_zombie.call_deferred()
+
+# v37: sometimes it isn't a person. Agge's sick wolf or bear comes instead,
+# more often as the days go on.
+var beast: Sprite3D
+var beast_kind := ""
+
+func actor() -> Node3D:
+	return beast if beast_kind != "" else zombie
+
+var force_beast := ""   # review scripts only
+
+func pick_beast() -> String:
+	var tier: int = h.survival.danger_tier()
+	var kind := "bear" if tier >= 1 and rng.randf() < 0.4 else "wolf"
+	if force_beast != "": kind = force_beast
+	elif rng.randf() > 0.25 + 0.12*tier: return ""
+	var tex := art("monster_" + kind)
+	if tex == null: return ""
+	if beast == null:
+		beast = Sprite3D.new()
+		beast.shaded = false
+		beast.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		beast.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		beast.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		root.add_child(beast)
+	beast.texture = tex
+	var height := 1.25 if kind == "bear" else 0.85
+	beast.pixel_size = height/tex.get_height()
+	beast.offset = Vector2(0,tex.get_height()*0.5)
+	return kind
+
+func release_zombie() -> void:
+	if not active or zstate != "hidden": return
+	if fishing: finish_fishing("You hear something behind you and get off the dock, fast.")
+	var side := -1.0 if rng.randf() < 0.5 else 1.0
+	beast_kind = pick_beast()
+	zombie.visible = false
+	if beast != null: beast.visible = false
+	var who := actor()
+	who.position = Vector3(side*rng.randf_range(6,9),0,rng.randf_range(12,16))
+	ztarget = Vector3(side*1.6,0,6.6)
+	who.visible = true
+	zstate = "coming"
+	zclock = 0.0
+	zgroan.play()
+	h.survival.threat_card(self)
+
+func update_zombie(delta: float) -> void:
+	if zstate == "hidden": return
+	if beast_kind != "":
+		update_beast(delta)
+		return
+	var goal := ztarget if zstate == "coming" else zombie.position+(zombie.position-ztarget).normalized()*3.0
+	var dir := Vector2(goal.x-zombie.position.x,goal.z-zombie.position.z)
+	var dist := dir.length()
+	hp.zreach = move_toward(hp.zreach,1.0 if zstate == "coming" and dist < 2.0 else 0.0,delta*2.0)
+	hp.zlook = 0.0
+	var moving := dist > 0.1
+	if moving:
+		var speed := 0.7 if zstate == "coming" else 1.1
+		var step := dir.normalized()*minf(speed*delta,dist)
+		zombie.position += Vector3(step.x,0,step.y)
+		zombie.rotation.y = lerp_angle(zombie.rotation.y,atan2(-dir.x,-dir.y),minf(1.0,delta*4.0))
+	hp.animate_zombie(delta,moving)
+	zclock -= delta
+	if zclock <= 0.0 and zstate == "coming":
+		zclock = rng.randf_range(3.0,6.0)
+		zgroan.pitch_scale = rng.randf_range(0.8,1.05)
+		zgroan.play()
+	if zstate == "leaving" and Vector2(zombie.position.x,zombie.position.z).length() > 20.0:
+		zombie.visible = false
+		zstate = "hidden"
+
+func update_beast(delta: float) -> void:
+	beast.modulate = grove.palette(sin(PI*h.energy/maxi(2,h.survival.day_len)),false,light_weather,light_winter,light_night).lerp(Color.WHITE,0.13)
+	var goal := ztarget if zstate == "coming" else beast.position+(beast.position-ztarget).normalized()*3.0
+	var dir := Vector2(goal.x-beast.position.x,goal.z-beast.position.z)
+	var dist := dir.length()
+	if dist > 0.1:
+		var speed := (1.5 if beast_kind == "wolf" else 0.9)*(1.0 if zstate == "coming" else 1.6)
+		var step := dir.normalized()*minf(speed*delta,dist)
+		beast.position += Vector3(step.x,0,step.y)
+		# The art faces left (wolf) or right (bear); seen from the fire, +x is screen left.
+		var going_screen_left := step.x > 0.0
+		beast.flip_h = going_screen_left if beast_kind == "bear" else not going_screen_left
+		beast.position.y = absf(sin(Time.get_ticks_msec()*0.012))*0.03
+		zombie.position = beast.position   # the growl comes from where it is
+	zclock -= delta
+	if zclock <= 0.0 and zstate == "coming":
+		zclock = rng.randf_range(2.5,5.0)
+		zgroan.pitch_scale = rng.randf_range(0.55,0.7)
+		zgroan.play()
+	if zstate == "leaving" and Vector2(beast.position.x,beast.position.z).length() > 20.0:
+		beast.visible = false
+		zstate = "hidden"
+
+# The card's outcome: it backs off, or you're driven inside.
+func threat_over(driven_in: bool) -> void:
+	if driven_in:
+		closed_day = h.day
+		zstate = "hidden"
+		zombie.visible = false
+		if beast != null: beast.visible = false
+		if active: h.close_detail(true)
+	else:
+		zstate = "leaving"
+		ztarget = Vector3(0,0,4)
+		threat = 0.0
+		threat_limit = rng.randf_range(3.5,5.5)
+		if active: camp_buttons()
+
+func steam_puff() -> void:
+	var p := particles(Vector3(0,0.9,0),20,1.6,0.12,Vector3(0,0.3,0),[Color(0.9,0.9,0.88,0.0),Color(0.9,0.9,0.88,0.4),Color(0.9,0.9,0.88,0)])
+	var steam_mat: StandardMaterial3D = (p.mesh as QuadMesh).material
+	steam_mat.vertex_color_use_as_albedo = false
+	steam_mat.albedo_color = Color(0.92,0.92,0.9,0.3)
+	p.color_ramp = null
+	p.emitting = true
+	get_tree().create_timer(3.0).timeout.connect(func(): p.emitting = false)
+	get_tree().create_timer(5.0).timeout.connect(p.queue_free)
+
+var ripple_mat: StandardMaterial3D
+
+func ripple(at: Vector3, size: float) -> void:
+	var sheet := art("water_ripples_sheet")
+	if sheet != null:
+		var r := Sprite3D.new()
+		r.texture = sheet
+		r.hframes = 4
+		r.pixel_size = size*1.3/(sheet.get_width()/4.0)
+		r.rotation_degrees.x = -90
+		r.shaded = false
+		r.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		r.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		r.transparent = true
+		r.position = Vector3(at.x,WATER_Y+0.02,at.z)
+		root.add_child(r)
+		var tw := create_tween()
+		for i in 4: tw.tween_callback(func(): r.frame = i).set_delay(0.0 if i == 0 else 0.3)
+		tw.tween_property(r,"modulate:a",0.0,0.4)
+		tw.tween_callback(r.queue_free)
+		return
+	if ripple_mat == null:
+		var img := Image.create(32,32,false,Image.FORMAT_RGBA8)
+		for y in 32:
+			for x in 32:
+				var d := Vector2(x-15.5,y-15.5).length()
+				var a := 0.8 if absf(d-13.5) < 1.2 else (0.4 if absf(d-9.0) < 0.9 else 0.0)
+				img.set_pixel(x,y,Color(0.75,0.82,0.85,a))
+		ripple_mat = StandardMaterial3D.new()
+		ripple_mat.albedo_texture = ImageTexture.create_from_image(img)
+		ripple_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ripple_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ripple_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	var q := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(1,1)
+	q.mesh = pm
+	var m: StandardMaterial3D = ripple_mat.duplicate()
+	q.material_override = m
+	q.position = Vector3(at.x,WATER_Y+0.02,at.z)
+	q.scale = Vector3.ONE*0.2
+	root.add_child(q)
+	var t := create_tween()
+	t.tween_property(q,"scale",Vector3.ONE*size,1.4)
+	t.parallel().tween_property(m,"albedo_color:a",0.0,1.4)
+	t.tween_callback(q.queue_free)

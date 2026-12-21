@@ -1,0 +1,7 @@
+floor = plane(3) | mat("wood_floor", base=(0.30,0.19,0.11), rough=0.75)
+hero = import("lantern_game.glb", as="hero") | place(z=0.0)
+rig = env("studio_soft", ev=-3.0)
+  + area_light("key", size=(0.5,0.4), ev=2.5, temp=3000) | aim(hero, az=45, el=35, dist=1.2)
+  + area_light("rim", size=(0.3,0.8), ev=2.0, temp=7500) | aim(hero, az=-140, el=25, dist=1.0)
+cam = camera(fov=35) | frame(hero, fill=0.7, az=30, el=15)
+render(engine="pt", res=(512,512), spp=128, tone="agx", denoise="atrous", bloom=0.03)

@@ -1,0 +1,104 @@
+[
+  {
+    "id": "look",
+    "title": "Look around",
+    "text": "Move the mouse to a screen edge\nto look around. Click to look\ncloser or right-click to go back.",
+    "trigger": "first_second_in_camper_day_one"
+  },
+  {
+    "id": "homes",
+    "title": "Everything in place",
+    "text": "Food goes in the fridge, water\nin the jug, and tools on the rear\nshelves. What's missing is gone.",
+    "trigger": "first_hover_fridge_or_water_jug"
+  },
+  {
+    "id": "needs",
+    "title": "Red marks",
+    "text": "The top bar shows health, hunger,\nthirst, warmth, fuel, and daylight.\nA red mark calls for attention.",
+    "trigger": "first_red_mark_on_top_bar"
+  },
+  {
+    "id": "daylight",
+    "title": "Daylight",
+    "text": "Daylight comes in six parts.\nBig jobs use them up, and evening\ncomes when they're gone.",
+    "trigger": "first_daylight_spent"
+  },
+  {
+    "id": "end_day",
+    "title": "Turning in",
+    "text": "Click END DAY to turn in.\nYou fall asleep and the night\nbegins on its own.",
+    "trigger": "first_evening"
+  },
+  {
+    "id": "prepared",
+    "title": "Glowing items",
+    "text": "Something woke you up, and the\nitems you can use glow. Click a\nglowing item or go back to sleep.",
+    "trigger": "first_night_you_are_prepared"
+  },
+  {
+    "id": "door",
+    "title": "At the door",
+    "text": "The peephole shows who's outside.\nYou decide who comes in, but only\na single passenger can ride.",
+    "trigger": "first_visitor"
+  },
+  {
+    "id": "drive",
+    "title": "Driving on",
+    "text": "DRIVE ON takes you somewhere\nnew, and you can't come back.\nYour route decides where you go.",
+    "trigger": "first_forward_view"
+  },
+  {
+    "id": "diary",
+    "title": "Your diary",
+    "text": "Your diary records what happened.\nClick it whenever you want\nto look back.",
+    "trigger": "first_diary_pulse"
+  },
+  {
+    "id": "move",
+    "title": "The house",
+    "text": "Use {move} to walk and the mouse\nto look around. Hold {run} to run.",
+    "trigger": "notebook"
+  },
+  {
+    "id": "take",
+    "title": "Packing",
+    "text": "Look around until packing starts.\nPress {use} to take what you see\nor {drop} to put something down.",
+    "trigger": "notebook"
+  },
+  {
+    "id": "load",
+    "title": "The camper",
+    "text": "Stand in the marked space by\nthe camper and press {use} to load.\nOnly loaded items come along.",
+    "trigger": "notebook"
+  },
+  {
+    "id": "leave",
+    "title": "Leaving",
+    "text": "Press {drive} in the marked space\nto leave early. The camper leaves\nwhen the clock runs out.",
+    "trigger": "notebook"
+  },
+  {
+    "id": "water",
+    "title": "Bottles",
+    "text": "Click the jug to drink or fill\nan empty bottle. Click the\nbottles to see what you carry.",
+    "trigger": "notebook"
+  },
+  {
+    "id": "light",
+    "title": "After dark",
+    "text": "Press {light} to switch the flashlight\non or off. Click the lantern\nto light it or put it out.",
+    "trigger": "notebook"
+  },
+  {
+    "id": "turn",
+    "title": "From the seat",
+    "text": "Press {turn} to face the road.\nPress it again to look back\ninto the camper.",
+    "trigger": "notebook"
+  },
+  {
+    "id": "outside",
+    "title": "Outside",
+    "text": "Click a place to walk over to it.\nWhat you can use there glows.\nPress Esc to go back inside.",
+    "trigger": "notebook"
+  }
+]
