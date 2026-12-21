@@ -37,6 +37,9 @@ func run():
 	while g.v4.driving: await process_frame
 	await create_timer(1.5).timeout
 	g.close_detail(true)
+	# An arrival event can be waiting; this test is about the window.
+	g.survival.card.visible = false
+	g.event_active = false
 	g.clear_choices()
 	if g.looking_forward: g.turn_seat()
 	await create_timer(1.2).timeout
@@ -45,7 +48,7 @@ func run():
 	await create_timer(0.8).timeout
 	await shot("b2_rear_figure")
 	g.close_detail()
-	if u.figure.visible: print("V74B figure still there"); ok = false
+	if u.figure.visible: print("V74B figure still there mode=",g.detail_mode," ev=",g.event_active," msg=",g.message.text); ok = false
 	await create_timer(0.8).timeout
 	g.open_rear_window()
 	await create_timer(0.8).timeout

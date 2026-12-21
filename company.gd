@@ -33,6 +33,8 @@ static func wanted(host) -> bool:
 	return host.get_tree().current_scene == host
 
 func calm() -> bool:
+	if s == null: s = h.survival
+	if s == null: return false
 	if h.intro_active or h.animation_busy or h.turning or h.event_active or h.night: return false
 	if h.stage != null and h.stage.cinematic: return false
 	if s.card.visible or s.night_phase != "" or s.morning_active: return false
