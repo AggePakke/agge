@@ -10,6 +10,12 @@
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
+## In Claude's copy since v0.83 (v0.84, not in `main` yet)
+- Twelve new passengers with a clear, classic personality each: Casey, Dewey, Lenny, Billy, Mortimer, Crystal, Nana Pearl, Brock, Hank, Raven, Tiny, Joyce. Everything they say is in `characters.gd`; a missing line falls back to the plain one.
+- `voices.gd`: everyone mumbles in their own voice when they speak (`Who.VOICES`).
+- Codex: `art/passenger_<figure>.png` for these twelve are photographs of the 3D figures (`asset_pipeline/proposals/v84_door/door_pictures.gd`), 224 px tall. Replace them with painted sprites under the same names whenever you like; no code needs to change.
+- Tests: `review/v84_cast.gd` (texts, voices, door, bench), `review/v84_film.gd` (clip).
+
 ## What came from where
 From Codex: the drive (bridge, guard rails, bends, signs, shaped cars, live side window and mirror, turning wheel, speedometer, swinging charm), the turn-in with the painted place sign, camp skies with clouds, camp variants, the farmhouse with the figure in the window, dock, animals that stand on the ground, wipers, stove and camper details, small costume details on the passengers, steam and gas flames.
 
@@ -17,7 +23,7 @@ From Claude: road blocks and turning back, storms you prepare for, night cutscen
 
 Changed to fit together: road blocks sit on Codex' road (`north_drive.road_d` must match the distance in `tick`). One set of wipers: `dusk.gd` turns the blades and `ambience.gd` clears its drops with the same sweep. The soft tire and the three-point turn work with Codex' steering.
 
-New in v0.83: Tess and her test model are gone (`review/v83_people.gd` checks it; an old saved run goes on with Dale). Casey, the new mechanic, is written but waits for a door picture.
+New in v0.83: Tess and her test model are gone (`review/v83_people.gd` checks it; an old saved run goes on with Dale). 
 
 New in v0.82: Asha, Mira, Earl, Dale and Kenzie sit on the bench as 3D figures (`cast_3d.gd`, `models/cast`). A wounded passenger is still the sprite, because the wound is painted on it.
 

@@ -15,7 +15,8 @@ const TITLES := {"p_mother":"A mother and a boy","p_hoard":"Tins in a bag","p_fe
 # v69b (Agge): one night that belongs to each passenger, from their own
 # story. Two ways to meet it; trust follows how you do.
 # id: [title, what happens, [kind label, outcome], [hard label, outcome]]
-const OWN := {
+const Who := preload("res://characters.gd")
+static var OWN := {
 	"asha":["The knocking","Asha is awake, staring at the door. \"At the hospital, the last night, they knocked like that. We didn't open.\" Nothing is knocking now.",
 		["Sit with her until it passes","You sit by her. She talks about the ER until the words run out, and then she sleeps."],
 		["Tell her it's over and go to sleep","\"It's over,\" you say. She doesn't answer. In the morning she's quieter."]],
@@ -67,6 +68,8 @@ func setup(survival) -> void:
 	s = survival
 	h = survival.h
 	ev = survival.ev
+	OWN.merge(Who.OWN)
+	s.GIFTS.merge(Who.GIFTS)
 
 func handles(event: String) -> bool:
 	return event.begins_with("p_")
@@ -269,6 +272,7 @@ const NEED_LINES := {
 
 func need_line(v: Dictionary) -> String:
 	var weak := str(v.get("weak",""))
+	if not v.get("liar",false) and Who.has(str(v.get("id","")),"need"): return Who.line(v,"need","")
 	if v.get("liar",false):
 		var others: Array = NEED_LINES.keys().filter(func(k): return k != weak)
 		weak = str(others[h.rng.randi() % others.size()])

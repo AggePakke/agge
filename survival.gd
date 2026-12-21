@@ -5,7 +5,8 @@ extends RefCounted
 # Every chance shown to the player is computed by chance() so the
 # number on the button and the actual roll always agree.
 
-const ROSTER := [
+const Who := preload("res://characters.gd")
+static var ROSTER: Array = [
 	{"id":"asha","name":"Asha","sprite":"passenger_asha",
 	 "intro":"Hello? I'm a nurse. I haven't eaten since yesterday.",
 	 "story":"I worked in the ER in Duluth until the power ran out. Since then I've been walking along the road.",
@@ -24,7 +25,7 @@ const ROSTER := [
 	 "wants":["food","hot_meal","stove"],
 	 "trait":"trapper","trait_text":"Trapper: finds extra food at stops, may catch something in the morning, and fishes for you.",
 	 "weak":"hungry","weak_text":"Big appetite: eats two portions every night.","honest":0.6},
-	# Casey has a 3D figure; the door picture is still to come (see roster_ok).
+	# The rest of what Casey says is in characters.gd.
 	{"id":"casey","name":"Casey","sprite":"passenger_mechanic",
 	 "intro":"Your fan belt's screaming. I could hear you a mile off. So could they.",
 	 "story":"I ran the pit crew at the dirt track in Proctor. Four tires in nineteen seconds. Nobody's asked me to hurry since.",
@@ -149,7 +150,7 @@ const ROSTER := [
 	 "wants":["blanket","hot_meal","music"],
 	 "trait":"optimist","trait_text":"Optimist: mood rises every night, and strangers at the door tell a priest the truth more often.",
 	 "weak":"frail","weak_text":"Frail: needs twice the water.","honest":0.95}
-]
+] + Who.ROSTER
 
 const EVENT_TITLES := {
 	"regn":"Rain on the roof","laek":"The roof hatch leaks","vandrere":"Something at the door",
@@ -512,7 +513,10 @@ func who_did(text: String) -> String:
 	if passenger.is_empty(): return text
 	for p in ROSTER:
 		var other: String = p.name
-		if other != passenger.name and text.contains(other): return text.replace(other,str(passenger.name))
+		if other == passenger.name or not text.contains(other): continue
+		# Whole names only: "Earl" is not in "Early", nor "Hank" in "Thanks".
+		var re := RegEx.create_from_string("\\b%s\\b" % other)
+		if re.search(text) != null: return re.sub(text,str(passenger.name),true)
 	return text
 
 func roll(pct: int) -> bool:
@@ -2501,18 +2505,18 @@ func ask_need() -> void:
 func ask_bite() -> void:
 	visitor.asked_bite = true
 	var speaker: String = visitor.name if visitor.asked_who else "Stranger"
-	var line := "No. You can see my hands if you want."
+	var line: String = Who.line(visitor,"bite_no","No. You can see my hands if you want.")
 	var note := "The answer comes quickly and calmly."
 	if visitor.bitten:
 		# v69: people tell a priest the truth more often.
 		var priest := 25 if str(passenger.get("id","")) == "tom" and not away() else 0
 		if roll(int(visitor.honest*60) + priest):
-			line = "... Yes. It's not deep, I promise."
+			line = Who.line(visitor,"bite_yes","... Yes. It's not deep, I promise.")
 			note = "A confession. You won't open the door for that."
 			visitor.clue = true
 			visitor.confessed = true
 		else:
-			line = "No! No, of course not."
+			line = Who.line(visitor,"bite_lie","No! No, of course not.")
 			if roll(50):
 				note = "The voice cracks, and their eyes dart away."
 				visitor.clue = true
@@ -2565,7 +2569,7 @@ func invite() -> void:
 # v55 (Agge, like DSWTF): whoever climbs aboard brings something of their own.
 # What it is depends on who they are; how much is luck, and now and then
 # they have nothing left at all.
-const GIFTS := {"asha":[["bandages",1,1],["medicine",1,1]],"bent":[["raw_meat",1,2],["food",1,2]],
+static var GIFTS := {"asha":[["bandages",1,1],["medicine",1,1]],"bent":[["raw_meat",1,2],["food",1,2]],
 	"casey":[["tape",1,1],["scrap",1,3]],"karsten":[["batteries",1,2],["food",1,1]],"jun":[["bottle",1,2],["empty_bottle",1,2]],
 	"mira":[["food",1,2],["matches",1,2]],"henning":[["food",2,3],["wood",1,2]],"inger":[["medicine",1,1],["bandages",1,1]],
 	"preben":[["raw_meat",2,3]],"dale":[["scrap",2,3],["tape",1,1]],"kenzie":[["food",1,1],["matches",1,2]],"tom":[["blankets",1,1],["food",1,2]],"viggo":[["matches",1,2],["batteries",1,1]],"ejnar":[["wood",1,2],["scrap",1,2]],"tove":[["blankets",1,1],["food",1,1]]}
@@ -2579,11 +2583,13 @@ func boarding_gift() -> String:
 	var n := give(str(g[0]),rng_int(int(g[1]),int(g[2])))
 	if n <= 0: return "%s offers you something, but you have no room for it." % p.name
 	var what := "%d %s" % [n,ITEM_NAMES.get(g[0],g[0])]
+	if Who.has(str(p.id),"gift"): return Who.fill(Who.line(p,"gift",""),what)
 	return GIFT_LINES[h.rng.randi() % GIFT_LINES.size()] % [p.name,what] + " (+%s)" % what
 
 func refuse() -> void:
 	var name: String = visitor.name if visitor.asked_who else "The stranger"
 	var text := "%s walks back into the dark." % name if h.night else "%s walks on down the road." % name
+	if not visitor.bitten and Who.has(str(visitor.id),"refused"): text = Who.line(visitor,"refused","")
 	if visitor.clue:
 		text += " You think it was the right call."
 		remember("how you saw the bite on %s before they did" % name.replace("The stranger","the stranger"),2)
@@ -2724,10 +2730,10 @@ func dog_returns() -> void:
 
 # v55 (Agge): people are good at different things out there.
 const TRIP_SKILL := {
-	"nurse":{"medicine":1.5,"text":"she knows which cabinets hold medicine"},
-	"pharmacist":{"medicine":1.8,"text":"she knows what the pills are"},
-	"trapper":{"food":1.4,"meat":1.8,"text":"he sets snares on the way"},
-	"butcher":{"food":1.2,"meat":2.4,"text":"he hunts, and brings back meat"},
+	"nurse":{"medicine":1.5,"text":"knows which cabinets hold medicine"},
+	"pharmacist":{"medicine":1.8,"text":"knows what the pills are"},
+	"trapper":{"food":1.4,"meat":1.8,"text":"sets snares on the way"},
+	"butcher":{"food":1.2,"meat":2.4,"text":"hunts, and brings back meat"},
 	"scout":{"water":1.6,"risk":-6,"text":"finds water and keeps out of sight"},
 	"guard":{"risk":-6,"text":"knows how to stay alive out there"},
 	"mechanic":{"scrap":2.0,"part":1.5,"text":"strips wrecks for useful parts"},
@@ -2948,6 +2954,7 @@ func want_met(id: String) -> bool:
 	return can_pay(WANT_COST.get(id,{}))
 
 func say(line: String, note: String = "") -> void:
+	if h.get("voices") != null: h.voices.speak(str(passenger.id),line)
 	h.message.text = "%s: \"%s\"%s" % [passenger.name,line,("  " + note) if note != "" else ""]
 
 func talk_menu() -> void:
@@ -2955,7 +2962,7 @@ func talk_menu() -> void:
 	var p := passenger
 	h.clear_choices()
 	if talks_today >= 3:
-		say("Can we just sit for a while?")
+		say(Who.line(p,"tired","Can we just sit for a while?"))
 		h.button("Back",func(): passenger_menu(),h.choices)
 		return
 	h.message.text = h.pines.passenger(self)+" What do you want to talk about?" + (" They're getting tired of talking." if talks_today >= 2 else "")
@@ -2986,13 +2993,13 @@ func after_talk(trust: int, mood_delta: int) -> String:
 
 func talk_feelings() -> void:
 	var p := passenger
-	var line := "I'm all right. Better than out there."
-	if p.bitten and p.infection >= 1: line = "I'm fine. It's just a fever. Stop looking at me like that."
-	elif p.trust < 30: line = "Honestly? I don't know if I can trust you."
-	elif satiety < 30: line = "We're both hungry. I can hear your stomach from here."
-	elif p.get("want","") != "": line = "I keep thinking about %s. Silly, I know." % WANT_TEXT.get(p.want,"something")
-	elif mood < 35: line = "You look worse than I feel. Talk to me."
-	elif p.trust >= 70: line = "Good, actually. I'm glad it was your door I knocked on."
+	var line: String = Who.line(p,"fine","I'm all right. Better than out there.")
+	if p.bitten and p.infection >= 1: line = Who.line(p,"fever","I'm fine. It's just a fever. Stop looking at me like that.")
+	elif p.trust < 30: line = Who.line(p,"distrust","Honestly? I don't know if I can trust you.")
+	elif satiety < 30: line = Who.line(p,"hungry","We're both hungry. I can hear your stomach from here.")
+	elif p.get("want","") != "": line = Who.fill(Who.line(p,"want","I keep thinking about %s. Silly, I know."),WANT_TEXT.get(p.want,"something"))
+	elif mood < 35: line = Who.line(p,"low","You look worse than I feel. Talk to me.")
+	elif p.trust >= 70: line = Who.line(p,"happy","Good, actually. I'm glad it was your door I knocked on.")
 	var note := after_talk(2,1)
 	say(line,note)
 	h.button("Back",func(): talk_menu(),h.choices)
@@ -3004,7 +3011,7 @@ func talk_story() -> void:
 	h.clear_choices()
 	if p.trust < needs:
 		var note := after_talk(0,0)
-		say("Maybe another time.",note)
+		say(Who.line(p,"later","Maybe another time."),note)
 	else:
 		var key: String = ["story","story2","story3"][step]
 		p.story_step = step + 1
@@ -3027,10 +3034,10 @@ func talk_need() -> void:
 	h.clear_choices()
 	var want: String = p.get("want","")
 	if want == "":
-		say("Nothing. Just... keep driving.",after_talk(1,0))
+		say(Who.line(p,"nothing","Nothing. Just... keep driving."),after_talk(1,0))
 		h.button("Back",func(): talk_menu(),h.choices)
 		return
-	say("If you can, I'd really like %s." % WANT_TEXT.get(want,"something"),"Soon, if you can." if int(p.get("want_days",3)) <= 1 else "")
+	say(Who.fill(Who.line(p,"ask","If you can, I'd really like %s."),WANT_TEXT.get(want,"something")),"Soon, if you can." if int(p.get("want_days",3)) <= 1 else "")
 	var b: Button = h.button("Give it to them",func(): fulfil_want(),h.choices)
 	b.disabled = not want_met(want)
 	if WANT_COST.has(want): b.text += "  (" + cost_text(WANT_COST[want]) + ")"
@@ -3055,7 +3062,7 @@ func fulfil_want() -> void:
 		var pool := ["bandages","batteries","matches","tape","food"]
 		var id: String = pool[h.rng.randi_range(0,pool.size()-1)]
 		if give(id,1) > 0: gift = " Later they hand you something from their bag: %s +1." % ITEM_NAMES[id]
-	say("Thank you. Really. I won't forget it.",note + gift)
+	say(Who.line(p,"thanks","Thank you. Really. I won't forget it."),note + gift)
 	h.button("Back",func(): passenger_menu(),h.choices)
 
 func talk_bite() -> void:
@@ -3063,13 +3070,13 @@ func talk_bite() -> void:
 	p.asked_bite_today = h.day
 	h.clear_choices()
 	if p.bitten and roll(int(p.honest*55) + (15 if p.trust >= 60 else 0)):
-		say("...You're right. It was a dog, I think. Or I tell myself that.","A confession. Medicine might still help.")
+		say(Who.line(p,"confess","...You're right. It was a dog, I think. Or I tell myself that."),"A confession. Medicine might still help.")
 		after_talk(4,-2)
 		p.confessed = true
 	elif p.bitten:
-		say("No. I told you already.","They pull their sleeve down. " + after_talk(-2,0))
+		say(Who.line(p,"deny","No. I told you already."),"They pull their sleeve down. " + after_talk(-2,0))
 	else:
-		say("Seriously? Again? Look at my arms, then.","Nothing. They are hurt that you asked. " + after_talk(-4,0))
+		say(Who.line(p,"clean","Seriously? Again? Look at my arms, then."),"Nothing. They are hurt that you asked. " + after_talk(-4,0))
 	h.button("Back",func(): talk_menu(),h.choices)
 
 func talk_meal() -> void:
@@ -3079,7 +3086,7 @@ func talk_meal() -> void:
 	h.clear_choices()
 	var bowl: bool = gear.has("Enamel bowl")
 	var note := after_talk(8 + (3 if bowl else 0),4)
-	say("I didn't know how hungry I was." if not bowl else "From a real bowl. Like at home.",note + " You eat too.")
+	say(Who.line(passenger,"meal","I didn't know how hungry I was." if not bowl else "From a real bowl. Like at home."),note + " You eat too.")
 	if p_want("food"):
 		passenger.want = ""
 		h.message.text += " That was what they wanted."
@@ -3096,7 +3103,7 @@ func talk_tea() -> void:
 	tea_day = h.day
 	hydrate(15)
 	h.clear_choices()
-	say("Tea. Real tea. Where did you even find this?",after_talk(6,5) + " Thirst eased.")
+	say(Who.line(passenger,"tea","Tea. Real tea. Where did you even find this?"),after_talk(6,5) + " Thirst eased.")
 	h.button("Back",func(): talk_menu(),h.choices)
 
 # v69 (Agge): passengers with a trade do that work for you, once a day,
@@ -3118,7 +3125,7 @@ func ask_help() -> void:
 	help_day = h.day
 	h.clear_choices()
 	if p.trust < 60 and roll(20):
-		say("Not today. Ask me tomorrow.","They don't trust you enough yet to go out of their way.")
+		say(Who.line(p,"notoday","Not today. Ask me tomorrow."),"They don't trust you enough yet to go out of their way.")
 		h.button("Back",func(): passenger_menu(),h.choices)
 		return
 	var text := ""
@@ -3158,14 +3165,14 @@ func ask_help() -> void:
 			var r: float = h.rng.randf()
 			if place.left("forage") > 0 and r < 0.65:
 				place.take("forage")
-				text = "Earl comes back with an apron full of crab apples and nettles. Food +%d." % give("food",1)
+				text = "Earl comes back with an armful of crab apples and nettles. Food +%d." % give("food",1)
 			elif place.left("game") > 0 and r > 0.9:
 				place.take("game")
 				text = "Earl comes back with a hare from someone's old trap. Raw meat +%d." % give("raw_meat",1)
 			else: text = "Earl comes back empty-handed. \"Somebody's been through here already.\"" if place.left("forage") <= 0 else "Earl comes back empty-handed. \"Not today.\""
 		"pills":
-			if roll(35): text = "Doris finds a strip of good pills in the lining of her bag. Medicine +%d." % give("medicine",1)
-			else: text = "Doris sorts her pills by color and date. \"None of these are worth taking.\""
+			if roll(35): text = "Doris finds a strip of good pills in the lining of the bag. Medicine +%d." % give("medicine",1)
+			else: text = "Doris sorts the pills by color and date. \"None of these are worth taking.\""
 		"butcher":
 			if raw_meat > 0:
 				var n := raw_meat
@@ -3194,6 +3201,12 @@ func ask_help() -> void:
 			text = "They help where they can. Mood +4."
 	trust_change(2)
 	set_seat()
+	text = who_did(text)
+	# Nobody brags about coming back with nothing.
+	var failed := false
+	for w in ["empty-handed","Not a puddle","nothing to carry","spills most","None of these","comes back with nothing"]:
+		if w in text: failed = true
+	if not failed and Who.has(str(p.id),"help"): text += " " + Who.line(p,"help","")
 	h.message.text = text
 	h.button("Back",func(): passenger_menu(),h.choices)
 

@@ -981,6 +981,7 @@ func build_visitor_dialogue() -> void:
 func show_visitor_dialogue(speaker: String, line: String) -> void:
 	dialogue_text.text = line if speaker == "Stranger" else "%s: %s" % [speaker,line]
 	dialogue.show()
+	if h.get("voices") != null: h.voices.speak(str(h.survival.visitor.get("id","")),line)
 	# Typewriter reveal, and the visitor leans toward the door while talking.
 	dialogue_text.visible_ratio = 0.0
 	var chars := float(dialogue_text.text.length())
@@ -994,6 +995,7 @@ func show_visitor_dialogue(speaker: String, line: String) -> void:
 		lean.tween_property(figure,"scale",Vector2.ONE,0.5).set_trans(Tween.TRANS_SINE)
 
 func hide_visitor_dialogue() -> void:
+	if h.get("voices") != null: h.voices.hush()
 	dialogue.hide()
 	dialogue_tail.hide()
 

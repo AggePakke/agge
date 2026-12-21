@@ -2,7 +2,9 @@ extends RefCounted
 # v82: passengers who have a full 3D figure (asset_pipeline/proposals/v79_cast,
 # approved by Agge 2026-12-21) sit on the bench as that figure. Everyone else,
 # and anyone with an open wound, keeps the sprite, since the wound is painted on it.
-const FIGURES := {"asha":"asha","mira":"mira","henning":"older_man","dale":"trucker","kenzie":"teen"}
+const FIGURES := {"asha":"asha","mira":"mira","henning":"older_man","dale":"trucker","kenzie":"teen",
+	"casey":"mechanic","dewey":"beanie_kid","lenny":"lenny","billy":"billy","mortimer":"thin_man","crystal":"leopard_lady",
+	"pearl":"grandma","brock":"bodybuilder","hank":"hunter","raven":"goth","tiny":"biker","joyce":"nurse"}
 # On the floor under the front edge of the bench, facing the aisle, down the
 # bench so the jug on the table never hides them from the driver's seat.
 const SOFA_EDGE := Vector3(-0.62,0.0,-1.62)
@@ -61,6 +63,10 @@ func pixel_look(m: MeshInstance3D) -> void:
 # "Talk to them": from the aisle, a little toward the driver's side, so the
 # face is turned to you. Tall and short people both fit.
 const TALK_FROM := Vector3(0.62,1.46,-0.62)
+# At their own eye height, so you never look up under a cap.
+func talk_from() -> Vector3:
+	return Vector3(TALK_FROM.x,clampf(face().y+0.02,TALK_FROM.y,1.84),TALK_FROM.z)
+
 func face() -> Vector3:
 	var top := 1.75
 	var bones: Skeleton3D = node.find_children("*","Skeleton3D",true,false)[0]

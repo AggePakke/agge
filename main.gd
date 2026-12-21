@@ -92,6 +92,7 @@ var ambience   # v69: the body, rain on glass, place sounds, cars at night
 var ui
 var pause_menu
 var sound
+var voices             # v84: how people mumble when they talk
 var music
 var outdoor
 
@@ -149,6 +150,8 @@ func _ready() -> void:
 	pov.setup(self)
 	sound = preload("res://soundscape.gd").new()
 	sound.setup(self)
+	voices = preload("res://voices.gd").new()
+	voices.setup(self)
 	music = preload("res://music.gd").new()
 	music.setup(self)
 	music.set_volume(pause_menu.music_volume)
@@ -784,7 +787,7 @@ func open_passenger_view() -> void:
 	if survival.passenger.is_empty() or event_active or turning or animation_busy or health <= 0: return
 	var seated:bool=survival.passenger.has("poses")
 	if survival.cast.visible():
-		look_view("passenger",survival.cast.TALK_FROM,survival.cast.face(),50)
+		look_view("passenger",survival.cast.talk_from(),survival.cast.face(),50)
 		survival.passenger_menu()
 		return
 	var actor:Sprite3D=companion.get_child(0)

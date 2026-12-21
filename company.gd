@@ -17,6 +17,7 @@ const GAP_MIN := 55.0
 const GAP_MAX := 95.0
 const PER_DAY := 3
 
+const Who := preload("res://characters.gd")
 var h
 # v74: always the live survival, also when called from outside before _process ran.
 var s:
@@ -29,6 +30,8 @@ var checked := false
 
 func setup(host) -> void:
 	h = host
+	PERSONAL.merge(Who.PERSONAL)
+	THREAD.merge(Who.THREAD)
 	host.add_child(self)
 
 static func wanted(host) -> bool:
@@ -67,6 +70,7 @@ func _process(delta: float) -> void:
 	var line := moment()
 	if line == "": return
 	h.message.text = line
+	if h.get("voices") != null: h.voices.narrated(str(p.id),line)
 	s.set_seat()
 
 # ---------- what happens ----------
@@ -127,7 +131,7 @@ func gift() -> String:
 		"pharmacist":
 			if int(p.get("pill_gift",0)) >= 2 or s.give("medicine",1) <= 0: return mood_line()
 			p.pill_gift = int(p.get("pill_gift",0)) + 1
-			line = "%s sorts the bottom of her bag and finds one more strip that's still good." % n
+			line = "%s sorts the bottom of the bag and finds one more strip that's still good." % n
 		"butcher":
 			if s.raw_meat > 0:
 				s.give("raw_meat",-1)
@@ -148,6 +152,7 @@ func gift() -> String:
 		_:
 			s.change_mood(2)
 			line = "%s makes coffee out of almost nothing. It's terrible. You drink all of it." % n
+	line = Who.line(p,"trait",line)
 	p.gift_day = h.day
 	if h.sound != null: h.sound.sfx("pour" if t in ["scout"] else "tear",-14.0)
 	return line
@@ -200,6 +205,7 @@ func flaw() -> String:
 		_:
 			s.change_mood(-2)
 			line = "%s won't stop pacing. Three steps, turn, three steps." % n
+	line = Who.line(p,"flaw",line)
 	p.flaw_day = h.day
 	return line
 
@@ -240,10 +246,9 @@ func mood_line() -> String:
 	pool.append(s.h.pines.passenger(s))
 	return pool[randi() % pool.size()]
 
-const PERSONAL := {
+static var PERSONAL := {
 	"asha":["Asha counts the bandages, then counts them again.","Asha tucks her hospital badge under her shirt when she thinks you're looking.","Asha writes a name on the fogged glass and wipes it away before it can run."],
 	"bent":["Walt bends a wire into a snare loop, tests it, bends it back.","Walt talks to the lake through the window, like he's asking it for something.","Walt looks north for a long time. \"Rainy Lake's up there somewhere.\""],
-	"casey":["Casey listens to the camper creak and names each sound: hinge, strut, loose panel.","Casey lines up four wheel nuts on the table and times how fast they go back in the pocket.","Casey stops talking every time you cross a bridge."],
 	"karsten":["Marcus checks the door latch, the window latch, the door latch.","Marcus sleeps sitting up with his back to the wall.","Marcus stares at his own hands. \"I opened the door for them. Every single one.\""],
 	"jun":["Jun ties and unties a bowline with eyes closed.","Jun tells you about the twelve kids again. You let him.","Jun hums the campfire song from the scout camp under his breath."],
 	"mira":["Mira draws a smiley face in the dust on the dashboard.","Mira holds a dead phone to her ear and pretends to leave a message.","Mira asks if you think the others made it north. She doesn't wait for an answer."],
@@ -282,7 +287,7 @@ func bond() -> String:
 	s.trust_change(5)
 	s.change_mood(6)
 	var t: String = str(p.get("trait",""))
-	var b: Array = BOND.get(t,["%s says they're staying. Not for the ride. For you." % name_of(),"food"])
+	var b: Array = Who.BOND[str(p.id)] if Who.BOND.has(str(p.id)) else BOND.get(t,["%s says they're staying. Not for the ride. For you." % name_of(),"food"])
 	s.give(b[1],1)
 	if s.story != null: s.story.add_page(name_of(),"%s and I don't need to talk much anymore." % name_of())
 	if h.sound != null: h.sound.sfx("tear",-12.0)
@@ -294,16 +299,13 @@ func bond() -> String:
 # something of theirs: a sign, a place, a thing. It moves the story along and
 # it costs you nothing but a moment. Each passenger has three beats.
 
-const THREAD := {
+static var THREAD := {
 	"asha":["A hospital van in the ditch, back doors open. Asha goes through it with practiced hands and comes back quiet.",
 		"A road sign: MINNEAPOLIS, with the distance shot out. Asha touches it as you pass.",
 		"Spray paint on a barn: ER STAFF NORTH. Asha reads it three times and smiles for the first time."],
 	"bent":["A rowboat upside down by the water. Walt knocks on the hull like a door.",
 		"Smoke on the horizon, the thin kind from a smokehouse. Walt sits very straight.",
 		"A carved sign by a turnoff: RAINY LAKE FISH CAMP. Walt doesn't ask you to stop. You see him memorise it."],
-	"casey":["A tow truck with the hook still down. Casey pats its fender like an old horse.",
-		"PROCTOR SPEEDWAY on a banner across a ditch. Casey folds one corner of it over, neatly, and leaves it.",
-		"Six names scratched into a guardrail, and under them: GOT A RIDE. DON'T WAIT. Casey reads it, sits down in the road, and laughs until it turns into something else."],
 	"karsten":["A warehouse with the doors chained from outside. Marcus doesn't look at it.",
 		"Someone has written THANK YOU MARCUS on a sheet of plywood by the road. It can't be him. He stares anyway.",
 		"Marcus asks you to stop for a moment. He takes off his guard badge and leaves it on a fence post."],
@@ -382,10 +384,12 @@ func morning(lines: Array, event: String) -> void:
 		else:
 			line = "%s looks at the door, then at you, like they're doing a sum." % n
 			s.trust_change(-2)
+		line = Who.line(p,"bad_night",line)
 	elif event in s.CALM_EVENTS and randf() < 0.4:
 		line = ["%s slept the whole night through for once, and says so twice." % n,
 			"%s is up first and has the kettle going." % n,
 			"%s says they dreamt of a kitchen with all the lights on." % n][randi()%3]
+		line = Who.line(p,"good_night",line)
 		s.change_mood(1)
 	if line != "": lines.append(line)
 
@@ -401,6 +405,7 @@ func on_arrive() -> String:
 	if not present() or randf() > 0.4: return ""
 	var kind: String = str(s.place.kind) if s.place != null else ""
 	if not PLACE.has(kind): return ""
+	if Who.has(str(s.passenger.id),"arrive") and randf() < 0.6: return Who.line(s.passenger,"arrive","")
 	var pool: Array = PLACE[kind]
 	if s.seasons.winter: pool = ["%s stamps the snow off their boots and stares at the white.","%s breathes out and watches it hang there."]
 	return pool[randi() % pool.size()] % name_of()
@@ -484,6 +489,7 @@ func evening_line() -> String:
 	var n := name_of()
 	var trust: int = int(p.trust)
 	var portions := 2 if s.has_weakness("hungry") else 1
+	if h.food < portions and Who.has(str(p.id),"empty_fridge"): return Who.line(p,"empty_fridge","")
 	if h.food < portions:
 		return "%s opens the fridge, looks for a long time and closes it again without a word." % n
 	if h.water < 1:
@@ -494,6 +500,7 @@ func evening_line() -> String:
 		return "%s watches you lie down. \"You should let me look at that tomorrow.\"" % n
 	if trust < 30:
 		return "%s sleeps sitting up, boots on, the bedroll under one arm." % n
+	if Who.has(str(p.id),"evening"): return Who.line(p,"evening","")
 	if trust >= 75:
 		return "%s says good night, and then, after a while, says it again." % n
 	return "%s is already half asleep." % n
