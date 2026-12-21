@@ -96,13 +96,14 @@ func _process(delta: float) -> void:
 	if cam == null: cam = h.camera
 	if cam == null: return
 	t += delta
+	feel(delta)
 	trauma = maxf(0.0,trauma - delta*1.1)
 	var level := trauma*trauma
 	if hold > 0.0:
 		hold -= delta
 		level = maxf(level,hold_level*(0.6 + 0.4*absf(noise.get_noise_2d(t*0.4,50.0))))
 		if hold <= 0.0: hold_level = 0.0
-	var sway := breath*0.006*sin(t*1.3)
+	var sway := maxf(breath,0.8*fever_level)*0.006*sin(t*1.3)
 	if level <= 0.0005 and absf(sway) < 0.00005:
 		# Leave the lens alone when idle (item_anims.rattle uses it too).
 		if active:
@@ -413,3 +414,96 @@ func startle(target: Vector3) -> void:
 	await snap(target,52.0)
 	await wait(0.9)
 	await end()
+
+# ---------- v76: injuries you can feel ----------
+# Fever: the picture swims a little and runs warm, in slow waves, and the
+# head sways. Nothing says so on screen; you see it.
+const FEVER_SHADER := """shader_type canvas_item;
+uniform sampler2D screen_texture : hint_screen_texture, filter_linear;
+uniform float amount = 0.0;
+uniform float t = 0.0;
+void fragment() {
+	vec2 uv = SCREEN_UV;
+	float wave = sin(t * 0.9) * 0.5 + 0.5;
+	float a = amount * (0.55 + 0.45 * wave);
+	uv.x += sin(uv.y * 18.0 + t * 1.7) * 0.004 * a;
+	uv.y += sin(uv.x * 14.0 - t * 1.3) * 0.003 * a;
+	vec2 split = vec2(0.0018 * a, 0.0);
+	vec3 c = vec3(texture(screen_texture, uv + split).r, texture(screen_texture, uv).g, texture(screen_texture, uv - split).b);
+	vec2 d = SCREEN_UV - 0.5;
+	float edge = smoothstep(0.25, 0.75, length(d * vec2(1.6, 1.0)));
+	c = mix(c, c * vec3(1.12, 0.94, 0.82) + vec3(0.05, 0.01, 0.0), a * (0.5 + 0.5 * edge));
+	c *= 1.0 - edge * a * 0.25;
+	COLOR = vec4(c, 1.0);
+}"""
+var fever_rect: ColorRect
+var fever_level := 0.0
+
+func feel(delta: float) -> void:
+	var s = h.get("survival")
+	var want := 0.0
+	if s != null and int(s.get("fever")) > 0 and not s.get("game_over"):
+		want = 1.0
+	fever_level = move_toward(fever_level,want,delta*0.25)
+	if fever_level <= 0.0:
+		if fever_rect != null: fever_rect.visible = false
+		return
+	if fever_rect == null or not is_instance_valid(fever_rect):
+		fever_rect = ColorRect.new()
+		var sh := Shader.new()
+		sh.code = FEVER_SHADER
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		fever_rect.material = m
+		fever_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		fever_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(fever_rect)
+		h.move_child(fever_rect,3)
+	fever_rect.visible = true
+	var fm: ShaderMaterial = fever_rect.material
+	fm.set_shader_parameter("amount",fever_level)
+	fm.set_shader_parameter("t",t)
+
+
+# Sprain: a few uneven steps, the view dipping on the bad side. Used when
+# you walk between places outside, and when you get up for the door.
+func limp(c: Camera3D = null, steps := 3) -> void:
+	var s = h.get("survival")
+	if s == null or int(s.get("sprain")) <= 0: return
+	if c == null: c = cam
+	var y0 := c.position.y
+	var r0 := c.rotation_degrees.z
+	var bad: float = 0.4 if bool(s.get("strapped")) else 1.0
+	var tt: Tween = h.create_tween().set_trans(Tween.TRANS_SINE)
+	for i in steps:
+		tt.tween_property(c,"position:y",y0-0.11*bad,0.16).set_ease(Tween.EASE_OUT)
+		tt.parallel().tween_property(c,"rotation_degrees:z",r0+4.5*bad,0.16)
+		tt.tween_property(c,"position:y",y0,0.26).set_ease(Tween.EASE_IN_OUT)
+		tt.parallel().tween_property(c,"rotation_degrees:z",r0,0.26)
+		tt.tween_interval(0.12)
+	await tt.finished
+
+# v76: a quiet look at something, as a small cutscene: turn to it, lean in a
+# little, stay a moment, give the head back. warm = eyes closed in the sun.
+func peer(target: Vector3, fov := 46.0, hold_s := 2.2, warm := false) -> void:
+	if not begin(): return
+	await look(target,1.2,fov)
+	if warm:
+		overlays()
+		var tt: Tween = h.create_tween()
+		tt.tween_property(flash_rect,"color",Color(1.0,0.78,0.48,0.22),0.9)
+		tt.tween_property(flash_rect,"color",Color(0.35,0.16,0.08,0.88),1.1)
+		tt.tween_interval(hold_s)
+		tt.tween_property(flash_rect,"color",Color(1.0,0.78,0.48,0.16),1.0)
+		tt.tween_property(flash_rect,"color",Color(1.0,0.78,0.48,0.0),0.8)
+		await tt.finished
+	else:
+		await wait(hold_s)
+	await end()
+
+# After a bad night the hands aren't steady in the morning: a fine tremble
+# that fades over a few seconds.
+func tremble(seconds := 4.0) -> void:
+	if not enabled: return
+	hold = maxf(hold,seconds)
+	hold_level = maxf(hold_level,0.035)

@@ -13,6 +13,7 @@ signal done
 var s
 var h
 var decided := ""
+var failed := false   # v76: the clearing scene shows the fall
 
 func setup(survival) -> void:
 	s = survival
@@ -22,6 +23,7 @@ func setup(survival) -> void:
 # together.
 func roll() -> String:
 	var forced := OS.get_environment("STILL_HERE_BLOCK")   # review only
+	if forced == "none": return ""
 	if forced != "": return forced
 	if h.day < 6 or h.day - int(s.block_day) < 5 or s.game_over: return ""
 	if s.quiet != null and s.quiet.today(): return ""
@@ -46,6 +48,7 @@ func clear_odds(kind: String) -> Dictionary:
 
 func show(kind: String) -> void:
 	decided = ""
+	failed = false
 	s.result_title = ""
 	s.morning_active = true
 	h.event_active = true
@@ -70,6 +73,7 @@ func show(kind: String) -> void:
 		"lose":func():
 			h.energy = maxi(0,h.energy-1)
 			decided = "detour"
+			failed = true
 			var dmg: int = s.ev.hurt(3,7)
 			var ankle: bool = s.maybe_sprain(40)
 			detour_cost()

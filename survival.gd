@@ -2161,6 +2161,8 @@ func overnight() -> String:
 		h.health = maxi(0,h.health-(harm-heal))
 	h.energy = morning_energy(lines)
 	energy_debt = 0
+	# v76: after a bad night the view isn't steady for the first seconds.
+	if bad_night and not no_cues and h.get("pov") != null: h.pov.tremble(5.0)
 	bad_night = false
 	noise = 0
 	talks_today = 0

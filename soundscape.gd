@@ -233,7 +233,7 @@ func make(kind: String) -> AudioStreamWAV:
 	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2,"steps":3.0,"scrape":2.2,"chop":1.8,"splash":1.6,"pour":1.4,"strike":0.9,"tear":0.7,
 		"knock":1.5,"growl":2.0,"howl":2.6,"thunder":3.0,"whistle":1.2,"hiss":2.2,"shutter":0.35,"glass":1.0,
 		"engine":3.4,"shot":1.4,"snore":2.4,"squeak":1.2,"yawn":2.0,"drip":1.6,"thump":0.6,"bell":2.0,"rain":6.0,"motor":4.0,
-		"frogs":6.0,"creek":6.0,"branch":0.8,"loose_door":1.4,"owl":2.2,"car_far":5.0,"loon":3.0,"tick":1.0,"powder":0.86,"lake_ice":1.7}[kind]
+		"frogs":6.0,"creek":6.0,"branch":0.8,"loose_door":1.4,"owl":2.2,"car_far":5.0,"loon":3.0,"tick":1.0,"powder":0.86,"lake_ice":1.7,"skid":1.5,"saw":2.4}[kind]
 	var n := int(RATE*length)
 	var data := PackedByteArray()
 	data.resize(n*2)
@@ -354,6 +354,18 @@ func make(kind: String) -> AudioStreamWAV:
 				v = ((ph[0]*2.0-1.0)*0.25 + lp*0.9)*grit*sin(PI*clampf(t/2.2,0.0,1.0))*0.9
 			# v63 (Agge, "sound instead of text"): small sounds for the routine
 			# things, so the line under the view can be shorter.
+			# v76: hard braking on a gritty road, and a hand saw in green wood.
+			"skid":
+				lp += (r.randf_range(-1,1)-lp)*0.55
+				lp2 += (r.randf_range(-1,1)-lp2)*0.06
+				var chatter := 0.6 + 0.4*sin(TAU*(26.0-12.0*t)*t)
+				v = (lp*0.7 + lp2*1.4)*chatter*clampf(t*12.0,0.0,1.0)*clampf((1.5-t)/0.5,0.0,1.0)
+			"saw":
+				# Strokes in and out: rasp rising and falling, a short gap between.
+				var st := fmod(t,0.6)/0.6
+				lp += (r.randf_range(-1,1)-lp)*0.45
+				var teeth := 0.55 + 0.45*sin(TAU*(140.0+60.0*st)*t)
+				v = lp*teeth*sin(PI*st)*1.3
 			"chop":
 				# Three hatchet blows into wood: a knock and a short split.
 				var k := fmod(t,0.6)

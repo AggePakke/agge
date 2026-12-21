@@ -1350,6 +1350,27 @@ func show_traces() -> void:
 			var a := TAU*float(i)/14.0
 			pts.append(mid + across*cos(a)*2.9 + fwd*sin(a)*6.4)
 		pts.append(mid - across*9.0 - fwd*4.0)
+	# v76: the man from the road slept across the clearing: a cold fire ring,
+	# and one line of prints that goes past it and on north, not to you.
+	if t.get("walker",false):
+		var pose := parking_pose()
+		var mid: Vector3 = pose.origin - ORIGIN
+		mid.y = 0.0
+		var fwd: Vector3 = pose.basis.z
+		var across: Vector3 = pose.basis.x
+		var ring: Vector3 = mid + fwd*15.0 + across*2.2
+		var stone := hp.flat("6d6a63")
+		var ash := hp.flat("8b8780")
+		var coal := hp.flat("201c19")
+		hp.cyl(ring+Vector3(0,0.005,0),0.42,0.012,ash).reparent(trace_root,false)
+		for i in 8:
+			var a := TAU*i/8.0 + r.randf_range(-0.12,0.12)
+			var sb := hp.bx(ring+Vector3(cos(a)*0.62,0.09,sin(a)*0.62),Vector3(0.3,0.19,0.24),stone,trace_root)
+			sb.rotation.y = a + r.randf_range(-0.4,0.4)
+		for i in 3:
+			var st := hp.bx(ring+Vector3(r.randf_range(-0.2,0.2),0.03,r.randf_range(-0.2,0.2)),Vector3(0.42,0.05,0.05),coal,trace_root)
+			st.rotation.y = r.randf_range(0,TAU)
+		pts = [mid - across*10.0 + fwd*8.0, ring - across*0.9, ring + fwd*1.2 + across*0.6, mid + across*6.0 + fwd*15.0]
 	var step := 0.55 if k == "feet" else (0.4 if k == "paws" else 0.5)
 	var n := 0
 	for i in pts.size()-1:
@@ -1380,7 +1401,7 @@ func show_traces() -> void:
 			d += step
 			n += 1
 	# Feet stop by the camper and mill about there.
-	if k == "feet" and not t.get("circle",false):
+	if k == "feet" and not t.get("circle",false) and not t.get("walker",false):
 		for i in 7:
 			foot_print(Vector3(r.randf_range(-1.2,1.2),0,r.randf_range(-1.4,-0.3)),r.randf_range(0,TAU),mud)
 
@@ -1438,6 +1459,8 @@ func walk_to(name: String) -> void:
 	station = name
 	var t2 := create_tween()
 	t2.tween_property(fade,"color:a",0.0,0.4)
+	# v76: on a bad ankle the last steps in show.
+	if h.get("pov") != null and int(h.survival.sprain) > 0: await h.pov.limp(camera,2)
 	walking = false
 	camp_buttons()
 
@@ -1490,6 +1513,12 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 	sun.light_energy = (0.50 + 0.29 * daylight) * (1.0 - cloud * 0.75)
 	sun.light_color = sun_color.lerp(Color("fff3dc"),daylight).lerp(mist,cloud)
 	sun.rotation_degrees = Vector3(-12.0 - 26.0 * daylight,119.0 + phase*116.0,0)
+	# v76: a quiet day is warm and clear: more sun, golden, less haze.
+	if h.survival.quiet != null and h.survival.quiet.today() and not h.night:
+		sun.light_energy += 0.2
+		sun.light_color = sun.light_color.lerp(Color("ffd08e"),0.5)
+		e.fog_density *= 0.45
+		e.ambient_light_color = e.ambient_light_color.lerp(Color("f2d6a6"),0.35)
 	var ridge_tint := (Color("a3aabc") if dawn else Color("ad94a3")).lerp(Color("dae3e1"),daylight)
 	if light_night:
 		sky.sky_top_color = Color("10192c")

@@ -759,48 +759,98 @@ func road_d(time:float)->float:
 func place_block(h,kind:String,time:float):
 	clear_block()
 	block=Node3D.new()
+	# v76: real low-poly models (asset_pipeline/proposals/v76/build_roadblock.py),
+	# textures painted at 32-128 px and drawn with nearest filtering.
 	if kind=="tree":
-		# A birch down across both lanes, and the top of a spruce behind it.
-		var top:=Sprite3D.new()
-		top.texture=h.stage.load_picture("forest_tree_spruce_tall")
-		top.pixel_size=9.0/top.texture.get_height()
-		top.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		top.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
-		top.shaded=false
-		top.rotation_degrees=Vector3(0,0,-78)
-		top.position=Vector3(-.6,1.2,-1.2)
-		block.add_child(top)
-		var log:=Sprite3D.new()
-		log.texture=h.stage.load_picture("forest_log_fallen")
-		log.pixel_size=8.2/log.texture.get_width()
-		log.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		log.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
-		log.shaded=false
-		log.position=Vector3(.3,log.texture.get_height()*log.pixel_size*.5-.15,0)
-		block.add_child(log)
-		var branch:=Sprite3D.new()
-		branch.texture=h.stage.load_picture("nature_fallen_branch")
-		branch.pixel_size=2.6/branch.texture.get_width()
-		branch.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		branch.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
-		branch.shaded=false
-		branch.position=Vector3(2.8,.45,1.6)
-		block.add_child(branch)
+		var t:=block_model("spruce_down",Vector3(.2,0,0),-4.0)
+		block.add_child(t)
 	else:
-		var a:=car("5b6f63",false)
-		a.rotation_degrees.y=78
-		a.position=Vector3(-.9,0,0)
-		block.add_child(a)
-		var b:=car("6e5a44",true)
-		b.rotation_degrees.y=-64
-		b.position=Vector3(2.3,0,1.4)
-		block.add_child(b)
-		cube(block,Vector3(.8,.08,2.6),Vector3(2.2,.12,1.4),"2a2420")
+		block.add_child(block_model("wreck_open",Vector3(-1.4,0,.2),156.0))
+		block.add_child(block_model("wreck_burnt",Vector3(2.4,0,1.6),31.0))
+		block.add_child(block_model("warning_triangle",Vector3(-.6,0,6.0),4.0))
 	var rz:=slot*LENGTH+road_d(time)+13.0
 	prop_at(block,1.1,rz)
 	return block
 
+func block_model(name:String,at:Vector3,yaw:float)->Node3D:
+	var scene:PackedScene=load("res://models/roadblock/%s.glb"%name)
+	var n:Node3D=scene.instantiate()
+	n.position=at
+	n.rotation_degrees.y=yaw
+	pixel_materials(n)
+	return n
+
+func pixel_materials(n:Node):
+	if n is MeshInstance3D:
+		var mi:MeshInstance3D=n
+		for i in mi.mesh.get_surface_count():
+			var m=mi.mesh.surface_get_material(i)
+			if m is BaseMaterial3D:
+				var c:BaseMaterial3D=m.duplicate()
+				c.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				c.roughness=1.0
+				c.metallic_specular=0.1
+				mi.set_surface_override_material(i,c)
+	for c in n.get_children():
+		pixel_materials(c)
+
+# v76: the logging track: young spruce close on both sides, so the camper
+# squeezes between them for a while.
+var track:Array=[]
+func track_trees(h,time:float):
+	var tex:Texture2D=h.stage.load_picture("forest_tree_spruce_tall")
+	if tex==null: return
+	var rz0:=slot*LENGTH+road_d(time)
+	for i in 22:
+		for side in [-1,1]:
+			var sp:=Sprite3D.new()
+			sp.texture=tex
+			sp.pixel_size=randf_range(4.5,7.0)/tex.get_height()
+			sp.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			sp.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.billboard=BaseMaterial3D.BILLBOARD_FIXED_Y
+			sp.shaded=false
+			sp.modulate=Color(.62,.68,.62)
+			sp.position.y=tex.get_height()*sp.pixel_size*.5-.2
+			var n:=Node3D.new()
+			n.add_child(sp)
+			prop_at(n,1.1+side*randf_range(2.4,3.2),rz0+6.0+i*2.6+randf_range(-.6,.6))
+			track.append(n)
+
+func clear_track():
+	for n in track:
+		if is_instance_valid(n):
+			props.erase(n)
+			n.queue_free()
+	track.clear()
+
+# v76: what turned back meets: figures standing on the road, more behind them.
+func horde_ahead(h,time:float)->Array:
+	var out:=[]
+	var rz0:=slot*LENGTH+road_d(time)
+	for pic in ["zombie_camp_hunched","zombie_camp","zombie_camp_alt"]:
+		var tex:Texture2D=h.stage.load_picture(pic)
+		if tex==null: continue
+		for i in 14:
+			var sp:=Sprite3D.new()
+			sp.texture=tex
+			sp.pixel_size=randf_range(1.6,1.95)/tex.get_height()
+			sp.position.y=tex.get_height()*sp.pixel_size*.5
+			sp.billboard=BaseMaterial3D.BILLBOARD_FIXED_Y
+			sp.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			sp.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.flip_h=randf()<.5
+			var far:=randf_range(9.0,60.0)
+			sp.modulate=Color(.7,.72,.74).darkened(clampf((far-9.0)/70.0,0,.6))
+			var n:=Node3D.new()
+			n.add_child(sp)
+			prop_at(n,1.1+randf_range(-4.2,4.2),rz0+far)
+			out.append(n)
+			track.append(n)
+	return out
+
 func clear_block():
+	clear_track()
 	if block!=null and is_instance_valid(block):
 		props.erase(block)
 		block.queue_free()

@@ -64,7 +64,8 @@ func walking() -> void:
 	var p := person()
 	s.result_title = ""
 	s.show_card("Someone walking","A man walks on the shoulder with a pack, north, the same way you're going. He doesn't turn round. He doesn't put out a thumb.")
-	s.road_sight(str(p.sprite),1.75,12.0)
+	s.road_sight(str(p.sprite),1.8,10.0)
+	look()
 	s.add_choice({"label":"Drive on","win":func():
 		step(1)
 		return "In the mirror he lifts one hand, without looking up."})
@@ -78,6 +79,17 @@ func morning(lines: Array) -> void:
 	if s.walker_step != 1 or h.day - int(s.walker_day) < 2: return
 	if not forced() and not s.roll(45): return
 	lines.append("Someone slept across the clearing last night. Cold ashes, and one set of prints going north.")
+	# v76: and you can see it. A ring of stones with grey ash in it across the
+	# clearing, and a line of boot prints that goes past it and on north.
+	s.trace = {"day":h.day,"kind":"feet","walker":true}
+	if h.get("outdoor") != null and h.outdoor.built:
+		h.outdoor.show_traces()
+		var like: Array = h.outdoor.root.find_children("*","GeometryInstance3D",true,false)
+		if h.outdoor.trace_root != null and like.size() > 0:
+			for g in h.outdoor.trace_root.find_children("*","GeometryInstance3D",true,false): g.layers = like[0].layers
+	var hw = h.v4.highway if h.get("v4") != null else null
+	if hw != null and hw.showing_camp: hw.window.set_deferred("render_target_update_mode",SubViewport.UPDATE_ONCE)
+	h.get_tree().create_timer(1.2).timeout.connect(look.bind(Vector3(0.3,1.0,5.4),40.0))
 	if s.walker_kind: lines.append("By your back wheel, a tin of beans with the label torn off. Food +%d." % s.give("food",1))
 	step(2)
 
@@ -129,7 +141,8 @@ func alive() -> void:
 	var p := person()
 	s.result_title = ""
 	s.show_card("Someone walking","At the side of the road, a man with a pack lifts his hand as you come up. It's %s. He made it this far." % who())
-	s.road_sight(str(p.sprite),1.75,12.0)
+	s.road_sight(str(p.sprite),1.8,10.0)
+	look()
 	s.add_choice({"label":"Lift a hand back","win":func():
 		s.change_mood(10)
 		s.walker_step = 5
@@ -141,3 +154,9 @@ func alive() -> void:
 func step(n: int) -> void:
 	s.walker_step = n
 	s.walker_day = h.day
+
+# v76: you look at him (or at where he was), a short locked look through the
+# windshield, so he is seen and not only read about.
+func look(at := Vector3(0.5,1.55,5.4), fov := 36.0) -> void:
+	if s.no_cues or h.get("pov") == null: return
+	h.pov.peer(at,fov,2.0)
