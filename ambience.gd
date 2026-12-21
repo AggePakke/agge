@@ -149,6 +149,9 @@ func setup(host) -> void:
 	add_child(place_loop)
 	oneshot = AudioStreamPlayer.new()
 	add_child(oneshot)
+	outside_bus()
+	place_loop.bus = OUTSIDE
+	oneshot.bus = OUTSIDE
 
 # Called each morning from survival.overnight().
 func morning(lines: Array) -> void:
@@ -247,6 +250,7 @@ func _process(delta: float) -> void:
 		place_loop.volume_db = -80.0
 		return
 	place_sounds(delta)
+	muffle(delta)
 	car_lights(delta)
 
 # ---------- the place you're camped at ----------
@@ -259,26 +263,36 @@ func place_kind() -> String:
 func place_sounds(delta: float) -> void:
 	var kind := place_kind()
 	var loop := ""
+	var loud := -30.0
 	match kind:
-		"lake": loop = "frogs" if (h.night or h.energy <= 2) else ""
-		"mountains": loop = "creek"
-	if h.survival.seasons.winter: loop=""
+		"lake":
+			loop = "frogs" if (h.night or h.energy <= 2) else "creek"
+			loud = -30.0 if loop == "frogs" else -38.0   # v74: water lapping at the shore
+		"mountains":
+			loop = "creek"
+			loud = -28.0
+		"woods", "grove":
+			loop = "wind"     # v74: the trees, above the wind against the walls
+			loud = -31.0
+	if h.survival.seasons.winter: loop = "wind" if kind in ["woods","grove","mountains"] else ""
 	if loop != "":
 		var stream: AudioStream = h.sound.get_sound(loop)
 		if place_loop.stream != stream:
 			place_loop.stream = stream
 			place_loop.play()
-		place_loop.volume_db = move_toward(place_loop.volume_db,-28.0 if loop == "creek" else -30.0,delta*10.0)
+		place_loop.volume_db = move_toward(place_loop.volume_db,loud,delta*10.0)
 	else:
 		place_loop.volume_db = move_toward(place_loop.volume_db,-80.0,delta*20.0)
 	next_oneshot -= delta
 	if next_oneshot > 0.0 or h.event_active: return
 	next_oneshot = rng.randf_range(25.0,60.0)
 	var pick := ""
+	# v74: each kind of place has its own small noises.
 	match kind:
-		"lake": pick = "loon" if rng.randf() < 0.5 else ""
-		"woods", "grove": pick = "branch"
-		"farm", "house": pick = "loose_door"
+		"lake": pick = ["loon","loon","splash",""][rng.randi() % 4]
+		"woods", "grove": pick = ["branch","branch","creak"][rng.randi() % 3]
+		"mountains": pick = ["whistle","branch",""][rng.randi() % 3]
+		"farm", "house": pick = ["loose_door","shutter","creak"][rng.randi() % 3]
 	if h.night and pick == "" and rng.randf() < 0.4: pick = "owl"
 	if h.survival.seasons.winter and kind in ["lake","mountains"]: pick = "lake_ice" if h.outdoor.active else ""
 	if pick == "": return
@@ -357,3 +371,44 @@ func wipers(delta: float, wet: bool) -> void:
 		mat.set_shader_parameter("drive",drive_amt)
 		mat.set_shader_parameter("wiping",1.0 if (run or wipe_t > 0.0) else 0.0)
 		mat.set_shader_parameter("wipe",wipe_t)
+
+# ---------- v74: the walls between you and outside ----------
+# Everything that happens outside goes through one bus. With the door shut the
+# camper's walls take the top off it; open the door and the world is close.
+const OUTSIDE := "Outside"
+var cutoff := 900.0
+var lowpass: AudioEffectLowPassFilter
+
+func outside_bus() -> void:
+	var i := AudioServer.get_bus_index(OUTSIDE)
+	if i < 0:
+		AudioServer.add_bus()
+		i = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i,OUTSIDE)
+		AudioServer.set_bus_send(i,"Master")
+		lowpass = AudioEffectLowPassFilter.new()
+		lowpass.cutoff_hz = cutoff
+		lowpass.resonance = 0.4
+		AudioServer.add_bus_effect(i,lowpass)
+	else:
+		lowpass = AudioServer.get_bus_effect(i,0)
+	if h.sound != null:
+		for n in ["wind","life","rain_loop"]:
+			var p = h.sound.get(n)
+			if p is AudioStreamPlayer: p.bus = OUTSIDE
+
+func muffle_target() -> float:
+	if h.outdoor != null and h.outdoor.active: return 16000.0
+	match h.detail_mode:
+		"door": return 16000.0
+		"rear": return 2600.0
+		"peephole": return 1800.0
+	if h.v4 != null and h.v4.driving: return 1300.0
+	return 850.0
+
+func muffle(delta: float) -> void:
+	if lowpass == null: return
+	var target := muffle_target()
+	# Opening up is quick; closing the door shuts it off fast too, but not at once.
+	cutoff = lerpf(cutoff,target,clampf(delta*4.0,0.0,1.0))
+	lowpass.cutoff_hz = cutoff
