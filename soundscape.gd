@@ -78,7 +78,12 @@ func _process(delta: float) -> void:
 		life.stream = get_sound("crickets" if h.night else "birds")
 		life.volume_db = -26.0 if h.night else -30.0
 		life.play()
+	# v75 (Agge): clearer nights without words. While something hostile is out
+	# there and you choose, the crickets stop and your heart is in your ears.
+	var sv = h.survival
+	var threat: bool = not away and sv != null and h.night and sv.night_phase == "choose" and (sv.current_event in sv.HOSTILE_EVENTS or str(sv.current_event).begins_with("m_") or sv.current_event in sv.ZOMBIE_EVENTS)
 	if away or (h.survival!=null and h.survival.seasons!=null and h.survival.seasons.winter): life.volume_db = -80.0
+	elif threat: life.volume_db = move_toward(life.volume_db,-70.0,delta*40.0)
 	elif not h.night and h.ambience != null and not h.ambience.birds_ok(): life.volume_db = -80.0
 	elif hush > 0.0: life.volume_db = -60.0
 	elif h.stage!=null and h.stage.frost.step in [1,2]: life.volume_db = -35.0 if h.stage.frost.step==1 else -39.0
@@ -95,6 +100,7 @@ func _process(delta: float) -> void:
 	if not away and hp < 35 and hp > 0: target = lerpf(-22.0,-6.0,clampf((35.0-hp)/25.0,0.0,1.0))
 	# v69: your own heart, loud in your ears, while a stranger stands at the door.
 	if not away and h.detail_mode == "peephole" and h.survival != null and not h.survival.visitor.is_empty(): target = maxf(target,-15.0)
+	if threat: target = maxf(target,-19.0)
 	heart.volume_db = move_toward(heart.volume_db,target,delta*30.0)
 	next_creak -= delta
 	if next_creak <= 0.0:

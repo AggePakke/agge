@@ -772,6 +772,12 @@ func outcome(ok: bool, hostile: bool, hurt: bool) -> void:
 	elif hostile:
 		# It goes away: steps fading off down the road.
 		if h.sound != null: h.sound.play_fx("steps",-16.0,0.85)
+		# v75: and you breathe out. The head drops a little and comes back.
+		later(1.2,func():
+			if h.sound != null: h.sound.breathe()
+			if h.get("pov") != null:
+				h.pov.calm()
+				h.pov.glance(0.0,0.1))
 
 func clear() -> void:
 	for shadow in curtain_shadows:
@@ -796,7 +802,21 @@ func clear() -> void:
 # door, the passenger sits up straight in the dark. They settle again when
 # the night is over.
 var alerted := {}
+# v75 (Agge): a night should read without words. Something bad is out
+# there: the lamp sags and stutters once, like the battery felt it too.
+func lamp_dip() -> void:
+	var lamp: OmniLight3D = h.lamp
+	if lamp == null or (h.pause_menu != null and not h.pause_menu.flashes): return
+	var base: float = lamp.light_energy
+	var t := tw()
+	t.tween_property(lamp,"light_energy",base*0.35,0.12)
+	t.tween_property(lamp,"light_energy",base*0.9,0.08)
+	t.tween_property(lamp,"light_energy",base*0.2,0.1)
+	t.tween_interval(0.25)
+	t.tween_property(lamp,"light_energy",base*0.8,0.9).set_trans(Tween.TRANS_SINE)
+
 func alert(hostile: bool) -> void:
+	if hostile: lamp_dip()
 	var dog: Node3D = h.v4.dog
 	if h.has_dog and dog != null and dog.visible and (not alerted.has(dog) or head_only):
 		if not head_only: alerted[dog] = [dog.position,dog.rotation_degrees,dog.scale]
