@@ -45,13 +45,14 @@ CHARS = {
                   # head and neck: chin row, skull half width, skull depth (the
                   # long hair behind and below is not geometry), neck size/centre
                   chin=82, head_w=29, head_d=70, neck_w=16, neck_d=18, neck_y=778, jaw=0.5,
-                  foot_w=17, waist=212, arm_bake=52,
+                  foot_w=17, waist=212, arm_bake=66, head_merge=True, hand_len=30, torso_depth=1.12,
                   parts=[dict(name="hair", bone="head", rows=(14, 100), side_max=774)],
                   shoulder=80, elbow=148, wrist=200),
     "billy": dict(front=(0, 480, 600, 1024), side=(600, 480, 900, 1024), back=(900, 480, 1536, 1024),
                   height=1.78, armpit=668, torso=86, crotch=830, ankle=955, neck=616, arm_y=746,
                   chin=616, head_w=99, head_d=200, neck_w=40, neck_d=34, neck_y=742, jaw=0.0,
-                  foot_w=30, waist=775, arm_bake=50, head_guard=72,
+                  foot_w=30, waist=775, arm_bake=64, head_guard=72,
+
                   shoulder=84, elbow=160, wrist=218,
                   # the tail hangs between the legs in the front view and behind
                   # them in the side view; it is carved as its own slab.
@@ -189,6 +190,8 @@ def build_volume(key, c, sheet):
             jaw = c.get("jaw", 0.5) * t ** 1.5
             y0 = max(y0, y1 - c["head_d"] * (1.0 - 0.8 * jaw))   # skull, not the hair behind it
         yc, b = (y0 + y1) / 2.0, max((y1 - y0) / 2.0, 1.0)
+        if c["neck"] <= sheet_row < c["crotch"]:
+            b *= c.get("torso_depth", 1.0)
         side_ok = sr[sy][None, :]
         front_ok = fr[fx]
         # Runs of the front row (torso, legs, head).
@@ -196,8 +199,8 @@ def build_volume(key, c, sheet):
         if len(cols) == 0:
             continue
         runs = np.split(cols, np.flatnonzero(np.diff(cols) > 1) + 1)
-        if head:
-            runs = [np.concatenate(runs)]
+        if head and c.get("head_merge"):
+            runs = [np.concatenate(runs)]       # long hair beside the face: one skull
         in_arm_band = arm_band[0] <= sheet_row <= arm_band[1]
         for run in runs:
             xs = X[run, 0]
@@ -208,10 +211,12 @@ def build_volume(key, c, sheet):
                     continue
             a = max((xs.max() - xs.min()) / 2.0 + VOX * 0.5, 1.0)
             xc = (xs.max() + xs.min()) / 2.0
-            if head:
+            if head and c.get("head_merge"):
                 xc, a = 0.0, min(a, c["head_w"] * (1.0 - jaw))
                 p = 2.1
                 run = run[np.abs(xs) <= a + 1]
+            elif head:
+                p = 2.6                  # a costume head keeps its own outline (ears apart)
             if not head:
                 p = 2.6 if sheet_row < c["crotch"] else 2.2
             if sheet_row >= c["ankle"] and "foot_w" in c:
@@ -272,10 +277,14 @@ def build_volume(key, c, sheet):
     for n, j in enumerate(js):
         col = fm[:, fx[j]]
         zc, h = zc_s[n], max(h_s[n] + VOX * 0.5, 1.5)
+        if abs(X[j, 0]) > c["wrist"] + c.get("hand_len", 999):
+            continue                     # long thin drawn fingers: cut to a hand
+        if abs(X[j, 0]) > c["wrist"]:
+            h = max(h, 7.5)              # a hand with some body to it
         z0, z1 = zc - h, zc + h
-        dy = h * (0.75 if abs(X[j, 0]) > c["wrist"] else 0.95)   # flat hands
+        dy = h * (0.85 if abs(X[j, 0]) > c["wrist"] else 0.95)
         for k, r in enumerate(rows):
-            if z0 - 2 <= r <= z1 + 2 and col[r]:
+            if z0 - 2 <= r <= z1 + 2 and (col[r] or abs(X[j, 0]) > c["wrist"]):
                 inside = (((Y[0] - c["arm_y"]) / dy) ** 2 + ((r - zc) / h) ** 2) <= 1.0
                 V[k, j, :] = np.maximum(V[k, j, :], inside.astype(np.float32))
     VT = None
@@ -290,7 +299,7 @@ def build_volume(key, c, sheet):
             if len(ys) == 0 or r + F.y0 < c["tail_top"]:
                 continue
             yc = (ys.min() + ys.max()) / 2.0 + S.x0
-            half = min((ys.max() - ys.min()) / 2.0, 9.0) + 1.0
+            half = min((ys.max() - ys.min()) / 2.0, 5.0) + 1.0     # a flat paddle
             frow = ftail[r] if r + F.y0 >= ty0 else np.zeros_like(ftail[0])
             if r + F.y0 < ty0 + 4:
                 frow = np.zeros_like(ftail[0])
@@ -308,20 +317,30 @@ def build_volume(key, c, sheet):
             a = v.rgba[..., :3].astype(np.int32)
             rr_, gg, bb = a[..., 0], a[..., 1], a[..., 2]
             lum = (rr_ * 3 + gg * 6 + bb) / 10
-            m = v.mask & (rr_ > gg + 8) & (rr_ > bb + 25) & (lum < part.get("lum", 125))
+            if part.get("rule") == "light":       # muzzle, teeth: pale parts
+                m = v.mask & (lum > part.get("lum", 140))
+            else:                                  # hair: brown and darker
+                m = v.mask & (rr_ > gg + 8) & (rr_ > bb + 25) & (lum < part.get("lum", 125))
             band = np.zeros_like(m)
             band[r0 - v.y0:r1 - v.y0] = True
             m &= band
             m = filters.gaussian(m.astype(np.float32), sigma=1.5) > 0.45
             return m
-        bmask, smask = pick(Bk), pick(S)
-        smask[:, part["side_max"] - S.x0:] = False
+        front_src = part.get("source") == "front"
+        bmask, smask = pick(F if front_src else Bk), pick(S)
+        if "side_max" in part:
+            smask[:, part["side_max"] - S.x0:] = False
+        if "side_min" in part:
+            smask[:, :part["side_min"] - S.x0] = False
         VP = np.zeros_like(V)
-        bcol = np.round(Bk.cx - Bk.x0 - X[:, 0]).astype(int)          # mirrored
+        if front_src:
+            bcol = np.round(F.cx - F.x0 + X[:, 0]).astype(int)
+        else:
+            bcol = np.round(Bk.cx - Bk.x0 - X[:, 0]).astype(int)      # mirrored
         okc = (bcol >= 0) & (bcol < bmask.shape[1])
         for k, r in enumerate(rows):
             srow = S.bottom - (F.bottom - r)
-            brow = Bk.bottom - (F.bottom - r)
+            brow = r if front_src else Bk.bottom - (F.bottom - r)
             if not (0 <= srow < smask.shape[0] and 0 <= brow < bmask.shape[0]):
                 continue
             bx = np.zeros(len(fx), bool)
@@ -458,6 +477,101 @@ def uv_by_view(ob, c, F, S, Bk, px, offs, size, arm_prof):
         poly.use_smooth = False
 
 
+def view_images(F, S, Bk):
+    """The three drawings, rim removed and colours grown outward, at TEX scale."""
+    out = []
+    for v in (F, S, Bk):
+        a = v.rgba.copy()
+        er = v.mask.copy()
+        er[1:] &= v.mask[:-1]; er[:-1] &= v.mask[1:]; er[:, 1:] &= v.mask[:, :-1]; er[:, :-1] &= v.mask[:, 1:]
+        a[..., 3] = np.where(er, 255, 0)
+        a = dilate(a, 14)
+        im = Image.fromarray(a).resize((int(a.shape[1] * TEX), int(a.shape[0] * TEX)), Image.BOX)
+        out.append(np.asarray(im.convert("RGB")).astype(np.float32))
+    return out
+
+
+def bake_texture(ob, c, F, S, Bk, px, arm_prof, path, size=512):
+    """Give the mesh its own UV layout and paint every texel from all three
+    drawings, blended by which way the surface faces (smooth normals), so
+    the face, the snout, the teeth and the glasses fade from the front
+    drawing into the side drawing instead of snapping at a face edge."""
+    me = ob.data
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(55), island_margin=0.006)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    uvl = me.uv_layers.active.data
+    imgs = view_images(F, S, Bk)
+    co = np.array([v.co[:] for v in me.vertices]) / px
+    nv = np.array([v.normal[:] for v in me.vertices])
+    ax, azc, ah = arm_prof
+    order = np.argsort(ax)
+    ax, azc, ah = ax[order], azc[order], ah[order]
+    tex = np.zeros((size, size, 3), np.float32)
+    filled = np.zeros((size, size), bool)
+
+    def sample(img, ix, iy):
+        h, w = img.shape[:2]
+        xi = np.clip((ix * TEX).astype(int), 0, w - 1)
+        yi = np.clip((iy * TEX).astype(int), 0, h - 1)
+        return img[yi, xi]
+
+    gain = c.get("side_gain", 1.0)
+    for poly in me.polygons:
+        vi = list(poly.vertices)
+        uv = np.array([uvl[li].uv[:] for li in poly.loop_indices]) * (size - 1)
+        x0, y0 = np.floor(uv.min(0)).astype(int)
+        x1, y1 = np.ceil(uv.max(0)).astype(int) + 1
+        gx, gy = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
+        (ua, va), (ub, vb), (uc, vc) = uv
+        den = (vb - vc) * (ua - uc) + (uc - ub) * (va - vc)
+        if abs(den) < 1e-9:
+            continue
+        l1 = ((vb - vc) * (gx - uc) + (uc - ub) * (gy - vc)) / den
+        l2 = ((vc - va) * (gx - uc) + (ua - uc) * (gy - vc)) / den
+        l3 = 1 - l1 - l2
+        ins = (l1 >= -0.02) & (l2 >= -0.02) & (l3 >= -0.02)
+        if not ins.any():
+            continue
+        L = np.stack([l1[ins], l2[ins], l3[ins]], 1)
+        P = L @ co[vi]
+        N = L @ nv[vi]
+        N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
+        xs, ys, row = P[:, 0], -P[:, 1], F.bottom - P[:, 2]
+        fr = sample(imgs[0], xs + F.cx - F.x0, row)
+        sd = sample(imgs[1], ys + S.cx - S.x0, S.bottom - (F.bottom - row))
+        bk = sample(imgs[2], -xs + Bk.cx - Bk.x0, Bk.bottom - (F.bottom - row))
+        wf = np.clip(-N[:, 1], 0, 1) ** 3 + 1e-4
+        wb = np.clip(N[:, 1], 0, 1) ** 3
+        ws = (np.abs(N[:, 0]) * gain) ** 3
+        col = (fr * wf[:, None] + sd * ws[:, None] + bk * wb[:, None]) / (wf + ws + wb)[:, None]
+        # Sleeves: unwrapped round the arm (as drawn in the T-pose) so the
+        # top and underside take the sleeve, front half from the front.
+        zc, h = np.interp(xs, ax, azc), np.interp(xs, ax, ah)
+        arm = (np.abs(xs) > c["torso"] + 2) & (np.abs(row - zc) <= h + 6) & ((row + F.y0) < c["armpit"] + 12)
+        if arm.any():
+            dz = -(row[arm] - zc[arm])
+            dy = (ys[arm] + S.cx) - c["arm_y"]
+            tf = np.clip(np.arctan2(dz, np.abs(dy)) / (math.pi / 2), -1, 1)
+            arow = zc[arm] - h[arm] * tf
+            fa = sample(imgs[0], xs[arm] + F.cx - F.x0, arow)
+            ba = sample(imgs[2], -xs[arm] + Bk.cx - Bk.x0, Bk.bottom - (F.bottom - arow))
+            t = smoothstep(0.5 + dy / (2 * np.maximum(h[arm], 1)))[:, None]
+            col[arm] = fa * t + ba * (1 - t)
+        yy, xx = gy[ins].astype(int), gx[ins].astype(int)
+        ok = (yy >= 0) & (yy < size) & (xx >= 0) & (xx < size)
+        tex[size - 1 - yy[ok], xx[ok]] = col[ok]
+        filled[size - 1 - yy[ok], xx[ok]] = True
+    a = np.dstack([tex.clip(0, 255).astype(np.uint8), np.where(filled, 255, 0).astype(np.uint8)])
+    Image.fromarray(dilate(a, 4)[..., :3]).save(path)
+    for poly in me.polygons:
+        poly.use_smooth = False
+
+
 def material(ob, tex_path):
     mat = bpy.data.materials.new("Mat_" + ob.name)
     mat.use_nodes = True
@@ -496,6 +610,9 @@ def make_warp(c, F, px, legs, arm_prof, keep_deg=3.0):
         alpha = -sg * (phi - math.radians(keep_deg))
         # Inward: thigh centre ends one thigh half width from the middle.
         dx = max(abs(H[0]) - hw[0] * px * 0.92, 0.0)
+        # Rule: armpit to armpit is at least as wide as the hips, so the
+        # outside of each thigh ends inside the torso's half width.
+        dx = max(dx, abs(H[0]) + hw[0] * px - c["torso"] * px * 0.92)
         L[sg] = (H, A, alpha, dx)
     ax, azc, ah = arm_prof
     order = np.argsort(ax)
@@ -523,7 +640,7 @@ def make_warp(c, F, px, legs, arm_prof, keep_deg=3.0):
             if bake > 0:
                 sh = c["shoulder"]
                 piv = np.array([sg * sh * px, (F.bottom - np.interp(sg * sh, ax, azc)) * px])
-                wa = (smoothstep((np.abs(xz[:, 0]) / px - (sh - 8)) / 34.0)     # from the joint out, nothing inside it lifts
+                wa = (smoothstep((np.abs(xz[:, 0]) / px - max(sh - 8, c["torso"] - 6)) / 34.0)     # from the joint out, nothing inside it lifts
                       # under the armpit only the torso side stays put; the
                       # arm itself turns whole, top and underside alike
                       * np.maximum(smoothstep((xz[:, 1] - arm_z + 0.01) / 0.05),
@@ -766,7 +883,7 @@ def animate(rig, has_tail, bake):
     bones = rig.data.bones
     leg = (bones["shin.L"].tail_local - bones["thigh.L"].head_local).length
 
-    def arms(l_down=74.0, r_down=74.0, l_fwd=0.0, r_fwd=0.0, l_el=10.0, r_el=10.0,
+    def arms(l_down=86.0, r_down=86.0, l_fwd=0.0, r_fwd=0.0, l_el=10.0, r_el=10.0,
              l_twist=0.0, r_twist=0.0):
         """Arm angles in plain terms: degrees down from horizontal, forward
         swing, elbow bend (forward), and a turn of the forearm."""
@@ -794,14 +911,14 @@ def animate(rig, has_tail, bake):
     # glance down, the arms hanging and swinging a little after the body.
     action(rig, "Idle", [
         (1,  pose(arms(), tail(0)), None),
-        (18, pose(arms(76, 73, 2, -1, 12, 8), {"chest": ("X", -2.5), "spine": ("X", -1)}, tail(6)), None),
-        (36, pose(arms(75, 75, 0, 2, 10, 12),
+        (18, pose(arms(87, 84, 2, -1, 12, 8), {"chest": ("X", -2.5), "spine": ("X", -1)}, tail(6)), None),
+        (36, pose(arms(86, 86, 0, 2, 10, 12),
                   {"hips": [("Y", 2.5)], "spine": ("Y", -2), "thigh.L": ("X", -5), "shin.L": ("X", 9),
                    "foot.L": ("X", -4), "neck": ("Z", 8), "head": [("Z", 14), ("Y", -3)]}, tail(-4)), None),
-        (54, pose(arms(74, 76, -1, 1, 9, 10),
+        (54, pose(arms(85, 87, -1, 1, 9, 10),
                   {"hips": [("Y", 2.5)], "spine": ("Y", -2), "thigh.L": ("X", -5), "shin.L": ("X", 9),
                    "foot.L": ("X", -4), "chest": ("X", -2), "neck": [("Z", 4), ("X", 6)], "head": [("Z", 4), ("X", 8)]}, tail(-8)), None),
-        (72, pose(arms(75, 74, 1, 0, 11, 9), {"chest": ("X", -1.5), "head": ("Z", -6)}, tail(3)), None),
+        (72, pose(arms(86, 85, 1, 0, 11, 9), {"chest": ("X", -1.5), "head": ("Z", -6)}, tail(3)), None),
         (96, pose(arms(), tail(0)), None)])
     # Wave: a small wind-up, the shoulder lifts the arm, the forearm swings
     # from the elbow with the hand trailing, the head tips toward it.
@@ -892,8 +1009,7 @@ for key, c in CHARS.items():
             ob["tail_verts"] = list(range(nb, len(ob.data.vertices)))
     ob["rigid"] = rigid
     tex = os.path.join(OUT, "tpose_%s_atlas.png" % key)
-    offs, size = make_atlas(F, S, Bk, tex)
-    uv_by_view(ob, c, F, S, Bk, px, offs, size, arm_prof)
+    bake_texture(ob, c, F, S, Bk, px, arm_prof, tex)
     final = apply_warp(ob, c, make_warp(c, F, px, legs, arm_prof), F, S, px)
     material(ob, tex)
     rig = build_rig(key, c, F, S, px, "tail_front" in c, legs, final)

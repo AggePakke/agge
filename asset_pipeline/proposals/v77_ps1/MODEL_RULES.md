@@ -18,3 +18,17 @@ Read this before building the next passenger or figure model.
 14. Keep the hips at a natural width, with no gap at the crotch or between the inner thighs. Feet must have a natural size (foot_w).
 15. Animations must look acted, not primitive. Use several keys, breathing, weight shifts, head turns, a wind-up before a wave, and the arms trailing the body.
 16. Before delivering, render the new and the previous version side by side from all sides (sammenligning_udgaver.png) and look for anything unnatural.
+17. The width from armpit to armpit must be at least the hip width. build_tpose.py moves the thighs in until their outer edges are inside the torso half width.
+18. Front, side and back must blend smoothly when the model is seen at an angle. The texture is baked per texel from all three drawings and weighted by the smoothed surface normal (bake_texture). Never assign a face to just one drawing: that gives double glasses and a snout or teeth that break apart at 30-60 degrees.
+19. Hands must have a natural length and thickness. Cut long, thin drawn fingers (hand_len) and give the hand a minimum thickness.
+20. Arms hang close to the body with no gap at the side. Bake the rest pose about 65 degrees down, and keep the torso width (the ramp starts at the torso edge).
+
+## Most common mistakes (check these first)
+- The hips come out too wide, or there is a gap at the crotch or between the inner thighs, when the drawing has spread legs.
+- Holes, gaps or fins at the armpit and shoulder from rigid parts, cleaned weights, or large rotations away from the rest pose.
+- A seam at the switch from front to side texture (double glasses, a snout or teeth that break apart).
+- Hair or accessories merged into the head, which becomes a block. Make them separate pieces.
+- A costume or mascot head forced into a "skull with a neck" so the ears merge. Keep its own outline (head_merge only for people with long hair).
+- Feet and hands too big, too long or too thin, taken straight from a drawing in perspective or in T-pose.
+- Animations with too few keys. Add breathing, weight shift, head turns, wind-up and overlap.
+- Not comparing with the previous version from all sides before delivering.
