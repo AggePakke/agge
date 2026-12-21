@@ -18,6 +18,8 @@ const PEEPHOLE_SHADER := """shader_type canvas_item;
 // monochrome teal like a cheap night camera, soft black falloff.
 uniform sampler2D screen_texture : hint_screen_texture, filter_linear;
 uniform float night = 0.0;
+uniform float rain = 0.0;   // v75: the same weather as every other window
+uniform float fog = 0.0;
 const float ASPECT = 1.7777778;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void fragment() {
@@ -42,6 +44,17 @@ void fragment() {
 	// Soft, wide black falloff instead of a hard ring.
 	float v = 1.0 - smoothstep(0.62, 1.0, n);
 	col *= v * v;
+	// v75: rain through the viewer: a darker, greyer world and thin streaks.
+	if (rain > 0.0) {
+		col = mix(col, vec3(dot(col, vec3(0.33))) * 0.78, rain * 0.45);
+		vec2 rp = pix * vec2(640.0, 360.0);
+		float lane = floor((rp.x + rp.y * 0.18) / 2.0);
+		float sp = hash(vec2(lane, 3.0));
+		float y = fract(rp.y / 360.0 * 1.3 + TIME * (1.6 + sp) + sp * 9.0);
+		float on = step(1.0 - 0.07 * rain, hash(vec2(lane, floor(y * 9.0) + floor(TIME * 2.0))));
+		col += on * step(fract(y * 9.0), 0.55) * 0.18 * rain * v;
+	}
+	if (fog > 0.0) col = mix(col, vec3(0.74, 0.80, 0.78) * v, fog * 0.42);
 	col *= 0.93 + 0.07 * sin(pix.y * 360.0 * 3.14159);
 	col += (hash(pix * 640.0 + floor(TIME * 12.0)) - 0.5) * 0.06 * v;
 	COLOR = vec4(max(col, 0.0), 1.0);

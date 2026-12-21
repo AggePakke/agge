@@ -806,6 +806,11 @@ func open_peephole() -> void:
 	peephole_picture.show()
 	detail_overlay.show()
 	detail_overlay.material.set_shader_parameter("night",1.0 if night else 0.0)
+	# v75: the peephole shows the weather every other window shows.
+	var w: String = survival.seasons.weather
+	var wet: bool = w in ["storm","drizzle"] or (nightfx != null and nightfx.raining) or (night and survival.current_event in ["regn","laek","storm","gale","hagl"])
+	detail_overlay.material.set_shader_parameter("rain",(1.0 if w == "storm" or survival.current_event == "gale" else 0.6) if wet else 0.0)
+	detail_overlay.material.set_shader_parameter("fog",1.0 if w == "fog" else 0.0)
 	ui.set_peephole(true)
 	survival.open_door_view()
 	if night and survival.current_event != "banken" and sound.scare_ready(0.3): jump_peephole()
@@ -925,6 +930,9 @@ func build_rear_window_dressing() -> void:
 	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# v75 (audit): the glint was a broad pale band across the whole view,
+	# brightest at night. Keep a hint of glass, like the windshield.
+	gm.albedo_color = Color(1,1,1,0.3)
 	glass.material_override = gm
 	glass.position = Vector3(0,1.93,-4.50)
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

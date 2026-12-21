@@ -567,6 +567,10 @@ func build_window(h):
 	sunlight.layers=PREVIEW_LAYER
 	sunlight.light_cull_mask=PREVIEW_LAYER
 	sunlight.shadow_enabled=true
+	# v75 (audit): a pale diagonal band crossed the rear window and the door
+	# view: the seam between two shadow splits. One orthogonal split, close.
+	sunlight.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
+	sunlight.directional_shadow_max_distance=70.0
 	sunlight.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	sunlight.visible=false
 	window.add_child(sunlight)
