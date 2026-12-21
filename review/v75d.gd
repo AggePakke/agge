@@ -62,6 +62,8 @@ func run():
 	if g.director.allowed("dog_stare"): print("V75D director not quiet"); ok = false
 	print("V75D quiet line: ",lines)
 	s.quiet_moment = "sun"
+	g.close_detail(true)
+	g.clear_choices()
 	g.health = 80
 	s.morning_active = true
 	g.event_active = true
