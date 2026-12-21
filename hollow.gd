@@ -334,7 +334,7 @@ func tick(h,delta: float) -> void:
 	var view := scene(h)
 	var camp: bool = h.outdoor.active
 	var available: bool = not h.event_active and h.health>0 and not s.game_over and not h.turning and (not h.animation_busy or view=="drive") and not h.stage.cinematic
-	if camp: available = available and h.outdoor.zstate=="hidden" and not h.outdoor.walking and not h.outdoor.fishing and h.outdoor.station=="camp" and h.outdoor.dusk_woods.timer<0
+	if camp: available = available and h.outdoor.zstate=="hidden" and not h.outdoor.walking and not h.outdoor.fishing and h.outdoor.station=="camp" and h.outdoor.dusk_woods.timer<0 and h.outdoor.dusk_woods.window_time<0
 	if current!="" and (not available or view!=where): cancel(h)
 	if current!="": act(h,delta)
 	var outside := view in ["camp","stop"]

@@ -19,6 +19,11 @@ const HEIGHTS={"lake":[1.35,.96,1.12,.31],"mountains":[.53,.71,.36,.46],"woods":
 static func dress(c,k:String):
 	var r:=RandomNumberGenerator.new()
 	r.seed=1149+k.hash()
+	if k=="woods":
+		c.plant("fallen_moss_log",Vector3(-3.9,0,9.3),.56)
+		for i in 6:
+			var stem:Sprite3D=c.plant("amanita_mushrooms" if i%3==0 else "brown_mushrooms",Vector3(3.8+.41*i,0,5.3+.32*sin(i*2.)),.16+.03*(i%3))
+			if stem: c.summer_cover.append(stem)
 	for anchor in PATCHES[k]:
 		for i in (3 if k in ['lake','mountains'] else 5):
 			var id:=i%4
@@ -49,14 +54,33 @@ static func animal(c,w:Sprite3D,foot:Vector3):
 		taken.append(Vector3(obj.position.x,obj.position.z,G.radius(obj)))
 	var height:=w.texture.get_height()*w.pixel_size
 	var radius:=clampf(.36*w.texture.get_width()*w.pixel_size,.16,1.12)
-	for i in 64:
+	for i in 160:
 		var at:=Vector2(foot.x,foot.z)+Vector2.from_angle(2.4*i)*.48*sqrt(i)
+		if height<1. and i>96:
+			at=Vector2((-1. if foot.x<0 else 1.)*2.1,7.3)+Vector2.from_angle(i*2.4)*.21*sqrt(i-96)
+		if height<1. and (absf(at.x)>4.4 or at.y>7.5): continue
+		if height<1. and at.distance_to(Vector2(-4.3,7.3))<1.15: continue
 		if c.kind=="lake": at.y=minf(at.y,9.3-radius)
 		if c.kind=="mountains" and absf(at.y-10.2)<1.9+radius: continue
 		if c.kind=="house": at.y=minf(at.y,9.5)
-		if at.y<5.2 or absf(at.x)>8.: continue
+		if at.y<5.2 or absf(at.x)>minf(8.,at.y*.93-radius): continue
+		if c.camp_variant==1 and at.distance_to(Vector2(3.6,6.7))<1.28+radius: continue
+		# A fox can have clear feet and still be hidden by foreground logs.
+		if height<1.:
+			var ratio:=at.x/at.y
+			if absf(ratio)<.16 or absf(ratio+.39)<.12 or absf(ratio-.64)<.16: continue
+		if height<1. and sight_blocked(at,height,taken): continue
 		if not G.clear(c,c.kind,at,radius,taken): continue
 		w.position=Vector3(at.x,G.surface(c,c.kind,at.x,at.y)+height*.5,at.y)
 		w.show()
 		return
 	w.hide()
+
+static func sight_blocked(at:Vector2,height:float,items:Array)->bool:
+	for item in items:
+		if item.y<2.8 or item.y>at.y: continue
+		var factor:float=item.y/at.y
+		var x:float=at.x*factor
+		if absf(item.x-x)<item.z+.18 and 1.62*(1.-factor)+height*.65*factor<1.:
+			return true
+	return false

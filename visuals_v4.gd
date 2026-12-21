@@ -6,6 +6,9 @@ var dog: Node3D
 var cat: Node3D
 var road_root: Node3D
 var moving: Array[Node3D] = []
+var steering_angle:=0.
+var charm_angle:=0.
+var charm_rate:=0.
 var driving := false
 var highway := preload("res://north_drive.gd").new()
 var drive_clock := 0.0
@@ -279,7 +282,16 @@ func animate(delta: float) -> void:
 		drive_clock += delta
 		highway.tick(drive_clock)
 		var strength:=highway.speed_at(drive_clock)
-		h.camera.position.y = 1.72+sin(drive_clock*7.0)*0.009*strength
+		steering_angle=lerpf(steering_angle,highway.steer,1.-exp(-delta*7.))
+		if h.has_meta("trail_wheel"):
+			h.get_meta("trail_wheel").basis=Basis(Vector3.RIGHT,deg_to_rad(63))*Basis(Vector3.UP,-steering_angle)
+			h.get_meta("speed_pointer").rotation.z=1.38-strength*2.35
+		if h.has_meta("trail_pendant"):
+			var step:=minf(.045,delta)
+			charm_rate+=step*(3.8*steering_angle+sin(drive_clock*6.2)*.49*strength-30.*charm_angle-3.1*charm_rate)
+			charm_angle=clampf(charm_angle+step*charm_rate,-.17,.17)
+			h.get_meta("trail_pendant").rotation.z=charm_angle
+		h.camera.position.y = 1.72+(sin(drive_clock*7.0)*.006+sin(drive_clock*12.7)*.003)*strength+highway.suspension(drive_clock)
 		h.camera.rotation_degrees.z = sin(drive_clock*1.8)*0.35*strength
 
 func engine_sound() -> void:
@@ -288,12 +300,18 @@ func engine_sound() -> void:
 	var samples:=int(rate*highway.duration)
 	bytes.resize(samples*2)
 	var phase:=0.0
+	var gravel:=RandomNumberGenerator.new()
+	gravel.seed=514
+	var rumble:=0.
 	for i in samples:
 		var t = float(i)/rate
 		var amplitude = minf(t*2.0,1.0)*minf((highway.duration-t)*2,1.0)
 		var speed:float=highway.speed_at(t)
 		phase+=TAU*(43+33*speed+1.6*sin(t*4))/rate
 		var value = (sin(phase)+0.4*sin(phase*2.02)+0.15*sin(phase*4.5))*(740+360*speed)*amplitude
+		rumble=lerpf(rumble,gravel.randf_range(-1.,1.),.09)
+		var track:=smoothstep(highway.duration-4.1,highway.duration-3.6,t)
+		value+=(rumble*(300.+track*1250.)*speed+sin(phase*.5)*180.)*amplitude
 		bytes.encode_s16(i*2,int(value))
 	var wav = AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
@@ -325,12 +343,13 @@ func drive_now() -> void:
 	driving = true
 	drive_clock = 0.0
 	h.message.text = "The engine starts. You follow the road, away from what's behind you ..."
-	highway.start(h,20.0)
+	highway.start(h,25.0)
 	engine_sound()
 	while drive_clock<highway.duration: await h.get_tree().process_frame
 	h.audio.stop()
 	driving = false
 	highway.stop()
+	rest_cab()
 	h.camera.position = Vector3(0.1,1.72,2.72)
 	h.camera.rotation_degrees = Vector3(-2,180,0)
 	h.animation_busy = false
@@ -351,12 +370,13 @@ func opening_drive() -> void:
 	driving = true
 	drive_clock = 0.0
 	h.message.text = "North on 71. The house gets small in the mirror, then it's gone."
-	highway.start(h,15.0,true)
+	highway.start(h,20.0,true)
 	engine_sound()
 	while drive_clock<highway.duration: await h.get_tree().process_frame
 	h.audio.stop()
 	driving = false
 	highway.stop()
+	rest_cab()
 	h.camera.position = Vector3(0.1,1.72,2.72)
 	h.camera.rotation_degrees = Vector3(-2,180,0)
 	h.animation_busy = false
@@ -452,3 +472,12 @@ func verify() -> void:
 	assert(h.camera.position == Vector3(0.1,1.72,2.72))
 	print("V4_VERIFIED: 3D actors, separate fridge and visitor scenes, conversation, timed drive and sleep/wake sequences, same driver seat restoration.")
 	h.get_tree().quit()
+
+func rest_cab():
+	steering_angle=0.
+	charm_angle=0.
+	charm_rate=0.
+	if h.has_meta("trail_wheel"):
+		h.get_meta("trail_wheel").basis=Basis(Vector3.RIGHT,deg_to_rad(63))
+		h.get_meta("speed_pointer").rotation.z=1.38
+	if h.has_meta("trail_pendant"): h.get_meta("trail_pendant").rotation.z=0.

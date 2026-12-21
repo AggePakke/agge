@@ -1098,6 +1098,7 @@ func build_cab() -> void:
 	wheel.position = Vector3(0.12,1.16,4.17)
 	wheel.rotation_degrees.x = 63
 	world.add_child(wheel)
+	set_meta("trail_wheel",wheel)
 	steering.position = Vector3.ZERO
 	wheel.add_child(steering)
 	# Three spokes, a horn pad and the column, all in the wheel's own plane.
@@ -1123,6 +1124,12 @@ func build_cab() -> void:
 	var instruments := sprite(INSTRUMENT_SVG,Vector3(0.13,1.37,4.62),0.0032)
 	instruments.rotation_degrees.y = 180
 	instruments.shaded = false
+	var speed_pointer:=Node3D.new()
+	speed_pointer.position=Vector3(.13,1.364,4.611)
+	world.add_child(speed_pointer)
+	box(Vector3(0,.031,0),Vector3(.007,.062,.004),"fuel_needle",speed_pointer)
+	speed_pointer.rotation.z=1.38
+	set_meta("speed_pointer",speed_pointer)
 	# v37: the fuel needle is a real part that moves with the tank.
 	fuel_needle = Node3D.new()
 	fuel_needle.position = Vector3(0.402,1.364,4.612)
@@ -1183,7 +1190,7 @@ func update_fuel_gauge() -> void:
 	var f: float = survival.jobs.fuel/100.0
 	fuel_needle.rotation_degrees.z = lerpf(-60.0,60.0,f)
 
-const INSTRUMENT_SVG := '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="64"><rect width="250" height="64" rx="6" fill="#141b1b"/><g fill="#1f2c2c" stroke="#8f988a" stroke-width="2"><circle cx="40" cy="34" r="22"/><circle cx="125" cy="34" r="28"/><circle cx="210" cy="34" r="22"/></g><g stroke="#d9cfa8" stroke-width="2"><path d="M101 34h6M143 34h6M125 10v6M108 17l4 4M142 17l-4 4M22 34h5M53 34h5M40 16v5M192 34h5M223 34h5M210 16v5"/></g><g stroke="#e0763a" stroke-width="3" stroke-linecap="round"><path d="M125 34L112 20M210 34L222 24"/></g><circle cx="125" cy="34" r="3" fill="#d9cfa8"/><rect x="111" y="46" width="28" height="7" fill="#0a0f0f" stroke="#566"/><text x="113" y="52" font-size="7" fill="#c9c08a" font-family="monospace">04721</text><text x="34" y="54" font-size="7" fill="#a9b09a" font-family="monospace">E  F</text><text x="204" y="54" font-size="7" fill="#a9b09a" font-family="monospace">C H</text><circle cx="78" cy="12" r="3" fill="#8a2a22"/><circle cx="88" cy="12" r="3" fill="#7a6a1e"/><circle cx="162" cy="12" r="3" fill="#2a6a3a"/><circle cx="172" cy="12" r="3" fill="#24466e"/></svg>'
+const INSTRUMENT_SVG := '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="64"><rect width="250" height="64" rx="6" fill="#141b1b"/><g fill="#1f2c2c" stroke="#8f988a" stroke-width="2"><circle cx="40" cy="34" r="22"/><circle cx="125" cy="34" r="28"/><circle cx="210" cy="34" r="22"/></g><g stroke="#d9cfa8" stroke-width="2"><path d="M101 34h6M143 34h6M125 10v6M108 17l4 4M142 17l-4 4M22 34h5M53 34h5M40 16v5M192 34h5M223 34h5M210 16v5"/></g><g stroke="#e0763a" stroke-width="3" stroke-linecap="round"><path d="M210 34L222 24"/></g><circle cx="125" cy="34" r="3" fill="#d9cfa8"/><rect x="111" y="46" width="28" height="7" fill="#0a0f0f" stroke="#566"/><text x="113" y="52" font-size="7" fill="#c9c08a" font-family="monospace">04721</text><text x="34" y="54" font-size="7" fill="#a9b09a" font-family="monospace">E  F</text><text x="204" y="54" font-size="7" fill="#a9b09a" font-family="monospace">C H</text><circle cx="78" cy="12" r="3" fill="#8a2a22"/><circle cx="88" cy="12" r="3" fill="#7a6a1e"/><circle cx="162" cy="12" r="3" fill="#2a6a3a"/><circle cx="172" cy="12" r="3" fill="#24466e"/></svg>'
 
 func build_mirror() -> void:
 	# Rounded mirror on a short stalk from the roof, angled toward the driver.
@@ -1342,15 +1349,19 @@ func build_cab_details() -> void:
 	# A carved bird hangs from the mirror on a string.
 	var bird_tex := load("res://art/wooden_bird_charm.png") as Texture2D
 	if bird_tex != null:
-		box(Vector3(-0.42,2.14,5.00),Vector3(0.009,0.25,0.009),"trim")
+		var pivot:=Node3D.new()
+		pivot.position=Vector3(-.42,2.265,5.)
+		world.add_child(pivot)
+		set_meta("trail_pendant",pivot)
+		box(Vector3(0,-.125,0),Vector3(.009,.25,.009),"trim",pivot)
 		var bird := Sprite3D.new()
 		bird.texture = bird_tex
 		bird.pixel_size = 0.10/bird_tex.get_height()
 		bird.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		bird.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		bird.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		bird.position = Vector3(-0.42,1.97,5.00)
-		world.add_child(bird)
+		bird.position = Vector3(0,-.295,0)
+		pivot.add_child(bird)
 		set_meta("mirror_bird",bird)
 
 func build_fridge() -> void:

@@ -23,6 +23,7 @@ func run():
 	g.stop_number=0
 	s.place.stop=0
 	g.mouse_seen=false
+	g.update_status()
 	if not g.looking_forward: g.turn_seat()
 	await create_timer(1.).timeout
 	var c=g.outdoor
@@ -37,7 +38,7 @@ func run():
 	s.next_kind="lake"
 	s.place.forks_enabled=false
 	g.v4.drive_now()
-	for pair in [["road",6.4],["bend",9.6],["track",13.4],["stop",19.8]]:
+	for pair in [["first",5.5],["road",6.4],["car",7.5],["bend",9.6],["crest",12.3],["last",15.85],["track",17.4],["sign",19.45],["near",19.69],["lane",20.1],["turn",21.35],["stop",24.8]]:
 		while g.v4.drive_clock<pair[1] and g.v4.driving: await process_frame
 		await shot(pair[0])
 		if pair[0]=="road":

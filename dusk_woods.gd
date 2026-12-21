@@ -21,7 +21,7 @@ func window(c,porch:Node3D):
 	porch.add_child(visitor)
 
 func window_tick(c,delta:float):
-	if c.kind!="house" or c.zstate!="hidden" or c.station!="camp" or c.h.event_active or (c.walking and visitor.visible):
+	if c.h.hollow.current!="" or c.kind!="house" or c.zstate!="hidden" or c.station!="camp" or c.h.event_active or (c.walking and visitor.visible):
 		hide_watcher()
 		return
 	if c.walking: return
@@ -29,6 +29,8 @@ func window_tick(c,delta:float):
 	if window_time<=0 or absf(c.look_yaw)>19:
 		hide_watcher()
 	elif window_time<2.6:
+		if not visitor.visible and not c.h.survival.no_cues:
+			c.h.hollow.play(c.h,"creak",Vector3(-2,0,4),-16,.86)
 		visitor.visible=true
 		visitor.position.x=2.28+.11*smoothstep(1.7,2.6,window_time)
 
@@ -126,7 +128,7 @@ func tick(c,delta: float) -> void:
 	if timer<0: return
 	# Wait out the step down. Station changes and threats still cancel the sighting.
 	if c.walking and c.station=="camp" and not watcher.visible and not c.h.event_active and c.zstate=="hidden": return
-	if c.walking or c.zstate!="hidden" or c.station!="camp" or c.kind!="woods" or c.h.event_active:
+	if c.h.hollow.current!="" or c.walking or c.zstate!="hidden" or c.station!="camp" or c.kind!="woods" or c.h.event_active:
 		hide_watcher()
 		return
 	timer -= delta
@@ -135,6 +137,8 @@ func tick(c,delta: float) -> void:
 	elif timer<1.6:
 		var foot:=preload("res://footing.gd").surface(c,"woods",watcher.position.x,watcher.position.z)
 		watcher.position.y=foot+watcher.pixel_size*watcher.texture.get_height()*.5
+		if not watcher.visible and not c.h.survival.no_cues:
+			c.h.hollow.play(c.h,"steps",Vector3(1,0,5),-15,.91)
 		watcher.visible = true
 		seen = c.h.day
 

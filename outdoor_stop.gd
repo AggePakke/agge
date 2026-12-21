@@ -172,6 +172,8 @@ func build() -> void:
 	for row in 2:
 		for j in 9:
 			var at:=Vector3(-15-row*6+border_rng.randf_range(-1,1),0,-8+j*2.15)
+			# Thin the border in the windshield sightline.
+			if j>=5: at.x-=1.8*(j-4)
 			plant(TREE_TYPES[(j+row*3)%TREE_TYPES.size()],at,border_rng.randf_range(7,12))
 	build_fire_ring()
 	var fire_spot := spot("Campfire",FIRE+Vector3(0,0.35,0),Vector3(1.7,0.8,1.7),"Fire")
@@ -189,7 +191,7 @@ func build() -> void:
 	grove.flock(root)
 	# v63: now and then an animal stands far off at the edge of the clearing.
 	# Static, never close; it's just there, and then you're gone.
-	for pair in [["wildlife_fox",0.6],["wildlife_moose",2.1],["wildlife_crow",0.3]]:
+	for pair in [["wildlife_fox",0.6],["wildlife_moose",2.1],["wildlife_crow",0.61]]:
 		var w := plant(pair[0],Vector3(0,0,0),pair[1])
 		if w != null:
 			w.visible = false
@@ -834,11 +836,12 @@ func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
 	var shelter := Node3D.new()
 	# Off to the stump side, clear of the berry bushes and the paths to the water.
 	shelter.position = Vector3(3.6,0,2.3)
-	shelter.rotation_degrees.y = 200
+	shelter.rotation_degrees.y = 20
 	fire_node.add_child(shelter)
 	# A low tarp tent: a ridge pole, the tarp over it, a pole at each end.
 	var pole_mat := hp.flat("4f4130")
-	var tarp_mat := hp.flat("3b4733")
+	var tarp_mat := mat(tex.grass(),1.7)
+	tarp_mat.albedo_color=Color("aba687")
 	snow_tops.append(tarp_mat)
 	var tent := MeshInstance3D.new()
 	var tm := PrismMesh.new()
@@ -855,6 +858,10 @@ func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
 	gap.material_override = mouth
 	gap.position = Vector3(0,0.28,-0.955)
 	shelter.add_child(gap)
+	for side in [-1,1]:
+		var rope:=hp.bx(Vector3(side*.59,.49,-.974),Vector3(.016,1.55,.016),hp.flat("907752"),shelter)
+		rope.rotation.z=side*.884
+		hp.bx(Vector3(side*1.19,.07,-.974),Vector3(.035,.18,.035),pole_mat,shelter)
 	for z in [-0.98,0.98]:
 		var pole := hp.cyl(Vector3.ZERO,0.03,1.1,pole_mat)
 		pole.reparent(shelter,false)
@@ -864,12 +871,21 @@ func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
 	var cm := BoxMesh.new()
 	cm.size = Vector3(0.55,0.42,0.42)
 	crate.mesh = cm
-	var crate_mat := hp.flat("5a4733")
+	var crate_mat := mat(tex.boards("65503b"),2.4)
 	snow_tops.append(crate_mat)
 	crate.material_override = crate_mat
 	crate.position = Vector3(0.1,0.21,1.6)
 	crate.rotation_degrees.y = 8
 	fire_node.add_child(crate)
+	var strip:=hp.flat("937453")
+	var strap:=hp.flat("433e37")
+	for x in [-.225,.225]:
+		hp.bx(Vector3(x,0,-.221),Vector3(.05,.42,.025),strip,crate)
+		for y in [-.155,.155]:
+			hp.bx(Vector3(x,y,-.236),Vector3(.022,.022,.009),strap,crate)
+	for y in [-.175,.175]:
+		hp.bx(Vector3(0,y,-.215),Vector3(.4,.055,.018),strip,crate)
+	hp.bx(Vector3(0,.064,-.214),Vector3(.155,.043,.012),hp.flat("302923"),crate)
 	# v71: an old oven rack laid across the ring, its ends resting on the
 	# stones: two rails and a row of thin bars, rusted dark.
 	var grate := Node3D.new()
@@ -1248,6 +1264,8 @@ func enter(fresh: bool = false) -> void:
 	for k in kind_roots: kind_roots[k].visible = k == kind
 	pick_camp_variant()
 	sync_berries()
+	var pending_animal:Sprite3D
+	var pending_foot:=Vector3.ZERO
 	for w in wildlife: w.visible = false
 	if not wildlife.is_empty() and rng.randf() < 0.3:
 		var w: Sprite3D = wildlife[rng.randi_range(0,wildlife.size()-1)]
@@ -1258,7 +1276,8 @@ func enter(fresh: bool = false) -> void:
 			if foot.x > DOCK_X.x-1.0 and foot.x < DOCK_X.y+1.0:
 				foot.x = DOCK_X.y+1.5
 		w.flip_h = rng.randf() < 0.5
-		preload("res://verge.gd").animal(self,w,foot)
+		pending_animal=w
+		pending_foot=foot
 	for area in spots:
 		var k: String = area.get_meta("kind","")
 		area.visible = k == "" or k == kind
@@ -1299,6 +1318,7 @@ func enter(fresh: bool = false) -> void:
 	saved.ground_horizon = sky.ground_horizon_color
 	light_camp()
 	dusk_woods.arrive(self)
+	if pending_animal: preload("res://verge.gd").animal(self,pending_animal,pending_foot)
 	root.visible = true
 	# Clear the sill facing out along the actual door normal, then face the fire.
 	var pose:=parking_pose()
@@ -1453,17 +1473,27 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 	sky.ground_horizon_color = sky.sky_horizon_color
 
 	e.ambient_light_color = Color("8397b3").lerp(Color("a0b6c4"),daylight)
-	e.ambient_light_energy = 0.38 + 0.14 * daylight
+	e.ambient_light_energy = 0.47 + 0.05 * daylight
 	e.fog_light_color = Color("59697a").lerp(Color("829497"),daylight)
 	e.fog_density = 0.004 + 0.002 * (1.0 - daylight)
 	if foggy:
 		e.fog_density = 0.024
 		e.fog_light_color = Color("89989d")
-	elif wet: e.fog_density = 0.012
+	elif wet:
+		e.fog_density = .019 if h.survival.seasons.weather=="storm" else .012
+		sky.sky_horizon_color=sky.sky_horizon_color.darkened(.24 if h.survival.seasons.weather=="storm" else .08)
+		sky.ground_horizon_color=sky.sky_horizon_color
 	light_weather = h.survival.seasons.weather
 	light_winter = winter
 	light_night = h.night
 	grove.expose(daylight,dawn,light_weather,winter,light_night)
+	var living:=grove.palette(daylight,dawn,light_weather,winter,light_night)
+	for child in zombie.get_children():
+		if child is Sprite3D:
+			child.shaded=false
+			child.modulate=living
+	for w in wildlife:
+		w.modulate=living.lerp(Color("d9d4c2"),.13 if not light_night else .025)
 	for holder in [rod,bobber,fire_node]:
 		for child in holder.get_children():
 			if child is Sprite3D and child != fire_sprite:

@@ -888,12 +888,13 @@ func add_choice(choice: Dictionary) -> Button:
 		choice["_hidden"] = true
 		night_hidden.append(choice)
 		live_choices.append(choice)
-		return Button.new()
-	var b := Button.new()
+		return silent_choice()
+	var b: Button
 	if choice.get("sleep",false):
 		b = sleep_pill
 		sleep_pill.show()
 	else:
+		b = Button.new()
 		card_choices.add_child(b)
 	b.text = text
 	b.disabled = not can_pay(cost)
@@ -954,9 +955,16 @@ func resource_home(cost: Dictionary) -> Node3D:
 	if area == null or not area.visible: return null
 	return area
 
+# Give proxy buttons the same lifetime as the rest of the choices.
+func silent_choice() -> Button:
+	var proxy := Button.new()
+	proxy.hide()
+	card_choices.add_child(proxy)
+	return proxy
+
 func register_prepared(area: Node3D, choice: Dictionary, text: String) -> Button:
 	# A stand-in button that is never shown, so callers can still disable it.
-	var b := Button.new()
+	var b := silent_choice()
 	b.disabled = not can_pay(choice.get("cost",{}))
 	choice["_button"] = b
 	choice["_text"] = text if not b.disabled else text + "  · missing"

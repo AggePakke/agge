@@ -41,12 +41,13 @@ static func palette(daylight: float, dawn: bool, weather: String, winter: bool, 
 
 func expose(daylight: float, dawn: bool, weather: String, winter: bool, night: bool) -> void:
 	var sky := palette(daylight,dawn,weather,winter,night)
+	var horizon:=Color("778a9a").lerp(Color("bac9cd"),daylight)
+	if night: horizon=Color("485b73")
 	for i in sprites.size():
 		var remote := depths[i]
 		var col := bases[i]*sky
 		# Low sun stays on the terrain, not on camera-facing needles.
-		var haze := Color("778a9a").lerp(Color("bac9cd"),daylight)
-		if night: haze = Color("485b73")
+		var haze:=horizon
 		var shade:=1.0
 		if sprites[i].texture.get_height()*sprites[i].pixel_size>3.:
 			shade=.88+.09*absf(sin(sprites[i].position.z*5.31))
@@ -54,7 +55,7 @@ func expose(daylight: float, dawn: bool, weather: String, winter: bool, night: b
 	wind = 2.1 if weather == "storm" else (1.45 if weather in ["drizzle","wind"] else 0.8)
 	fly = not night and weather == "clear" and not winter
 	if reflection:
-		reflection.set_shader_parameter("strength",0.04 if weather == "fog" else 0.33)
+		reflection.set_shader_parameter("strength",0.0 if winter else (.08 if weather=="fog" else .36))
 		reflection.set_shader_parameter("tone",Vector3(sky.r,sky.g,sky.b))
 
 # Project the same skyline down onto the lake. Discrete ripple rows

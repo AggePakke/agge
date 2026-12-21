@@ -1,5 +1,6 @@
 extends RefCounted
 
+var blades:Array[Node3D]=[]
 var cloths: Array[MeshInstance3D] = []
 var panes: Array[MeshInstance3D] = []
 var pickups: Array[Sprite3D] = []
@@ -39,11 +40,16 @@ func setup(h) -> void:
 			if child is Sprite3D and child.texture and child.shaded and not child.region_enabled and child.pixel_size*child.texture.get_height()<0.75:
 				child.shaded = false
 				pickups.append(child)
+	for key in ["WiperLeft","WiperRight"]:
+		var pivot:Node3D=h.world.get_node_or_null(key)
+		if pivot: blades.append(pivot)
 	var rain := Shader.new()
 	rain.code = """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
 uniform vec2 grid;
+uniform float angle=-1.;
+uniform float clearing=0.;
 uniform float gain = 0.68;
 float hash(vec2 p) { return fract(sin(dot(p,vec2(23.7,63.4)))*3284.21); }
 void fragment(){
@@ -60,7 +66,9 @@ void fragment(){
 	float body=step(abs(x),1.0)*step(abs(y),1.0)*0.38;
 	float rim=step(abs(x+1.0)+abs(y),0.1);
 	ALBEDO=mix(vec3(0.10,0.16,0.20),vec3(0.75,0.85,0.89),max(rim,step(y,-1.0)));
-	ALPHA=edge*0.085+gain*max(tail,body+rim*0.42)*step(0.17,r);
+	vec2 arm=vec2(1.59-abs(UV.x-.5)*3.68,(1.-UV.y)*1.04+.024);
+	float swept=step(.16,length(arm))*step(length(arm),1.405)*step(atan(arm.y,arm.x),angle+.085);
+	ALPHA=(edge*0.085+gain*max(tail,body+rim*0.42)*step(0.17,r))*(1.-swept*clearing);
 }
 """
 	for rear in [true,false]:
@@ -123,6 +131,17 @@ func tick(h,delta: float) -> void:
 	if h.outdoor.active: return
 	var wet: bool = h.survival.seasons.weather in ["drizzle","storm"] or h.survival.current_event == "regn" or h.stage.rain_mesh.emitting
 	for pane in panes: pane.visible = wet and not h.survival.seasons.winter
+	# Both arms pivot at the lower seal. Water returns after the return stroke.
+	if blades.size()==2:
+		var running:bool=wet and not h.survival.seasons.winter and h.v4.driving
+		var cycle:=1.52 if h.survival.seasons.weather=="storm" else 3.8
+		var clock:=fmod(h.v4.drive_clock,cycle) if running else 0.
+		var a:=.365*(1.-cos(TAU*minf(clock/1.26,1.)))
+		blades[0].rotation.z=-a
+		blades[1].rotation.z=a
+		var rain:ShaderMaterial=panes[1].material_override
+		rain.set_shader_parameter("angle",a if clock<.63 else .73)
+		rain.set_shader_parameter("clearing",.88*(1.-smoothstep(.68,cycle,clock)) if running else 0.)
 	var phase := clampf(1.0-float(h.energy-1)/maxi(1,h.survival.day_len-1),0,1)
 	var daylight := sin(phase*PI)
 	var sky := Color("bdc4d2") if phase<0.5 else Color("c7aea6")
@@ -134,10 +153,10 @@ func tick(h,delta: float) -> void:
 	elif h.stage.frost.step==1: sky *= Color("ffe6cb")
 	if h.night: sky = Color("697e98") if not wet else Color("5e758c")
 	if h.has_meta("cab_side"): h.get_meta("cab_side").modulate=h.v4.highway.tint(sky)
-	h.stage.frost.rear.modulate=sky*Color("b4c8c2")
+	h.stage.frost.rear.modulate=(Color.WHITE if h.v4.driving or h.v4.highway.showing_camp else sky)*Color("b4c8c2")
 	h.v4.highway.refresh(h)
 	for panel in h.stage.exterior_panels:
-		panel.material_override.albedo_color = h.v4.highway.tint(sky) if panel==h.stage.windshield_landscape else sky
+		panel.material_override.albedo_color = h.v4.highway.tint(sky) if panel==h.stage.windshield_landscape else (Color.WHITE if h.v4.highway.showing_camp else sky)
 	if not h.night and not h.event_active and not h.animation_busy:
 		var env: Environment = h.env.environment
 		env.ambient_light_color = Color("b3bac6").lerp(Color("d6c7ad"),daylight)

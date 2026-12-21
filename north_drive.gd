@@ -7,7 +7,10 @@ var asphalt: ShaderMaterial
 var grove := preload("res://grove.gd").new()
 var distant: Sprite3D
 var panel: MeshInstance3D
+var handover:=ShaderMaterial.new()
+var handover_start:=-1.
 var duration: float
+var steer:=0.
 var kinds:=["woods","woods","woods"]
 var slot:=0
 const LENGTH:=156.0
@@ -18,7 +21,7 @@ var surfaces:=Vector3(2,0,1)
 var initialized:=false
 
 const PAVEMENT = """shader_type spatial;
-render_mode unshaded, cull_disabled, fog_disabled;
+render_mode unshaded, cull_disabled;
 uniform bool snow;
 uniform float travel;
 uniform float cam_h;
@@ -44,11 +47,11 @@ float grain(vec2 p){
 	return fract((a.x+a.y)*a.z);
 }
 void vertex(){
-	float depth=(1.-UV.y)*165.;
+	float depth=(1.-UV.y)*229.-64.;
 	VERTEX.y+=hill(mod(depth+travel,468.))-cam_h;
 }
 void fragment(){
-	float depth=(1.-UV.y)*165.;
+	float depth=(1.-UV.y)*229.-64.;
 	float along=mod(depth+travel,468.);
 	int idx=int(floor(along/156.));
 	float local=mod(along,156.);
@@ -77,25 +80,19 @@ void fragment(){
 	if(!snow && m>.86 && x<2.6) road*=.82;
 	float rut=abs(abs(x-1.6)-.74);
 	if(rut<.22+.12*g) road*=snow?.70:.92;
-	float width=3.15-dirt*.55;
+	float width=3.76-dirt*.85;
 	if(edge>width) road=gravel;
 	if(edge>width+.62) road=earth;
 	// White edge lines and a broken yellow centre line.
 	float paint=(1.-dirt)*(snow?.35:1.);
-	if(abs(x-2.88)<.07 && g>.18 && paint>.2) road=mix(road,vec3(.80,.80,.74),paint);
+	if(abs(x-3.45)<.07 && g>.18 && paint>.2) road=mix(road,vec3(.80,.80,.74),paint);
 	if(x<.075 && mod(p.y,9.)<3.2 && g>(snow?.7:.1)+dirt) road=mix(road,vec3(.80,.64,.30),paint);
-	float bay=length(vec2((wx-8.)/8.2,(near_stop-2.)/23.));
-	if(wx>3.1 && bay<.99+.045*n){
-		road=snow?vec3(.57,.64,.68):mix(vec3(.38,.33,.25),earth,smoothstep(7.,10.,near_stop));
-		float turn=1.1+6.6*(1.-smoothstep(1.,23.,abs(near_stop)));
-		if(abs(abs(wx-turn)-.74)<.24+g*.12)road*=snow?.79:.86;
-	}
 	// Dappled bands stay fixed to the world rather than the camera.
 	float canopy=sin(along*.48+offset*.64)+.55*sin(along*.97-offset*.36)+.24*n;
 	float shade=smoothstep(.28,1.3,canopy);
 	road*=1.-shade*(.065+.09*smoothstep(1.,6.,x));
 	road*=.86+g*.16;
-	ALBEDO=mix(road*tint,vec3(.34,.38,.39)*tint,smoothstep(30.,110.,depth)*.8);
+	ALBEDO=mix(road*tint,vec3(.34,.38,.39)*tint,smoothstep(30.,110.,abs(depth))*.8);
 }
 """
 
@@ -106,18 +103,18 @@ func build(h):
 	view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	h.add_child(view)
 	cam=Camera3D.new()
-	cam.fov=30
-	cam.position=Vector3(1.1,1.83,0)
+	cam.fov=27.8
+	cam.position=Vector3(1.15,1.88,0)
 	cam.rotation_degrees.x=-3
 	cam.far=210
 	view.add_child(cam)
 	var floor_mesh=MeshInstance3D.new()
 	var plane=PlaneMesh.new()
-	plane.size=Vector2(100,165)
-	plane.subdivide_depth=165
+	plane.size=Vector2(100,229)
+	plane.subdivide_depth=229
 	plane.subdivide_width=8
 	floor_mesh.mesh=plane
-	floor_mesh.position.z=-82.5
+	floor_mesh.position.z=-50.5
 	var shader=Shader.new()
 	shader.code=PAVEMENT
 	asphalt=ShaderMaterial.new()
@@ -153,6 +150,7 @@ func plant(h,key:String,x:float,z:float,height:float,parent=null):
 	s.position=Vector3(x,height*.5,-z)
 	s.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	s.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
+	s.double_sided=true
 	s.shaded=false
 	s.set_meta("road_z",z)
 	s.set_meta("stand",.88+.12*absf(sin(z*13.47)) if height>2. else 1.)
@@ -169,6 +167,7 @@ func plant(h,key:String,x:float,z:float,height:float,parent=null):
 # shoulder, and now and then someone walking where no one should be.
 var props:Array=[]
 var cars:Array=[]
+var barriers:Array=[]
 var walkers:Array=[]
 
 func prop_at(n:Node3D,x:float,z:float,yaw:=0.0)->Node3D:
@@ -195,19 +194,63 @@ func cube(parent:Node3D,at:Vector3,size:Vector3,color:String)->MeshInstance3D:
 
 func car(paint:String,burnt:bool)->Node3D:
 	var c:=Node3D.new()
-	var body:=paint if not burnt else "2b2622"
-	cube(c,Vector3(0,.55,0),Vector3(1.75,.55,4.3),body)
-	cube(c,Vector3(0,1.05,-.25),Vector3(1.55,.5,2.1),body)
-	cube(c,Vector3(0,1.06,-.25),Vector3(1.58,.36,1.9),"1d2226" if not burnt else "141210")
-	for x in [-.82,.82]:
-		for z in [-1.35,1.35]:
-			cube(c,Vector3(x,.32,z),Vector3(.24,.62,.62),"151515")
-	cube(c,Vector3(0,.62,2.16),Vector3(1.4,.14,.04),"8b2a22" if not burnt else "1a1714")
+	var body:=paint if not burnt else "312a24"
+	var glass:="324044" if not burnt else "1e1b19"
+	cube(c,Vector3(0,.54,0),Vector3(1.75,.51,4.2),body)
+	cube(c,Vector3(0,.806,0),Vector3(1.7,.054,4.1),body)
+	cube(c,Vector3(0,1.04,-.18),Vector3(1.55,.47,1.88),glass)
+	cube(c,Vector3(0,1.305,-.18),Vector3(1.56,.075,1.93),body)
+	for side in [-1,1]:
+		var z:float=-.18+side*1.065
+		var pane:=cube(c,Vector3(0,1.038,z),Vector3(1.51,.525,.05),glass)
+		pane.rotation.x=-side*.51
+		for x in [-.76,.76]:
+			var pillar:=cube(c,Vector3(x,1.038,z),Vector3(.066,.55,.067),body)
+			pillar.rotation.x=-side*.51
+		cube(c,Vector3(side*.78,1.04,-.23),Vector3(.04,.48,.086),body)
+		cube(c,Vector3(0,.36,side*2.12),Vector3(1.79,.138,.13),"44453e")
+		for x in [-.63,.63]:
+			var color:="39271e" if burnt else ("87382a" if side==1 else "bbb391")
+			cube(c,Vector3(x,.66,side*2.11),Vector3(.37,.15,.046),color)
+		for axle in [-1.34,1.34]:
+			var wheel:=MeshInstance3D.new()
+			var tire:=CylinderMesh.new()
+			tire.top_radius=.33
+			tire.bottom_radius=.33
+			tire.height=.23
+			tire.radial_segments=10
+			wheel.mesh=tire
+			var rubber:=StandardMaterial3D.new()
+			rubber.albedo_color=Color("222222")
+			wheel.material_override=rubber
+			wheel.rotation.z=PI*.5
+			wheel.position=Vector3(side*.82,.33,axle)
+			c.add_child(wheel)
+			cube(c,Vector3(side*.94,.33,axle),Vector3(.018,.235,.235),"5c584c")
+	cube(c,Vector3(0,.565,2.117),Vector3(.38,.132,.032),"918a72" if not burnt else "393531")
+	cube(c,Vector3(0,.577,-2.117),Vector3(.75,.225,.032),"242625")
 	if not burnt:
-		# One door hangs open.
-		var door:=cube(c,Vector3(-1.2,.75,.35),Vector3(.06,.6,1.0),paint)
-		door.rotation_degrees.y=-38
+		var hinge:=Node3D.new()
+		hinge.position=Vector3(-.875,.72,-.92)
+		hinge.rotation.y=-.83
+		c.add_child(hinge)
+		cube(hinge,Vector3(0,-.08,.46),Vector3(.07,.46,.91),paint)
+		cube(hinge,Vector3(0,.34,.46),Vector3(.032,.395,.87),glass)
+		cube(hinge,Vector3(0,.55,.46),Vector3(.055,.04,.94),paint)
+		cube(hinge,Vector3(0,.34,.91),Vector3(.055,.45,.04),paint)
 	return c
+
+# A half-collapsed work barrier left on the shoulder. Never blocks a lane.
+func warning_board()->Node3D:
+	var root:=Node3D.new()
+	for side in [-1.,1.]:
+		cube(root,Vector3(side*.58,.43,0),Vector3(.076,.86,.09),"67513d")
+		cube(root,Vector3(side*.58,.045,0),Vector3(.11,.09,.75),"574132")
+	cube(root,Vector3(0,.70,0),Vector3(1.65,.27,.11),"c2b597")
+	for i in 5:
+		var stripe:=cube(root,Vector3(-.64+.32*i,.70,.061),Vector3(.145,.26,.014),"92432d")
+		stripe.rotation.z=-.42
+	return root
 
 func build_props(h):
 	var rng:=RandomNumberGenerator.new()
@@ -235,8 +278,11 @@ func build_props(h):
 		var side:=1 if i%2==0 else -1
 		prop_at(c,side*rng.randf_range(5.6,6.6),40.0+i*72.0+rng.randf_range(0,20),deg_to_rad(rng.randf_range(-25,25)+(180 if rng.randf()<.3 else 0)))
 		cars.append(c)
-	var tex:Texture2D=h.stage.load_picture("zombie_camp_hunched")
 	for i in 3:
+		var board:=warning_board()
+		prop_at(board,4.65,78.+156.*i,-.41)
+		barriers.append(board)
+		var tex:Texture2D=h.stage.load_picture(["zombie_camp_hunched","zombie_camp_alt","zombie_camp"][i])
 		if tex==null: break
 		var s:=Sprite3D.new()
 		s.texture=tex
@@ -259,7 +305,7 @@ func populate(h):
 			var z:float=1+i*3.0+rng.randf_range(-.45,.45)
 			var seg:=int(z/156.)
 			var local:=fposmod(z+78,156)-78
-			if side>0 and absf(local)<21: continue
+			if side>0 and absf(local)<12 and seg==1: continue
 			var pool:Array=[["forest_tree_spruce_dense","forest_tree_pine_bent","forest_tree_spruce_tall"],["forest_tree_birch_cluster","forest_tree_alder_autumn","forest_tree_spruce_tall"],["forest_tree_dead_snag","forest_tree_pine_bent","forest_tree_spruce_dense"]][seg]
 			var key:String=pool[rng.randi_range(0,2)]
 			if seg!=1 or side<0 or absf(local)<45:
@@ -310,21 +356,49 @@ func start(h,seconds:float,opening:=false):
 	var ahead:=(slot+1)%3
 	kinds[ahead]=target
 	# Vary the road beyond the arrival while it is still outside the visible range.
+	vary(slot,int(s.run_salt)*19+h.stop_number*541+target.hash())
 	vary(ahead,int(s.run_salt)*17+h.stop_number*7121+ahead*391+target.hash())
-	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	# Keep the distant end straight to meet the approach.
+	bends[ahead]=0.
+	shapes[ahead]=0.
+	for plant_sprite in grove.sprites:
+		if plant_sprite.get_parent()!=view: continue
+		var z:float=plant_sprite.get_meta("road_z")
+		if int(z/LENGTH)==ahead: plant_sprite.position.x=plant_sprite.get_meta("offset_x")
+	view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	# Cars come and go; most drives meet no one on foot, some do.
 	var rv:=RandomNumberGenerator.new()
 	rv.seed=int(s.run_salt)*31+h.stop_number*977
 	for c in cars: c.set_meta("on",rv.randf()<.55)
+	for b in barriers: b.set_meta("on",rv.randf()<.38)
+	reserve_shoulders()
 	var walk_odds:=.1 if h.day<3 else .3
-	for w in walkers: w.set_meta("on",rv.randf()<walk_odds)
+	for w in walkers: w.set_meta("on",rv.randf()<walk_odds and not occupied(w.get_meta("road_z"),w.get_meta("offset_x"),.55))
 	weather(s)
-	# v71: leaving a camp you first back out along the track you came in on.
 	depart_u=0.0
 	if not opening and showing_camp and h.outdoor.approach!=null and duration>DEPART+APPROACH+4.0:
 		depart_u=DEPART/duration
 	departing=false
+	approaching=false
 	tick(0)
+
+func reserve_shoulders():
+	# Suppress stems and shoulder posts in the footprint of a vehicle.
+	for obj in props:
+		if obj in cars or obj in walkers or obj in barriers: continue
+		obj.set_meta("on",not occupied(obj.get_meta("road_z"),obj.get_meta("offset_x"),.14))
+	for spr in grove.sprites:
+		if spr.get_parent()==view:
+			var z:float=spr.get_meta("road_z")
+			spr.set_meta("reserved",occupied(z,spr.position.x-curve(z),.45))
+
+func occupied(z:float,x:float,pad:float)->bool:
+	for item in cars+barriers:
+		if not item.get_meta("on",false): continue
+		var along:=absf(wrapf(z-float(item.get_meta("road_z")),-234.,234.))
+		var across:=absf(x-float(item.get_meta("offset_x")))
+		if along<pad+(2.6 if item in cars else .93) and across<pad+(2.1 if item in cars else 1.): return true
+	return false
 
 func vary(ahead:int,seed_value:int):
 	var rng:=RandomNumberGenerator.new()
@@ -363,19 +437,18 @@ func curve(z:float)->float:
 
 func position_road(d:float):
 	var travel:=slot*LENGTH+d
-	var near_stop:=minf(d,LENGTH-d)
-	var pull:=1.-smoothstep(1.,23.,near_stop)
-	cam.position.x=curve(travel)+1.1+6.6*pull
+	cam.position.x=curve(travel)+1.15
 	var steering:=atan((curve(travel+3)-curve(travel-3))/6.)
-	steering+=.21*pull+(.26 if d>LENGTH*.5 else -.26)*sin(PI*pull)
 	cam.rotation.y=-steering
+	steer=clampf((curve(travel+5.)-2.*curve(travel)+curve(travel-5.))*.65,-.56,.56)
 	# v73: over the crest and down: the world moves, the camera pitches.
 	var ch:=hill(travel)
 	var slope:=(hill(travel+5.)-hill(travel-5.))/10.
-	cam.rotation.x=deg_to_rad(-3)+atan(slope)*.8
+	cam.rotation.x=deg_to_rad(-2.28)+atan(slope)*.8
 	if rolling and rolling.render_target_update_mode==SubViewport.UPDATE_ALWAYS:
 		var axes:=cam.basis*Basis(Vector3.UP,PI)
 		var pose:=Transform3D(axes,cam.position-axes*Vector3(.1,1.72,2.72))
+		mirror_eye.transform=Transform3D(cam.basis*Basis(Vector3.UP,PI)*Basis(Vector3.RIGHT,-.085),cam.position+cam.basis.z*5.)
 		project_pane(rolling_eye,pose,host.get_meta("cab_side"),Vector2(1.5,1.75),.18)
 	asphalt.set_shader_parameter("cam_h",ch)
 	asphalt.set_shader_parameter("bends",bends)
@@ -384,17 +457,17 @@ func position_road(d:float):
 	asphalt.set_shader_parameter("travel",travel)
 	for s in grove.sprites:
 		if s.get_parent()==view:
-			s.position.z=-fposmod(float(s.get_meta("road_z"))-travel+2,468)+2
+			s.position.z=-fposmod(float(s.get_meta("road_z"))-travel+64,468)+64
 			s.position.y=float(s.get_meta("base_y",0.0))+hill(travel-s.position.z)-ch
-			s.visible=s.position.z > -108
+			s.visible=s.position.z > -108 and s.position.z < 60 and not s.get_meta("reserved",false)
 			if s.visible:
-				var falloff:=smoothstep(14.,96.,-s.position.z)
+				var falloff:=smoothstep(14.,96.,absf(s.position.z))
 				var stand:float=s.get_meta("stand",1.)
 				s.modulate=roadside_tint*Color(stand,stand,stand).lerp(Color(.72,.82,.92),falloff*.79)
-				s.transparency=smoothstep(92.,107.,-s.position.z)
+				s.transparency=smoothstep(92.,107.,-s.position.z) if s.position.z<0 else smoothstep(44.,59.,s.position.z)
 	for n in props:
 		var rz:float=n.get_meta("road_z")
-		n.position.z=-fposmod(rz-travel+2,468)+2
+		n.position.z=-fposmod(rz-travel+64,468)+64
 		n.position.x=float(n.get_meta("offset_x"))+curve(rz)
 		n.position.y=float(n.get_meta("base_y",0.0))+hill(travel-n.position.z)-ch
 		n.rotation.y=-atan((curve(rz+3)-curve(rz-3))/6.)+float(n.get_meta("yaw",0.0))
@@ -402,16 +475,33 @@ func position_road(d:float):
 
 # v71 (Agge): the last seconds of a drive happen in the camp's own world: you
 # see the road, slow down, turn onto the track and stop where you then stand.
-const APPROACH:=8.0
+const APPROACH:=9.0
 const DEPART:=3.5
 var approaching:=false
 var departing:=false
 var depart_u:=0.0
 
+# Cubic Hermite. Match cruise speed on entry and arrive at rest.
+func arrival(p:float)->float:
+	return p*(1.55+p*(-.1-.45*p))
+
 func switch_u()->float:
 	return 1.0-APPROACH/duration if duration>APPROACH*1.5 else .91
 
+# Keep the last rendered frame alive until the new viewport has drawn.
+func bridge(previous:SubViewport,time:float):
+	handover.set_shader_parameter("previous",previous.get_texture())
+	handover.set_shader_parameter("progress",0.)
+	handover_start=time
+	panel.material_overlay=handover
+
 func tick(time:float):
+	if handover_start>=0.:
+		var blend:=smoothstep(.035,.31,time-handover_start)
+		handover.set_shader_parameter("progress",blend)
+		if blend>=1.:
+			panel.material_overlay=null
+			handover_start=-1.
 	var u:=clampf(time/duration,0,1)
 	var sw:=switch_u()
 	if u<depart_u:
@@ -419,30 +509,36 @@ func tick(time:float):
 			departing=true
 			window.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 			side_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
-		var q:=u/depart_u
+		var q:=smoothstep(0.,depart_u,u)
 		var c0=host.outdoor
 		eye.near=lerpf(3.,.3,smoothstep(0,.2,q))
-		place_eye(c0.approach.at(1.0-.4*q*q))
-		position_road(0)
+		place_eye(c0.approach.at(1.0-.245*q))
+		steer=-.32*sin(q*PI)
 		return
 	if u<sw:
 		approaching=false
-		if u>=maxf(depart_u,.09) or depart_u>0: show_road()
+		if departing and showing_camp: bridge(window,time)
+		show_road()
 		var x:=(u-depart_u)/(sw-depart_u)
 		# v73: you are already in the lane when the road comes into view, not
 		# parked on the grass in a lay-by.
-		position_road(22.+98.*x*(.35+.65*x))
+		position_road(22.+134.*x*(.46+.54*x))
 		return
 	if not approaching:
 		approaching=true
+		bridge(view,time)
+		view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		begin_approach()
 	var p:=clampf((u-sw)/(1.0-sw),0,1)
-	var s:=1.0-(1.0-p)*(1.0-p)
+	var s:=arrival(p)
 	blink(p<.8 and fmod(time,.7)<.35)
 	var c=host.outdoor
 	if c.approach!=null:
 		eye.near=lerpf(.3,3.,smoothstep(.82,1.0,p))
 		place_eye(c.approach.at(s))
+		var ahead:Vector3=c.approach.at(s+.024).basis.z
+		var behind:Vector3=c.approach.at(s-.024).basis.z
+		steer=clampf(behind.signed_angle_to(ahead,Vector3.UP)*1.5,-1.05,1.05)*(1.-smoothstep(.91,1.,p))
 
 # How fast the camper is going at time t (0..1), for the engine and the sway.
 func speed_at(time:float)->float:
@@ -450,8 +546,9 @@ func speed_at(time:float)->float:
 	var u:=clampf(time/duration,0,1)
 	var sw:=switch_u()
 	if u<depart_u: return .22*sin(PI*u/depart_u)
-	if u<sw: return .25+.75*clampf((u-depart_u)/(sw-depart_u),0,1)
-	return 1.0-clampf((u-sw)/(1.0-sw),0,1)
+	if u<sw: return .48+.52*clampf((u-depart_u)/(sw-depart_u),0,1)
+	var p:=clampf((u-sw)/(1.0-sw),0,1)
+	return (1.55-.2*p-1.35*p*p)/1.55
 
 func blink(on:bool):
 	if host==null or not host.has_meta("blinker"): return
@@ -459,6 +556,7 @@ func blink(on:bool):
 	m.albedo_color=Color("62e070") if on else Color("1f3a22")
 
 func begin_approach():
+	mirror_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	rolling.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	snapshot=""
 	draw_camp(host,kinds[(slot+1)%3],next_stop)
@@ -466,6 +564,8 @@ func begin_approach():
 	side_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 
 func place_eye(pose:Transform3D):
+	place_back(pose)
+	rear_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	project_pane(eye,pose,panel,panel.mesh.size,eye.near)
 	project_pane(side_eye,pose,host.get_meta("cab_side"),Vector2(1.5,1.75),.18)
 
@@ -479,6 +579,10 @@ func project_pane(camera:Camera3D,pose:Transform3D,glass:Node3D,span:Vector2,cli
 	camera.set_frustum(span.y*factor,Vector2(delta.x,delta.y)*factor,clip,340.)
 
 func stop():
+	panel.material_overlay=null
+	handover_start=-1.
+	mirror_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	rear_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	window.render_target_update_mode=SubViewport.UPDATE_ONCE
 	side_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	rolling.render_target_update_mode=SubViewport.UPDATE_DISABLED
@@ -498,6 +602,8 @@ var rear_eye:Camera3D
 var door_view:SubViewport
 var door_eye:Camera3D
 var plate_region:=Rect2()
+var mirror_view:SubViewport
+var mirror_eye:Camera3D
 var rolling:SubViewport
 var rolling_eye:Camera3D
 var roadside_tint:=Color.WHITE
@@ -514,6 +620,20 @@ var showing_camp:=false
 const PREVIEW_LAYER:=8
 
 func build_window(h):
+	var dissolve:=Shader.new()
+	dissolve.code="""
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled, depth_draw_never;
+uniform sampler2D previous:source_color,filter_nearest,repeat_disable;
+uniform float progress;
+void fragment(){
+	vec2 p=floor(UV*vec2(480.,158.));
+	float d=fract(52.982*fract(dot(p,vec2(.06711,.005837))));
+	if(d<progress)discard;
+	ALBEDO=texture(previous,UV).rgb;
+}
+"""
+	handover.shader=dissolve
 	host=h
 	window=SubViewport.new()
 	window.size=Vector2i(720,237)
@@ -524,6 +644,8 @@ func build_window(h):
 	eye.cull_mask=PREVIEW_LAYER
 	eye.far=340
 	eye.environment=h.env.environment.duplicate()
+	eye.environment.fog_enabled=true
+	eye.environment.fog_sky_affect=0.
 	eye.environment.sky=Sky.new()
 	sky=ProceduralSkyMaterial.new()
 	sky.sun_angle_max=0
@@ -548,6 +670,16 @@ func build_window(h):
 	rolling_eye=Camera3D.new()
 	rolling_eye.environment=cam.environment
 	rolling.add_child(rolling_eye)
+	mirror_view=SubViewport.new()
+	mirror_view.size=Vector2i(192,64)
+	mirror_view.world_3d=view.find_world_3d()
+	mirror_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	h.add_child(mirror_view)
+	mirror_eye=Camera3D.new()
+	mirror_eye.fov=23
+	mirror_eye.far=57
+	mirror_eye.environment=cam.environment
+	mirror_view.add_child(mirror_eye)
 	# v71: the rear window and the peephole look at the same camp from the
 	# camper's real place and direction.
 	rear_view=SubViewport.new()
@@ -583,8 +715,9 @@ func build_window(h):
 	window.add_child(sunlight)
 
 func show_road():
-	if not showing_camp: return
+	if not showing_camp and rolling.render_target_update_mode==SubViewport.UPDATE_ALWAYS: return
 	showing_camp=false
+	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	window.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	side_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	var pane:Sprite3D=host.get_meta("cab_side")
@@ -592,8 +725,13 @@ func show_road():
 	pane.region_enabled=false
 	pane.pixel_size=1.5/rolling.size.x
 	rolling.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	mirror_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	sunlight.visible=false
 	restore_plates(host)
+	var mirror:Sprite3D=host.stage.frost.rear
+	mirror.texture=mirror_view.get_texture()
+	mirror.region_rect=Rect2(0,0,192,64)
+	mirror.pixel_size=.45/192.
 	var c=host.outdoor
 	if not c.active: c.root.hide()
 	var mat:StandardMaterial3D=panel.material_override
@@ -637,8 +775,6 @@ func draw_camp(h,k:String,stop_number:int):
 	mat.uv1_scale=Vector3.ONE
 	mat.uv1_offset=Vector3.ZERO
 	window.render_target_update_mode=SubViewport.UPDATE_ONCE
-	place_back(pose)
-	rear_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	door_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	apply_views(h)
 
@@ -667,6 +803,7 @@ func apply_views(h):
 		if plate_region==Rect2(): plate_region=mirror.region_rect
 		mirror.texture=rear_view.get_texture()
 		mirror.region_rect=Rect2(48,60,384,128)
+		mirror.pixel_size=.45/384.
 	h.peephole_picture.get_node("Background").texture=door_view.get_texture()
 
 func restore_plates(h):
@@ -681,13 +818,8 @@ func restore_plates(h):
 	h.peephole_picture.get_node("Background").texture=h.stage.load_picture("frost_kighul" if deep else "kighul")
 
 func tint(daylight:Color):
-	var shade:=1.0
-	if host.v4.driving and duration>0:
-		var u:float=host.v4.drive_clock/duration
-		var first_cut:=depart_u if depart_u>0 else .09
-		var distance_to_cut:=minf(absf(u-first_cut),absf(u-switch_u()))
-		shade=smoothstep(.002,.011,distance_to_cut)
-	return (Color.WHITE if showing_camp else daylight)*Color(shade,shade,shade)
+	# Exposure is already applied in both worlds. Never darken a pane twice.
+	return Color.WHITE if showing_camp or host.v4.driving else daylight
 
 
 
@@ -699,10 +831,11 @@ func weather(s)->void:
 	if cam==null or cam.environment==null: return
 	var e:Environment=cam.environment
 	var w:String=str(s.seasons.weather)
-	e.fog_enabled=w in ["fog","storm","drizzle"]
-	e.fog_light_color=Color("8e9a9f") if w!="storm" else Color("4e575c")
-	e.fog_density={"fog":.045,"storm":.022,"drizzle":.012}.get(w,0.0)
-	e.background_color=base_bg.darkened(.45) if w=="storm" else (base_bg.lerp(Color("a9b3b6"),.5) if w=="fog" else base_bg)
+	e.fog_enabled=true
+	e.fog_sky_affect=0.
+	e.fog_light_color=Color("89989d") if w=="fog" else Color("778895")
+	e.fog_density={"fog":.024,"storm":.019,"drizzle":.012}.get(w,.004)
+	e.background_color=base_bg.darkened(.15) if w=="storm" else (base_bg.lerp(Color("a9b3b6"),.5) if w=="fog" else base_bg)
 	e.ambient_light_energy=.55 if w=="storm" else .82
 	# v73: the time of day colours the road: cool at dawn, gold in the evening,
 	# dim and red at dusk. Grey weather mutes it.
@@ -712,10 +845,12 @@ func weather(s)->void:
 	if w in ["fog","storm","drizzle"]: t=t.lerp(Color(.9,.92,.94),.6)
 	e.background_color*=t
 	asphalt.set_shader_parameter("tint",Vector3(t.r,t.g,t.b))
-	var base:=Color("abb9bf") if season>=3 else Color("b4ad99")
+	var base:=Color("abb9bf") if season>=3 else Color("b4b8a7")
 	for spr in grove.sprites:
 		if spr.get_parent()==view: spr.modulate=base*t
 	roadside_tint=base*t
+	for walker in walkers:
+		walker.get_child(0).modulate=t*Color("a7aaaa")
 	if distant!=null: distant.modulate=t.lerp(Color.WHITE,.3)
 	if rain_fx==null:
 		rain_fx=CPUParticles3D.new()
@@ -743,3 +878,8 @@ func weather(s)->void:
 	rain_fx.emitting=w in ["storm","drizzle"] and not s.seasons.winter
 	rain_fx.visible=rain_fx.emitting
 	rain_fx.amount=480 if w=="storm" else 200
+
+func suspension(time:float)->float:
+	var left:=duration-time
+	var rut:=smoothstep(0.,.9,left)*(1.-smoothstep(3.4,4.2,left))
+	return rut*(.013*sin(left*10.)+.007*sin(left*15.3))-.017*exp(-pow((left-3.7)*7.,2))
