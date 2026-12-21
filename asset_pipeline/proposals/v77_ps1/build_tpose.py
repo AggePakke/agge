@@ -45,10 +45,13 @@ CHARS = {
                   # head and neck: chin row, skull half width, skull depth (the
                   # long hair behind and below is not geometry), neck size/centre
                   chin=82, head_w=29, head_d=70, neck_w=16, neck_d=18, neck_y=778, jaw=0.5,
+                  foot_w=17, waist=212, arm_bake=52,
+                  parts=[dict(name="hair", bone="head", rows=(14, 100), side_max=774)],
                   shoulder=80, elbow=148, wrist=200),
     "billy": dict(front=(0, 480, 600, 1024), side=(600, 480, 900, 1024), back=(900, 480, 1536, 1024),
-                  height=1.78, armpit=668, torso=86, crotch=830, ankle=955, neck=622, arm_y=746,
-                  chin=607, head_w=99, head_d=200, neck_w=40, neck_d=34, neck_y=742, jaw=0.22,
+                  height=1.78, armpit=668, torso=86, crotch=830, ankle=955, neck=616, arm_y=746,
+                  chin=616, head_w=99, head_d=200, neck_w=40, neck_d=34, neck_y=742, jaw=0.0,
+                  foot_w=30, waist=775, arm_bake=50, head_guard=72,
                   shoulder=84, elbow=160, wrist=218,
                   # the tail hangs between the legs in the front view and behind
                   # them in the side view; it is carved as its own slab.
@@ -131,6 +134,23 @@ def build_volume(key, c, sheet):
         stail[sy0 - S.y0:sy1 - S.y0, sx0 - S.x0:sx1 - S.x0] = sm[sy0 - S.y0:sy1 - S.y0, sx0 - S.x0:sx1 - S.x0]
         sm = sm & ~stail
         tail = (ftail, stail)
+    # Each leg's axis in the drawing (a straight line fitted to the middle
+    # of the leg) and its true half width across that axis.
+    legs = {}
+    for sg in (-1, 1):
+        rr, cc, ww = [], [], []
+        for row in range(c["crotch"] + 6, c["ankle"] - 4):
+            cols = np.flatnonzero(fm[row - F.y0])
+            runs = [q for q in np.split(cols, np.flatnonzero(np.diff(cols) > 1) + 1) if len(q) > 3]
+            if len(runs) < 2:
+                continue
+            q = runs[0] if sg < 0 else runs[-1]
+            rr.append(row); cc.append((q.min() + q.max()) / 2.0 + F.x0 - F.cx); ww.append((q.max() - q.min()) / 2.0)
+        rr, cc, ww = np.array(rr, float), np.array(cc), np.array(ww)
+        m, q0 = np.polyfit(rr, cc, 1)
+        cosp = 1.0 / math.sqrt(1.0 + m * m)
+        hw = np.convolve(np.pad(ww * cosp, 6, mode="edge"), np.ones(13) / 13.0, "valid")
+        legs[sg] = (m, q0, cosp, rr, hw)
     # Voxel grid: X across (front image x), Y depth (side image x, front of
     # the body = larger side x), Z rows (front image rows).
     fx = np.arange(F.left, F.right + 1, VOX)
@@ -194,26 +214,23 @@ def build_volume(key, c, sheet):
                 run = run[np.abs(xs) <= a + 1]
             if not head:
                 p = 2.6 if sheet_row < c["crotch"] else 2.2
+            if sheet_row >= c["ankle"] and "foot_w" in c:
+                # The drawn boots splay outward with the spread legs: keep
+                # a foot of real width, under its own leg.
+                sg = 1 if xc > 0 else -1
+                lx = legs[sg][0] * c["ankle"] + legs[sg][1]
+                xc = 0.6 * lx + 0.4 * xc
+                a = min(a, c["foot_w"])
+                run = run[np.abs(X[run, 0] - xc) <= a + 1]
+                if len(run) == 0:
+                    continue
             inside = (np.abs((X[run] - xc) / a) ** p + np.abs((Y - yc) / b) ** p) <= 1.0
             V[k, run, :] = np.maximum(V[k, run, :], (inside & side_ok).astype(np.float32))
     # The legs: a round tube along each leg's own axis (the rows of a spread
     # leg are cut on the slant and would flatten it), from the hip to the
     # ankle. The feet below the ankle stay row by row.
-    legs = {}
     for sg in (-1, 1):
-        rr, cc, ww = [], [], []
-        for row in range(c["crotch"] + 6, c["ankle"] - 4):
-            cols = np.flatnonzero(fm[row - F.y0])
-            runs = [q for q in np.split(cols, np.flatnonzero(np.diff(cols) > 1) + 1) if len(q) > 3]
-            if len(runs) < 2:
-                continue
-            q = runs[0] if sg < 0 else runs[-1]
-            rr.append(row); cc.append((q.min() + q.max()) / 2.0 + F.x0 - F.cx); ww.append((q.max() - q.min()) / 2.0)
-        rr, cc, ww = np.array(rr, float), np.array(cc), np.array(ww)
-        m, q0 = np.polyfit(rr, cc, 1)
-        cosp = 1.0 / math.sqrt(1.0 + m * m)
-        hw = np.convolve(np.pad(ww * cosp, 6, mode="edge"), np.ones(13) / 13.0, "valid")
-        legs[sg] = (m, q0, cosp, rr, hw)
+        m, q0, cosp, rr, hw = legs[sg]
         top = c["crotch"] - 14
         for k, r in enumerate(rows):
             sheet_row = r + F.y0
@@ -281,7 +298,39 @@ def build_volume(key, c, sheet):
             sel = frow[fx]
             inside = np.abs(Y[0] - yc) <= half
             VT[k, sel, :] = np.maximum(VT[k, sel, :], inside[None, :].astype(np.float32))
-    return (V, VT), F, S, Bk, fx, sy, rows, arm_prof, legs
+    # Accessories (hair and the like): their own closed pieces, carved from
+    # where they show in the back and the side drawing, so the hair can hang
+    # round the skull and the neck without turning the head into a block.
+    parts = []
+    for part in c.get("parts", []):
+        r0, r1 = part["rows"]
+        def pick(v):
+            a = v.rgba[..., :3].astype(np.int32)
+            rr_, gg, bb = a[..., 0], a[..., 1], a[..., 2]
+            lum = (rr_ * 3 + gg * 6 + bb) / 10
+            m = v.mask & (rr_ > gg + 8) & (rr_ > bb + 25) & (lum < part.get("lum", 125))
+            band = np.zeros_like(m)
+            band[r0 - v.y0:r1 - v.y0] = True
+            m &= band
+            m = filters.gaussian(m.astype(np.float32), sigma=1.5) > 0.45
+            return m
+        bmask, smask = pick(Bk), pick(S)
+        smask[:, part["side_max"] - S.x0:] = False
+        VP = np.zeros_like(V)
+        bcol = np.round(Bk.cx - Bk.x0 - X[:, 0]).astype(int)          # mirrored
+        okc = (bcol >= 0) & (bcol < bmask.shape[1])
+        for k, r in enumerate(rows):
+            srow = S.bottom - (F.bottom - r)
+            brow = Bk.bottom - (F.bottom - r)
+            if not (0 <= srow < smask.shape[0] and 0 <= brow < bmask.shape[0]):
+                continue
+            bx = np.zeros(len(fx), bool)
+            bx[okc] = bmask[brow, bcol[okc]]
+            sy_ = smask[srow, sy]
+            if bx.any() and sy_.any():
+                VP[k] = np.maximum(VP[k], (bx[:, None] & sy_[None, :]).astype(np.float32))
+        parts.append((part, VP))
+    return (V, VT, parts), F, S, Bk, fx, sy, rows, arm_prof, legs
 
 
 def make_atlas(F, S, Bk, path):
@@ -427,11 +476,16 @@ def smoothstep(t):
     return t * t * (3.0 - 2.0 * t)
 
 
-def make_warp(c, F, px, legs, keep_deg=4.0):
-    """Stand the spread legs of the drawing up straight: each leg turns about
-    its hip until it is keep_deg from vertical, the foot below the ankle
-    only slides along (it stays flat on the ground), and the turn fades in
-    over the hip so the pelvis and crotch bend instead of tearing."""
+def make_warp(c, F, px, legs, arm_prof, keep_deg=3.0):
+    """Bend the drawing's T-pose into a relaxed rest pose before rigging, so
+    the animations only need small turns (big turns are what fold the
+    armpits and the crotch):
+      * arms: turned down by arm_bake degrees about the shoulder, fading in
+        over the top of the shoulder;
+      * legs: each stood up about its hip until keep_deg from vertical, the
+        foot below the ankle only sliding along (flat on the ground);
+      * hips: the legs drawn wide apart are moved in until the thighs meet,
+        the pelvis narrowing with them from the waist down."""
     zrow = lambda R: (F.bottom + F.y0 - R) * px
     L = {}
     for sg, (m, q0, cosp, rr, hw) in legs.items():
@@ -440,7 +494,16 @@ def make_warp(c, F, px, legs, keep_deg=4.0):
         A = np.array([(m * Ra + q0) * px, zrow(Ra)])
         phi = math.atan(abs(m))
         alpha = -sg * (phi - math.radians(keep_deg))
-        L[sg] = (H, A, alpha)
+        # Inward: thigh centre ends one thigh half width from the middle.
+        dx = max(abs(H[0]) - hw[0] * px * 0.92, 0.0)
+        L[sg] = (H, A, alpha, dx)
+    ax, azc, ah = arm_prof
+    order = np.argsort(ax)
+    ax, azc = ax[order], azc[order]
+    bake = math.radians(c.get("arm_bake", 0.0))
+    arm_z = zrow(c["armpit"])
+    waist_z = zrow(c.get("waist", c["crotch"] - 50))
+    neck_z = zrow(c["neck"])
 
     def rot(xz, H, a):
         d = xz - H
@@ -450,11 +513,28 @@ def make_warp(c, F, px, legs, keep_deg=4.0):
     def warp(co, skip=None):
         co = np.array(co, float).reshape(-1, 3)
         out = co.copy()
-        for sg, (H, A, a) in L.items():
+        for sg, (H, A, a, dx) in L.items():
             sel = (co[:, 0] * sg) >= 0
             if skip is not None:
                 sel &= ~skip
-            xz = co[sel][:, [0, 2]]
+            idx = np.flatnonzero(sel)
+            xz = co[idx][:, [0, 2]]
+            # arms
+            if bake > 0:
+                sh = c["shoulder"]
+                piv = np.array([sg * sh * px, (F.bottom - np.interp(sg * sh, ax, azc)) * px])
+                wa = (smoothstep((np.abs(xz[:, 0]) / px - (sh - 8)) / 34.0)     # from the joint out, nothing inside it lifts
+                      # under the armpit only the torso side stays put; the
+                      # arm itself turns whole, top and underside alike
+                      * np.maximum(smoothstep((xz[:, 1] - arm_z + 0.01) / 0.05),
+                                   smoothstep((np.abs(xz[:, 0]) / px - c["torso"]) / 10.0)
+                                   * smoothstep((xz[:, 1] - arm_z + 0.07) / 0.02))
+                      # never the head (only right above the shoulders)
+                      * np.where(np.abs(xz[:, 0]) / px < c.get("head_guard", 40),
+                                 smoothstep((neck_z + 0.014 - xz[:, 1]) / 0.006), 1.0))
+                ra = rot(xz, piv, -sg * bake)
+                xz = xz * (1 - wa)[:, None] + ra * wa[:, None]
+            # legs
             w = smoothstep((H[1] + 0.03 - xz[:, 1]) / 0.10) * smoothstep(np.abs(xz[:, 0]) / 0.03)
             f = smoothstep((A[1] + 0.02 - xz[:, 1]) / 0.05)
             r = rot(xz, H, a)
@@ -462,8 +542,11 @@ def make_warp(c, F, px, legs, keep_deg=4.0):
             slide = xz + (A2 - A)
             full = r * (1 - f)[:, None] + slide * f[:, None]
             res = xz * (1 - w)[:, None] + full * w[:, None]
-            out[np.flatnonzero(sel), 0] = res[:, 0]
-            out[np.flatnonzero(sel), 2] = res[:, 1]
+            # hips in
+            wi = smoothstep((waist_z - co[idx][:, 2]) / max(waist_z - H[1], 1e-3))
+            res[:, 0] -= sg * dx * wi * np.minimum(np.abs(res[:, 0]) / abs(H[0]), 1.0)
+            out[idx, 0] = res[:, 0]
+            out[idx, 2] = res[:, 1]
         return out
     return warp
 
@@ -595,6 +678,21 @@ def clean_weights(ob, c, F, px):
             vg[chest].add([v.index], moved, "ADD")
 
 
+def part_weights(rig, ob):
+    """Separate pieces (hair, tail) ride one bone each, whole."""
+    vg = ob.vertex_groups
+    for spec in ob.get("rigid", []):
+        bone, a, b = spec.split(":")
+        if bone not in vg:
+            continue
+        gi = vg[bone].index
+        for i in range(int(a), int(b)):
+            v = ob.data.vertices[i]
+            for g in list(v.groups):
+                vg[g.group].remove([i])
+            vg[gi].add([i], 1.0, "REPLACE")
+
+
 def tail_weights(rig, ob):
     """The tail belongs to the tail bones only (bone heat lets the legs and
     hips grab its lower end, which then stays behind as a spike)."""
@@ -661,63 +759,95 @@ def action(rig, name, keys, loop=True):
     return act
 
 
-def animate(rig, has_tail):
+def animate(rig, has_tail, bake):
+    """Small acted loops on the relaxed rest pose. Every turn is a rotation
+    about rest-space axes: X pitches forward/back, Y raises/lowers a limb
+    held out sideways (sign by side), Z turns about the vertical."""
     bones = rig.data.bones
-    # Leg spread of the T-pose: angle of the thigh..ankle line from vertical.
-    def spread(side):
-        d = bones["shin" + side].tail_local - bones["thigh" + side].head_local
-        return math.degrees(math.atan2(abs(d.x), -d.z)), d.length
-    phi, leg = spread(".L")
-    close = phi - 4.0                            # feet a little apart
-    lift = leg * (math.cos(math.radians(phi - close)) - math.cos(math.radians(phi)))
+    leg = (bones["shin.L"].tail_local - bones["thigh.L"].head_local).length
 
-    def stand(arm_down=74.0, extra=None, fwd=(0.0, 0.0), elbow=(8.0, 8.0)):
-        p = {"thigh.L": ("Y", close), "thigh.R": ("Y", -close),
-             "foot.L": ("Y", -close), "foot.R": ("Y", close),
-             "shoulder.L": ("Y", 10), "shoulder.R": ("Y", -10),
-             "upperarm.L": [("Y", arm_down - 10), ("X", -fwd[0])],
-             "upperarm.R": [("Y", -(arm_down - 10)), ("X", -fwd[1])],
-             "forearm.L": ("Z", -elbow[0]), "forearm.R": ("Z", elbow[1])}
-        if extra:
-            p.update(extra)
+    def arms(l_down=74.0, r_down=74.0, l_fwd=0.0, r_fwd=0.0, l_el=10.0, r_el=10.0,
+             l_twist=0.0, r_twist=0.0):
+        """Arm angles in plain terms: degrees down from horizontal, forward
+        swing, elbow bend (forward), and a turn of the forearm."""
+        return {"upperarm.L": [("Y", l_down - bake), ("X", -l_fwd)],
+                "upperarm.R": [("Y", -(r_down - bake)), ("X", -r_fwd)],
+                "forearm.L": [("Z", -l_el), ("X", l_twist)],
+                "forearm.R": [("Z", r_el), ("X", r_twist)]}
+
+    def pose(*parts):
+        p = {}
+        for q in parts:
+            for k, v in q.items():
+                if k in p:
+                    a = p[k] if isinstance(p[k], list) else [p[k]]
+                    b = v if isinstance(v, list) else [v]
+                    p[k] = a + b
+                else:
+                    p[k] = v
         return p
-    up = {"root": (0, 0, lift)}
 
-    def tail(deg):
-        return {"tail": ("Z", deg), "tail_tip": ("Z", deg * 0.8)} if has_tail else {}
+    def tail(deg, lift=0.0):
+        return {"tail": [("Z", deg), ("X", lift)]} if has_tail else {}
 
+    # Idle: breathing, the weight settling onto one leg, a look round and a
+    # glance down, the arms hanging and swinging a little after the body.
     action(rig, "Idle", [
-        (1, stand(extra=tail(0)), up),
-        (24, stand(extra=dict({"chest": ("X", -2.5), "head": ("Z", 9), "neck": ("X", 3)}, **tail(10))), up),
-        (48, stand(extra=dict({"chest": ("X", 0.5), "head": ("Z", -6)}, **tail(-8))), up),
-        (72, stand(extra=tail(0)), up)])
-    # Right hand raised beside the head, the forearm swinging.
-    def wave(sw):
-        return stand(extra={"upperarm.R": [("Y", 30), ("X", -10)], "forearm.R": [("Y", 75 + sw)],
-                            "hand.R": ("Y", sw * 0.5), "head": ("Z", -6)})
+        (1,  pose(arms(), tail(0)), None),
+        (18, pose(arms(76, 73, 2, -1, 12, 8), {"chest": ("X", -2.5), "spine": ("X", -1)}, tail(6)), None),
+        (36, pose(arms(75, 75, 0, 2, 10, 12),
+                  {"hips": [("Y", 2.5)], "spine": ("Y", -2), "thigh.L": ("X", -5), "shin.L": ("X", 9),
+                   "foot.L": ("X", -4), "neck": ("Z", 8), "head": [("Z", 14), ("Y", -3)]}, tail(-4)), None),
+        (54, pose(arms(74, 76, -1, 1, 9, 10),
+                  {"hips": [("Y", 2.5)], "spine": ("Y", -2), "thigh.L": ("X", -5), "shin.L": ("X", 9),
+                   "foot.L": ("X", -4), "chest": ("X", -2), "neck": [("Z", 4), ("X", 6)], "head": [("Z", 4), ("X", 8)]}, tail(-8)), None),
+        (72, pose(arms(75, 74, 1, 0, 11, 9), {"chest": ("X", -1.5), "head": ("Z", -6)}, tail(3)), None),
+        (96, pose(arms(), tail(0)), None)])
+    # Wave: a small wind-up, the shoulder lifts the arm, the forearm swings
+    # from the elbow with the hand trailing, the head tips toward it.
+    up = arms(r_down=-28, r_fwd=12, r_el=-8)
+    def wave(sw, hand):
+        return pose(arms(r_down=-30, r_fwd=12), {"forearm.R": [("Y", 80 + sw)], "hand.R": ("Y", hand),
+                    "shoulder.R": ("Y", 8), "chest": [("Z", -5), ("Y", 2)], "neck": ("Z", -4),
+                    "head": [("Z", -6), ("Y", 6)]})
     action(rig, "Wave", [
-        (1, stand(), up), (12, wave(0), up), (20, wave(-25), up), (28, wave(15), up),
-        (36, wave(-25), up), (48, stand(), up)], loop=False)
-    # Hands out to the warmth, rubbing.
-    def warm(d):
-        return stand(arm_down=62, fwd=(48, 48), elbow=(62 + d, 62 - d),
-                     extra={"chest": ("X", -6), "head": ("X", -8)})
-    action(rig, "WarmHands", [(1, warm(0), up), (8, warm(10), up), (16, warm(0), up),
-                              (24, warm(10), up), (32, warm(0), up)])
-    # Sitting: thighs forward, shins down, hands on the knees.
-    def sit(extra=None):
-        p = stand(arm_down=84, fwd=(50, 50), elbow=(28, 28))
-        p.update({"thigh.L": [("Y", phi - 2), ("X", -88)], "thigh.R": [("Y", -(phi - 2)), ("X", -88)],
-                  "shin.L": ("X", 88), "shin.R": ("X", 88),
-                  "foot.L": ("X", 0), "foot.R": ("X", 0),
-                  "chest": ("X", -4)})
-        if has_tail:
-            p.update({"tail": ("X", 70), "tail_tip": ("X", 15)})      # out behind, on the seat
+        (1, pose(arms()), None),
+        (6, pose(arms(r_down=78, r_el=18), {"chest": ("Z", 3)}), None),
+        (16, pose(up, {"forearm.R": [("Y", 40)], "shoulder.R": ("Y", 6), "chest": ("Z", -4)}), None),
+        (24, wave(-22, 12), None), (31, wave(22, -14), None), (38, wave(-22, 12), None),
+        (45, wave(22, -14), None), (52, wave(-10, 6), None),
+        (62, pose(arms(r_down=70, r_el=20), {"chest": ("Z", 1)}), None),
+        (72, pose(arms()), None)], loop=False)
+    # Warming the hands: bent forward a little, shoulders hunched, the hands
+    # rubbing against each other, a shiver every so often.
+    def warm(d, sh=0.0):
+        return pose(arms(86, 86, 58, 58, 78 + d, 78 - d, 0, 0),
+                    {"shoulder.L": ("Y", -7), "shoulder.R": ("Y", 7), "spine": ("X", -4),
+                     "chest": [("X", -5), ("Z", sh)], "neck": ("X", 4), "head": [("X", 6), ("Z", sh * 0.5)]},
+                    tail(0, 8))
+    action(rig, "WarmHands", [(1, warm(0), None), (7, warm(12), None), (13, warm(-4), None),
+                              (19, warm(12), None), (25, warm(-4, 2.5), None), (28, warm(6, -2.5), None),
+                              (31, warm(0, 2), None), (38, warm(12), None), (48, warm(0), None)])
+    # Sitting: thighs level, shins down, knees forward; hands rest on the
+    # thighs; breathing, a look round, one foot tapping.
+    def sit(extra=None, tap=0.0):
+        p = pose(arms(88, 88, 34, 34, 46, 46, 0, 0),
+                 {"thigh.L": ("X", -86), "thigh.R": ("X", -86),
+                  "shin.L": ("X", 86 - tap), "shin.R": ("X", 86),
+                  "foot.L": ("X", tap * 0.6), "spine": ("X", -3), "chest": ("X", -3)},
+                 {"tail": [("X", 72)]} if has_tail else {})
         if extra:
-            p.update(extra)
+            p = pose(p, extra)
         return p
-    drop = {"root": (0, 0.02, -leg * 0.48)}
-    action(rig, "Sit", [(1, sit(), drop), (40, sit({"chest": ("X", -1), "head": ("Z", 7)}), drop), (80, sit(), drop)])
+    drop = {"root": (0, 0.03, -leg * 0.47)}
+    action(rig, "Sit", [
+        (1, sit(), drop),
+        (20, sit({"chest": ("X", -2), "head": ("Z", 4)}, 6), drop),
+        (30, sit({"chest": ("X", -2), "head": ("Z", 6)}, 0), drop),
+        (44, sit({"neck": ("Z", 10), "head": [("Z", 16), ("X", -3)]}, 6), drop),
+        (56, sit({"neck": ("Z", 10), "head": [("Z", 16), ("X", -3)], "chest": ("X", -1)}, 0), drop),
+        (76, sit({"head": [("Z", -4), ("X", 5)]}), drop),
+        (96, sit(), drop)])
 
 
 def export(rig, ob, path):
@@ -741,25 +871,33 @@ for key, c in CHARS.items():
         continue
     reset()
     V, F, S, Bk, fx, sy, rows, arm_prof, legs = build_volume(key, c, sheet)
-    V, VT = V
+    V, VT, parts = V
     ob, px = mesh_from_volume(key, c, V, F, S, fx, sy, rows)
+    rigid = []          # (bone, first vertex, end) of each separate piece
+    pieces = []
     if VT is not None:
-        tob, _ = mesh_from_volume(key + "_tail", c, VT, F, S, fx, sy, rows, tris=180)
+        pieces.append(("tail", VT, 180))
+    for part, VP in parts:
+        pieces.append((part["bone"], VP, part.get("tris", 320)))
+    for bone_name, VP, tr in pieces:
+        pob, _ = mesh_from_volume(key + "_" + bone_name, c, VP, F, S, fx, sy, rows, tris=tr)
         nb = len(ob.data.vertices)
         bpy.ops.object.select_all(action="DESELECT")
         ob.select_set(True)
-        tob.select_set(True)
+        pob.select_set(True)
         bpy.context.view_layer.objects.active = ob
         bpy.ops.object.join()
-        ob["tail_verts"] = list(range(nb, len(ob.data.vertices)))
+        rigid.append("%s:%d:%d" % (bone_name, nb, len(ob.data.vertices)))
+        if bone_name == "tail":
+            ob["tail_verts"] = list(range(nb, len(ob.data.vertices)))
+    ob["rigid"] = rigid
     tex = os.path.join(OUT, "tpose_%s_atlas.png" % key)
     offs, size = make_atlas(F, S, Bk, tex)
     uv_by_view(ob, c, F, S, Bk, px, offs, size, arm_prof)
-    final = apply_warp(ob, c, make_warp(c, F, px, legs), F, S, px)
+    final = apply_warp(ob, c, make_warp(c, F, px, legs, arm_prof), F, S, px)
     material(ob, tex)
     rig = build_rig(key, c, F, S, px, "tail_front" in c, legs, final)
     bind(rig, ob)
-    clean_weights(ob, c, F, px)
-    tail_weights(rig, ob)
-    animate(rig, "tail_front" in c)
+    part_weights(rig, ob)
+    animate(rig, "tail_front" in c, c.get("arm_bake", 0.0))
     export(rig, ob, os.path.join(OUT, "tpose_%s.glb" % key))
