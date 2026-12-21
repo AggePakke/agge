@@ -276,8 +276,13 @@ func visitor_reply(which: int) -> void:
 
 func animate(delta: float) -> void:
 	if driving:
+		# v75: slow to a stop in front of a road block, and wait there.
+		if block_kind != "":
+			if holding: delta = 0.0
+			elif drive_clock > BLOCK_AT - 2.6: delta *= clampf((BLOCK_AT - drive_clock)/2.6,0.06,1.0)
 		drive_clock += delta
 		highway.tick(drive_clock)
+		if holding: return
 		var strength:=highway.speed_at(drive_clock)
 		h.camera.position.y = 1.72+sin(drive_clock*7.0)*0.009*strength
 		h.camera.rotation_degrees.z = sin(drive_clock*1.8)*0.35*strength
@@ -327,16 +332,24 @@ func drive_now() -> void:
 	h.message.text = "The engine starts. You follow the road, away from what's behind you ..."
 	highway.start(h,20.0)
 	engine_sound()
-	while drive_clock<highway.duration: await h.get_tree().process_frame
+	# v75: now and then the road is blocked.
+	block_kind = h.survival.block.roll() if h.survival.block != null else ""
+	if block_kind != "": highway.place_block(h,block_kind,BLOCK_AT)
+	while drive_clock<highway.duration:
+		if block_kind != "" and drive_clock >= BLOCK_AT - 0.03:
+			if not await at_block(): return
+		await h.get_tree().process_frame
 	h.audio.stop()
 	driving = false
 	highway.stop()
+	highway.clear_block()
 	h.camera.position = Vector3(0.1,1.72,2.72)
 	h.camera.rotation_degrees = Vector3(-2,180,0)
 	h.animation_busy = false
 	h.stop_number += 1
 	h.searched_stop = false
 	h.survival.place.arrive()
+	h.survival.block.after_arrive()
 	h.survival.jobs.after_drive()
 	if h.survival.goals.on_drive(): return
 	if not h.survival.road_event(): h.open_stop()
@@ -452,3 +465,97 @@ func verify() -> void:
 	assert(h.camera.position == Vector3(0.1,1.72,2.72))
 	print("V4_VERIFIED: 3D actors, separate fridge and visitor scenes, conversation, timed drive and sleep/wake sequences, same driver seat restoration.")
 	h.get_tree().quit()
+
+# ---------- v75: a road block ----------
+const BLOCK_AT := 9.2
+var block_kind := ""
+var holding := false
+
+# Stopped in front of it. Returns false if the run ended here.
+func at_block() -> bool:
+	holding = true
+	drive_clock = BLOCK_AT
+	if h.audio != null: h.audio.stream_paused = true
+	var s = h.survival
+	h.animation_busy = false
+	h.stage.cinematic = false
+	# The head comes forward to look at it.
+	var look: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	look.tween_property(h.camera,"position",Vector3(0.1,1.66,3.2),0.9)
+	await look.finished
+	s.block.show(block_kind)
+	await s.block.done
+	h.animation_busy = true
+	var what: String = s.block.decided
+	if h.audio != null: h.audio.stream_paused = false
+	if what == "back":
+		s.went_back_day = h.day
+		s.jobs.fuel = maxi(0,s.jobs.fuel - 10)
+		s.note_turn(h.day,"you turned back at a road block")
+		await u_turn()
+		if s.roll(s.block.catch_pct()):
+			await caught()
+			return false
+	elif what == "detour":
+		await side_track()
+	else:
+		await h.get_tree().create_timer(0.4).timeout
+		highway.clear_block()
+	block_kind = ""
+	holding = false
+	var back: Tween = h.create_tween()
+	back.tween_property(h.camera,"position",Vector3(0.1,1.72,2.72),0.6)
+	return true
+
+# The camper swings across the road and back the way it came. The windshield
+# turns with it; the cab leans into the turn.
+func u_turn() -> void:
+	if h.sound != null: h.sound.play_fx("motor",-8.0,0.8)
+	var t: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	t.tween_property(highway,"turn_yaw",deg_to_rad(100.0),2.2)
+	t.parallel().tween_property(highway,"turn_shift",2.6,2.2)
+	t.parallel().tween_property(h.camera,"rotation_degrees:z",-4.0,1.1)
+	t.tween_property(h.camera,"rotation_degrees:z",0.0,1.1)
+	await t.finished
+	# Halfway round: the block is behind you now.
+	highway.clear_block()
+	highway.turn_yaw = deg_to_rad(-80.0)
+	highway.turn_shift = -2.6
+	var t2: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t2.tween_property(highway,"turn_yaw",0.0,1.8)
+	t2.parallel().tween_property(highway,"turn_shift",0.0,1.8)
+	t2.parallel().tween_property(h.camera,"rotation_degrees:z",3.0,0.9)
+	t2.tween_property(h.camera,"rotation_degrees:z",0.0,0.9)
+	await t2.finished
+
+# Off the asphalt onto the logging track: a sharp turn and a rough ride.
+func side_track() -> void:
+	var t: Tween = h.create_tween().set_trans(Tween.TRANS_SINE)
+	t.tween_property(highway,"turn_yaw",deg_to_rad(-38.0),1.4)
+	t.parallel().tween_property(highway,"turn_shift",-3.0,1.4)
+	await t.finished
+	highway.clear_block()
+	h.anims.rattle(0.05)
+	var t2: Tween = h.create_tween().set_trans(Tween.TRANS_SINE)
+	t2.tween_property(highway,"turn_yaw",0.0,1.6)
+	t2.parallel().tween_property(highway,"turn_shift",0.0,1.6)
+	await t2.finished
+
+# They were closer than you thought.
+func caught() -> void:
+	var s = h.survival
+	h.message.text = "Shapes on the road ahead. Dozens. Then hundreds."
+	await h.get_tree().create_timer(1.6).timeout
+	for i in 4:
+		if h.sound != null: h.sound.play_fx("thump" if i % 2 == 0 else "slam",-2.0)
+		h.anims.rattle(0.08)
+		await h.get_tree().create_timer(0.45).timeout
+	h.audio.stop()
+	driving = false
+	highway.stop()
+	highway.clear_block()
+	holding = false
+	block_kind = ""
+	h.animation_busy = false
+	s.note_turn(h.day,"the road behind was full of them")
+	s.end_run("You turned back, and they were already on the road. The camper stopped in the middle of them.")

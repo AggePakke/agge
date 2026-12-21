@@ -188,19 +188,50 @@ func cube(parent:Node3D,at:Vector3,size:Vector3,color:String)->MeshInstance3D:
 	return m
 
 func car(paint:String,burnt:bool)->Node3D:
+	# v75: a sedan with a sloped windscreen and rear glass, pillars, round
+	# wheels and rust, so a wreck up close reads as a car and not as boxes.
 	var c:=Node3D.new()
-	var body:=paint if not burnt else "2b2622"
-	cube(c,Vector3(0,.55,0),Vector3(1.75,.55,4.3),body)
-	cube(c,Vector3(0,1.05,-.25),Vector3(1.55,.5,2.1),body)
-	cube(c,Vector3(0,1.06,-.25),Vector3(1.58,.36,1.9),"1d2226" if not burnt else "141210")
-	for x in [-.82,.82]:
-		for z in [-1.35,1.35]:
-			cube(c,Vector3(x,.32,z),Vector3(.24,.62,.62),"151515")
-	cube(c,Vector3(0,.62,2.16),Vector3(1.4,.14,.04),"8b2a22" if not burnt else "1a1714")
+	var body:=paint if not burnt else "2f2925"
+	var glass:="46555c" if not burnt else "100e0c"
+	var trim:="3a3a38" if not burnt else "1a1714"
+	cube(c,Vector3(0,.58,0),Vector3(1.76,.5,4.3),body)
+	cube(c,Vector3(0,.86,-1.75),Vector3(1.7,.08,.8),body)
+	cube(c,Vector3(0,.86,1.75),Vector3(1.7,.08,.7),body)
+	cube(c,Vector3(0,1.34,-.2),Vector3(1.44,.07,1.45),body if not burnt else "3a2e26")
+	var front:=cube(c,Vector3(0,1.09,-1.2),Vector3(1.4,.05,.72),glass)
+	front.rotation_degrees.x=-44
+	var back:=cube(c,Vector3(0,1.09,.78),Vector3(1.4,.05,.66),glass)
+	back.rotation_degrees.x=48
+	for x in [-.73,.73]:
+		cube(c,Vector3(x,1.1,-.2),Vector3(.03,.42,1.45),glass)
+		for z in [-.92,-.2,.5]: cube(c,Vector3(x*1.01,1.1,z),Vector3(.04,.46,.09),body)
+	for zz in [-2.17,2.17]: cube(c,Vector3(0,.42,zz),Vector3(1.8,.16,.08),trim)
+	cube(c,Vector3(0,.66,-2.16),Vector3(1.1,.18,.03),"2a2a28")
 	if not burnt:
+		for x in [-.62,.62]:
+			cube(c,Vector3(x,.68,-2.17),Vector3(.32,.13,.04),"d8d2b0")
+			cube(c,Vector3(x,.7,2.17),Vector3(.32,.12,.04),"8b2a22")
+		cube(c,Vector3(0,.37,0),Vector3(1.78,.07,3.9),"5a3a22")
+		cube(c,Vector3(.89,.62,1.2),Vector3(.02,.3,.8),"6a4428")
 		# One door hangs open.
-		var door:=cube(c,Vector3(-1.2,.75,.35),Vector3(.06,.6,1.0),paint)
+		var door:=cube(c,Vector3(-1.22,.8,.3),Vector3(.06,.62,1.0),paint)
 		door.rotation_degrees.y=-38
+	else:
+		for at in [Vector3(.5,.88,-1.6),Vector3(-.4,.6,1.1),Vector3(.2,1.38,-.1)]:
+			cube(c,at,Vector3(.6,.04,.5),"5e3520")
+	for x in [-.8,.8]:
+		for z in [-1.38,1.38]:
+			var w:=MeshInstance3D.new()
+			var cy:=CylinderMesh.new()
+			cy.top_radius=.34; cy.bottom_radius=.34; cy.height=.24; cy.radial_segments=10
+			w.mesh=cy
+			var m:=StandardMaterial3D.new()
+			m.albedo_color=Color("151515"); m.roughness=1
+			w.material_override=m
+			w.rotation_degrees.z=90
+			w.position=Vector3(x,.34 if not burnt else .26,z)
+			c.add_child(w)
+			if not burnt: cube(c,Vector3(x*1.08,.34,z),Vector3(.03,.16,.16),"6b6b66")
 	return c
 
 func build_props(h):
@@ -348,7 +379,8 @@ func position_road(d:float):
 	cam.position.x=curve(travel)+1.1+6.6*pull
 	var steering:=atan((curve(travel+3)-curve(travel-3))/6.)
 	steering+=.21*pull+(.26 if d>LENGTH*.5 else -.26)*sin(PI*pull)
-	cam.rotation.y=-steering
+	cam.rotation.y=-steering+turn_yaw
+	cam.position.x+=turn_shift
 	# v73: over the crest and down: the world moves, the camera pitches.
 	var ch:=hill(travel)
 	var slope:=(hill(travel+5.)-hill(travel-5.))/10.
@@ -705,3 +737,69 @@ func weather(s)->void:
 	rain_fx.emitting=w in ["storm","drizzle"] and not s.seasons.winter
 	rain_fx.visible=rain_fx.emitting
 	rain_fx.amount=480 if w=="storm" else 200
+
+# ---------- v75: a road block ----------
+# Two wrecks wedged across the lanes, or a spruce down over the road. The drive
+# slows and stops in front of it (visuals_v4.drive_now); what happens next is
+# the player's choice (survival.roadblock).
+var turn_yaw:=0.0
+var turn_shift:=0.0
+var block:Node3D
+
+func road_d(time:float)->float:
+	var u:=clampf(time/duration,0,1)
+	var sw:=switch_u()
+	var x:=clampf((u-depart_u)/(sw-depart_u),0,1)
+	return 22.+98.*x*(.35+.65*x)
+
+func place_block(h,kind:String,time:float):
+	clear_block()
+	block=Node3D.new()
+	if kind=="tree":
+		# A birch down across both lanes, and the top of a spruce behind it.
+		var top:=Sprite3D.new()
+		top.texture=h.stage.load_picture("forest_tree_spruce_tall")
+		top.pixel_size=9.0/top.texture.get_height()
+		top.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		top.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
+		top.shaded=false
+		top.rotation_degrees=Vector3(0,0,-78)
+		top.position=Vector3(-.6,1.2,-1.2)
+		block.add_child(top)
+		var log:=Sprite3D.new()
+		log.texture=h.stage.load_picture("forest_log_fallen")
+		log.pixel_size=8.2/log.texture.get_width()
+		log.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		log.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
+		log.shaded=false
+		log.position=Vector3(.3,log.texture.get_height()*log.pixel_size*.5-.15,0)
+		block.add_child(log)
+		var branch:=Sprite3D.new()
+		branch.texture=h.stage.load_picture("nature_fallen_branch")
+		branch.pixel_size=2.6/branch.texture.get_width()
+		branch.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		branch.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
+		branch.shaded=false
+		branch.position=Vector3(2.8,.45,1.6)
+		block.add_child(branch)
+	else:
+		var a:=car("5b6f63",false)
+		a.rotation_degrees.y=78
+		a.position=Vector3(-.9,0,0)
+		block.add_child(a)
+		var b:=car("6e5a44",true)
+		b.rotation_degrees.y=-64
+		b.position=Vector3(2.3,0,1.4)
+		block.add_child(b)
+		cube(block,Vector3(.8,.08,2.6),Vector3(2.2,.12,1.4),"2a2420")
+	var rz:=slot*LENGTH+road_d(time)+13.0
+	prop_at(block,1.1,rz)
+	return block
+
+func clear_block():
+	if block!=null and is_instance_valid(block):
+		props.erase(block)
+		block.queue_free()
+	block=null
+	turn_yaw=0.0
+	turn_shift=0.0

@@ -61,6 +61,8 @@ func pick(a: Array) -> String:
 # After every drive, from goals.on_drive().
 func on_drive() -> void:
 	if not active: return
+	# v75: turning back at a road block gains you nothing on them.
+	if s.went_back_day == h.day: return
 	dist += 2
 	if dist >= 6:
 		active = false

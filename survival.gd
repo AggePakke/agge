@@ -368,6 +368,8 @@ func setup(host) -> void:
 	late.setup(self)
 	keep = preload("res://keepsakes.gd").new()
 	keep.setup(self)
+	block = preload("res://roadblock.gd").new()
+	block.setup(self)
 
 # ---------- Item pipeline ----------
 
@@ -1141,6 +1143,7 @@ func pick(choice: Dictionary) -> void:
 	if item != "":
 		if pct < 0: pct = int(ITEM_RELIABILITY.get(item,88))
 		pct = mini(pct,95)
+	if pct >= 0: pct = clampi(pct + item_fit(choice),5,95)
 	var success := pct < 0 or roll(pct)
 	var at_night := dswtf()
 	if night_event != "" and night_choice.is_empty():
@@ -1186,6 +1189,36 @@ func pick(choice: Dictionary) -> void:
 const ITEM_RELIABILITY := {"Binoculars":90,"Notebook":95,"Cassette player":85,"Pocket watch":80,
 	"Hand saw":82,"Wool socks":92,"Lightsticks":85,"Disposable camera":60,"Flare":88,"Rope":85,"Paracord":88,
 	"Whistle":70,"Snare":65,"Patch kit":85,"Fishing rod":75,"Radio":80,"Walkie-talkie":75}
+
+# v75 (Agge): in the dangerous evening and night events some things work far
+# better than others, and some make it worse. Never explained, the same every
+# run: the player who has been here before knows what to carry out of the house.
+# Keys are item labels or the resource a choice spends.
+const ITEM_FIT := {
+	"vandrere":{"Rope":20,"Paracord":20,"tape":0,"Flare":-35,"Hatchet":-10,"Crowbar":-10,"Hand saw":-10,"Pocketknife":-15},
+	"ulv":{"raw_meat":5,"matches":15,"food":-25,"dog_food":-5},
+	"vildsvin":{"food":0},
+	"tag":{"tape":5},
+	"rotter":{"Snare":20,"flashlight":-20},
+	"storm":{"Rope":10,"tape":-5},
+	"kulde":{"Wool socks":10,"blankets":0},
+	"m_deer":{"Flare":-10,"Hatchet":15},
+	"m_wolf":{"raw_meat":8,"Hatchet":-15},
+	"m_bear":{"raw_meat":7,"Flare":-25},
+	"m_horde":{"Flare":8,"tape":-20},
+	"m_stag2":{"Rope":20},
+	"m_stag3":{"Hatchet":-10},
+	"under":{"Flare":0},
+}
+
+func item_fit(choice: Dictionary) -> int:
+	var table: Dictionary = ITEM_FIT.get(current_event,{})
+	if table.is_empty(): return 0
+	var item := str(choice.get("item",""))
+	if table.has(item): return int(table[item])
+	for k in choice.get("cost",{}):
+		if table.has(k): return int(table[k])
+	return 0
 
 func item_failed(item: String) -> String:
 	var plural := item.ends_with("s") and not item.ends_with("ss")
@@ -3349,7 +3382,11 @@ func listen_radio() -> void:
 # keeps playing a forecast that was recorded weeks ago.
 const JUNE_LAST := 25
 var radio_ahead := 0
-var voices_heard: Array = []   # v74: the odd radio voices, never twice in a run (saved)
+var voices_heard: Array = []
+var block_day := -9          # v75: the last road block
+var block_poor := false      # v75: the logging track ends somewhere poorer
+var went_back_day := -9      # v75: you turned back toward the horde today
+var block                    # v75: roadblock.gd   # v74: the odd radio voices, never twice in a run (saved)
 const JUNE_AHEAD := {
 	"lake":"Somebody called in from up north. The lake road is clear, they say, and there are boats nobody's using.",
 	"house":"A man called from a farm off the highway. He's leaving. He says the cellar's still full, for whoever wants it.",
