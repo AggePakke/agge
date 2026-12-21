@@ -47,14 +47,13 @@ CHARS = {
                   # long hair behind and below is not geometry), neck size/centre
                   chin=82, head_w=29, head_d=70, neck_w=16, neck_d=18, neck_y=778, jaw=0.5,
                   foot_w=17, waist=212, arm_bake=66, head_merge=True, hand_len=30, torso_depth=1.12,
-                  parts=[dict(name="hair", bone="head", rows=(14, 100), side_max=774, hug=[(52, 2), (101, 5)])],
-                  face_reach=2.4,
-                  shoulder_in=0.12, pelvis_k=0.88,
+                  parts=[dict(name="hair", bone="head", rows=(14, 100), side_max=774)],
+                  face_reach=1.2, arm_in=8, thigh_c=0.72, leg_splay=4.5,
                   shoulder=80, elbow=148, wrist=200),
     "billy": dict(front=(0, 480, 600, 1024), side=(600, 480, 900, 1024), back=(900, 480, 1536, 1024),
                   height=1.98, armpit=668, torso=86, crotch=830, ankle=955, neck=616, arm_y=746,
                   chin=616, head_w=99, head_d=200, neck_w=40, neck_d=34, neck_y=742, jaw=0.0,
-                  foot_w=30, waist=775, arm_bake=64, head_guard=72, face_reach=2.0, pelvis_k=0.80, pelvis_up=0.12,
+                  foot_w=30, waist=775, arm_bake=64, head_guard=72, face_reach=2.0, thigh_c=0.75, leg_splay=4.5,
 
                   shoulder=84, elbow=160, wrist=218,
                   # the tail hangs between the legs in the front view and behind
@@ -621,10 +620,12 @@ def make_warp(c, F, px, legs, arm_prof, keep_deg=3.0):
         H = np.array([(m * Rh + q0) * px, zrow(Rh)])
         A = np.array([(m * Ra + q0) * px, zrow(Ra)])
         phi = math.atan(abs(m))
-        alpha = -sg * (phi - math.radians(keep_deg))
+        alpha = -sg * (phi - math.radians(c.get("leg_splay", keep_deg)))
         # Inward: thigh centre ends one thigh half width from the middle.
         hk = c.get("hip_k", 0.80)
-        dx = max(abs(H[0]) - hw[0] * px * 0.92, 0.0)
+        # thigh_c < 1 lets the tops of the thighs overlap inside the crotch,
+        # so the hips get narrower while the thighs keep their thickness.
+        dx = max(abs(H[0]) - hw[0] * px * c.get("thigh_c", 0.92), 0.0)
         # Rule: armpit to armpit is at least as wide as the hips, so the
         # outside of each thigh ends inside the torso's half width.
         dx = max(dx, abs(H[0]) + hw[0] * px - c["torso"] * px * hk)
@@ -689,17 +690,17 @@ def make_warp(c, F, px, legs, arm_prof, keep_deg=3.0):
             if skip is not None:
                 wp = wp * ~skip
             out[:, 0] *= 1.0 - (1.0 - pk) * wp
-        si = c.get("shoulder_in", 0.0)
-        if si > 0:
-            # Narrower shoulders: everything that sat in the shoulder band of
-            # the T-pose (the arms too, so they are moved, not shortened)
-            # slides in after the arms are lowered; the head stays.
-            sh_px = c["shoulder"] * px
-            wz = (smoothstep((co[:, 2] - (arm_z - 0.10)) / 0.08)
-                  * smoothstep((neck_z - 0.01 - co[:, 2]) / 0.03))
+        ai = c.get("arm_in", 0.0)
+        if ai > 0:
+            # Narrower shoulders by moving the shoulder joints in: the arms
+            # move whole (not thinner, not shorter), only the shoulder cap
+            # between the torso side and the joint gives; the torso and the
+            # head keep their width.
+            wa2 = (smoothstep((np.abs(co[:, 0]) / px - (c["torso"] - 6)) / (c["shoulder"] - c["torso"] + 10))
+                   * smoothstep((co[:, 2] - (arm_z - 0.04)) / 0.03))
             if skip is not None:
-                wz = wz * ~skip
-            out[:, 0] -= np.sign(out[:, 0]) * si * np.minimum(np.abs(out[:, 0]), sh_px) * wz
+                wa2 = wa2 * ~skip
+            out[:, 0] -= np.sign(out[:, 0]) * ai * px * wa2
         return out
     return warp
 
@@ -738,6 +739,18 @@ def apply_warp(ob, c, warp, F, S, px):
                 sh.append(0.0)
         sh = np.convolve(np.pad(sh, 2, mode="edge"), np.ones(5) / 5.0, "valid")
         w[skip, 1] -= np.interp(t[:, 2], zs, sh)
+        # The root: the top of the paddle thickens into a wedge that runs
+        # forward and up into the seat, so the tail grows out of the rump.
+        t = w[skip]
+        zt, zb = t[:, 2].max(), t[:, 2].min()
+        rl = (zt - zb) * 0.30
+        f = smoothstep((t[:, 2] - (zt - rl)) / rl)
+        mid = np.median(t[:, 1])
+        front = t[:, 1] < mid
+        t[:, 1] -= f * np.where(front, 0.07, 0.02)
+        t[:, 2] += f * f * 0.04
+        t[:, 0] *= 1.0 + f * 0.25
+        w[skip] = t
     w[:, 2] -= z0
     w *= k
     for v, p in zip(me.vertices, w):
@@ -936,13 +949,17 @@ def animate(rig, has_tail, bake):
     leg = (bones["shin.L"].tail_local - bones["thigh.L"].head_local).length
 
     def arms(l_down=86.0, r_down=86.0, l_fwd=0.0, r_fwd=0.0, l_el=10.0, r_el=10.0,
-             l_twist=0.0, r_twist=0.0):
+             l_twist=0.0, r_twist=0.0, l_hand=12.0, r_hand=12.0, l_hroll=0.0, r_hroll=0.0):
         """Arm angles in plain terms: degrees down from horizontal, forward
         swing, elbow bend (forward), and a turn of the forearm."""
         return {"upperarm.L": [("Y", l_down - bake), ("X", -l_fwd)],
                 "upperarm.R": [("Y", -(r_down - bake)), ("X", -r_fwd)],
                 "forearm.L": [("Z", -l_el), ("X", l_twist)],
-                "forearm.R": [("Z", r_el), ("X", r_twist)]}
+                "forearm.R": [("Z", r_el), ("X", r_twist)],
+                # wrists: the hand bends at its own joint (not a stiff
+                # extension of the forearm) and rolls a little
+                "hand.L": [("Z", -l_hand), ("X", l_hroll)],
+                "hand.R": [("Z", r_hand), ("X", r_hroll)]}
 
     def pose(*parts):
         p = {}
@@ -963,14 +980,14 @@ def animate(rig, has_tail, bake):
     # glance down, the arms hanging and swinging a little after the body.
     action(rig, "Idle", [
         (1,  pose(arms(), tail(0)), None),
-        (18, pose(arms(87, 84, 2, -1, 12, 8), {"chest": ("X", -2.5), "spine": ("X", -1)}, tail(6)), None),
-        (36, pose(arms(86, 86, 0, 2, 10, 12),
+        (18, pose(arms(87, 84, 2, -1, 12, 8, l_hand=6, r_hand=16), {"chest": ("X", -2.5), "spine": ("X", -1)}, tail(6)), None),
+        (36, pose(arms(86, 86, 0, 2, 10, 12, l_hand=16, r_hand=8, r_hroll=8),
                   {"hips": [("Y", 2.5)], "spine": ("Y", -2), "thigh.L": ("X", -5), "shin.L": ("X", 9),
                    "foot.L": ("X", -4), "neck": ("Z", 8), "head": [("Z", 14), ("Y", -3)]}, tail(-4)), None),
-        (54, pose(arms(85, 87, -1, 1, 9, 10),
+        (54, pose(arms(85, 87, -1, 1, 9, 10, l_hand=18, r_hand=10, l_hroll=-6),
                   {"hips": [("Y", 2.5)], "spine": ("Y", -2), "thigh.L": ("X", -5), "shin.L": ("X", 9),
                    "foot.L": ("X", -4), "chest": ("X", -2), "neck": [("Z", 4), ("X", 6)], "head": [("Z", 4), ("X", 8)]}, tail(-8)), None),
-        (72, pose(arms(86, 85, 1, 0, 11, 9), {"chest": ("X", -1.5), "head": ("Z", -6)}, tail(3)), None),
+        (72, pose(arms(86, 85, 1, 0, 11, 9, l_hand=9, r_hand=15), {"chest": ("X", -1.5), "head": ("Z", -6)}, tail(3)), None),
         (96, pose(arms(), tail(0)), None)])
     # Wave: a small wind-up, the shoulder lifts the arm, the forearm swings
     # from the elbow with the hand trailing, the head tips toward it.
@@ -981,7 +998,7 @@ def animate(rig, has_tail, bake):
                     "head": [("Z", -6), ("Y", 6)]})
     action(rig, "Wave", [
         (1, pose(arms()), None),
-        (6, pose(arms(r_down=78, r_el=18), {"chest": ("Z", 3)}), None),
+        (6, pose(arms(r_down=78, r_el=18, r_hand=24), {"chest": ("Z", 3)}), None),
         (16, pose(up, {"forearm.R": [("Y", 40)], "shoulder.R": ("Y", 6), "chest": ("Z", -4)}), None),
         (24, wave(-22, 12), None), (31, wave(22, -14), None), (38, wave(-22, 12), None),
         (45, wave(22, -14), None), (52, wave(-10, 6), None),
@@ -990,7 +1007,7 @@ def animate(rig, has_tail, bake):
     # Warming the hands: bent forward a little, shoulders hunched, the hands
     # rubbing against each other, a shiver every so often.
     def warm(d, sh=0.0):
-        return pose(arms(86, 86, 58, 58, 78 + d, 78 - d, 0, 0),
+        return pose(arms(86, 86, 58, 58, 78 + d, 78 - d, 0, 0, 20 - d, 20 + d, d * 1.5, -d * 1.5),
                     {"shoulder.L": ("Y", -7), "shoulder.R": ("Y", 7), "spine": ("X", -4),
                      "chest": [("X", -5), ("Z", sh)], "neck": ("X", 4), "head": [("X", 6), ("Z", sh * 0.5)]},
                     tail(0, 8))
@@ -1000,7 +1017,7 @@ def animate(rig, has_tail, bake):
     # Sitting: thighs level, shins down, knees forward; hands rest on the
     # thighs; breathing, a look round, one foot tapping.
     def sit(extra=None, tap=0.0):
-        p = pose(arms(88, 88, 34, 34, 46, 46, 0, 0),
+        p = pose(arms(88, 88, 34, 34, 46, 46, 0, 0, -14 + tap, -14),
                  {"thigh.L": ("X", -86), "thigh.R": ("X", -86),
                   "shin.L": ("X", 86 - tap), "shin.R": ("X", 86),
                   "foot.L": ("X", tap * 0.6), "spine": ("X", -3), "chest": ("X", -3)},
