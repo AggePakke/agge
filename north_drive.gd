@@ -353,6 +353,10 @@ func position_road(d:float):
 	var ch:=hill(travel)
 	var slope:=(hill(travel+5.)-hill(travel-5.))/10.
 	cam.rotation.x=deg_to_rad(-3)+atan(slope)*.8
+	# v74: a soft tire: the camper leans and pulls, and you feel every seam.
+	var soft:bool=host!=null and host.survival!=null and host.survival.jobs.tyre>=60
+	cam.rotation.z=(deg_to_rad(.7)+sin(travel*1.7)*deg_to_rad(.35)) if soft else 0.
+	if soft: cam.position.x+=.18
 	asphalt.set_shader_parameter("cam_h",ch)
 	asphalt.set_shader_parameter("bends",bends)
 	asphalt.set_shader_parameter("routes",surfaces)

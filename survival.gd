@@ -2056,6 +2056,7 @@ func overnight() -> String:
 	talks_today = 0
 	jobs.new_day()
 	seasons.morning(lines)
+	jobs.morning_wear(lines,night_event == "regn" or night_event == "storm")
 	if h.ambience != null: h.ambience.morning(lines)
 	if keep != null: keep.morning(lines)
 	if ev != null and ev.side != null: ev.side.morning(lines)

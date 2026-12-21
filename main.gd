@@ -1149,6 +1149,54 @@ func build_cab() -> void:
 	blinker.position = Vector3(0.36,1.30,4.612)
 	world.add_child(blinker)
 	set_meta("blinker",blink_mat)
+	# v74: the check-engine lamp. Dark until the engine is tired.
+	var lamp_mat := StandardMaterial3D.new()
+	lamp_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lamp_mat.albedo_color = Color("2e2412")
+	var lamp := MeshInstance3D.new()
+	var lm := BoxMesh.new()
+	lm.size = Vector3(0.03,0.026,0.004)
+	lamp.mesh = lm
+	lamp.material_override = lamp_mat
+	lamp.position = Vector3(0.30,1.30,4.612)
+	world.add_child(lamp)
+	set_meta("engine_lamp",lamp_mat)
+	# ...and the brown ring a bad hatch seal leaves on the ceiling.
+	var stain := Sprite3D.new()
+	var img := Image.create(24,24,false,Image.FORMAT_RGBA8)
+	for y in 24:
+		for x in 24:
+			var d := Vector2(x-11.5,y-11.5).length()
+			var a := clampf(1.0-absf(d-9.0)/2.2,0.0,1.0)*0.55 + (0.12 if d < 9.0 else 0.0)
+			img.set_pixel(x,y,Color(0.32,0.22,0.12,a))
+	stain.texture = ImageTexture.create_from_image(img)
+	stain.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	stain.pixel_size = 0.5/24.0
+	stain.rotation_degrees.x = 90
+	stain.position = Vector3(0.80,2.771,-0.55)
+	stain.visible = false
+	world.add_child(stain)
+	set_meta("leak_stain",stain)
+	var drip := CPUParticles3D.new()
+	drip.position = Vector3(0.80,2.76,-0.55)
+	drip.amount = 3
+	drip.lifetime = 0.75
+	drip.direction = Vector3.DOWN
+	drip.spread = 0.0
+	drip.initial_velocity_min = 0.1
+	drip.initial_velocity_max = 0.2
+	drip.gravity = Vector3(0,-5,0)
+	var dm := BoxMesh.new()
+	dm.size = Vector3(0.012,0.028,0.012)
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.72,0.84,0.97,0.75)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.material = dmat
+	drip.mesh = dm
+	drip.emitting = false
+	world.add_child(drip)
+	set_meta("leak_drip",drip)
 	# Blades sit on the exterior face of the glass, parked at its lower seal.
 	for side in [-1,1]:
 		var pivot := Node3D.new()
@@ -1712,6 +1760,7 @@ func update_status() -> void:
 	if ui != null: ui.update()
 	sync_bottles()
 	sync_upgrades()
+	sync_wear()
 	if survival != null and survival.goals != null: survival.goals.sync_shelf()
 	if water_level != null:
 		var fill := float(water) / WATER_CAPACITY
@@ -2457,3 +2506,19 @@ func activate(collider: Object) -> void:
 func _exit_tree() -> void:
 	if survival != null:
 		survival.release_run()
+
+# v74: wear you can see: the engine lamp, the stain, the drip on wet days.
+func sync_wear() -> void:
+	if survival == null or survival.jobs == null or not has_meta("engine_lamp"): return
+	var j = survival.jobs
+	var lamp: StandardMaterial3D = get_meta("engine_lamp")
+	lamp.albedo_color = Color("ffa22a") if j.wear >= 50 else Color("2e2412")
+	var stain: Sprite3D = get_meta("leak_stain")
+	stain.visible = j.leak >= 30
+	stain.modulate.a = 0.6 if j.leak < 50 else 1.0
+	var wet: bool = survival.seasons != null and survival.seasons.weather in ["storm","drizzle"]
+	var drip: CPUParticles3D = get_meta("leak_drip")
+	var on: bool = j.leak >= 50 and wet and not v4.driving
+	if drip.emitting != on:
+		drip.emitting = on
+		if on and sound != null: sound.play_fx("drip",-14.0)
