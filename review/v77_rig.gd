@@ -37,7 +37,8 @@ func run():
 	var video := OS.get_environment("RIG_VIDEO") != ""
 	DirAccess.make_dir_recursive_absolute(out)
 	vp = SubViewport.new()
-	vp.size = Vector2i(240,300)
+	var sc := int(OS.get_environment("RIG_SCALE")) if OS.get_environment("RIG_SCALE") != "" else 1
+	vp.size = Vector2i(240,300)*sc
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
 	var env := WorldEnvironment.new()
@@ -58,13 +59,22 @@ func run():
 	print("RIG bones: ",skel[0].get_bone_count() if skel.size() else 0)
 	var mid := Vector3(0,0.85,0)
 	var dist := 4.4
-	var yaws := [0.0,35.0,90.0,180.0]
-	for k in 4:
+	var yaws := [0.0,35.0,90.0,180.0,270.0,145.0]
+	# RIG_POSE = an animation name: the turnaround shows that pose (at RIG_T s).
+	var pose := OS.get_environment("RIG_POSE")
+	if pose != "" and ap != null:
+		ap.play(pose)
+		ap.seek(float(OS.get_environment("RIG_T")) if OS.get_environment("RIG_T") != "" else 0.0,true)
+		ap.pause()
+		dist = 4.5
+		mid = Vector3(0,0.93,0)
+	for k in (6 if pose != "" else 4):
 		model.rotation_degrees.y = yaws[k]
 		cam.position = mid + Vector3(0,0.15,dist)
 		cam.look_at(mid,Vector3.UP)
 		await snap("rest_%d" % k)
-	if ap == null:
+	if ap == null or pose != "":
+		print("RIG_DONE")
 		quit(); return
 	model.rotation_degrees.y = 30.0
 	for an in ap.get_animation_list():

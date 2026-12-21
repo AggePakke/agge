@@ -33,7 +33,9 @@ func run():
 	var who := OS.get_environment("PS1_WHO")
 	if who == "": who = "mira"
 	var rigged := OS.get_environment("PS1_RIG") != ""
-	var p := load_glb(dir.path_join(("rigged_%s.glb" if rigged else "person_%s.glb") % who))
+	var file := OS.get_environment("PS1_FILE")
+	if file == "": file = ("rigged_%s.glb" if rigged else "person_%s.glb") % who
+	var p := load_glb(dir.path_join(file))
 	g.world.add_child(p)
 	nearest(p)
 	p.position = Vector3(0.15,0.0,-0.9)
