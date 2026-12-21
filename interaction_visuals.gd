@@ -44,6 +44,10 @@ func make_contours(node: Node3D, result: Array) -> void:
 		shell.material_override = outline_material
 		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shell.visible = false
+		if node.skin != null:
+			# A figure with bones: the outline follows the same skeleton.
+			shell.skin = node.skin
+			shell.skeleton = NodePath("../"+str(node.skeleton))
 		node.add_child(shell)
 		result.append(shell)
 
@@ -257,3 +261,8 @@ func shimmer() -> void:
 		if h.event_active and not use_now: q = 0.0
 		gl.modulate = Color(1,1,1,q*0.52)
 		gl.scale = Vector3.ONE*(0.6+0.6*q)
+
+# The thing at this spot has been swapped (another passenger sat down).
+func forget(target: Node3D) -> void:
+	if current == target: hover(null)
+	contours.erase(target)

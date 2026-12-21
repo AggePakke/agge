@@ -141,21 +141,11 @@ func dress(turn: Vector3, end: Vector3) -> void:
 	var dirt: StandardMaterial3D = c.mat(dirt_image(Color(0.47,0.40,0.30)),0.45)
 	var rut: StandardMaterial3D = c.mat(dirt_image(Color(0.33,0.27,0.2)),0.45)
 	c.cover_materials.append_array([dirt,rut])
-	var start := 24
-	for i in range(start,points.size()):
-		var p: Vector3 = points[i]
-		# Only where it leaves the asphalt.
-		if p.z < ROAD_Z + ROAD_W*0.5 - 0.2: continue
-		var h: Vector3 = heads[i]
-		var yaw := atan2(h.x,h.z)
-		var step := 0.7
-		if i+1 < points.size(): step = points[i].distance_to(points[i+1])+0.15
-		flat_box(Vector3(p.x,0.004+0.0001*i,p.z),Vector3(3.4,0.02,step),dirt,yaw)
-		var side := Vector3(h.z,0,-h.x)
-		for s in [-0.8,0.8]:
-			var q: Vector3 = p+side*s
-			flat_box(Vector3(q.x,0.006+0.0001*i,q.z),Vector3(0.45,0.02,step),rut,yaw)
-	# Past the parking spot the track fades into the clearing.
+	# Continuous ribbons share their edge vertices around the bend.
+	ribbon(dirt,0.,1.78,.018)
+	for lane in [-.84,.84]:
+		ribbon(rut,lane,.23,.023)
+	ribbon(grass,0.,.29,.025)
 	# Trees: a band between the road and the clearing (but not on the track),
 	# and the forest on the far side of the road.
 	var r := RandomNumberGenerator.new()
@@ -163,7 +153,9 @@ func dress(turn: Vector3, end: Vector3) -> void:
 	var types: Array = c.TREE_TYPES
 	for i in 210:
 		var p := Vector3(r.randf_range(-70,108),0,r.randf_range(-62,-30))
-		c.plant(types[i % types.size()],c.ORIGIN*0.0+p,r.randf_range(8,14))
+		var height:=r.randf_range(8,14)
+		if p.x>14. and p.x<41. and p.z> -34.: p.z-=6.
+		c.plant(types[i % types.size()],p,height)
 	for i in 150:
 		var p := Vector3(r.randf_range(-60,104),0,r.randf_range(-19.0,-10.5))
 		if near_track(p,5.4): continue
@@ -177,10 +169,11 @@ func dress(turn: Vector3, end: Vector3) -> void:
 		c.plant(types[(i+3) % types.size()],p,r.randf_range(7,12))
 	# A few things at the roadside: a mile marker and a bent reflector post.
 	var post: StandardMaterial3D = c.hp.flat("d8d4c4")
-	flat_box(Vector3(turn.x-4.0,0.55,ROAD_Z+ROAD_W*0.5+1.1),Vector3(0.08,1.1,0.08),post)
-	flat_box(Vector3(turn.x-4.0,0.95,ROAD_Z+ROAD_W*0.5+1.06),Vector3(0.1,0.16,0.02),c.hp.flat("b0502e"))
+	flat_box(Vector3(turn.x+1.1,0.55,ROAD_Z+ROAD_W*0.5+1.1),Vector3(0.08,1.1,0.08),post)
+	flat_box(Vector3(turn.x+1.1,0.95,ROAD_Z+ROAD_W*0.5+1.06),Vector3(0.1,0.16,0.02),c.hp.flat("b0502e"))
 	flat_box(Vector3(turn.x+16.0,0.5,ROAD_Z-ROAD_W*0.5-1.1),Vector3(0.08,1.0,0.08),post)
 	landmarks(turn,post)
+	preload("res://verge.gd").shoulders(c,self)
 
 # v73: the turn-in reads from a distance: a gravel mouth off the shoulder,
 # an old mailbox on a post and a pair of orange reflector posts.
@@ -188,7 +181,7 @@ func landmarks(turn: Vector3, post: StandardMaterial3D) -> void:
 	var gravel: StandardMaterial3D = c.mat(dirt_image(Color(0.5,0.47,0.4)),0.4)
 	c.cover_materials.append(gravel)
 	var edge := ROAD_Z+ROAD_W*0.5
-	flat_box(Vector3(turn.x-3.0,0.003,edge+1.0),Vector3(9.0,0.02,2.2),gravel)
+	flat_box(Vector3(turn.x-4.3,0.003,edge+1.0),Vector3(8.7,0.02,2.2),gravel)
 	var orange: StandardMaterial3D = c.hp.flat("c2702a")
 	for x in [turn.x+3.2,turn.x-9.6]:
 		var at := Vector3(x,0,edge+1.5)
@@ -214,7 +207,7 @@ func cal_board() -> void:
 	root.add_child(cal_sign)
 	# Beside the track, on the driver's side, where the camper is already slow.
 	# On the gravel at the far edge of the road, right where you turn in.
-	cal_sign.position = Vector3(TURN_X-6.8,0,ROAD_Z+ROAD_W*0.5+0.9)
+	cal_sign.position = Vector3(TURN_X-10.9,0,ROAD_Z+ROAD_W*0.5+0.9)
 	cal_sign.rotation.y = deg_to_rad(110)
 	var wood: StandardMaterial3D = c.hp.flat("5a4632")
 	c.hp.bx(Vector3(0,0.6,0),Vector3(0.1,1.2,0.1),wood,cal_sign)
@@ -255,6 +248,7 @@ func cal_board() -> void:
 
 func mark(stop: int, arrived: bool) -> void:
 	if cal_sign == null: cal_board()
+	waymark(c.kind)
 	var s = c.h.survival if c.h != null else null
 	var on := false
 	if s != null and s.story != null and int(s.story.step) >= 1:
@@ -264,3 +258,79 @@ func mark(stop: int, arrived: bool) -> void:
 		cal_noted[stop] = true
 		s.story.add_page("Another mark","An orange C on a board where I turned in. He stopped here too. Same road. I'm not that far behind.")
 		s.change_mood(2)
+
+func ribbon(mat:Material,offset:float,half:float,y:float):
+	var strip:=SurfaceTool.new()
+	strip.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var last:Array[Vector3]=[]
+	for i in range(24,points.size()):
+		if points[i].z<ROAD_Z+ROAD_W*.5: continue
+		var forward:=heads[i]
+		var side:=Vector3(forward.z,0,-forward.x)
+		var width:=half*(.93+.09*sin(i*1.65+offset))
+		if offset==0. and half<.4:
+			width*=smoothstep(ROAD_Z+6.,ROAD_Z+11.,points[i].z)
+		var center:=points[i]+Vector3.UP*y+side*(offset+.044*sin(i*.5))
+		var row:Array[Vector3]=[center-side*width,center+side*width]
+		if not last.is_empty():
+			for v in [last[0],last[1],row[0],row[0],last[1],row[1]]:
+				strip.set_uv(Vector2(v.x,v.z)*.55)
+				strip.set_normal(Vector3.UP)
+				strip.add_vertex(v)
+		last=row
+	var mesh:=MeshInstance3D.new()
+	mesh.mesh=strip.commit()
+	mesh.material_override=mat
+	mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mesh)
+
+var trail_sign:Node3D
+var trail_faces:Dictionary={}
+
+func waymark(kind:String):
+	if not trail_sign:
+		trail_sign=Node3D.new()
+		root.add_child(trail_sign)
+		trail_sign.position=Vector3(19.,0.,ROAD_Z-ROAD_W*.5-1.6)
+		trail_sign.rotation.y=1.38
+		var wood=c.hp.flat("544737")
+		for x in [-.53,.53]:
+			c.hp.bx(Vector3(x,.79,0),Vector3(.115,1.58,.115),wood,trail_sign)
+		c.hp.bx(Vector3(0,1.57,.12),Vector3(1.86,1.14,.14),wood,trail_sign)
+	# Faded forestry boards. One forward-facing quad, cached by destination.
+	if not trail_faces.has(kind):
+		var symbols={
+			"woods":["   #     ","  ###  # "," ##### # ","  ### ###"," ##### # ","####### #","   #   # "],
+			"house":["      ## ","    # ## ","   ##### ","  ###### "," ########","  ##  ## ","  ##  ## "],
+			"mountains":["   #     ","  ###    "," ## ## # "," ## #####","##   ## #","##  ##  #","#  ##   #"],
+			"lake":["   #     ","  ###    "," #####   ","   #     "," ##  ##  ","#  ##  ##"," ##  ##  "]}
+		var pixels:Array=symbols.get(kind,symbols.woods)
+		var img:=Image.create(36,22,false,Image.FORMAT_RGB8)
+		var ink:=Color("d4c7a2")
+		img.fill(Color("465747"))
+		for y in 22:
+			for x in 36:
+				if x in [1,34] or y in [1,20]: img.set_pixel(x,y,ink)
+				elif (x*39+y*97+x*y)%17<2: img.set_pixel(x,y,Color("3d4d40"))
+		for y in 7:
+			for x in 9:
+				if pixels[y][x]=="#": img.fill_rect(Rect2i(14+x*2,4+y*2,2,2),ink)
+		img.fill_rect(Rect2i(5,10,8,2),ink)
+		for i in 5:
+			img.fill_rect(Rect2i(4+i,10-i,2,2),ink)
+			img.fill_rect(Rect2i(4+i,10+i,2,2),ink)
+		for x in [7,28]:
+			for y in [3,18]: img.set_pixel(x,y,Color("574636"))
+		var m:=StandardMaterial3D.new()
+		m.albedo_texture=ImageTexture.create_from_image(img)
+		m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m.roughness=1.
+		var face:=MeshInstance3D.new()
+		var q:=QuadMesh.new()
+		q.size=Vector2(1.8,1.1)
+		face.mesh=q
+		face.material_override=m
+		face.position=Vector3(0,1.57,.198)
+		trail_sign.add_child(face)
+		trail_faces[kind]=face
+	for key in trail_faces: trail_faces[key].visible=key==kind

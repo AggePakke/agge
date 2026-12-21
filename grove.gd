@@ -18,7 +18,7 @@ func register(s: Sprite3D, key: String, tint := Color.WHITE) -> void:
 	if not key.begins_with("wildlife") and key!="scenery_branch_pile":
 		s.set_meta("plant",key)
 		s.set_meta("leaf",s.texture)
-	depths.append(clampf((s.position.z-7.5)/32.0,0.0,1.0))
+	depths.append(smoothstep(8.,39.,Vector2(s.position.x,s.position.z).length()))
 	var strength := 1.0
 	if "birch" in key or "dead_snag" in key: strength = 0.70
 	elif "tree_" in key or "spruce" in key: strength = 0.89
@@ -41,17 +41,21 @@ static func palette(daylight: float, dawn: bool, weather: String, winter: bool, 
 
 func expose(daylight: float, dawn: bool, weather: String, winter: bool, night: bool) -> void:
 	var sky := palette(daylight,dawn,weather,winter,night)
+	var horizon:=Color("778a9a").lerp(Color("bac9cd"),daylight)
+	if night: horizon=Color("485b73")
 	for i in sprites.size():
 		var remote := depths[i]
 		var col := bases[i]*sky
 		# Low sun stays on the terrain, not on camera-facing needles.
-		var haze := Color("778a9a").lerp(Color("bac9cd"),daylight)
-		if night: haze = Color("485b73")
-		sprites[i].modulate = col.lerp(haze,remote*0.31)
+		var haze:=horizon
+		var shade:=1.0
+		if sprites[i].texture.get_height()*sprites[i].pixel_size>3.:
+			shade=.88+.09*absf(sin(sprites[i].position.z*5.31))
+		sprites[i].modulate = (col*Color(shade,shade,shade)).lerp(haze,remote*(.44 if weather=="fog" else .28))
 	wind = 2.1 if weather == "storm" else (1.45 if weather in ["drizzle","wind"] else 0.8)
 	fly = not night and weather == "clear" and not winter
 	if reflection:
-		reflection.set_shader_parameter("strength",0.04 if weather == "fog" else 0.33)
+		reflection.set_shader_parameter("strength",0.0 if winter else (.08 if weather=="fog" else .36))
 		reflection.set_shader_parameter("tone",Vector3(sky.r,sky.g,sky.b))
 
 # Project the same skyline down onto the lake. Discrete ripple rows
@@ -120,8 +124,9 @@ func tick(delta: float, kind: String) -> void:
 	var gust := wind*(0.6+0.35*sin(clock*1.7))
 	for s in reeds:
 		if not s.is_visible_in_tree(): continue
-		var sway := sin(clock*2.2+s.position.x*0.43)*gust
-		s.position.x = float(s.get_meta("base_x")) + sway*0.012
+		var sway := sin(clock*2.2+float(s.get_meta("base_x"))*.43+s.position.z*.31)*gust
+		s.rotation.z = sway*.035
+		s.position.x = float(s.get_meta("base_x")) - sin(s.rotation.z)*s.pixel_size*s.texture.get_height()*.5
 	for i in birds.size():
 		var s := birds[i]
 		s.visible = fly and kind in ["mountains","lake"] and clock < 15.0

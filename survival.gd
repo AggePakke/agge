@@ -930,12 +930,13 @@ func add_choice(choice: Dictionary) -> Button:
 		choice["_hidden"] = true
 		night_hidden.append(choice)
 		live_choices.append(choice)
-		return Button.new()
-	var b := Button.new()
+		return silent_choice()
+	var b: Button
 	if choice.get("sleep",false):
 		b = sleep_pill
 		sleep_pill.show()
 	else:
+		b = Button.new()
 		card_choices.add_child(b)
 	b.text = text + risk_tag(choice)
 	b.disabled = not can_pay(cost)
@@ -1021,9 +1022,16 @@ func resource_home(cost: Dictionary) -> Node3D:
 	if area == null or not area.visible: return null
 	return area
 
+# Give proxy buttons the same lifetime as the rest of the choices.
+func silent_choice() -> Button:
+	var proxy := Button.new()
+	proxy.hide()
+	card_choices.add_child(proxy)
+	return proxy
+
 func register_prepared(area: Node3D, choice: Dictionary, text: String) -> Button:
 	# A stand-in button that is never shown, so callers can still disable it.
-	var b := Button.new()
+	var b := silent_choice()
 	b.disabled = not can_pay(choice.get("cost",{}))
 	choice["_button"] = b
 	choice["_text"] = (text + risk_tag(choice)) if not b.disabled else text + "  · missing"
@@ -2380,11 +2388,14 @@ func lift_drive() -> void:
 	jobs.pending_note = "%s gets out at the turn for %s. \"This is me. Thank you.\" %s" % [p.name,p.lift_to,thanks]
 	remove_passenger()
 
+var tess_demo:Node3D
+var cast := preload("res://cast_3d.gd").new()
+var wardrobe:=preload("res://timber_cast.gd").new()
 func visitor_texture(v: Dictionary) -> Texture2D:
 	if v.has("poses"):
 		var t: Texture2D = h.stage.load_picture(v.poses.get(v.get("pose","stand"),v.sprite))
 		if t != null: return people.wound_texture(t,v)
-	return people.wound_texture(h.stage.load_picture(v.sprite),v)
+	return people.wound_texture(wardrobe.dress(h.stage.load_picture(v.sprite),str(v.get("id",""))),v)
 
 # Seated pose from how the passenger feels about you right now.
 func seat_pose(p: Dictionary) -> String:
@@ -2588,6 +2599,17 @@ func set_seat() -> void:
 	# v73: their things on the table show where trust stands.
 	if h.get("company") != null: h.company.call_deferred("sync_things")
 	var seat: Sprite3D = h.companion.get_child(0)
+	if cast.h == null: cast.setup(h)
+	var figure: bool = cast.seat({} if away() else passenger)
+	var demo:bool=not OS.get_cmdline_user_args().has("--flat-tess") and passenger.get("id","")=="sofie" and passenger.get("wound","")==""
+	if demo and not tess_demo:
+		tess_demo=preload("res://tess_demo.gd").new()
+		h.companion.add_child(tess_demo)
+		tess_demo.position=Vector3(.19,0,0)
+		tess_demo.rotation.y=.27
+	if tess_demo: tess_demo.visible=demo
+	seat.visible=not demo and not figure
+	if seat.has_meta("blink"): seat.remove_meta("blink")
 	var area: Node3D
 	for a in h.interactables:
 		if a.get_meta("label","") == "Passenger": area = a
@@ -2595,6 +2617,9 @@ func set_seat() -> void:
 		h.companion.visible = false
 		if area != null: area.visible = false
 		return
+	if area != null:
+		area.position = cast.SOFA_EDGE + Vector3(-0.32,0.95,0) if figure else h.companion.position + Vector3.UP*0.62
+		area.get_child(0).shape.size = Vector3(0.85,1.35,0.62) if figure else Vector3(0.70,1.15,0.35)
 	if passenger.has("poses"):
 		var pose_tex: Texture2D = h.stage.load_picture(passenger.poses[seat_pose(passenger)])
 		if pose_tex != null:
@@ -2612,6 +2637,9 @@ func set_seat() -> void:
 		var img := full.get_image()
 		var crop := img.get_region(Rect2i(0,0,img.get_width(),int(img.get_height()*0.56)))
 		seat.texture = ImageTexture.create_from_image(crop)
+		var key:String=passenger.get("id","")
+		if wardrobe.lids.has(key) and passenger.get("wound","")=="":
+			seat.set_meta("blink",[seat.texture,wardrobe.lids[key],4.6+posmod(key.hash(),37)*.085])
 		seat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Head to hips of an adult is ~0.9 m; the cabin is ~1.3x real scale.
 		var tall := 1.22

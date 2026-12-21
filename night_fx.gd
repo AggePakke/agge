@@ -834,7 +834,8 @@ func alert(hostile: bool) -> void:
 				t.tween_interval(0.5)
 		if h.sound != null and hostile: h.sound.play_fx("growl",-12.0,1.35)
 	var p: Node3D = h.companion
-	if p != null and p.visible and not alerted.has(p) and not h.survival.passenger.is_empty():
+	# A 3D figure sits on the bench; only the flat ones are lifted and tilted.
+	if p != null and p.visible and not h.survival.cast.visible() and not alerted.has(p) and not h.survival.passenger.is_empty():
 		alerted[p] = [p.position,p.rotation_degrees,p.scale]
 		var t2 := tw()
 		t2.tween_interval(0.6)

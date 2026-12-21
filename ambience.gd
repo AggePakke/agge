@@ -62,24 +62,11 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 uniform float amount = 0.0;
 uniform float frost = 0.0;
 uniform float drive = 0.0;     // v74: 0 parked, 1 on the road: the wind pushes the drops
-uniform float wiping = 0.0;    // v74: 1 while the wipers run
-uniform float wipe = 0.0;      // v74: where in the sweep the blades are, 0..1
+uniform float angle = -1.0;    // v82: where the blades are (dusk.gd turns them)
+uniform float clearing = 0.0;  // v82: how dry the swept glass still is
 uniform vec2 glass_size = vec2(3.7, 1.15);
 uniform vec2 glass_mid = vec2(0.0, 1.92);
 float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-// How long since a blade last passed this point, in sweeps (0 = just now).
-float since(vec2 at, vec2 pivot, float side) {
-	vec2 v = at - pivot;
-	float r = length(v);
-	if (r < 0.15 || r > 1.42) return 9.0;
-	float phi = degrees(atan(v.y, -side * v.x)) / 170.0;
-	if (phi < 0.0 || phi > 0.5) return 9.0;
-	float w1 = phi;
-	float w2 = 1.0 - phi;
-	if (wipe >= w2) return wipe - w2;
-	if (wipe >= w1) return wipe - w1;
-	return wipe + 1.0 - w2;
-}
 void fragment() {
 	vec2 slant = vec2(UV.x + (1.0 - UV.y) * drive * 0.35, UV.y);
 	vec2 uv = slant * vec2(36.0, 9.0);
@@ -97,13 +84,10 @@ void fragment() {
 	float rim = min(min(UV.x,1.0-UV.x)*2.6,1.0-UV.y);
 	float shard = h1(floor(grid/4.0))*0.065+h1(grid)*0.036;
 	float ice = (1.0-smoothstep(0.005,0.09,rim-shard))*(0.14+0.22*h1(grid))*frost;
-	float dry = 1.0;
-	if (wiping > 0.5) {
-		vec2 at = glass_mid + vec2((UV.x - 0.5) * glass_size.x, (0.5 - UV.y) * glass_size.y);
-		float last = min(since(at, vec2(1.59, 1.306), 1.0), since(at, vec2(-1.59, 1.306), -1.0));
-		dry = clamp(last * 2.2, 0.0, 1.0);
-		dry = max(dry, step(8.0, last));
-	}
+	vec2 at = glass_mid + vec2((UV.x - 0.5) * glass_size.x, (0.5 - UV.y) * glass_size.y);
+	vec2 arm = vec2(1.59 - abs(at.x), at.y - 1.306);
+	float swept = step(0.16, length(arm)) * step(length(arm), 1.405) * step(atan(arm.y, arm.x), angle + 0.085);
+	float dry = 1.0 - swept * clearing;
 	ALPHA = max(ice,clamp(a,0.0,1.0)*0.35*amount*dry);
 }
 """
@@ -231,7 +215,7 @@ func _process(delta: float) -> void:
 	var wet: bool = (h.nightfx != null and h.nightfx.raining) or (not h.night and s.seasons != null and s.seasons.weather in ["drizzle","storm"])
 	wet = wet and not s.seasons.winter
 	rain_amount = move_toward(rain_amount,1.0 if wet else 0.0,delta*0.5)
-	wipers(delta,wet)
+	wipers()
 	for q in glass:
 		var mat: ShaderMaterial = q.material_override
 		mat.set_shader_parameter("amount",rain_amount)
@@ -333,44 +317,20 @@ func car_lights(delta: float) -> void:
 	oneshot.pitch_scale = 1.0
 	oneshot.play()
 
-# ---------- v74: the wipers ----------
-# They run while you drive in the rain. Each blade sweeps up and back over
-# the glass, and the drops build up again behind it.
-const WIPE_CYCLE := 1.35
-const WIPE_MAX := 85.0
-var wipe_t := 0.0
-var wiper_pivots: Array = []
-var wipe_on := false
-
-func wipers(delta: float, wet: bool) -> void:
-	if wiper_pivots.is_empty():
-		for n in ["WiperLeft","WiperRight"]:
-			var p: Node = h.world.find_child(n,false,false)
-			if p != null: wiper_pivots.append(p)
+# ---------- v74/v82: the wipers ----------
+# dusk.gd turns the blades (Codex: they pivot at the lower seal and stay on the
+# glass). Here the same sweep clears these drops too, and it squeaks.
+var wipe_before := 0.0
+func wipers() -> void:
 	var driving: bool = h.v4 != null and h.v4.driving
-	var run: bool = driving and rain_amount > 0.2
-	var drive_amt: float = 1.0 if driving else 0.0
-	var turned_on := run and not wipe_on
-	wipe_on = run
-	if run:
-		var before := wipe_t
-		wipe_t = fmod(wipe_t + delta/WIPE_CYCLE,1.0)
-		if wipe_t < before or turned_on:
-			if h.sound != null: h.sound.play_fx("squeak",-24.0,0.8)
-	elif wipe_t > 0.0:
-		# Finish the sweep and park.
-		wipe_t = wipe_t + delta/WIPE_CYCLE
-		if wipe_t >= 1.0: wipe_t = 0.0
-	var a: float = WIPE_MAX * (1.0 - absf(2.0*wipe_t - 1.0))
-	for p in wiper_pivots:
-		var side: float = 1.0 if p.position.x > 0.0 else -1.0
-		p.rotation_degrees.z = -side*a
+	var a: float = h.dusk.wipe_angle
+	if a > 0.02 and wipe_before <= 0.02 and h.sound != null: h.sound.play_fx("squeak",-24.0,0.8)
+	wipe_before = a
 	if glass.is_empty(): return
 	var mat: ShaderMaterial = glass[0].material_override
-	if true:
-		mat.set_shader_parameter("drive",drive_amt)
-		mat.set_shader_parameter("wiping",1.0 if (run or wipe_t > 0.0) else 0.0)
-		mat.set_shader_parameter("wipe",wipe_t)
+	mat.set_shader_parameter("drive",1.0 if driving else 0.0)
+	mat.set_shader_parameter("angle",h.dusk.wipe_front)
+	mat.set_shader_parameter("clearing",h.dusk.wipe_clearing)
 
 # ---------- v74: the walls between you and outside ----------
 # Everything that happens outside goes through one bus. With the door shut the

@@ -37,6 +37,7 @@ var root: Node3D
 var kind_roots := {}
 var kind := "lake"
 var wildlife: Array = []
+var wildlife_time:=0.
 var built := false
 var active := false
 var camera: Camera3D
@@ -172,6 +173,8 @@ func build() -> void:
 	for row in 2:
 		for j in 9:
 			var at:=Vector3(-15-row*6+border_rng.randf_range(-1,1),0,-8+j*2.15)
+			# Thin the border in the windshield sightline.
+			if j>=5: at.x-=1.8*(j-4)
 			plant(TREE_TYPES[(j+row*3)%TREE_TYPES.size()],at,border_rng.randf_range(7,12))
 	build_fire_ring()
 	var fire_spot := spot("Campfire",FIRE+Vector3(0,0.35,0),Vector3(1.7,0.8,1.7),"Fire")
@@ -184,11 +187,12 @@ func build() -> void:
 		hp.root = r
 		call("build_" + k)
 		dusk_woods.dress(self,k,r)
+		preload("res://verge.gd").dress(self,k)
 	hp.root = root
 	grove.flock(root)
 	# v63: now and then an animal stands far off at the edge of the clearing.
 	# Static, never close; it's just there, and then you're gone.
-	for pair in [["wildlife_fox",0.6],["wildlife_moose",2.1],["wildlife_crow",0.3]]:
+	for pair in [["wildlife_fox",0.6],["wildlife_moose",2.1],["wildlife_crow",0.61]]:
 		var w := plant(pair[0],Vector3(0,0,0),pair[1])
 		if w != null:
 			w.visible = false
@@ -349,6 +353,24 @@ func build_lake() -> void:
 		for x in [DOCK_X.x-0.085,DOCK_X.y+0.085]:
 			hp.bx(Vector3(x,-0.095,zz),Vector3(0.14,1.11,0.14),posts)
 		hp.bx(Vector3(3.15,0.012,zz),Vector3(1.13,0.096,0.13),posts)
+	# Dock ladder on the water side, away from the fishing spot.
+	var zinc:=hp.flat("696e65")
+	var cord:=hp.flat("81684b")
+	for zz in [14.25,14.83]:
+		hp.bx(Vector3(3.84,.04,zz),Vector3(.05,1.26,.05),zinc)
+		hp.bx(Vector3(3.69,.67,zz),Vector3(.35,.05,.05),zinc)
+		hp.bx(Vector3(3.54,.46,zz),Vector3(.05,.4,.05),zinc)
+	for i in 4:
+		hp.bx(Vector3(3.84,.18-i*.23,14.54),Vector3(.065,.045,.58),zinc)
+	for zz in [13.5,15.6,DOCK_END-.1]:
+		for i in 3: hp.bx(Vector3(2.515,.35+.029*i,zz),Vector3(.17,.022,.17),cord)
+	for j in 2:
+		var start:float=[13.5,15.6][j]
+		var span:float=[2.1,1.8][j]
+		for i in 6:
+			var t:float=(i+.5)/6.
+			var rope:=hp.bx(Vector3(2.515,.391-.178*sin(t*PI),start+t*span),Vector3(.031,.031,span/6.+.019),cord)
+			rope.rotation.x=atan(.178*PI*cos(t*PI)/span)
 	# v67: the far shore is a painted plate: low peaks, two wooded ridges.
 	var shore := preload("res://backdrops.gd").make("lake",11)
 	backdrop(shore,95)
@@ -379,7 +401,7 @@ func build_lake() -> void:
 	var keel := hp.bx(Vector3(-6.6,0.45,SHORE_Z-1.3),Vector3(0.06,0.04,3.0),hp.flat("2c3a33"))
 	keel.rotation_degrees.y = 14
 	hp.bx(Vector3(-6.6,0.02,SHORE_Z-1.3),Vector3(1.12,0.05,3.05),hp.flat("6b5d48")).rotation_degrees.y = 14
-	trees_at([Vector2(-11,2),Vector2(-13.5,6),Vector2(-11.8,9.2),Vector2(9.5,2.5),Vector2(11.5,6.5),Vector2(8.6,9.4),Vector2(-14,0),Vector2(14,0.5)],6,9)
+	trees_at([Vector2(-13,2),Vector2(-16,4.5),Vector2(-14.6,7.3),Vector2(9.5,2.5),Vector2(11.5,6.5),Vector2(8.6,9.4),Vector2(-14,0),Vector2(14,0.5)],6,9)
 	scatter(["fern","dry_grass","gray_rock","white_flowers"],14,Rect2(-9,1,18,9))
 	# v64: Codex' cattails and round stones along the waterline.
 	for i in 6:
@@ -459,6 +481,34 @@ func farmhouse_details() -> void:
 	porch.position = Vector3(-4.5,0,17)
 	porch.rotation_degrees.y = 8
 	hp.root.add_child(porch)
+	dusk_woods.window(self,porch)
+	# A broken louver and a peeling fascia. Keep the watcher window clear.
+	var faded:=hp.flat("726051")
+	var coal:=hp.flat("393932")
+	for x in [-3.08,-1.36,1.41,3.12]:
+		var shutter:=Node3D.new()
+		porch.add_child(shutter)
+		shutter.position=Vector3(x,1.49,-3.102)
+		if x==3.12: shutter.rotation.z=.24
+		hp.bx(Vector3.ZERO,Vector3(.32,1.43,.052),coal,shutter)
+		for j in 8:
+			if j==2 and x==3.12: continue
+			hp.bx(Vector3(0,.6-j*.17,-.04),Vector3(.30,.135,.05),faded,shutter).rotation.x=.24
+	for x in [-3.46,3.46]:
+		hp.bx(Vector3(x,1.5,-3.045),Vector3(.1,2.96,.07),faded,porch)
+	# Door casing, recessed panels and an old brass latch.
+	for x in [-.5,.5]:
+		hp.bx(Vector3(x,1.,-3.065),Vector3(.075,2.,.09),faded,porch)
+	for y in [.65,1.58]:
+		hp.bx(Vector3(0,y,-3.044),Vector3(.72,.67,.018),coal,porch)
+		hp.bx(Vector3(0,y,-3.058),Vector3(.66,.61,.018),hp.flat("54483b"),porch)
+	hp.bx(Vector3(-.391,1.13,-3.083),Vector3(.081,.24,.086),coal,porch)
+	hp.bx(Vector3(-.32,1.16,-3.137),Vector3(.19,.035,.04),hp.flat("ab8758"),porch)
+	for j in 6:
+		hp.bx(Vector3(0,.204,-3.075-j*.159),Vector3(2.14,.017,.15),hp.flat("725e4c" if j%2==0 else "695744"),porch)
+	for x in [-3.08,-1.36,1.41,3.12]:
+		for y in [1.01,1.98]:
+			hp.bx(Vector3(x,y,-3.182),Vector3(.235,.046,.026),coal,porch)
 	var oak := hp.flat("675443")
 	var trim := hp.flat("413c33")
 	var zinc := hp.flat("485356")
@@ -832,11 +882,12 @@ func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
 	var shelter := Node3D.new()
 	# Off to the stump side, clear of the berry bushes and the paths to the water.
 	shelter.position = Vector3(3.6,0,2.3)
-	shelter.rotation_degrees.y = 200
+	shelter.rotation_degrees.y = 20
 	fire_node.add_child(shelter)
 	# A low tarp tent: a ridge pole, the tarp over it, a pole at each end.
 	var pole_mat := hp.flat("4f4130")
-	var tarp_mat := hp.flat("3b4733")
+	var tarp_mat := mat(tex.grass(),1.7)
+	tarp_mat.albedo_color=Color("aba687")
 	snow_tops.append(tarp_mat)
 	var tent := MeshInstance3D.new()
 	var tm := PrismMesh.new()
@@ -853,6 +904,10 @@ func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
 	gap.material_override = mouth
 	gap.position = Vector3(0,0.28,-0.955)
 	shelter.add_child(gap)
+	for side in [-1,1]:
+		var rope:=hp.bx(Vector3(side*.59,.49,-.974),Vector3(.016,1.55,.016),hp.flat("907752"),shelter)
+		rope.rotation.z=side*.884
+		hp.bx(Vector3(side*1.19,.07,-.974),Vector3(.035,.18,.035),pole_mat,shelter)
 	for z in [-0.98,0.98]:
 		var pole := hp.cyl(Vector3.ZERO,0.03,1.1,pole_mat)
 		pole.reparent(shelter,false)
@@ -862,12 +917,21 @@ func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
 	var cm := BoxMesh.new()
 	cm.size = Vector3(0.55,0.42,0.42)
 	crate.mesh = cm
-	var crate_mat := hp.flat("5a4733")
+	var crate_mat := mat(tex.boards("65503b"),2.4)
 	snow_tops.append(crate_mat)
 	crate.material_override = crate_mat
 	crate.position = Vector3(0.1,0.21,1.6)
 	crate.rotation_degrees.y = 8
 	fire_node.add_child(crate)
+	var strip:=hp.flat("937453")
+	var strap:=hp.flat("433e37")
+	for x in [-.225,.225]:
+		hp.bx(Vector3(x,0,-.221),Vector3(.05,.42,.025),strip,crate)
+		for y in [-.155,.155]:
+			hp.bx(Vector3(x,y,-.236),Vector3(.022,.022,.009),strap,crate)
+	for y in [-.175,.175]:
+		hp.bx(Vector3(0,y,-.215),Vector3(.4,.055,.018),strip,crate)
+	hp.bx(Vector3(0,.064,-.214),Vector3(.155,.043,.012),hp.flat("302923"),crate)
 	# v71: an old oven rack laid across the ring, its ends resting on the
 	# stones: two rails and a row of thin bars, rusted dark.
 	var grate := Node3D.new()
@@ -889,10 +953,38 @@ func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
 		can.reparent(cans,false)
 		can.position = spec[0]
 		can.rotation_degrees = spec[1]
+	# Abandoned folding chair, torn webbing and an empty enamel mug.
+	var chair:=Node3D.new()
+	fire_node.add_child(chair)
+	chair.position=Vector3(-1.5,0,-.3)
+	chair.rotation.y=-1.85
+	var tube:=hp.flat("686a61")
+	var cloth:=hp.flat("694136")
+	for x in [-.31,.31]:
+		for side in [-1,1]:
+			var leg:=hp.bx(Vector3(x,.247,0),Vector3(.036,.72,.036),tube,chair)
+			leg.rotation.x=side*.82
+		var stay:=hp.bx(Vector3(x,.765,.298),Vector3(.035,.65,.035),tube,chair)
+		stay.rotation.x=.18
+		hp.bx(Vector3(x,.26,0),Vector3(.052,.052,.059),rust,chair)
+	for j in 5:
+		hp.bx(Vector3(0,.485,-.204+.102*j),Vector3(.64,.025,.096),cloth,chair)
+		if j!=2:
+			var slat:=hp.bx(Vector3(0,.67+j*.084,.282+j*.015),Vector3(.64,.078,.023),cloth,chair)
+			slat.rotation.x=.18
+	var rim:=hp.cyl(Vector3.ZERO,.075,.137,hp.flat("b1a68d"))
+	rim.reparent(chair,false)
+	rim.position=Vector3(-.04,.569,-.095)
+	var inside:=hp.cyl(Vector3.ZERO,.064,.006,hp.flat("33291e"))
+	inside.reparent(chair,false)
+	inside.position=Vector3(-.04,.64,-.095)
+	hp.bx(Vector3(.047,.573,-.095),Vector3(.048,.059,.019),tube,chair)
 	camp_variants = [
 		[seats[0],seats[1]],
 		[seats[0],boulder,shelter],
 		[seats[1],crate,grate,cans],
+		[chair,crate,cans],
+		[chair,seats[0],grate],
 	]
 	pick_camp_variant()
 
@@ -1248,6 +1340,8 @@ func enter(fresh: bool = false) -> void:
 	for k in kind_roots: kind_roots[k].visible = k == kind
 	pick_camp_variant()
 	sync_berries()
+	var pending_animal:Sprite3D
+	var pending_foot:=Vector3.ZERO
 	for w in wildlife: w.visible = false
 	if not wildlife.is_empty() and rng.randf() < 0.3:
 		var w: Sprite3D = wildlife[rng.randi_range(0,wildlife.size()-1)]
@@ -1257,9 +1351,9 @@ func enter(fresh: bool = false) -> void:
 			foot.z = minf(foot.z,SHORE_Z-2.0)
 			if foot.x > DOCK_X.x-1.0 and foot.x < DOCK_X.y+1.0:
 				foot.x = DOCK_X.y+1.5
-		w.position = Vector3(foot.x,w.position.y,foot.z)
 		w.flip_h = rng.randf() < 0.5
-		w.visible = true
+		pending_animal=w
+		pending_foot=foot
 	for area in spots:
 		var k: String = area.get_meta("kind","")
 		area.visible = k == "" or k == kind
@@ -1296,10 +1390,13 @@ func enter(fresh: bool = false) -> void:
 	walking = false
 	var sky: ProceduralSkyMaterial = h.stage.sky
 	saved.sky_top = sky.sky_top_color
+	saved.cover = sky.sky_cover
+	saved.cover_mod = sky.sky_cover_modulate
 	saved.sky_horizon = sky.sky_horizon_color
 	saved.ground_horizon = sky.ground_horizon_color
 	light_camp()
 	dusk_woods.arrive(self)
+	if pending_animal: preload("res://verge.gd").animal(self,pending_animal,pending_foot)
 	root.visible = true
 	# Clear the sill facing out along the actual door normal, then face the fire.
 	var pose:=parking_pose()
@@ -1466,6 +1563,29 @@ func walk_to(name: String) -> void:
 
 # Called from main.close_detail when the camp view closes.
 # A short winter day still reaches dusk before the last action.
+# Sample around a cylinder so the cloud bank wraps at the panorama seam.
+static var cloud_bank:Texture2D
+static func cloud_map()->Texture2D:
+	if cloud_bank: return cloud_bank
+	var noise:=FastNoiseLite.new()
+	noise.seed=218
+	noise.frequency=.021
+	noise.fractal_octaves=5
+	var im:=Image.create(1024,512,false,Image.FORMAT_RGBA8)
+	for x in 1024:
+		var a:=TAU*x/1024.
+		var u:=163.*cos(a)
+		var v:=163.*sin(a)
+		for y in range(145,246):
+			var t:=float(246-y)
+			var n:=noise.get_noise_3d(u,v,3.*y)+.18*smoothstep(0.,38.,t)
+			if n<.11: continue
+			var col:=Color("afa6a0") if n<.14 else (Color("9899a0") if n<.26 else Color("626d80"))
+			col.a=.84*smoothstep(0.,23.,t)*smoothstep(145.,187.,y)
+			im.set_pixel(x,y,col)
+	cloud_bank=ImageTexture.create_from_image(im)
+	return cloud_bank
+
 func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:DirectionalLight3D=null) -> void:
 	if not e: e=h.env.environment
 	if not sky: sky=h.stage.sky
@@ -1489,17 +1609,27 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 	sky.ground_horizon_color = sky.sky_horizon_color
 
 	e.ambient_light_color = Color("8397b3").lerp(Color("a0b6c4"),daylight)
-	e.ambient_light_energy = 0.38 + 0.14 * daylight
+	e.ambient_light_energy = 0.53 - 0.01 * daylight
 	e.fog_light_color = Color("59697a").lerp(Color("829497"),daylight)
 	e.fog_density = 0.004 + 0.002 * (1.0 - daylight)
 	if foggy:
 		e.fog_density = 0.024
 		e.fog_light_color = Color("89989d")
-	elif wet: e.fog_density = 0.012
+	elif wet:
+		e.fog_density = .019 if h.survival.seasons.weather=="storm" else .012
+		sky.sky_horizon_color=sky.sky_horizon_color.darkened(.24 if h.survival.seasons.weather=="storm" else .08)
+		sky.ground_horizon_color=sky.sky_horizon_color
 	light_weather = h.survival.seasons.weather
 	light_winter = winter
 	light_night = h.night
 	grove.expose(daylight,dawn,light_weather,winter,light_night)
+	var living:=grove.palette(daylight,dawn,light_weather,winter,light_night)
+	for child in zombie.get_children():
+		if child is Sprite3D:
+			child.shaded=false
+			child.modulate=living
+	for w in wildlife:
+		w.modulate=living.lerp(Color("d9d4c2"),.13 if not light_night else .025)
 	for holder in [rod,bobber,fire_node]:
 		for child in holder.get_children():
 			if child is Sprite3D and child != fire_sprite:
@@ -1530,6 +1660,12 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 		sun.light_energy = 0.14
 		sun.light_color = Color("acc7ea")
 		ridge_tint = Color("586c85")
+	sky.sky_cover=cloud_map()
+	var tint:= (Color("e9b9af") if dawn else Color("eda189")).lerp(Color("b2c9d6"),daylight)
+	if light_night: tint=Color("314560")
+	if wet: tint=tint.darkened(.27)
+	tint.a=.18 if foggy else .79
+	sky.sky_cover_modulate=tint
 	for material in ridges:
 		material.albedo_color = ridge_tint.lightened(0.20) if foggy else ridge_tint
 		material.disable_fog = not foggy and not wet
@@ -1539,6 +1675,7 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 		var s_col: Color = sky.sky_horizon_color
 		wm.set_shader_parameter("sky",s_col.lerp(Color("c9d3d6"),0.15))
 		wm.set_shader_parameter("deep",Color("17262b").lerp(s_col,0.12).darkened(0.25 if h.night else 0.0))
+		wm.set_shader_parameter("rainfall",.95 if h.survival.seasons.weather=="storm" else (.36 if h.survival.seasons.weather=="drizzle" else 0.))
 		wm.set_shader_parameter("ice",1.0 if winter and wm == water_mat else 0.0)
 	h.stage.frost.camp_light(self,e,sky,sun)
 	preload("res://footing.gd").settle(self)
@@ -1566,6 +1703,8 @@ func on_close() -> void:
 	# v69 merge: closing a view that never opened the stop has nothing to restore.
 	if saved.has("sky_top"):
 		h.stage.sky.sky_top_color = saved.sky_top
+		h.stage.sky.sky_cover = saved.cover
+		h.stage.sky.sky_cover_modulate = saved.cover_mod
 		h.stage.sky.sky_horizon_color = saved.sky_horizon
 		h.stage.sky.ground_horizon_color = saved.ground_horizon
 		e.ambient_light_color = saved.amb
@@ -1587,6 +1726,17 @@ func _process(delta: float) -> void:
 	if last_light != h.energy or light_weather != h.survival.seasons.weather or light_winter != h.survival.seasons.winter or light_night != h.night: light_camp()
 	grove.tick(delta,kind if h.detail_mode=="camp" and not h.event_active and h.ambience.quiet_day!=h.day else "")
 	dusk_woods.tick(self,delta)
+	if h.detail_mode=="camp" and not h.event_active:
+		wildlife_time+=delta
+		for animal in wildlife:
+			if not animal.visible: continue
+			var w:Sprite3D=animal
+			var crow:bool=w==wildlife.back()
+			var beat:=fmod(wildlife_time,5.1)
+			var dip:=sin(PI*clampf(beat/.44,0.,1.)) if crow else 0.
+			var dy:float=.006*sin(wildlife_time*2.35)-dip*.11
+			w.scale.y=1.+dy
+			w.offset.y=w.texture.get_height()*.5*dy/(1.+dy)
 	animate_fire(delta)
 
 	update_zombie(delta)

@@ -431,6 +431,15 @@ func build_room() -> void:
 	box(Vector3(0,-0.34,0.10),Vector3(1.30,0.055,0.19),"trim",rear)
 	box(Vector3(0,-0.258,0.098),Vector3(0.20,0.05,0.045),"black",rear)
 	build_rear_window_dressing()
+	# Narrow folded metal ribs and an inset air return clear of the roof hatch.
+	for side in [-1,1]:
+		box(Vector3(1.95*side,2.73,-1.23),Vector3(.095,.084,6.38),"oak_edge")
+		for z in [-2.7,-1.65,-.60]:
+			box(Vector3(side*1.955,2.70,z),Vector3(.107,.072,.062),"metal")
+	box(Vector3(.93,2.754,-1.55),Vector3(.71,.044,.39),"trim")
+	box(Vector3(.93,2.726,-1.55),Vector3(.65,.015,.33),"black")
+	for i in 8:
+		box(Vector3(.93,2.714,-1.69+i*.04),Vector3(.63,.018,.019),"metal").rotation.x=.36
 	box(Vector3(0,-0.25,0.126),Vector3(0.105,0.025,0.045),"metal",rear)
 	build_sideboard()
 	build_cab()
@@ -441,6 +450,12 @@ func build_room() -> void:
 	box(Vector3(-1.28,0.34,-1.45),Vector3(1.25,0.65,2.0),"wood")
 	box(Vector3(-1.28,0.71,-1.45),Vector3(1.32,0.18,2.04),"fabric")
 	box(Vector3(-1.89,1.15,-1.45),Vector3(0.16,0.9,2.04),"fabric")
+	# Slatted kick panel and stitched welts on the bench.
+	box(Vector3(-.649,.37,-1.45),Vector3(.02,.35,1.58),"trim")
+	for i in 6:
+		box(Vector3(-.633,.239+.052*i,-1.45),Vector3(.025,.027,1.52),"oak_edge")
+	for y in [.65,.77]:
+		box(Vector3(-.616,y,-1.45),Vector3(.018,.014,2.),"trim")
 	var counter_root := Node3D.new()
 	world.add_child(counter_root)
 	set_meta("counter_root",counter_root)
@@ -462,7 +477,18 @@ func build_room() -> void:
 	box(Vector3(1.72,1.44,-2.60),Vector3(0.30,0.045,0.045),"metal")
 	box(Vector3(1.58,1.41,-2.60),Vector3(0.04,0.06,0.04),"metal")
 	box(Vector3(1.5,1.17,-1.45),Vector3(0.8,0.08,0.73),"black")
-	for z in [-1.65,-1.25]: cylinder(Vector3(1.5,1.22,z),0.16,0.035,"metal")
+	for z in [-1.65,-1.25]:
+		cylinder(Vector3(1.5,1.22,z),.16,.035,"metal")
+		cylinder(Vector3(1.5,1.239,z),.115,.012,"black")
+		for i in 4:
+			var a:=i*PI*.5
+			box(Vector3(1.5+.13*cos(a),1.25,z+.13*sin(a)),Vector3(.094,.021,.022),"trim").rotation.y=-a
+		cylinder(Vector3(1.06,1.174,z),.038,.052,"metal").rotation.z=PI*.5
+		box(Vector3(1.031,1.187,z),Vector3(.009,.027,.009),"cream")
+	for side in [-1,1]:
+		var z:=float(-2.60+side*.122)
+		cylinder(Vector3(1.86,1.176,z),.043,.061,"metal")
+		box(Vector3(1.84,1.214,z),Vector3(.097,.019,.027),"blue" if side==1 else "red")
 	# Open cubbies create a reachable second home for small kitchen supplies.
 	var kitchen_access := hotspot("Kitchen",Vector3(1.50,0.60,-1.60),Vector3(0.98,1.08,3.76))
 	kitchen_access.set_meta("outline_root",counter_root)
@@ -470,6 +496,11 @@ func build_room() -> void:
 	# blocks so each opening and the items inside stay visible from the seat.
 	for y in [2.15,2.59]:
 		box(Vector3(1.75,y,-1.90),Vector3(0.48,0.045,2.72),"wood")
+	for z in [-3.23,-1.46,-.57]:
+		box(Vector3(1.95,2.015,z),Vector3(.024,.218,.04),"trim")
+		box(Vector3(1.82,2.017,z),Vector3(.027,.328,.04),"trim").rotation.z=.90
+	for y in [2.15,2.59]:
+		box(Vector3(1.502,y+.017,-1.9),Vector3(.026,.078,2.74),"oak_edge")
 	var shelf_back := box(Vector3(2.025,2.37,-1.90),Vector3(0.025,0.40,2.68),"blue")
 	for z_divider in [-3.25,-2.35,-1.45,-0.55]:
 		box(Vector3(1.75,2.37,z_divider),Vector3(0.48,0.40,0.035),"oak_edge")
@@ -751,7 +782,18 @@ func right_shelf_words() -> String:
 
 func open_passenger_view() -> void:
 	if survival.passenger.is_empty() or event_active or turning or animation_busy or health <= 0: return
-	look_view("passenger",Vector3(-0.30,1.66,0.55),companion.position+Vector3(0,0.95,0),50)
+	var seated:bool=survival.passenger.has("poses")
+	if survival.tess_demo and survival.tess_demo.visible:
+		look_view("passenger",Vector3(-.43,1.60,.37),companion.position+Vector3(.19,.736,0),40)
+		survival.passenger_menu()
+		return
+	if survival.cast.visible():
+		look_view("passenger",Vector3(-.10,1.60,.10),survival.cast.face(),44)
+		survival.passenger_menu()
+		return
+	var actor:Sprite3D=companion.get_child(0)
+	var top:float=actor.position.y+actor.texture.get_height()*actor.pixel_size*.5 if actor.texture else 1.16
+	look_view("passenger",Vector3(-0.43,1.60,0.37),companion.position+Vector3(0,clampf(top-.43,.25,.68) if seated else .76,0),41 if seated else 39)
 	survival.passenger_menu()
 
 func open_hatch_view() -> void:
@@ -1134,6 +1176,7 @@ func build_cab() -> void:
 	wheel.position = Vector3(0.12,1.16,4.17)
 	wheel.rotation_degrees.x = 63
 	world.add_child(wheel)
+	set_meta("trail_wheel",wheel)
 	steering.position = Vector3.ZERO
 	wheel.add_child(steering)
 	# Three spokes, a horn pad and the column, all in the wheel's own plane.
@@ -1159,6 +1202,12 @@ func build_cab() -> void:
 	var instruments := sprite(INSTRUMENT_SVG,Vector3(0.13,1.37,4.62),0.0032)
 	instruments.rotation_degrees.y = 180
 	instruments.shaded = false
+	var speed_pointer:=Node3D.new()
+	speed_pointer.position=Vector3(.13,1.364,4.611)
+	world.add_child(speed_pointer)
+	box(Vector3(0,.031,0),Vector3(.007,.062,.004),"fuel_needle",speed_pointer)
+	speed_pointer.rotation.z=1.38
+	set_meta("speed_pointer",speed_pointer)
 	# v37: the fuel needle is a real part that moves with the tank.
 	fuel_needle = Node3D.new()
 	fuel_needle.position = Vector3(0.402,1.364,4.612)
@@ -1267,7 +1316,7 @@ func update_fuel_gauge() -> void:
 	var f: float = survival.jobs.fuel/100.0
 	fuel_needle.rotation_degrees.z = lerpf(-60.0,60.0,f)
 
-const INSTRUMENT_SVG := '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="64"><rect width="250" height="64" rx="6" fill="#141b1b"/><g fill="#1f2c2c" stroke="#8f988a" stroke-width="2"><circle cx="40" cy="34" r="22"/><circle cx="125" cy="34" r="28"/><circle cx="210" cy="34" r="22"/></g><g stroke="#d9cfa8" stroke-width="2"><path d="M101 34h6M143 34h6M125 10v6M108 17l4 4M142 17l-4 4M22 34h5M53 34h5M40 16v5M192 34h5M223 34h5M210 16v5"/></g><g stroke="#e0763a" stroke-width="3" stroke-linecap="round"><path d="M125 34L112 20M210 34L222 24"/></g><circle cx="125" cy="34" r="3" fill="#d9cfa8"/><rect x="111" y="46" width="28" height="7" fill="#0a0f0f" stroke="#566"/><text x="113" y="52" font-size="7" fill="#c9c08a" font-family="monospace">04721</text><text x="34" y="54" font-size="7" fill="#a9b09a" font-family="monospace">E  F</text><text x="204" y="54" font-size="7" fill="#a9b09a" font-family="monospace">C H</text><circle cx="78" cy="12" r="3" fill="#8a2a22"/><circle cx="88" cy="12" r="3" fill="#7a6a1e"/><circle cx="162" cy="12" r="3" fill="#2a6a3a"/><circle cx="172" cy="12" r="3" fill="#24466e"/></svg>'
+const INSTRUMENT_SVG := '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="64"><rect width="250" height="64" rx="6" fill="#141b1b"/><g fill="#1f2c2c" stroke="#8f988a" stroke-width="2"><circle cx="40" cy="34" r="22"/><circle cx="125" cy="34" r="28"/><circle cx="210" cy="34" r="22"/></g><g stroke="#d9cfa8" stroke-width="2"><path d="M101 34h6M143 34h6M125 10v6M108 17l4 4M142 17l-4 4M22 34h5M53 34h5M40 16v5M192 34h5M223 34h5M210 16v5"/></g><g stroke="#e0763a" stroke-width="3" stroke-linecap="round"><path d="M210 34L222 24"/></g><circle cx="125" cy="34" r="3" fill="#d9cfa8"/><rect x="111" y="46" width="28" height="7" fill="#0a0f0f" stroke="#566"/><text x="113" y="52" font-size="7" fill="#c9c08a" font-family="monospace">04721</text><text x="34" y="54" font-size="7" fill="#a9b09a" font-family="monospace">E  F</text><text x="204" y="54" font-size="7" fill="#a9b09a" font-family="monospace">C H</text><circle cx="78" cy="12" r="3" fill="#8a2a22"/><circle cx="88" cy="12" r="3" fill="#7a6a1e"/><circle cx="162" cy="12" r="3" fill="#2a6a3a"/><circle cx="172" cy="12" r="3" fill="#24466e"/></svg>'
 
 func build_mirror() -> void:
 	# Rounded mirror on a short stalk from the roof, angled toward the driver.
@@ -1426,21 +1475,28 @@ func build_cab_details() -> void:
 	# A carved bird hangs from the mirror on a string.
 	var bird_tex := load("res://art/wooden_bird_charm.png") as Texture2D
 	if bird_tex != null:
-		box(Vector3(-0.42,2.14,5.00),Vector3(0.009,0.25,0.009),"trim")
+		var pivot:=Node3D.new()
+		pivot.position=Vector3(-.42,2.265,5.)
+		world.add_child(pivot)
+		set_meta("trail_pendant",pivot)
+		box(Vector3(0,-.125,0),Vector3(.009,.25,.009),"trim",pivot)
 		var bird := Sprite3D.new()
 		bird.texture = bird_tex
 		bird.pixel_size = 0.10/bird_tex.get_height()
 		bird.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		bird.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		bird.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		bird.position = Vector3(-0.42,1.97,5.00)
-		world.add_child(bird)
+		bird.position = Vector3(0,-.295,0)
+		pivot.add_child(bird)
 		set_meta("mirror_bird",bird)
 
 func build_fridge() -> void:
 	var root := hotspot("Fridge",Vector3(-1.53,0.49,0.02),Vector3(0.98,0.98,0.93))
 	root.rotation_degrees.y = -90
 	box(Vector3.ZERO,Vector3(0.89,0.97,0.89),"cream",root)
+	box(Vector3(.442,0,0),Vector3(.018,.94,.853),"black",root)
+	for y in [-.32,.32]:
+		box(Vector3(.47,y,-.418),Vector3(.063,.093,.041),"metal",root)
 	fridge_door = box(Vector3(0.46,0,0),Vector3(0.062,0.91,0.82),"cream",root)
 	box(Vector3(0.50,0.10,0.28),Vector3(0.05,0.32,0.065),"trim",root)
 	box(Vector3(0.50,-0.33,0),Vector3(0.015,0.065,0.59),"blue",root)

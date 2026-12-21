@@ -16,6 +16,7 @@ uniform float ripple_scale = 1.0;
 uniform float creek = 0.0;               // 1 = foam streaks along the flow
 uniform float shore_z = -9999.0;         // lake: foam line where the water meets the bank
 uniform float sky_mix = 0.6;
+uniform float rainfall = 0.0;
 uniform float ice = 0.0;
 uniform vec4 far_tint : source_color = vec4(0.13, 0.18, 0.16, 1.0); // the treeline mirrored far out                 // winter: calmer, greyer
 
@@ -49,7 +50,7 @@ float surface(vec2 p, float t) {
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	luv = UV;
-	float t = TIME;
+	float t = TIME * (1.0 - ice);
 	float calm = 1.0 - ice * 0.85;
 	float h = sin(wpos.x * 0.55 + wpos.z * 0.2 + t * 0.9) * 0.025
 		+ sin(wpos.z * 1.1 - t * 1.4 + wpos.x * 0.35) * 0.016
@@ -58,7 +59,7 @@ void vertex() {
 }
 
 void fragment() {
-	float t = TIME;
+	float t = TIME * (1.0 - ice);
 	vec2 p = wpos.xz;
 	float e = 0.06;
 	float n = surface(p, t);
@@ -74,7 +75,7 @@ void fragment() {
 	vec3 col = mix(deep.rgb, shallow.rgb, smoothstep(0.25, 0.75, n));
 	col = mix(col, sky.rgb, clamp(fres * sky_mix, 0.0, 0.55));
 	// Far out, the dark far shore lies mirrored in the water.
-	col = mix(col, far_tint.rgb, smoothstep(0.35, 0.13, near) * 0.55);
+	col = mix(col, far_tint.rgb, (1.0-smoothstep(0.13, 0.35, near)) * 0.55);
 	// Sun glints that wink in and out.
 	float g = fbm(p * 3.1 + vec2(t * 0.25, -t * 0.18));
 	col += smoothstep(0.76, 0.84, g) * 0.10 * sky.rgb * calm * near;
@@ -89,11 +90,26 @@ void fragment() {
 	float d = wpos.z - shore_z;
 	if (d > -0.5 && d < 1.6) {
 		float lap = 0.35 + 0.25 * sin(t * 1.3 + p.x * 0.6);
-		float line = smoothstep(lap + 0.25, lap, d) * smoothstep(0.0, 0.08, d + 0.05);
+		float line = (1.0-smoothstep(lap, lap + 0.25, d)) * smoothstep(0.0, 0.08, d + 0.05);
 		float broken = smoothstep(0.35, 0.6, fbm(vec2(p.x * 2.5, t * 0.3)));
 		col = mix(col, foam_color.rgb, line * broken * 0.65);
 	}
-	col = mix(col, vec3(0.55, 0.6, 0.62), ice * 0.25);
+	if (rainfall > 0.0 && dist < 23.0 && ice < 0.5) {
+		vec2 cell = p * 1.45;
+		float seed = hash(floor(cell));
+		float clock = t * (1.14 + seed*.66) + seed;
+		float age = fract(clock);
+		vec2 cycle = floor(cell)+floor(clock)*vec2(17.,7.);
+		vec2 center = .25+.5*vec2(hash(cycle),hash(cycle+vec2(9.,19.)));
+		float ring = abs(length(fract(cell)-center) - .235*age);
+		float drop = (1.0-smoothstep(.018,.055,ring))*(1.0-age)*step(hash(cycle+8.),rainfall*.62);
+		col = mix(col,foam_color.rgb,drop*.24*(1.0-smoothstep(12.,23.,dist)));
+	}
+	if (ice > .5) {
+		float seam = abs(vnoise(p*.7+vec2(vnoise(p*4.)*.11))-.47);
+		col = mix(col,vec3(.48,.54,.56),.27);
+		col *= 1.0-.17*(1.0-smoothstep(.002,.016,seam))*smoothstep(.2,.6,n);
+	}
 	ALBEDO = col;
 	ROUGHNESS = mix(mix(0.65, 0.08, near), 0.4, ice);
 	METALLIC = 0.0;

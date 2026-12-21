@@ -24,6 +24,9 @@ func subject(h,point: Vector3) -> Color:
 	if lamp.is_visible_in_tree():
 		var reach := 1.0-smoothstep(0.35,lamp.omni_range,point.distance_to(lamp.global_position))
 		tint = tint.lerp(Color("ffcb8a"),reach*clampf(lamp.light_energy/1.65,0,1))
+	if rear and rear.light_energy>0.:
+		var moon:=1.-smoothstep(.25,rear.omni_range,point.distance_to(rear.global_position))
+		tint=tint.lerp(rear.light_color,moon*minf(.6,rear.light_energy*.9))
 	if side and side.light_energy>0.24:
 		var sweep := 1.0-smoothstep(0.3,side.omni_range,point.distance_to(side.global_position))
 		tint = tint.lerp(side.light_color,sweep*minf(0.82,side.light_energy*0.8))
@@ -75,7 +78,11 @@ func tick(h,dt: float) -> void:
 	var walkers := key in ["vandrere","m_horde","tag","under"]
 	var storm := key in ["storm","hagl","regn","laek"]
 	var blocked := 0.64*pow(maxf(0.0,sin(elapsed*2.7)),3.0) if walkers and elapsed<8.0 else 0.0
-	rear.light_energy = level*(0.16 if storm else 0.52)*(1.0-blocked)
+	rear.light_energy = level*(0.16 if storm else 0.66)*(1.0-blocked)
+	if walkers:
+		rear.position.x=lerpf(-.5,.48,smoothstep(.35,4.8,elapsed))
+	else:
+		rear.position.x=0.
 	side.light_color = Color("ffd8a1") if visitor else Color("98b5da")
 	side.position = Vector3(1.55,1.50,-3.3+sweep*5.0) if visitor else Vector3(-1.76,1.72,-0.25)
 	side.light_energy = level*(0.09+0.95*sin(PI*sweep) if visitor else 0.23*(1.0-blocked))

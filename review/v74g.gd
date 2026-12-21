@@ -26,9 +26,14 @@ func run():
 		await process_frame
 	await create_timer(4.5).timeout
 	var a = g.ambience
-	var piv: Array = a.wiper_pivots
-	print("V74G wipers found: ",piv.size()," on=",a.wipe_on," angle=",piv[0].rotation_degrees.z if piv.size() > 0 else 0)
-	if piv.size() != 2 or not a.wipe_on: ok = false
+	# v82: the blades are turned by dusk.gd; wait for a sweep.
+	var piv: Array = g.dusk.blades
+	var most := 0.0
+	for i in 40:
+		most = maxf(most,absf(piv[0].rotation.z) if piv.size() > 0 else 0.0)
+		await create_timer(0.05).timeout
+	print("V74G wipers found: ",piv.size()," widest=",most)
+	if piv.size() != 2 or most < 0.2: ok = false
 	for i in 4:
 		await shot("rain_drive_%d" % i)
 		await create_timer(0.33).timeout
