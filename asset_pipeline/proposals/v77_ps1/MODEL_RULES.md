@@ -39,3 +39,5 @@ Read this before building the next passenger or figure model.
 22. Tails and accessories lie against the body seen from the side, never a free-hanging stick.
 23. Glasses and snouts: sharp texture seam (exponent 7) and the front drawing reaching further round the head (face_reach), so nothing is seen twice.
 24. Check the size in the camper. A costume is a person plus the mascot head (Billy 1.98 m).
+25. Narrow hips by moving the hip joints, but overlapping thighs hide half of each thigh: widen the legs about their own axis (leg_k) so they stay natural.
+26. Narrow shoulders on the clothing too (shoulder_in on the shoulder band), not only the arm joints (arm_in), or the figure gets a broad "triangle" top over thin legs.
