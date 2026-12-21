@@ -48,7 +48,7 @@ CHARS = {
                   chin=82, head_w=29, head_d=70, neck_w=16, neck_d=18, neck_y=778, jaw=0.5,
                   foot_w=17, waist=212, arm_bake=66, head_merge=True, hand_len=30, torso_depth=1.12,
                   parts=[dict(name="hair", bone="head", rows=(14, 100), side_max=774)],
-                  face_reach=1.2, arm_in=10, shoulder_in=0.10, thigh_c=0.70, hip_k=0.74, leg_splay=5, leg_k=1.12, hip_in=0.03,
+                  face_reach=1.2, arm_in=16, shoulder_in=0.13, thigh_c=0.70, hip_k=0.74, leg_splay=5, leg_k=1.12, hip_in=0.05, round_shoulders=8,
                   shoulder=80, elbow=148, wrist=200),
     "billy": dict(front=(0, 480, 600, 1024), side=(600, 480, 900, 1024), back=(900, 480, 1536, 1024),
                   height=1.98, armpit=668, torso=86, crotch=830, ankle=955, neck=616, arm_y=746,
@@ -717,8 +717,11 @@ def make_warp(c, F, px, legs, arm_prof, keep_deg=3.0):
         if si > 0:
             # Narrower shoulder line of the jacket: the band from the armpit
             # up to the neck (arms with it) drawn in toward the middle.
-            wz = (smoothstep((co[:, 2] - (arm_z - 0.06)) / 0.06)
-                  * smoothstep((neck_z - 0.005 - co[:, 2]) / 0.02))
+            # The head and neck stay; the top of the shoulder goes in with
+            # the rest (guarding it by height alone left a pointed corner).
+            guard = np.where(np.abs(co[:, 0]) / px < c["head_w"] + 6,
+                             smoothstep((neck_z - 0.005 - co[:, 2]) / 0.02), 1.0)
+            wz = smoothstep((co[:, 2] - (arm_z - 0.06)) / 0.06) * guard
             if skip is not None:
                 wz = wz * ~skip
             out[:, 0] *= 1.0 - si * wz
@@ -785,6 +788,26 @@ def apply_warp(ob, c, warp, F, S, px):
         w[skip] = t
     w[:, 2] -= z0
     w *= k
+    if c.get("round_shoulders"):
+        # Round off the top corner of the shoulder (the lowered arm leaves a
+        # point there): a few Laplacian passes over the shoulder cap only.
+        zr = lambda R: (F.bottom + F.y0 - R) * px
+        ax_ = np.abs(co[:, 0]) / px
+        sel = ((co[:, 2] > zr(c["armpit"]) - 0.02) & (co[:, 2] < zr(c["neck"]) + 0.01)
+               & (ax_ > c["torso"] - 18) & (ax_ < c["shoulder"] + 20))
+        if skip is not None:
+            sel &= ~skip
+        for spec in ob.get("rigid", []):
+            _, a0, a1 = spec.split(":")
+            sel[int(a0):int(a1)] = False
+        ed = np.array([e.vertices[:] for e in me.edges])
+        nb = np.zeros(len(w)); acc = np.zeros_like(w)
+        for _ in range(c["round_shoulders"]):
+            acc[:] = 0; nb[:] = 0
+            np.add.at(acc, ed[:, 0], w[ed[:, 1]]); np.add.at(acc, ed[:, 1], w[ed[:, 0]])
+            np.add.at(nb, ed[:, 0], 1); np.add.at(nb, ed[:, 1], 1)
+            avg = acc / np.maximum(nb, 1)[:, None]
+            w[sel] = w[sel] * 0.4 + avg[sel] * 0.6
     for v, p in zip(me.vertices, w):
         v.co = p
     me.update()
