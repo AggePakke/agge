@@ -58,7 +58,7 @@ static func seed_for(mode: String) -> int:
 
 static func cfg() -> ConfigFile:
 	var c := ConfigFile.new()
-	c.load(RECORDS)
+	preload("res://save_game.gd").safe_load(c,RECORDS)
 	return c
 
 # The long dark opens when you have lasted fifteen days or found a way out.
@@ -73,7 +73,7 @@ static func record_weekly(days: int) -> void:
 	var c := cfg()
 	if days > int(c.get_value("weekly",str(week()),0)):
 		c.set_value("weekly",str(week()),days)
-		c.save(RECORDS)
+		preload("res://save_game.gd").safe_save(c,RECORDS)
 
 # v69 (Agge's idea 35): this week's rule. One rule per week, the same for everyone.
 const WEEK_RULES := [
@@ -116,7 +116,7 @@ static func record_daily(days: int) -> void:
 	var c := cfg()
 	if days > int(c.get_value("daily",today(),0)):
 		c.set_value("daily",today(),days)
-		c.save(RECORDS)
+		preload("res://save_game.gd").safe_save(c,RECORDS)
 
 static func unlocked() -> Array:
 	return cfg().get_value("ach","got",[])
@@ -128,7 +128,7 @@ static func unlock(id: String) -> bool:
 	if id in got: return false
 	got.append(id)
 	c.set_value("ach","got",got)
-	c.save(RECORDS)
+	preload("res://save_game.gd").safe_save(c,RECORDS)
 	return true
 
 static func title_of(id: String) -> String:

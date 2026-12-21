@@ -34,6 +34,7 @@ var focused := false
 func focus(event: String) -> void:
 	var where: String = EVENT_FOCUS.get(event,"")
 	if where == "" or h.detail_mode != "" or h.looking_forward: return
+	if h.get("pov") != null and h.pov.playing: return   # v76: the cutscene has the head
 	focused = true
 	h.peek_frame(FOCUS[where])
 
@@ -88,11 +89,15 @@ func play(event: String) -> void:
 		"strom": power_cut()
 		"skud":
 			gunshots()
+			if h.get("pov") != null: later(0.4,func(): h.pov.glance(14.0,1.2))
 			sound_at(0.4,"shot",-6.0)
 			sound_at(1.4,"shot",-9.0,0.9)
-		"storm", "hagl":
+		"storm", "hagl", "gale":
 			storm()
 			sound_at(0.8,"thunder",-4.0)
+			if h.get("pov") != null:
+				later(0.8,func(): h.pov.shake(0.35,0.04))
+				h.pov.rumble(0.18,8.0)
 			if event == "hagl": sound_at(0.2,"glass",-6.0,1.3)
 		"regn":
 			rain()
@@ -768,6 +773,12 @@ func outcome(ok: bool, hostile: bool, hurt: bool) -> void:
 	elif hostile:
 		# It goes away: steps fading off down the road.
 		if h.sound != null: h.sound.play_fx("steps",-16.0,0.85)
+		# v75: and you breathe out. The head drops a little and comes back.
+		later(1.2,func():
+			if h.sound != null: h.sound.breathe()
+			if h.get("pov") != null:
+				h.pov.calm()
+				h.pov.glance(0.0,0.1))
 
 func clear() -> void:
 	for shadow in curtain_shadows:
@@ -792,7 +803,21 @@ func clear() -> void:
 # door, the passenger sits up straight in the dark. They settle again when
 # the night is over.
 var alerted := {}
+# v75 (Agge): a night should read without words. Something bad is out
+# there: the lamp sags and stutters once, like the battery felt it too.
+func lamp_dip() -> void:
+	var lamp: OmniLight3D = h.lamp
+	if lamp == null or (h.pause_menu != null and not h.pause_menu.flashes): return
+	var base: float = lamp.light_energy
+	var t := tw()
+	t.tween_property(lamp,"light_energy",base*0.35,0.12)
+	t.tween_property(lamp,"light_energy",base*0.9,0.08)
+	t.tween_property(lamp,"light_energy",base*0.2,0.1)
+	t.tween_interval(0.25)
+	t.tween_property(lamp,"light_energy",base*0.8,0.9).set_trans(Tween.TRANS_SINE)
+
 func alert(hostile: bool) -> void:
+	if hostile: lamp_dip()
 	var dog: Node3D = h.v4.dog
 	if h.has_dog and dog != null and dog.visible and (not alerted.has(dog) or head_only):
 		if not head_only: alerted[dog] = [dog.position,dog.rotation_degrees,dog.scale]
@@ -809,7 +834,8 @@ func alert(hostile: bool) -> void:
 				t.tween_interval(0.5)
 		if h.sound != null and hostile: h.sound.play_fx("growl",-12.0,1.35)
 	var p: Node3D = h.companion
-	if p != null and p.visible and not alerted.has(p) and not h.survival.passenger.is_empty():
+	# A 3D figure sits on the bench; only the flat ones are lifted and tilted.
+	if p != null and p.visible and not h.survival.cast.visible() and not alerted.has(p) and not h.survival.passenger.is_empty():
 		alerted[p] = [p.position,p.rotation_degrees,p.scale]
 		var t2 := tw()
 		t2.tween_interval(0.6)

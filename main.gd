@@ -73,6 +73,8 @@ var v4
 var anims
 var nightfx
 var interaction_visuals
+var access   # v74: colour vision, clear highlight, controller
+var pov      # v75: the camera as your head at events
 var animation_busy := false
 var detail_mode := ""
 var saved_camera_transform: Transform3D
@@ -84,6 +86,8 @@ var survival
 var pines := preload("res://pines.gd").new()
 var guide
 var company
+var uneasy   # v74: small wrong things (uneasy.gd)
+var director = preload("res://director.gd").new()   # v74: when things happen
 var ambience   # v69: the body, rain on glass, place sounds, cars at night
 var ui
 var pause_menu
@@ -139,6 +143,10 @@ func _ready() -> void:
 	ui.setup(self)
 	pause_menu = preload("res://pause_menu.gd").new()
 	pause_menu.setup(self)
+	access = preload("res://access.gd").new()
+	access.setup(self)
+	pov = preload("res://pov.gd").new()
+	pov.setup(self)
 	sound = preload("res://soundscape.gd").new()
 	sound.setup(self)
 	music = preload("res://music.gd").new()
@@ -160,6 +168,9 @@ func _ready() -> void:
 	guide.setup(self)
 	company = preload("res://company.gd").new()
 	company.setup(self)
+	director.setup(self)
+	uneasy = preload("res://uneasy.gd").new()
+	uneasy.setup(self)
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
 		visual.layers = FRIDGE_LAYER
 	for light in world.find_children("*","Light3D",true,false):
@@ -420,6 +431,15 @@ func build_room() -> void:
 	box(Vector3(0,-0.34,0.10),Vector3(1.30,0.055,0.19),"trim",rear)
 	box(Vector3(0,-0.258,0.098),Vector3(0.20,0.05,0.045),"black",rear)
 	build_rear_window_dressing()
+	# Narrow folded metal ribs and an inset air return clear of the roof hatch.
+	for side in [-1,1]:
+		box(Vector3(1.95*side,2.73,-1.23),Vector3(.095,.084,6.38),"oak_edge")
+		for z in [-2.7,-1.65,-.60]:
+			box(Vector3(side*1.955,2.70,z),Vector3(.107,.072,.062),"metal")
+	box(Vector3(.93,2.754,-1.55),Vector3(.71,.044,.39),"trim")
+	box(Vector3(.93,2.726,-1.55),Vector3(.65,.015,.33),"black")
+	for i in 8:
+		box(Vector3(.93,2.714,-1.69+i*.04),Vector3(.63,.018,.019),"metal").rotation.x=.36
 	box(Vector3(0,-0.25,0.126),Vector3(0.105,0.025,0.045),"metal",rear)
 	build_sideboard()
 	build_cab()
@@ -430,6 +450,12 @@ func build_room() -> void:
 	box(Vector3(-1.28,0.34,-1.45),Vector3(1.25,0.65,2.0),"wood")
 	box(Vector3(-1.28,0.71,-1.45),Vector3(1.32,0.18,2.04),"fabric")
 	box(Vector3(-1.89,1.15,-1.45),Vector3(0.16,0.9,2.04),"fabric")
+	# Slatted kick panel and stitched welts on the bench.
+	box(Vector3(-.649,.37,-1.45),Vector3(.02,.35,1.58),"trim")
+	for i in 6:
+		box(Vector3(-.633,.239+.052*i,-1.45),Vector3(.025,.027,1.52),"oak_edge")
+	for y in [.65,.77]:
+		box(Vector3(-.616,y,-1.45),Vector3(.018,.014,2.),"trim")
 	var counter_root := Node3D.new()
 	world.add_child(counter_root)
 	set_meta("counter_root",counter_root)
@@ -451,7 +477,18 @@ func build_room() -> void:
 	box(Vector3(1.72,1.44,-2.60),Vector3(0.30,0.045,0.045),"metal")
 	box(Vector3(1.58,1.41,-2.60),Vector3(0.04,0.06,0.04),"metal")
 	box(Vector3(1.5,1.17,-1.45),Vector3(0.8,0.08,0.73),"black")
-	for z in [-1.65,-1.25]: cylinder(Vector3(1.5,1.22,z),0.16,0.035,"metal")
+	for z in [-1.65,-1.25]:
+		cylinder(Vector3(1.5,1.22,z),.16,.035,"metal")
+		cylinder(Vector3(1.5,1.239,z),.115,.012,"black")
+		for i in 4:
+			var a:=i*PI*.5
+			box(Vector3(1.5+.13*cos(a),1.25,z+.13*sin(a)),Vector3(.094,.021,.022),"trim").rotation.y=-a
+		cylinder(Vector3(1.06,1.174,z),.038,.052,"metal").rotation.z=PI*.5
+		box(Vector3(1.031,1.187,z),Vector3(.009,.027,.009),"cream")
+	for side in [-1,1]:
+		var z:=float(-2.60+side*.122)
+		cylinder(Vector3(1.86,1.176,z),.043,.061,"metal")
+		box(Vector3(1.84,1.214,z),Vector3(.097,.019,.027),"blue" if side==1 else "red")
 	# Open cubbies create a reachable second home for small kitchen supplies.
 	var kitchen_access := hotspot("Kitchen",Vector3(1.50,0.60,-1.60),Vector3(0.98,1.08,3.76))
 	kitchen_access.set_meta("outline_root",counter_root)
@@ -459,6 +496,11 @@ func build_room() -> void:
 	# blocks so each opening and the items inside stay visible from the seat.
 	for y in [2.15,2.59]:
 		box(Vector3(1.75,y,-1.90),Vector3(0.48,0.045,2.72),"wood")
+	for z in [-3.23,-1.46,-.57]:
+		box(Vector3(1.95,2.015,z),Vector3(.024,.218,.04),"trim")
+		box(Vector3(1.82,2.017,z),Vector3(.027,.328,.04),"trim").rotation.z=.90
+	for y in [2.15,2.59]:
+		box(Vector3(1.502,y+.017,-1.9),Vector3(.026,.078,2.74),"oak_edge")
 	var shelf_back := box(Vector3(2.025,2.37,-1.90),Vector3(0.025,0.40,2.68),"blue")
 	for z_divider in [-3.25,-2.35,-1.45,-0.55]:
 		box(Vector3(1.75,2.37,z_divider),Vector3(0.48,0.40,0.035),"oak_edge")
@@ -720,12 +762,34 @@ func open_left_shelf() -> void:
 func open_right_shelf() -> void:
 	if event_active or turning or animation_busy or health <= 0: return
 	look_view("shelf_right",Vector3(0.50,1.47,2.40),Vector3(1.90,1.44,2.40),64)
-	message.text = "Spare parts up top, medical things on the bottom board. Click one to look at it."
+	message.text = right_shelf_words()
 	button("Back [Esc]",close_detail,choices)
+
+# v75 (audit): say what is really on the boards. An empty board is not
+# "medical things".
+func right_shelf_words() -> String:
+	var low := false
+	var high := false
+	for area in interactables:
+		if not is_instance_valid(area) or not area.visible: continue
+		if area.get_meta("view","") != "shelf_right": continue
+		if area.global_position.y < 1.2: low = true
+		else: high = true
+	if low and high: return "Spare parts up top, medical things on the bottom board. Click one to look at it."
+	if high: return "Spare parts up top. The bottom board is bare."
+	if low: return "Medical things on the bottom board. The spare-part boards are bare."
+	return "Bare boards. Whatever you find for the engine or a wound can go here."
 
 func open_passenger_view() -> void:
 	if survival.passenger.is_empty() or event_active or turning or animation_busy or health <= 0: return
-	look_view("passenger",Vector3(-0.30,1.66,0.55),companion.position+Vector3(0,0.95,0),50)
+	var seated:bool=survival.passenger.has("poses")
+	if survival.cast.visible():
+		look_view("passenger",survival.cast.TALK_FROM,survival.cast.face(),50)
+		survival.passenger_menu()
+		return
+	var actor:Sprite3D=companion.get_child(0)
+	var top:float=actor.position.y+actor.texture.get_height()*actor.pixel_size*.5 if actor.texture else 1.16
+	look_view("passenger",Vector3(-0.43,1.60,0.37),companion.position+Vector3(0,clampf(top-.43,.25,.68) if seated else .76,0),41 if seated else 39)
 	survival.passenger_menu()
 
 func open_hatch_view() -> void:
@@ -746,6 +810,7 @@ func close_detail(instant: bool = false) -> void:
 	if detail_mode == "rear":
 		set_rear_curtains(false)
 		survival.horde.clear_figures()
+		if uneasy != null: uneasy.on_rear_close()
 	if detail_mode == "door":
 		var hinge: Node3D = get_meta("side_door")
 		create_tween().set_trans(Tween.TRANS_SINE).tween_property(hinge,"rotation_degrees:y",0.0,0.45)
@@ -779,6 +844,11 @@ func open_peephole() -> void:
 	peephole_picture.show()
 	detail_overlay.show()
 	detail_overlay.material.set_shader_parameter("night",1.0 if night else 0.0)
+	# v75: the peephole shows the weather every other window shows.
+	var w: String = survival.seasons.weather
+	var wet: bool = w in ["storm","drizzle"] or (nightfx != null and nightfx.raining) or (night and survival.current_event in ["regn","laek","storm","gale","hagl"])
+	detail_overlay.material.set_shader_parameter("rain",(1.0 if w == "storm" or survival.current_event == "gale" else 0.6) if wet else 0.0)
+	detail_overlay.material.set_shader_parameter("fog",1.0 if w == "fog" else 0.0)
 	ui.set_peephole(true)
 	survival.open_door_view()
 	if night and survival.current_event != "banken" and sound.scare_ready(0.3): jump_peephole()
@@ -794,6 +864,7 @@ func open_rear_window() -> void:
 		survival.horde.show_figures()
 		message.text = "You look out of the rear window. " + survival.horde.hint()
 	button("Back [Esc]",close_detail,choices)
+	if uneasy != null: uneasy.on_rear_open()
 	if night and sound.scare_ready(0.22): jump_rear()
 
 # ---------- v43: jumpscares ----------
@@ -821,7 +892,7 @@ func jump_rear() -> void:
 # v56: and when your mood is low, you start seeing things.
 var seen_day := -1
 func maybe_blackout() -> void:
-	if night and survival.mood < 35 and seen_day != day and rng.randf() < 0.14:
+	if night and survival.mood < 35 and seen_day != day and (director.ok("glimpse",0.14) if director != null else rng.randf() < 0.14):
 		seen_day = day
 		await get_tree().create_timer(rng.randf_range(1.0,3.0)).timeout
 		if detail_mode == "" and not animation_busy: await scares().glimpse()
@@ -897,6 +968,9 @@ func build_rear_window_dressing() -> void:
 	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# v75 (audit): the glint was a broad pale band across the whole view,
+	# brightest at night. Keep a hint of glass, like the windshield.
+	gm.albedo_color = Color(1,1,1,0.3)
 	glass.material_override = gm
 	glass.position = Vector3(0,1.93,-4.50)
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1098,6 +1172,7 @@ func build_cab() -> void:
 	wheel.position = Vector3(0.12,1.16,4.17)
 	wheel.rotation_degrees.x = 63
 	world.add_child(wheel)
+	set_meta("trail_wheel",wheel)
 	steering.position = Vector3.ZERO
 	wheel.add_child(steering)
 	# Three spokes, a horn pad and the column, all in the wheel's own plane.
@@ -1123,6 +1198,12 @@ func build_cab() -> void:
 	var instruments := sprite(INSTRUMENT_SVG,Vector3(0.13,1.37,4.62),0.0032)
 	instruments.rotation_degrees.y = 180
 	instruments.shaded = false
+	var speed_pointer:=Node3D.new()
+	speed_pointer.position=Vector3(.13,1.364,4.611)
+	world.add_child(speed_pointer)
+	box(Vector3(0,.031,0),Vector3(.007,.062,.004),"fuel_needle",speed_pointer)
+	speed_pointer.rotation.z=1.38
+	set_meta("speed_pointer",speed_pointer)
 	# v37: the fuel needle is a real part that moves with the tank.
 	fuel_needle = Node3D.new()
 	fuel_needle.position = Vector3(0.402,1.364,4.612)
@@ -1142,6 +1223,54 @@ func build_cab() -> void:
 	blinker.position = Vector3(0.36,1.30,4.612)
 	world.add_child(blinker)
 	set_meta("blinker",blink_mat)
+	# v74: the check-engine lamp. Dark until the engine is tired.
+	var lamp_mat := StandardMaterial3D.new()
+	lamp_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lamp_mat.albedo_color = Color("2e2412")
+	var lamp := MeshInstance3D.new()
+	var lm := BoxMesh.new()
+	lm.size = Vector3(0.03,0.026,0.004)
+	lamp.mesh = lm
+	lamp.material_override = lamp_mat
+	lamp.position = Vector3(0.30,1.30,4.612)
+	world.add_child(lamp)
+	set_meta("engine_lamp",lamp_mat)
+	# ...and the brown ring a bad hatch seal leaves on the ceiling.
+	var stain := Sprite3D.new()
+	var img := Image.create(24,24,false,Image.FORMAT_RGBA8)
+	for y in 24:
+		for x in 24:
+			var d := Vector2(x-11.5,y-11.5).length()
+			var a := clampf(1.0-absf(d-9.0)/2.2,0.0,1.0)*0.55 + (0.12 if d < 9.0 else 0.0)
+			img.set_pixel(x,y,Color(0.32,0.22,0.12,a))
+	stain.texture = ImageTexture.create_from_image(img)
+	stain.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	stain.pixel_size = 0.5/24.0
+	stain.rotation_degrees.x = 90
+	stain.position = Vector3(0.80,2.771,-0.55)
+	stain.visible = false
+	world.add_child(stain)
+	set_meta("leak_stain",stain)
+	var drip := CPUParticles3D.new()
+	drip.position = Vector3(0.80,2.76,-0.55)
+	drip.amount = 3
+	drip.lifetime = 0.75
+	drip.direction = Vector3.DOWN
+	drip.spread = 0.0
+	drip.initial_velocity_min = 0.1
+	drip.initial_velocity_max = 0.2
+	drip.gravity = Vector3(0,-5,0)
+	var dm := BoxMesh.new()
+	dm.size = Vector3(0.012,0.028,0.012)
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.72,0.84,0.97,0.75)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.material = dmat
+	drip.mesh = dm
+	drip.emitting = false
+	world.add_child(drip)
+	set_meta("leak_drip",drip)
 	# Blades sit on the exterior face of the glass, parked at its lower seal.
 	for side in [-1,1]:
 		var pivot := Node3D.new()
@@ -1183,7 +1312,7 @@ func update_fuel_gauge() -> void:
 	var f: float = survival.jobs.fuel/100.0
 	fuel_needle.rotation_degrees.z = lerpf(-60.0,60.0,f)
 
-const INSTRUMENT_SVG := '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="64"><rect width="250" height="64" rx="6" fill="#141b1b"/><g fill="#1f2c2c" stroke="#8f988a" stroke-width="2"><circle cx="40" cy="34" r="22"/><circle cx="125" cy="34" r="28"/><circle cx="210" cy="34" r="22"/></g><g stroke="#d9cfa8" stroke-width="2"><path d="M101 34h6M143 34h6M125 10v6M108 17l4 4M142 17l-4 4M22 34h5M53 34h5M40 16v5M192 34h5M223 34h5M210 16v5"/></g><g stroke="#e0763a" stroke-width="3" stroke-linecap="round"><path d="M125 34L112 20M210 34L222 24"/></g><circle cx="125" cy="34" r="3" fill="#d9cfa8"/><rect x="111" y="46" width="28" height="7" fill="#0a0f0f" stroke="#566"/><text x="113" y="52" font-size="7" fill="#c9c08a" font-family="monospace">04721</text><text x="34" y="54" font-size="7" fill="#a9b09a" font-family="monospace">E  F</text><text x="204" y="54" font-size="7" fill="#a9b09a" font-family="monospace">C H</text><circle cx="78" cy="12" r="3" fill="#8a2a22"/><circle cx="88" cy="12" r="3" fill="#7a6a1e"/><circle cx="162" cy="12" r="3" fill="#2a6a3a"/><circle cx="172" cy="12" r="3" fill="#24466e"/></svg>'
+const INSTRUMENT_SVG := '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="64"><rect width="250" height="64" rx="6" fill="#141b1b"/><g fill="#1f2c2c" stroke="#8f988a" stroke-width="2"><circle cx="40" cy="34" r="22"/><circle cx="125" cy="34" r="28"/><circle cx="210" cy="34" r="22"/></g><g stroke="#d9cfa8" stroke-width="2"><path d="M101 34h6M143 34h6M125 10v6M108 17l4 4M142 17l-4 4M22 34h5M53 34h5M40 16v5M192 34h5M223 34h5M210 16v5"/></g><g stroke="#e0763a" stroke-width="3" stroke-linecap="round"><path d="M210 34L222 24"/></g><circle cx="125" cy="34" r="3" fill="#d9cfa8"/><rect x="111" y="46" width="28" height="7" fill="#0a0f0f" stroke="#566"/><text x="113" y="52" font-size="7" fill="#c9c08a" font-family="monospace">04721</text><text x="34" y="54" font-size="7" fill="#a9b09a" font-family="monospace">E  F</text><text x="204" y="54" font-size="7" fill="#a9b09a" font-family="monospace">C H</text><circle cx="78" cy="12" r="3" fill="#8a2a22"/><circle cx="88" cy="12" r="3" fill="#7a6a1e"/><circle cx="162" cy="12" r="3" fill="#2a6a3a"/><circle cx="172" cy="12" r="3" fill="#24466e"/></svg>'
 
 func build_mirror() -> void:
 	# Rounded mirror on a short stalk from the roof, angled toward the driver.
@@ -1342,21 +1471,28 @@ func build_cab_details() -> void:
 	# A carved bird hangs from the mirror on a string.
 	var bird_tex := load("res://art/wooden_bird_charm.png") as Texture2D
 	if bird_tex != null:
-		box(Vector3(-0.42,2.14,5.00),Vector3(0.009,0.25,0.009),"trim")
+		var pivot:=Node3D.new()
+		pivot.position=Vector3(-.42,2.265,5.)
+		world.add_child(pivot)
+		set_meta("trail_pendant",pivot)
+		box(Vector3(0,-.125,0),Vector3(.009,.25,.009),"trim",pivot)
 		var bird := Sprite3D.new()
 		bird.texture = bird_tex
 		bird.pixel_size = 0.10/bird_tex.get_height()
 		bird.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		bird.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		bird.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		bird.position = Vector3(-0.42,1.97,5.00)
-		world.add_child(bird)
+		bird.position = Vector3(0,-.295,0)
+		pivot.add_child(bird)
 		set_meta("mirror_bird",bird)
 
 func build_fridge() -> void:
 	var root := hotspot("Fridge",Vector3(-1.53,0.49,0.02),Vector3(0.98,0.98,0.93))
 	root.rotation_degrees.y = -90
 	box(Vector3.ZERO,Vector3(0.89,0.97,0.89),"cream",root)
+	box(Vector3(.442,0,0),Vector3(.018,.94,.853),"black",root)
+	for y in [-.32,.32]:
+		box(Vector3(.47,y,-.418),Vector3(.063,.093,.041),"metal",root)
 	fridge_door = box(Vector3(0.46,0,0),Vector3(0.062,0.91,0.82),"cream",root)
 	box(Vector3(0.50,0.10,0.28),Vector3(0.05,0.32,0.065),"trim",root)
 	box(Vector3(0.50,-0.33,0),Vector3(0.015,0.065,0.59),"blue",root)
@@ -1389,7 +1525,7 @@ func eat_from_fridge(item: Node3D = null) -> void:
 		if survival.satiety >= 92:
 			message.text = "You're not hungry. Better to save the food."
 			return
-		anims.lift_away(item if item != null else stage.fridge_stock[food-1])
+		anims.eat(item if item != null else stage.fridge_stock[food-1])
 		food -= 1
 		survival.feed(35)
 		survival.change_mood(2)
@@ -1436,6 +1572,7 @@ func bottle_menu() -> void:
 		if s.bottles_full <= 0: return
 		s.bottles_full -= 1
 		s.bottles_empty += 1
+		anims.held_use("Water bottle")
 		var got: int = s.hydrate(40)
 		update_status()
 		message.text = "You drink a bottle. You're %s now." % survival.need_word(survival.hydration,"water").to_lower()
@@ -1502,8 +1639,11 @@ var wood_shown := -1
 func sync_wood() -> void:
 	if survival == null or not has_meta("wood_pile"): return
 	var n: int = survival.wood
-	if n == wood_shown: return
-	wood_shown = n
+	# v74: wet wood shows darker on the pile.
+	var wet: int = survival.wet_wood
+	var key_now := n*10 + mini(wet,9)
+	if key_now == wood_shown: return
+	wood_shown = key_now
 	var pile: Sprite3D = get_meta("wood_pile")
 	var key := "firewood_stack_2" if n <= 2 else ("firewood_stack" if n == 3 else "firewood_stack_4")
 	var path := "res://art/%s.png" % key
@@ -1511,6 +1651,7 @@ func sync_wood() -> void:
 	pile.visible = n > 0
 	pile.texture = load(path)
 	pile.pixel_size = 0.42/pile.texture.get_width()
+	pile.modulate = Color(0.62,0.66,0.72) if wet >= n and n > 0 else (Color(0.82,0.84,0.88) if wet > 0 else Color.WHITE)
 	pile.position.y = 0.06 + pile.texture.get_height()*pile.pixel_size*0.5
 
 func sync_bottles() -> void:
@@ -1541,6 +1682,7 @@ func drink_water() -> void:
 		message.text = "You're not thirsty right now."
 	elif water > 0:
 		water -= 1
+		anims.held_use("Enamel mug")
 		var got: int = survival.hydrate(40)
 		update_status()
 		message.text = "You drink. You're %s now. The jug is %s." % [survival.need_word(survival.hydration,"water").to_lower(),amount_word("Water jug")]
@@ -1701,6 +1843,7 @@ func update_status() -> void:
 	if ui != null: ui.update()
 	sync_bottles()
 	sync_upgrades()
+	sync_wear()
 	if survival != null and survival.goals != null: survival.goals.sync_shelf()
 	if water_level != null:
 		var fill := float(water) / WATER_CAPACITY
@@ -1764,6 +1907,7 @@ func replace_batteries() -> void:
 	if batteries <= 0 or flashlight_uses == 3: return
 	batteries -= 1
 	flashlight_uses = 3
+	anims.held_use("Batteries")
 	clear_choices()
 	button("Back [Esc]",close_detail,choices)
 	message.text = "You change the batteries. The beam is bright again."
@@ -1772,6 +1916,7 @@ func replace_batteries() -> void:
 func feed_dog() -> void:
 	if dog_food <= 0 or dog_search_bonus: return
 	dog_food -= 1
+	anims.held_use("Dog food")
 	anims.dog_hop()
 	dog_search_bonus = true
 	survival.dog_fed_day = day
@@ -1891,7 +2036,7 @@ func use_bandage() -> void:
 	if bandages <= 0 or (health == 100 and survival.wound == 0):
 		return
 	bandages -= 1
-	survival.sfx("tear")
+	anims.held_use("Bandages")
 	anims.heal()
 	var heal: int = survival.bandage_heal()
 	health = mini(100,health + heal)
@@ -1937,6 +2082,7 @@ func start_event() -> void:
 	survival.start_night()
 
 func play_door_rattle() -> void:
+	if pov != null: pov.glance(-18.0,0.8)
 	var hinge: Node3D = get_meta("side_door")
 	var rest := hinge.rotation_degrees
 	var t := create_tween()
@@ -2291,7 +2437,10 @@ func update_head(delta: float) -> void:
 		if absf(dy) > 0.30 and m.y < 0.85: target_pitch = -signf(dy)*clampf((absf(dy)-0.30)/0.18,0,1)*12.0
 	yaw = lerpf(yaw,target_yaw,clampf(delta*3.0,0,1))
 	pitch = lerpf(pitch,target_pitch,clampf(delta*3.0,0,1))
-	camera.rotation_degrees = Vector3((-2 if looking_forward else -6)+pitch,yaw+(180 if looking_forward else 0),0)
+	var py: float = pov.yaw if pov != null else 0.0
+	var pp: float = pov.pitch if pov != null else 0.0
+	var pr: float = pov.roll if pov != null else 0.0
+	camera.rotation_degrees = Vector3((-2 if looking_forward else -6)+pitch+pp,yaw+py+(180 if looking_forward else 0),pr)
 
 # v35b: during an event with prepared items, the view keys only move the head
 # closer (the card and its choices stay), so items on the shelves can be found.
@@ -2425,7 +2574,12 @@ func activate(collider: Object) -> void:
 				if bandages > 0 and (health < 100 or survival.wound > 0): button("Use bandage",use_bandage,choices)
 				if detail_mode.is_empty(): button("Close",clear_choices,choices)
 				else: button("Back [Esc]",close_detail,choices)
-			"Tape": message.text = "Tape: %s. For leaks and bracing the door." % few_word(tape)
+			"Tape":
+				message.text = "Tape: %s. For leaks and bracing the door." % few_word(tape)
+				clear_choices()
+				if survival.sprain > 0 and not survival.strapped and tape > 0: button("Strap the ankle",survival.strap_ankle,choices)
+				if detail_mode.is_empty(): button("Close",clear_choices,choices)
+				else: button("Back [Esc]",close_detail,choices)
 			"Flashlight": use_flashlight()
 			"Batteries":
 				if has_flashlight:
@@ -2446,3 +2600,19 @@ func activate(collider: Object) -> void:
 func _exit_tree() -> void:
 	if survival != null:
 		survival.release_run()
+
+# v74: wear you can see: the engine lamp, the stain, the drip on wet days.
+func sync_wear() -> void:
+	if survival == null or survival.jobs == null or not has_meta("engine_lamp"): return
+	var j = survival.jobs
+	var lamp: StandardMaterial3D = get_meta("engine_lamp")
+	lamp.albedo_color = Color("ffa22a") if j.wear >= 50 else Color("2e2412")
+	var stain: Sprite3D = get_meta("leak_stain")
+	stain.visible = j.leak >= 30
+	stain.modulate.a = 0.6 if j.leak < 50 else 1.0
+	var wet: bool = survival.seasons != null and survival.seasons.weather in ["storm","drizzle"]
+	var drip: CPUParticles3D = get_meta("leak_drip")
+	var on: bool = j.leak >= 50 and wet and not v4.driving
+	if drip.emitting != on:
+		drip.emitting = on
+		if on and sound != null: sound.play_fx("drip",-14.0)

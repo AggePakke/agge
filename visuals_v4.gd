@@ -6,6 +6,9 @@ var dog: Node3D
 var cat: Node3D
 var road_root: Node3D
 var moving: Array[Node3D] = []
+var steering_angle:=0.
+var charm_angle:=0.
+var charm_rate:=0.
 var driving := false
 var highway := preload("res://north_drive.gd").new()
 var drive_clock := 0.0
@@ -18,6 +21,8 @@ const PEEPHOLE_SHADER := """shader_type canvas_item;
 // monochrome teal like a cheap night camera, soft black falloff.
 uniform sampler2D screen_texture : hint_screen_texture, filter_linear;
 uniform float night = 0.0;
+uniform float rain = 0.0;   // v75: the same weather as every other window
+uniform float fog = 0.0;
 const float ASPECT = 1.7777778;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void fragment() {
@@ -42,6 +47,17 @@ void fragment() {
 	// Soft, wide black falloff instead of a hard ring.
 	float v = 1.0 - smoothstep(0.62, 1.0, n);
 	col *= v * v;
+	// v75: rain through the viewer: a darker, greyer world and thin streaks.
+	if (rain > 0.0) {
+		col = mix(col, vec3(dot(col, vec3(0.33))) * 0.78, rain * 0.45);
+		vec2 rp = pix * vec2(640.0, 360.0);
+		float lane = floor((rp.x + rp.y * 0.18) / 2.0);
+		float sp = hash(vec2(lane, 3.0));
+		float y = fract(rp.y / 360.0 * 1.3 + TIME * (1.6 + sp) + sp * 9.0);
+		float on = step(1.0 - 0.07 * rain, hash(vec2(lane, floor(y * 9.0) + floor(TIME * 2.0))));
+		col += on * step(fract(y * 9.0), 0.55) * 0.18 * rain * v;
+	}
+	if (fog > 0.0) col = mix(col, vec3(0.74, 0.80, 0.78) * v, fog * 0.42);
 	col *= 0.93 + 0.07 * sin(pix.y * 360.0 * 3.14159);
 	col += (hash(pix * 640.0 + floor(TIME * 12.0)) - 0.5) * 0.06 * v;
 	COLOR = vec4(max(col, 0.0), 1.0);
@@ -276,10 +292,29 @@ func visitor_reply(which: int) -> void:
 
 func animate(delta: float) -> void:
 	if driving:
+		# v75: slow to a stop in front of a road block, and wait there.
+		if block_kind != "":
+			if holding: delta = 0.0
+			elif drive_clock > BLOCK_AT - 1.5:
+				# v76: you see it late. Hard on the brakes, the head goes forward.
+				if not braked:
+					braked = true
+					brake_hard()
+				delta *= clampf((BLOCK_AT - drive_clock)/1.5,0.05,1.0)
 		drive_clock += delta
 		highway.tick(drive_clock)
+		if holding: return
 		var strength:=highway.speed_at(drive_clock)
-		h.camera.position.y = 1.72+sin(drive_clock*7.0)*0.009*strength
+		steering_angle=lerpf(steering_angle,highway.steer,1.-exp(-delta*7.))
+		if h.has_meta("trail_wheel"):
+			h.get_meta("trail_wheel").basis=Basis(Vector3.RIGHT,deg_to_rad(63))*Basis(Vector3.UP,-steering_angle)
+			h.get_meta("speed_pointer").rotation.z=1.38-strength*2.35
+		if h.has_meta("trail_pendant"):
+			var step:=minf(.045,delta)
+			charm_rate+=step*(3.8*steering_angle+sin(drive_clock*6.2)*.49*strength-30.*charm_angle-3.1*charm_rate)
+			charm_angle=clampf(charm_angle+step*charm_rate,-.17,.17)
+			h.get_meta("trail_pendant").rotation.z=charm_angle
+		h.camera.position.y = 1.72+(sin(drive_clock*7.0)*.006+sin(drive_clock*12.7)*.003)*strength+highway.suspension(drive_clock)
 		h.camera.rotation_degrees.z = sin(drive_clock*1.8)*0.35*strength
 
 func engine_sound() -> void:
@@ -288,12 +323,18 @@ func engine_sound() -> void:
 	var samples:=int(rate*highway.duration)
 	bytes.resize(samples*2)
 	var phase:=0.0
+	var gravel:=RandomNumberGenerator.new()
+	gravel.seed=514
+	var rumble:=0.
 	for i in samples:
 		var t = float(i)/rate
 		var amplitude = minf(t*2.0,1.0)*minf((highway.duration-t)*2,1.0)
 		var speed:float=highway.speed_at(t)
 		phase+=TAU*(43+33*speed+1.6*sin(t*4))/rate
 		var value = (sin(phase)+0.4*sin(phase*2.02)+0.15*sin(phase*4.5))*(740+360*speed)*amplitude
+		rumble=lerpf(rumble,gravel.randf_range(-1.,1.),.09)
+		var track:=smoothstep(highway.duration-4.1,highway.duration-3.6,t)
+		value+=(rumble*(300.+track*1250.)*speed+sin(phase*.5)*180.)*amplitude
 		bytes.encode_s16(i*2,int(value))
 	var wav = AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
@@ -325,18 +366,28 @@ func drive_now() -> void:
 	driving = true
 	drive_clock = 0.0
 	h.message.text = "The engine starts. You follow the road, away from what's behind you ..."
-	highway.start(h,20.0)
+	highway.start(h,25.0)
 	engine_sound()
-	while drive_clock<highway.duration: await h.get_tree().process_frame
+	# v75: now and then the road is blocked.
+	block_kind = h.survival.block.roll() if h.survival.block != null else ""
+	if block_kind != "": highway.place_block(h,block_kind,BLOCK_AT)
+	braked = false
+	while drive_clock<highway.duration:
+		if block_kind != "" and drive_clock >= BLOCK_AT - 0.03:
+			if not await at_block(): return
+		await h.get_tree().process_frame
 	h.audio.stop()
 	driving = false
 	highway.stop()
+	highway.clear_block()
+	rest_cab()
 	h.camera.position = Vector3(0.1,1.72,2.72)
 	h.camera.rotation_degrees = Vector3(-2,180,0)
 	h.animation_busy = false
 	h.stop_number += 1
 	h.searched_stop = false
 	h.survival.place.arrive()
+	h.survival.block.after_arrive()
 	h.survival.jobs.after_drive()
 	if h.survival.goals.on_drive(): return
 	if not h.survival.road_event(): h.open_stop()
@@ -351,12 +402,13 @@ func opening_drive() -> void:
 	driving = true
 	drive_clock = 0.0
 	h.message.text = "North on 71. The house gets small in the mirror, then it's gone."
-	highway.start(h,15.0,true)
+	highway.start(h,20.0,true)
 	engine_sound()
 	while drive_clock<highway.duration: await h.get_tree().process_frame
 	h.audio.stop()
 	driving = false
 	highway.stop()
+	rest_cab()
 	h.camera.position = Vector3(0.1,1.72,2.72)
 	h.camera.rotation_degrees = Vector3(-2,180,0)
 	h.animation_busy = false
@@ -436,7 +488,7 @@ func capture() -> void:
 
 func verify() -> void:
 	assert(h.companion is Node3D and not h.companion is Sprite3D)
-	assert(h.companion.get_child_count()==1 and dog.get_child_count()==1)
+	assert(h.companion.get_child(0) is Sprite3D and dog.get_child_count()==1)
 	h.open_fridge()
 	assert(h.detail_mode == "fridge")
 	h.close_detail()
@@ -452,3 +504,270 @@ func verify() -> void:
 	assert(h.camera.position == Vector3(0.1,1.72,2.72))
 	print("V4_VERIFIED: 3D actors, separate fridge and visitor scenes, conversation, timed drive and sleep/wake sequences, same driver seat restoration.")
 	h.get_tree().quit()
+
+# ---------- v75: a road block ----------
+const BLOCK_AT := 9.2
+var block_kind := ""
+var holding := false
+var braked := false
+
+func brake_hard() -> void:
+	if h.sound != null:
+		h.sound.play_fx("skid",-5.0)
+		h.sound.play_fx("thump",-14.0,0.7)
+	var t: Tween = h.create_tween().set_trans(Tween.TRANS_SINE)
+	t.tween_property(h.camera,"rotation_degrees:x",-10.0,0.32).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(h.camera,"position:z",2.86,0.32).set_ease(Tween.EASE_OUT)
+	t.tween_property(h.camera,"rotation_degrees:x",0.5,0.45).set_ease(Tween.EASE_IN_OUT)
+	t.parallel().tween_property(h.camera,"position:z",2.68,0.45)
+	t.tween_property(h.camera,"rotation_degrees:x",-2.0,0.5).set_ease(Tween.EASE_IN_OUT)
+	t.parallel().tween_property(h.camera,"position:z",2.72,0.5)
+	if h.get("anims") != null: h.anims.rattle(0.03)
+
+# Stopped in front of it. Returns false if the run ended here.
+func at_block() -> bool:
+	holding = true
+	drive_clock = BLOCK_AT
+	if h.audio != null: h.audio.stream_paused = true
+	var s = h.survival
+	h.animation_busy = false
+	h.stage.cinematic = false
+	# The head comes forward to look at it.
+	var look: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	look.tween_property(h.camera,"position",Vector3(0.1,1.66,3.2),0.9)
+	await look.finished
+	s.block.show(block_kind)
+	await s.block.done
+	h.animation_busy = true
+	var what: String = s.block.decided
+	if h.audio != null: h.audio.stream_paused = false
+	if what == "back":
+		s.went_back_day = h.day
+		s.jobs.fuel = maxi(0,s.jobs.fuel - 10)
+		s.note_turn(h.day,"you turned back at a road block")
+		await u_turn()
+		if s.roll(s.block.catch_pct()):
+			await caught()
+			return false
+	elif what == "detour":
+		if s.block.failed: await clear_scene(false)
+		await side_track()
+	else:
+		await clear_scene(true)
+		highway.clear_block()
+	block_kind = ""
+	holding = false
+	var back: Tween = h.create_tween()
+	back.tween_property(h.camera,"position",Vector3(0.1,1.72,2.72),0.6)
+	return true
+
+# The camper swings across the road and back the way it came. The windshield
+# turns with it; the cab leans into the turn.
+func u_turn() -> void:
+	# v76: a three-point turn on a narrow road. Full lock forward to the
+	# shoulder, back up looking over your shoulder, then round and away.
+	var cam: Camera3D = h.camera
+	if h.sound != null: h.sound.play_fx("motor",-8.0,0.8)
+	var t: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_property(highway,"turn_yaw",deg_to_rad(62.0),2.0)
+	t.parallel().tween_property(highway,"turn_shift",1.8,2.0)
+	t.parallel().tween_property(cam,"rotation_degrees:z",-3.5,1.0)
+	t.tween_property(cam,"rotation_degrees:z",0.0,0.6)
+	await t.finished
+	if h.sound != null: h.sound.play_fx("skid",-14.0,1.3)
+	await bump(-4.0)
+	# Reverse: the head turns to look back through the camper.
+	var r: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	r.tween_property(cam,"rotation_degrees:y",38.0,0.9)
+	r.parallel().tween_property(cam,"rotation_degrees:x",-4.0,0.9)
+	r.tween_interval(0.2)
+	if h.sound != null: r.tween_callback(func(): h.sound.play_fx("motor",-10.0,0.62))
+	r.tween_property(highway,"turn_yaw",deg_to_rad(118.0),2.0)
+	r.parallel().tween_property(highway,"turn_shift",0.4,2.0)
+	r.tween_property(cam,"rotation_degrees:y",180.0,0.7)
+	r.parallel().tween_property(cam,"rotation_degrees:x",-2.0,0.7)
+	await r.finished
+	await bump(3.0)
+	# Forward again: the block slides out of the glass, the road back opens.
+	highway.clear_block()
+	highway.turn_yaw = deg_to_rad(-62.0)
+	highway.turn_shift = -1.6
+	if h.sound != null: h.sound.play_fx("motor",-8.0,0.9)
+	var f: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	f.tween_property(highway,"turn_yaw",0.0,1.8)
+	f.parallel().tween_property(highway,"turn_shift",0.0,1.8)
+	f.parallel().tween_property(cam,"rotation_degrees:z",3.0,0.9)
+	f.tween_property(cam,"rotation_degrees:z",0.0,0.9)
+	await f.finished
+
+# A short pitch when the camper stops or changes direction.
+func bump(deg: float) -> void:
+	var cam: Camera3D = h.camera
+	var b: Tween = h.create_tween().set_trans(Tween.TRANS_SINE)
+	b.tween_property(cam,"rotation_degrees:x",-2.0+deg,0.18).set_ease(Tween.EASE_OUT)
+	b.tween_property(cam,"rotation_degrees:x",-2.0,0.4).set_ease(Tween.EASE_IN_OUT)
+	b.tween_interval(0.25)
+	await b.finished
+
+# v76: clearing the road as a scene. The saw or the hatchet, a jump in time,
+# then the tree dragged into the ditch on a rope, or the wrecks rolled and
+# pushed off. When it fails you see it fail.
+func clear_scene(ok: bool) -> void:
+	var s = h.survival
+	var cam: Camera3D = h.camera
+	var parts: Array = highway.block.get_children() if highway.block != null else []
+	var tree := block_kind == "tree"
+	var tool := "saw" if s.gear.has("Hand saw") else ("chop" if s.gear.has("Hatchet") else "scrape")
+	h.message.text = ""
+	if tree:
+		for i in 3:
+			if h.sound != null: h.sound.play_fx(tool,-7.0)
+			if h.get("anims") != null: h.anims.rattle(0.012)
+			await h.get_tree().create_timer(0.75 if tool == "saw" else 0.6).timeout
+	else:
+		if h.sound != null: h.sound.play_fx("glass",-12.0)
+		await h.get_tree().create_timer(0.5).timeout
+		if h.sound != null: h.sound.play_fx("loose_door",-9.0)
+		await h.get_tree().create_timer(0.9).timeout
+	if not ok:
+		# It doesn't give. A crack, the ankle or the back, the view drops.
+		if h.sound != null:
+			h.sound.play_fx("branch",-4.0)
+			h.sound.play_fx("thump",-3.0,0.8)
+		var f: Tween = h.create_tween().set_trans(Tween.TRANS_SINE)
+		f.tween_property(cam,"position:y",1.28,0.28).set_ease(Tween.EASE_IN)
+		f.parallel().tween_property(cam,"rotation_degrees:z",11.0,0.28)
+		f.parallel().tween_property(cam,"rotation_degrees:x",-14.0,0.28)
+		f.tween_interval(0.9)
+		if h.sound != null: f.tween_callback(func(): h.sound.breathe())
+		f.tween_property(cam,"position:y",1.66,1.6).set_ease(Tween.EASE_IN_OUT)
+		f.parallel().tween_property(cam,"rotation_degrees:z",0.0,1.6)
+		f.parallel().tween_property(cam,"rotation_degrees:x",-2.0,1.6)
+		await f.finished
+		return
+	# Most of the afternoon goes.
+	var dark: Tween = h.create_tween()
+	dark.tween_property(fade,"color:a",1.0,0.6)
+	dark.tween_interval(0.7)
+	dark.tween_property(fade,"color:a",0.0,0.6)
+	await dark.finished
+	if tree and parts.size() > 0:
+		# A rope to the bumper: the camper backs and the top swings off the road.
+		var t: Node3D = parts[0]
+		if h.sound != null:
+			h.sound.play_fx("motor",-9.0,0.7)
+			h.sound.play_fx("scrape",-8.0,0.6)
+		var dr: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		dr.tween_property(t,"rotation_degrees:y",t.rotation_degrees.y+58.0,2.8)
+		dr.parallel().tween_property(t,"position",t.position+Vector3(4.2,-.35,-2.0),2.8)
+		dr.parallel().tween_property(cam,"position:z",2.6,1.4)
+		dr.tween_property(cam,"position:z",2.72,0.8)
+		await dr.finished
+	elif parts.size() > 1:
+		var a: Node3D = parts[0]
+		var b: Node3D = parts[1]
+		# The first one rolls, out of gear, and tips into the ditch.
+		if h.sound != null: h.sound.play_fx("scrape",-10.0,0.5)
+		var r: Tween = h.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		r.tween_property(a,"position",a.position+Vector3(-4.6,-.5,.4),2.2)
+		r.parallel().tween_property(a,"rotation_degrees:z",-22.0,2.2)
+		await r.finished
+		if h.sound != null: h.sound.play_fx("slam",-6.0,0.7)
+		if h.get("anims") != null: h.anims.rattle(0.02)
+		await h.get_tree().create_timer(0.4).timeout
+		# The second you push with the camper's bumper.
+		if h.sound != null: h.sound.play_fx("motor",-7.0,0.75)
+		var p: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		p.tween_property(cam,"position:z",2.98,1.0)
+		p.tween_callback(func():
+			if h.sound != null: h.sound.play_fx("thump",-4.0,0.6))
+		p.tween_property(b,"position",b.position+Vector3(4.4,-.45,-1.0),2.0)
+		p.parallel().tween_property(b,"rotation_degrees:z",18.0,2.0)
+		p.parallel().tween_property(cam,"position:z",3.1,2.0)
+		p.tween_property(cam,"position:z",2.72,0.8)
+		await p.finished
+	await h.get_tree().create_timer(0.5).timeout
+
+# Off the asphalt onto the logging track: a sharp turn and a rough ride.
+func side_track() -> void:
+	var cam: Camera3D = h.camera
+	var t: Tween = h.create_tween().set_trans(Tween.TRANS_SINE)
+	t.tween_property(highway,"turn_yaw",deg_to_rad(-38.0),1.4)
+	t.parallel().tween_property(highway,"turn_shift",-3.0,1.4)
+	await t.finished
+	highway.clear_block()
+	if h.get("anims") != null: h.anims.rattle(0.05)
+	# v76: a narrow track between young spruce. The camper rocks in the ruts
+	# and branches drag along both sides.
+	highway.track_trees(h,drive_clock)
+	var t2: Tween = h.create_tween().set_trans(Tween.TRANS_SINE)
+	t2.tween_property(highway,"turn_yaw",0.0,1.6)
+	t2.parallel().tween_property(highway,"turn_shift",0.0,1.6)
+	await t2.finished
+	var ride: Tween = h.create_tween()
+	ride.tween_property(self,"drive_clock",drive_clock+1.3,6.0)
+	var rock: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for i in 8:
+		var side := 1.0 if i % 2 == 0 else -1.0
+		rock.tween_property(cam,"rotation_degrees:z",side*randf_range(2.5,4.5),0.7)
+		rock.parallel().tween_property(cam,"rotation_degrees:x",-2.0-randf_range(0.0,2.5),0.7)
+		if i in [1,4,6]:
+			rock.tween_callback(func():
+				if h.sound != null: h.sound.play_fx("scrape",-11.0,randf_range(0.8,1.1)))
+		if i in [2,5]:
+			rock.tween_callback(func():
+				if h.sound != null: h.sound.play_fx("thump",-10.0,0.7)
+				if h.get("anims") != null: h.anims.rattle(0.03))
+	rock.tween_property(cam,"rotation_degrees:z",0.0,0.5)
+	rock.parallel().tween_property(cam,"rotation_degrees:x",-2.0,0.5)
+	await rock.finished
+	if ride.is_running(): await ride.finished
+	highway.clear_track()
+
+# They were closer than you thought.
+func caught() -> void:
+	var s = h.survival
+	# v76: you see them first. Figures on the road, a few, then all of it.
+	var cam: Camera3D = h.camera
+	var figs: Array = highway.horde_ahead(h,drive_clock)
+	var brake: Tween = h.create_tween()
+	brake.tween_property(self,"drive_clock",drive_clock+0.5,1.4).set_ease(Tween.EASE_OUT)
+	await h.get_tree().create_timer(0.6).timeout
+	if h.sound != null:
+		h.sound.play_fx("skid",-6.0,0.9)
+		h.sound.play_fx("heart",-10.0)
+	await bump(-6.0)
+	h.message.text = "Shapes on the road ahead. Dozens. Then hundreds."
+	# They come. The head goes back into the seat.
+	var come: Tween = h.create_tween().set_trans(Tween.TRANS_SINE)
+	for n in figs:
+		var z0: float = n.get_meta("road_z")
+		come.parallel().tween_method(func(v: float): n.set_meta("road_z",v),z0,z0-randf_range(5.0,9.0),2.4)
+	come.parallel().tween_property(cam,"position:z",2.55,2.4)
+	come.parallel().tween_property(cam,"fov",cam.fov-8.0,2.4)
+	if h.sound != null: come.parallel().tween_callback(func(): h.sound.play_fx("growl",-8.0,0.8))
+	await come.finished
+	for i in 4:
+		if h.sound != null: h.sound.play_fx("thump" if i % 2 == 0 else "slam",-2.0)
+		h.anims.rattle(0.08)
+		await h.get_tree().create_timer(0.45).timeout
+	cam.fov += 8.0
+	cam.position.z = 2.72
+	h.audio.stop()
+	driving = false
+	highway.stop()
+	highway.clear_block()
+	holding = false
+	block_kind = ""
+	h.animation_busy = false
+	s.note_turn(h.day,"the road behind was full of them")
+	s.end_run("You turned back, and they were already on the road. The camper stopped in the middle of them.")
+
+func rest_cab():
+	steering_angle=0.
+	charm_angle=0.
+	charm_rate=0.
+	if h.has_meta("trail_wheel"):
+		h.get_meta("trail_wheel").basis=Basis(Vector3.RIGHT,deg_to_rad(63))
+		h.get_meta("speed_pointer").rotation.z=1.38
+	if h.has_meta("trail_pendant"): h.get_meta("trail_pendant").rotation.z=0.

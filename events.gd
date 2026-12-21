@@ -69,6 +69,8 @@ func hurt(lo: int, hi: int) -> int:
 	# v69: the long dark hits harder; it's meant to kill by violence, not by want.
 	if s.hard(): dmg = int(round(dmg*1.3))
 	h.anims.rattle(0.03 + 0.002*dmg)
+	if h.get("pov") != null: h.pov.flinch()
+	if dmg >= 7: s.maybe_sprain(15)
 	# A tourniquet kit takes the worst out of one big injury.
 	if dmg >= 14 and s.gear.has("Tourniquet"):
 		s.gear.use_up("Tourniquet")
@@ -644,6 +646,9 @@ func morning() -> bool:
 	if s.monsters.morning(): return true
 	if s.seasons.first_snow_card(): return true
 	if s.fortune.morning(): return true
+	if s.quiet != null and s.quiet.card(): return true
+	if s.walker != null and s.walker.door(): return true
+	if s.quiet != null and s.quiet.today(): return false
 	if s.snare_set:
 		s.snare_set = false
 		# v68: a snare left at the last place stays there.
@@ -798,7 +803,7 @@ func stream() -> void:
 func flat_tyre() -> void:
 	card("A flat tire","The camper leans to one side. The front left tire is flat, a nail in the tread.")
 	if s.gear.offer("Patch kit"):
-		var patch = s.chance(90,[[s.has_trait("mechanic"),8,"Tess does it"]])
+		var patch = s.chance(90,[[s.has_trait("mechanic"),8,"Dale does it"]])
 		choice({"label":"Use the patch kit","pct":patch.pct,"reasons":patch.reasons,
 			"win":func():
 				s.gear.use_up("Patch kit")
@@ -806,7 +811,7 @@ func flat_tyre() -> void:
 			"lose":func():
 				s.gear.use_up("Patch kit")
 				return "The first plug won't hold. The second does. It costs you the morning. %s" % ("Daylight -1." if h.spend_energy() else "")})
-	var fix = s.chance(60,[[h.owns("Tool roll"),15,"you have tools"],[s.has_trait("mechanic"),20,"Tess knows how"]])
+	var fix = s.chance(60,[[h.owns("Tool roll"),15,"you have tools"],[s.has_trait("mechanic"),20,"Dale knows how"]])
 	choice({"label":"Change it by hand","hint":"Takes 1 daylight","pct":fix.pct,"reasons":fix.reasons,
 		"win":func():
 			h.spend_energy()
@@ -1109,7 +1114,7 @@ func herd() -> void:
 
 func truck() -> void:
 	card("A crashed supply truck","A semi on its side in the ditch. The cargo door is jammed, and something is moving inside.")
-	var open_it = s.chance(45,[[h.owns("Tool roll"),20,"the pry bar"],[s.gear.has("Hand saw"),10,"the saw cuts the strap"],[s.has_trait("mechanic"),10,"Tess finds the latch"]])
+	var open_it = s.chance(45,[[h.owns("Tool roll"),20,"the pry bar"],[s.gear.has("Hand saw"),10,"the saw cuts the strap"],[s.has_trait("mechanic"),10,"Dale finds the latch"]])
 	choice({"label":"Force the cargo door","hint":"Takes 1 daylight","pct":open_it.pct,"reasons":open_it.reasons,
 		"win":func():
 			h.spend_energy()

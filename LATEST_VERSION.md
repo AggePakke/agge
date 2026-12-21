@@ -1,6 +1,34 @@
-# Still Here: latest saved version
+# Still Here: latest shared version
 
-**v0.73, 2026-12-20.** This is the version everyone builds on (Agge, Claude and Codex).
+**v0.83, 2026-12-22.** The shared version Claude and Codex both build on. It is v0.82 (Claude's and Codex' newest versions merged) without Tess.
+
+- Git: `main` is the shared version. Nobody works directly in it.
+- Claude works in his own copy, branch `claude/project-thread-puag8y`.
+- Codex works in his own copy, branch `codex/v083`. On a PC: clone the repository into its own folder and check out that branch, so the two copies never touch the same files.
+- Both can work at the same time. Push often. Claude merges the two copies into the next shared version when Agge asks for it.
+- Codex makes all sprites. A new passenger can only knock once their door picture is in `art/` (see `survival.has_picture`).
+- Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
+- Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
+
+## What came from where
+From Codex: the drive (bridge, guard rails, bends, signs, shaped cars, live side window and mirror, turning wheel, speedometer, swinging charm), the turn-in with the painted place sign, camp skies with clouds, camp variants, the farmhouse with the figure in the window, dock, animals that stand on the ground, wipers, stove and camper details, small costume details on the passengers, steam and gas flames.
+
+From Claude: road blocks and turning back, storms you prepare for, night cutscenes, injuries, quiet days, the man walking north, conflicts and warnings, winter, radio, sound by place, access options, safe saves, the 42 held items in 3D (`models/items`, `item_anims.gd`).
+
+Changed to fit together: road blocks sit on Codex' road (`north_drive.road_d` must match the distance in `tick`). One set of wipers: `dusk.gd` turns the blades and `ambience.gd` clears its drops with the same sweep. The soft tire and the three-point turn work with Codex' steering.
+
+New in v0.83: Tess and her test model are gone (`review/v83_people.gd` checks it; an old saved run goes on with Dale). Casey, the new mechanic, is written but waits for a door picture.
+
+New in v0.82: Asha, Mira, Earl, Dale and Kenzie sit on the bench as 3D figures (`cast_3d.gd`, `models/cast`). A wounded passenger is still the sprite, because the wound is painted on it.
+
+## Tests
+`review/v81_use.gd` and `v70b.gd` (held items), `v82.gd` (who sits on the bench), `trail.gd`, `rain_run.gd`, `facets.gd`, `timber_places.gd`, `signs.gd` (Codex' road and camps), `v74*.gd` to `v76*.gd` (Claude's events). Set `STILL_HERE_BLOCK=none` for tests that time the drive.
+
+---
+
+# Earlier: v0.73
+
+**v0.73, 2026-12-20.** The shared start of both versions.
 
 - Git: branch `claude/project-thread-mry7pm` (commit 8b3ebf4 and later). Once the pull request into `main` is merged, `main` holds the same version. Start new work from there.
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.

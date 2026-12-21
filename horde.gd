@@ -38,6 +38,8 @@ func morning(lines: Array) -> void:
 	var pace := 0.42 + clampf(float(h.day - 24)*0.008,0.0,0.16)
 	# v69 (Agge's idea 15): in fog they lose the scent for a day.
 	if s.seasons.weather == "fog": pace *= 0.5
+	# v74: deep snow slows them too, but it slows the camper as well (dayjobs.drive_cost).
+	if s.seasons.winter: pace *= 0.75
 	if h.rng.randf() < pace: dist -= 1
 	dist = maxi(dist,0)
 	if dist <= 3: lines.append(pick(NEAR[dist]))
@@ -59,6 +61,8 @@ func pick(a: Array) -> String:
 # After every drive, from goals.on_drive().
 func on_drive() -> void:
 	if not active: return
+	# v75: turning back at a road block gains you nothing on them.
+	if s.went_back_day == h.day: return
 	dist += 2
 	if dist >= 6:
 		active = false

@@ -18,7 +18,10 @@ const GAP_MAX := 95.0
 const PER_DAY := 3
 
 var h
-var s
+# v74: always the live survival, also when called from outside before _process ran.
+var s:
+	get: return h.survival if h != null else null
+	set(_v): pass
 var clock := 0.0
 var next_at := 40.0
 var enabled := true
@@ -33,6 +36,7 @@ static func wanted(host) -> bool:
 	return host.get_tree().current_scene == host
 
 func calm() -> bool:
+	if s == null: return false
 	if h.intro_active or h.animation_busy or h.turning or h.event_active or h.night: return false
 	if h.stage != null and h.stage.cinematic: return false
 	if s.card.visible or s.night_phase != "" or s.morning_active: return false
@@ -77,6 +81,9 @@ func moment() -> String:
 	var help_odds := 0.18 + clampf((trust-40)/150.0,0.0,0.3)
 	var cost_odds := 0.18 + clampf((50-trust)/120.0,0.0,0.3)
 	if trust < 25 and r < 0.35: return strain()
+	# v74: some days you disagree. Somebody has to give.
+	if trust >= 20 and trust < 70 and h.day - int(p.get("conflict_day",-9)) >= 3 and r > 0.7:
+		if conflict(): return ""
 	if r < help_odds: return gift()
 	if r < help_odds + cost_odds: return flaw()
 	return mood_line()
@@ -236,7 +243,7 @@ func mood_line() -> String:
 const PERSONAL := {
 	"asha":["Asha counts the bandages, then counts them again.","Asha tucks her hospital badge under her shirt when she thinks you're looking.","Asha writes a name on the fogged glass and wipes it away before it can run."],
 	"bent":["Walt bends a wire into a snare loop, tests it, bends it back.","Walt talks to the lake through the window, like he's asking it for something.","Walt looks north for a long time. \"Rainy Lake's up there somewhere.\""],
-	"sofie":["Tess listens to the camper creak and names each sound: hinge, strut, loose panel.","Tess adds a line to her list of cars that still run, then crosses one out.","Tess sits in the driver's seat with her hands on the wheel, not driving anywhere."],
+	"casey":["Casey listens to the camper creak and names each sound: hinge, strut, loose panel.","Casey lines up four wheel nuts on the table and times how fast they go back in the pocket.","Casey stops talking every time you cross a bridge."],
 	"karsten":["Marcus checks the door latch, the window latch, the door latch.","Marcus sleeps sitting up with his back to the wall.","Marcus stares at his own hands. \"I opened the door for them. Every single one.\""],
 	"jun":["Jun ties and unties a bowline with eyes closed.","Jun tells you about the twelve kids again. You let him.","Jun hums the campfire song from the scout camp under his breath."],
 	"mira":["Mira draws a smiley face in the dust on the dashboard.","Mira holds a dead phone to her ear and pretends to leave a message.","Mira asks if you think the others made it north. She doesn't wait for an answer."],
@@ -256,9 +263,9 @@ const PERSONAL := {
 const BOND := {
 	"nurse":["Asha presses her spare penlight into your hand. \"You keep it. I'm staying.\"","medicine"],
 	"trapper":["Walt gives you his good wire. \"Rainy Lake can wait. You can't.\"","raw_meat"],
-	"mechanic":["Tess writes the camper into her list of cars that still run, and underlines it.","tape"],
+	"mechanic":["Dale writes the camper's name on a strip of tape and sticks it over the engine cover. \"Now it can't quit on us.\"","tape"],
 	"guard":["Marcus hands you the key he wears round his neck. \"Whatever it opened is gone. Hold it anyway.\"","batteries"],
-	"scout":["Jun gives you the compass from his scout jacket. \"I always know the way back. To you now.\"","water"],
+	"scout":["Jun gives you a compass, the glass worn cloudy. \"I always know the way back. To you now.\"","water"],
 	"optimist":["Mira makes you promise you'll both get somewhere with lights on. You promise.","food"],
 	"farmer":["Earl gives you his seed packet. \"Someday someone plants these. Might as well be us.\"","wood"],
 	"pharmacist":["Doris opens the ceiling stash she never told anyone about. One strip is for you.","medicine"],
@@ -279,7 +286,8 @@ func bond() -> String:
 	s.give(b[1],1)
 	if s.story != null: s.story.add_page(name_of(),"%s and I don't need to talk much anymore." % name_of())
 	if h.sound != null: h.sound.sfx("tear",-12.0)
-	return b[0]
+	# Written for one person per trait; put in the real name.
+	return s.who_did(b[0])
 
 # ---------- their thread on the road ----------
 # After a drive, once they've told you enough, the new stop can hold
@@ -293,9 +301,9 @@ const THREAD := {
 	"bent":["A rowboat upside down by the water. Walt knocks on the hull like a door.",
 		"Smoke on the horizon, the thin kind from a smokehouse. Walt sits very straight.",
 		"A carved sign by a turnoff: RAINY LAKE FISH CAMP. Walt doesn't ask you to stop. You see him memorise it."],
-	"sofie":["A tow truck with the hook still down. Tess pats its fender like an old horse.",
-		"A garage with the door rolled up and every bay empty. Tess goes quiet.",
-		"Somebody's left a pickup with a note on the seat: IT RUNS. TAKE IT. Tess writes it on her list and leaves it for someone who needs it more."],
+	"casey":["A tow truck with the hook still down. Casey pats its fender like an old horse.",
+		"PROCTOR SPEEDWAY on a banner across a ditch. Casey folds one corner of it over, neatly, and leaves it.",
+		"Six names scratched into a guardrail, and under them: GOT A RIDE. DON'T WAIT. Casey reads it, sits down in the road, and laughs until it turns into something else."],
 	"karsten":["A warehouse with the doors chained from outside. Marcus doesn't look at it.",
 		"Someone has written THANK YOU MARCUS on a sheet of plywood by the road. It can't be him. He stares anyway.",
 		"Marcus asks you to stop for a moment. He takes off his guard badge and leaves it on a fence post."],
@@ -489,3 +497,156 @@ func evening_line() -> String:
 	if trust >= 75:
 		return "%s says good night, and then, after a while, says it again." % n
 	return "%s is already half asleep." % n
+
+# ---------- v74: conflicts, a last chance, trip stories ----------
+
+# A disagreement in the camper. Giving in costs something you can count;
+# holding your ground costs trust. A hot temper takes "no" harder.
+func conflict() -> bool:
+	var p: Dictionary = s.passenger
+	var n := name_of()
+	var pool := []
+	if h.water >= 6: pool.append("water")
+	if h.food >= 3: pool.append("food")
+	if s.amount("batteries") >= 1: pool.append("light")
+	if s.stay_nights >= 2: pool.append("move")
+	pool.append("back")
+	var kind: String = pool[randi() % pool.size()]
+	p.conflict_day = h.day
+	var no_cost := 8 if s.has_weakness("temper") else 4
+	var ask := ""
+	var yes := ""
+	var cost := {}
+	match kind:
+		"water":
+			ask = "%s wants two liters to wash with. \"I can smell myself. I can't sleep like this.\"" % n
+			yes = "Let them wash"; cost = {"water":2}
+		"food":
+			ask = "%s wants to eat now, not tonight. \"Rationing is for people with a plan.\"" % n
+			yes = "Open a tin"; cost = {"food":1}
+		"light":
+			ask = "%s wants the lamp on all night. \"I need to see the door.\"" % n
+			yes = "Leave the lamp on"; cost = {"batteries":1}
+		"move":
+			ask = "%s wants to leave this place. \"We've been here too long. They'll find us.\"" % n
+			yes = "Promise to drive tomorrow"
+		"back":
+			ask = "%s wants to go back for something they left at the last stop. You both know what's behind you." % n
+			yes = "Explain it to them · 1 daylight"
+	h.message.text = ask
+	h.clear_choices()
+	var give_in: Button = h.button(yes,func():
+		h.clear_choices()
+		if kind == "back":
+			if not h.spend_energy(): return
+			s.trust_change(3)
+			h.message.text = "It takes the afternoon. In the end %s nods, and stops looking down the road." % n
+			return
+		for id in cost: s.give(id,-int(cost[id]))
+		if kind == "move":
+			p.promise_drive = h.day + 1
+			p.promise_stop = h.stop_number
+		s.trust_change(6)
+		h.message.text = "%s doesn't say thank you. They don't have to." % n
+		h.update_status()
+		s.set_seat(),h.choices)
+	if kind == "back": give_in.disabled = h.energy <= 0
+	h.button("Say no",func():
+		h.clear_choices()
+		s.trust_change(-no_cost)
+		s.remember("the day you said no",0)
+		h.message.text = ("%s slams the cupboard. The whole camper shakes." if s.has_weakness("temper") else "%s goes quiet and turns to the window.") % n
+		s.set_seat(),h.choices)
+	return true
+
+# A promise to move on is remembered. Called in the morning.
+func promise_check(lines: Array) -> void:
+	var p: Dictionary = s.passenger
+	var due := int(p.get("promise_drive",-1))
+	if due < 0 or h.day <= due: return
+	p.erase("promise_drive")
+	if h.stop_number != int(p.get("promise_stop",h.stop_number)): return
+	s.trust_change(-8)
+	lines.append("\"You said we'd leave,\" %s says. They don't bring it up again." % name_of())
+
+# The night before someone walks out, they pack. You get one day.
+func last_chance(lines: Array) -> bool:
+	var p: Dictionary = s.passenger
+	if p.get("last_chance",false): return false
+	p.last_chance = true
+	p.leaving_day = h.day
+	p.trust = 12
+	lines.append("%s's bag is by the door, packed and buckled. They haven't gone. Not yet." % name_of())
+	return true
+
+func leaving() -> bool:
+	return present() and int(s.passenger.get("leaving_day",-1)) == h.day
+
+# Extra choices in the passenger menu on the day they might go.
+func leaving_menu() -> void:
+	var p: Dictionary = s.passenger
+	var n := name_of()
+	h.message.text = "%s sits by the door with the bag on their knees. \"Give me one reason.\"" % n
+	var share: Button = h.button("Give them your share of food",func():
+		h.clear_choices()
+		s.give("food",-1)
+		p.erase("leaving_day")
+		s.trust_change(14)
+		h.message.text = "%s eats slowly. The bag goes back under the seat." % n
+		h.update_status()
+		s.set_seat(),h.choices)
+	share.disabled = h.food <= 0
+	h.button("Tell them the truth · 1 daylight",func():
+		if not h.spend_energy(): return
+		h.clear_choices()
+		p.erase("leaving_day")
+		s.trust_change(10 if int(p.get("story_step",0)) >= 2 else 6)
+		h.message.text = "You talk until the light goes. %s doesn't unpack, but they stay." % n
+		s.set_seat(),h.choices).disabled = h.energy <= 0
+	h.button("Let them go",func():
+		h.clear_choices()
+		s.ask_to_leave(),h.choices)
+
+# What happened out there, told the way this person would tell it.
+const TRIP_WEAK := {
+	"hungry":["%s ate some of it on the way back. They don't hide it.","food",-1],
+	"loud":["Something heard %s in a kitchen. They ran, and left a bag behind.","scrap",-1],
+	"clumsy":["%s dropped a full bottle on the stairs. It's in the bag, empty.","water",-1],
+	"knees":["%s couldn't get up into the attic. They're sure there was something up there.","",0],
+	"frail":["%s had to rest every hundred yards. They drank most of what they found.","water",-1],
+	"cough":["%s coughed in a cellar and something answered. They didn't stay to see what.","",0],
+	"temper":["%s got into a shouting match with a man at a gas station. Nobody won.","mood",-3],
+	"worrier":["%s didn't sleep out there. You can see it.","mood",-2],
+	"grief":["%s found a house like theirs. They sat in it for an hour.","mood",-2],
+	"snorer":["%s slept in a barn and woke up to something sniffing at the door.","",0],
+	"impatient":["%s came back the short way, across the open field.","",0],
+	"wanderer":["%s went further than they said. They found more, and they worried you.","food",1],
+}
+const TRIP_TRAIT := {
+	"trapper":"%s set snares on the way out and checked them on the way back.",
+	"scout":"%s marked the houses they'd already searched with a chalk X.",
+	"mechanic":"%s took the fuses out of a dead car, just in case.",
+	"guard":"%s kept to the tree line the whole way.",
+	"nurse":"%s went through every bathroom cabinet first.",
+	"pharmacist":"%s read the labels twice before taking anything.",
+	"farmer":"%s knew which cellars would be dry.",
+	"butcher":"%s cleaned the meat before they carried it.",
+	"carpenter":"%s fixed a gate on the way, so it would hold behind them.",
+	"optimist":"%s found a radio that works for ten seconds at a time. They think it's funny.",
+	"scholar":"%s wrote down every road sign they passed.",
+	"painter":"%s drew a map of it on the back of a receipt.",
+}
+
+func trip_story(p: Dictionary) -> String:
+	var bits := []
+	var tr := str(p.get("trait",""))
+	if TRIP_TRAIT.has(tr) and not p.get("liar",false) and randf() < 0.6: bits.append(TRIP_TRAIT[tr] % str(p.name))
+	var wk := str(p.get("weak",""))
+	if TRIP_WEAK.has(wk) and randf() < 0.55:
+		var row: Array = TRIP_WEAK[wk]
+		var what: String = row[1]
+		var n: int = row[2]
+		if what == "mood": s.change_mood(n)
+		elif what != "" and (n > 0 or s.amount(what) > 0): s.give(what,n)
+		bits.append(str(row[0]) % str(p.name))
+	return " ".join(bits)

@@ -12,6 +12,9 @@ var s
 var h
 
 var wear := 10          # 0 = runs like new, 100 = won't start
+# v74: the camper wears in three places you can see and hear.
+var tyre := 0           # a soft tire: the camper pulls, and drives cost more
+var leak := 0           # the hatch seal: rain gets in
 var fuel := 60          # v37: percent of a tank. Driving burns it; wrecks give it.
 var fished_today := 0
 var afternoon_day := -1
@@ -567,15 +570,24 @@ func wear_word() -> String:
 func tools_menu() -> void:
 	h.clear_choices()
 	var box := " There's a locked box on the floor." if locked_box else ""
-	h.message.text = "The tool roll. %s%s" % [wear_word(),box]
+	h.message.text = "The tool roll. %s%s%s" % [wear_word(),body_word(),box]
 	var fix: Button = h.button("Work on the camper · 1 daylight",func(): repair_card(),h.choices)
 	fix.disabled = h.energy <= 0 or wear <= 0
+	if tyre >= 30:
+		var tb: Button = h.button("Patch the tire · 1 daylight",func(): patch_tyre(),h.choices)
+		tb.disabled = h.energy <= 0 or (not s.gear.has("Patch kit") and h.tape <= 0)
+		tb.tooltip_text = "Needs a patch kit or a roll of tape."
+	if leak >= 30:
+		var lb: Button = h.button("Seal the hatch · 1 daylight",func(): seal_hatch(),h.choices)
+		lb.disabled = h.energy <= 0 or h.tape <= 0
+		lb.tooltip_text = "Needs a roll of tape."
 	var door: Button = h.button("Reinforce the door · 1 daylight",func(): reinforce(),h.choices)
 	door.disabled = h.energy <= 0 or h.tape <= 0 or s.reinforced_night == h.day
 	door.tooltip_text = "Needs a roll of tape."
 	if locked_box:
 		var b: Button = h.button("Open the locked box",func(): box_card(),h.choices)
 		b.disabled = h.energy <= 0
+	if s.get("gale") != null: s.gale.tools_buttons()
 	h.button("Close",h.clear_choices,h.choices)
 
 func repair_card() -> void:
@@ -585,6 +597,7 @@ func repair_card() -> void:
 		"win":func(_n):
 			var gain := 28 + (14 if s.has_trait("mechanic") else 0)
 			wear = maxi(0,wear-gain)
+			h.anims.held_use("Tool roll",2)
 			var extra := ""
 			if h.rng.randf() < 0.05:
 				s.give("batteries",1)
@@ -598,6 +611,7 @@ func repair_card() -> void:
 		job({"label":"Patch the tires too","energy":2,"pct":-1,
 			"win":func(_n):
 				wear = maxi(0,wear-45)
+				tyre = 0
 				return "Engine and tires both. It takes most of the day. %s" % wear_word()})
 	back_choice("Later")
 
@@ -616,6 +630,9 @@ func drive_cost() -> int:
 	if s.up != null and s.up.has("engine"): c = int(c*0.75)
 	# v69 (Agge's idea 15): driving in a storm costs.
 	if s.seasons != null and s.seasons.weather == "storm": c += 6
+	# v74: snow on the road: slower, thirstier, harder on the engine.
+	if s.seasons != null and s.seasons.winter: c += 3
+	if tyre >= 60: c += 3
 	return c
 
 # v57: how far the tank goes, in drives, not numbers.
@@ -648,11 +665,26 @@ func after_drive() -> void:
 	fuel = maxi(0,fuel - drive_cost() - h.rng.randi_range(0,4))
 	h.update_fuel_gauge()
 	if fuel < 15: pending_note = "The fuel light came on as you pulled in."
-	wear = mini(100,wear + h.rng.randi_range(8,14) - (4 if s.up.has("engine") else 0) - (4 if s.past == "mechanic" else 0))
+	wear = mini(100,wear + h.rng.randi_range(8,14) + (2 if s.seasons.winter else 0) - (4 if s.up.has("engine") else 0) - (4 if s.past == "mechanic" else 0))
 	wear = maxi(0,wear)
 	# v69 (Agge's idea 16): a tired engine tells you before it quits.
 	if h.sound != null and wear >= 50: h.sound.play_fx("tick",-10.0 if wear >= 70 else -16.0)
+	tyre = mini(100,tyre + h.rng.randi_range(5,9) + (3 if s.seasons.winter else 0))
 	if pending_note != "": pass
+	elif tyre >= 85 and s.roll(tyre-55):
+		# A flat on the shoulder. A patch kit or tape gets you rolling.
+		if s.gear.has("Patch kit"):
+			tyre = 20
+			pending_note = "A bang, and the camper lurches onto the shoulder. You patch the tire in the rain. %s" % s.gear.wear("Patch kit")
+		elif s.amount("tape") > 0:
+			s.give("tape",-1)
+			tyre = 55
+			pending_note = "A tire goes flat on the road. You wrap it in tape and drive the rest at walking speed. Tape -1."
+		else:
+			var lost := spend(1)
+			tyre = 70
+			pending_note = "A tire goes flat. You limp to the next stop on the rim, and it takes%s." % (" part of the day" if lost > 0 else " everything you had")
+		if h.sound != null: h.sound.play_fx("thump",-6.0)
 	elif wear >= 70 and s.roll(wear-45):
 		wear = maxi(0,wear-10)
 		# v60: the jumper cables get it going for free, while they last.
@@ -662,6 +694,7 @@ func after_drive() -> void:
 			var lost := spend(1)
 			pending_note = "The engine coughs and dies on a hill. You get it going again, but it costs you%s." % (" part of the day" if lost > 0 else " your nerves")
 	elif wear >= 50: pending_note = "The engine sounds rough."
+	elif tyre >= 60: pending_note = "The camper pulls to the right the whole way. A tire is going soft."
 
 func can_drive() -> bool:
 	if fuel < 8:
@@ -723,3 +756,47 @@ func keep_watch() -> void:
 	lines.append("You'll sleep lighter tonight, ready.")
 	h.message.text = " ".join(lines)
 	h.button("Back [Esc]",h.close_detail,h.choices)
+
+# ---------- v74: tires and the hatch seal ----------
+
+func body_word() -> String:
+	var bits := []
+	if tyre >= 60: bits.append("A rear tire is soft; you can see it bulge.")
+	elif tyre >= 30: bits.append("The tires are worn smooth.")
+	if leak >= 50: bits.append("The hatch seal has given up; there's a brown ring on the ceiling.")
+	elif leak >= 30: bits.append("The hatch seal is cracking.")
+	return (" " + " ".join(bits)) if not bits.is_empty() else ""
+
+func patch_tyre() -> void:
+	h.clear_choices()
+	if not h.spend_energy(): return
+	if s.gear.has("Patch kit"):
+		tyre = 0
+		h.anims.held_use("Patch kit")
+		h.message.text = "You jack it up, find the nail and plug the hole. %s" % s.gear.wear("Patch kit")
+	else:
+		s.give("tape",-1)
+		tyre = maxi(0,tyre-40)
+		h.anims.held_use("Tape")
+		h.message.text = "Tape won't hold for long, but it holds for now. Tape -1."
+	if h.sound != null: h.sound.play_fx("hiss",-10.0)
+	h.update_status()
+
+func seal_hatch() -> void:
+	h.clear_choices()
+	if not h.spend_energy(): return
+	s.give("tape",-1)
+	leak = 0
+	h.anims.held_use("Tape")
+	h.message.text = "You climb up and tape the seal all the way round. The brown ring stays, but the drip stops. Tape -1."
+	h.update_status()
+
+# Morning: rain and storms work on the seal; a bad seal costs a dry night.
+func morning_wear(lines: Array, rained: bool) -> void:
+	var wet: bool = rained or s.seasons.weather in ["storm","drizzle"]
+	if wet: leak = mini(100,leak + h.rng.randi_range(10,18))
+	if rained and leak >= 50:
+		s.change_mood(-3)
+		lines.append("The hatch dripped all night. The blankets on that side are wet.")
+	elif rained and leak >= 30 and leak - 18 < 30:
+		lines.append("There's a damp spot on the ceiling by the hatch this morning.")

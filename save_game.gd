@@ -116,12 +116,14 @@ func save() -> void:
 		"main":pick(h,MAIN_KEYS),
 		"hollow":h.hollow.history.duplicate(true),
 		"last_scare":h.sound.last_scare_day,
+		"director":h.director.save_data() if h.get("director") != null else {},
 		"survival":grab(s,SKIP.survival),
 		"jobs":grab(s.jobs,SKIP.jobs),
 		"monsters":grab(s.monsters,SKIP.monsters),
 		"gear":grab(s.gear,SKIP.gear),
 		"goals":grab(s.goals,SKIP.goals),
 		"horde":grab(s.horde,SKIP.horde),
+		"gale":s.gale.save_data() if s.get("gale") != null else {},
 		"fortune":grab(s.fortune,SKIP.fortune),
 		"seasons":grab(s.seasons,SKIP.seasons),
 		"story":grab(s.story,SKIP.story),
@@ -157,8 +159,10 @@ func load_run() -> bool:
 	put(h,data.main)
 	h.hollow.history.merge(data.get("hollow",{}),true)
 	h.sound.last_scare_day = int(data.get("last_scare",-10))
+	if h.get("director") != null: h.director.load_data(data.get("director",{}))
 	put(s,data.survival)
 	put(s.jobs,data.jobs)
+	if s.get("gale") != null: s.gale.load_data(data.get("gale",{}))
 	put(s.monsters,data.monsters)
 	put(s.gear,data.gear)
 	put(s.goals,data.get("goals",{}))
@@ -169,6 +173,7 @@ func load_run() -> bool:
 	put(s.scars,data.get("scars",{}))
 	put(s.rival,data.get("rival",{}))
 	put(s.people,data.get("people",{}))
+	s.replace_removed_people()
 	put(s.place,data.get("place",{}))
 	if s.keep != null: s.keep.from_save(data.get("keep",{}))
 	if s.ev != null and s.ev.side != null: s.ev.side.from_save(data.get("side",{}))
@@ -196,15 +201,38 @@ func load_run() -> bool:
 
 # ---------- Records ----------
 
+# v74 (stability): records and settings are written to a side file and swapped
+# in, keeping the last good copy; a file that won't parse falls back to it, so
+# one bad write can't wipe every record and achievement.
+static func safe_load(cfg: ConfigFile, path: String) -> int:
+	var err := cfg.load(path)
+	if err == OK or err == ERR_FILE_NOT_FOUND: return err
+	push_warning("%s could not be read; using the backup" % path)
+	cfg.clear()
+	return cfg.load(path + ".bak")
+
+static func safe_save(cfg: ConfigFile, path: String) -> int:
+	var err := cfg.save(path + ".tmp")
+	if err != OK: return err
+	var real := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(path):
+		var check := ConfigFile.new()
+		if check.load(path) == OK:
+			DirAccess.remove_absolute(real + ".bak")
+			DirAccess.rename_absolute(real, real + ".bak")
+		else:
+			DirAccess.remove_absolute(real)
+	return DirAccess.rename_absolute(real + ".tmp", real)
+
 static func records() -> Dictionary:
 	var cfg := ConfigFile.new()
-	cfg.load(RECORDS)
+	safe_load(cfg,RECORDS)
 	return {"best":cfg.get_value("runs","best",0),"runs":cfg.get_value("runs","count",0),"endings":cfg.get_value("runs","endings",[]),"events":cfg.get_value("journal","events",[])}
 
 # v46: the journal remembers every kind of night you've lived through.
 static func note_event(id: String) -> void:
 	var cfg := ConfigFile.new()
-	cfg.load(RECORDS)
+	safe_load(cfg,RECORDS)
 	var seen: Array = cfg.get_value("journal","events",[])
 	if id not in seen: seen.append(id)
 	cfg.set_value("journal","events",seen)
@@ -212,16 +240,16 @@ static func note_event(id: String) -> void:
 	var counts: Dictionary = cfg.get_value("journal","counts",{})
 	counts[id] = int(counts.get(id,0)) + 1
 	cfg.set_value("journal","counts",counts)
-	cfg.save(RECORDS)
+	safe_save(cfg,RECORDS)
 
 static func event_counts() -> Dictionary:
 	var cfg := ConfigFile.new()
-	cfg.load(RECORDS)
+	safe_load(cfg,RECORDS)
 	return cfg.get_value("journal","counts",{})
 
 static func record_run(days: int, ending: String = "") -> bool:
 	var cfg := ConfigFile.new()
-	cfg.load(RECORDS)
+	safe_load(cfg,RECORDS)
 	var best: int = cfg.get_value("runs","best",0)
 	cfg.set_value("runs","count",int(cfg.get_value("runs","count",0))+1)
 	var endings: Array = cfg.get_value("runs","endings",[])
@@ -229,5 +257,5 @@ static func record_run(days: int, ending: String = "") -> bool:
 	cfg.set_value("runs","endings",endings)
 	var beat := days > best
 	if beat: cfg.set_value("runs","best",days)
-	cfg.save(RECORDS)
+	safe_save(cfg,RECORDS)
 	return beat

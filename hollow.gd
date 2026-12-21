@@ -193,12 +193,18 @@ func schedule(h,view: String) -> void:
 	if h.day<4: pool = ["twig","quiet","false"]
 	for key in history.recent: pool.erase(key)
 	if pool.is_empty(): return
-	if rng.randf()>intensity(h): return
 	var key: String = pool[rng.randi_range(0,pool.size()-1)]
 	if delayed_knock and view=="room": key = "knock"
-	if key in HARD:
-		if h.day<11 or h.day-h.sound.last_scare_day<2: return
-		h.sound.last_scare_day = h.day
+	# v74: the director keeps the pauses and the rhythm across every scare.
+	if h.get("director")!=null:
+		if key in HARD and h.day<11: return
+		if not h.director.ok("hollow_big" if key in HARD else "hollow",intensity(h)): return
+		if key in HARD: h.sound.last_scare_day = h.day
+	else:
+		if rng.randf()>intensity(h): return
+		if key in HARD:
+			if h.day<11 or h.day-h.sound.last_scare_day<2: return
+			h.sound.last_scare_day = h.day
 	history.day = h.day
 	history.last = h.day
 	history.recent.append(key)
@@ -334,7 +340,7 @@ func tick(h,delta: float) -> void:
 	var view := scene(h)
 	var camp: bool = h.outdoor.active
 	var available: bool = not h.event_active and h.health>0 and not s.game_over and not h.turning and (not h.animation_busy or view=="drive") and not h.stage.cinematic
-	if camp: available = available and h.outdoor.zstate=="hidden" and not h.outdoor.walking and not h.outdoor.fishing and h.outdoor.station=="camp" and h.outdoor.dusk_woods.timer<0
+	if camp: available = available and h.outdoor.zstate=="hidden" and not h.outdoor.walking and not h.outdoor.fishing and h.outdoor.station=="camp" and h.outdoor.dusk_woods.timer<0 and h.outdoor.dusk_woods.window_time<0
 	if current!="" and (not available or view!=where): cancel(h)
 	if current!="": act(h,delta)
 	var outside := view in ["camp","stop"]

@@ -61,12 +61,18 @@ shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 uniform float amount = 0.0;
 uniform float frost = 0.0;
+uniform float drive = 0.0;     // v74: 0 parked, 1 on the road: the wind pushes the drops
+uniform float angle = -1.0;    // v82: where the blades are (dusk.gd turns them)
+uniform float clearing = 0.0;  // v82: how dry the swept glass still is
+uniform vec2 glass_size = vec2(3.7, 1.15);
+uniform vec2 glass_mid = vec2(0.0, 1.92);
 float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void fragment() {
-	vec2 uv = UV * vec2(36.0, 9.0);
+	vec2 slant = vec2(UV.x + (1.0 - UV.y) * drive * 0.35, UV.y);
+	vec2 uv = slant * vec2(36.0, 9.0);
 	vec2 cell = floor(uv);
 	float rnd = h1(cell);
-	float speed = 0.25 + rnd * 0.5;
+	float speed = (0.25 + rnd * 0.5) * mix(1.0, -1.8, drive);
 	float y = fract(UV.y * 9.0 + TIME * speed + rnd * 7.0);
 	float x = fract(uv.x) - 0.5;
 	float drop = smoothstep(0.08, 0.0, abs(x)) * smoothstep(0.0, 0.15, y) * smoothstep(0.55, 0.15, y);
@@ -78,7 +84,11 @@ void fragment() {
 	float rim = min(min(UV.x,1.0-UV.x)*2.6,1.0-UV.y);
 	float shard = h1(floor(grid/4.0))*0.065+h1(grid)*0.036;
 	float ice = (1.0-smoothstep(0.005,0.09,rim-shard))*(0.14+0.22*h1(grid))*frost;
-	ALPHA = max(ice,clamp(a,0.0,1.0)*0.35*amount);
+	vec2 at = glass_mid + vec2((UV.x - 0.5) * glass_size.x, (0.5 - UV.y) * glass_size.y);
+	vec2 arm = vec2(1.59 - abs(at.x), at.y - 1.306);
+	float swept = step(0.16, length(arm)) * step(length(arm), 1.405) * step(atan(arm.y, arm.x), angle + 0.085);
+	float dry = 1.0 - swept * clearing;
+	ALPHA = max(ice,clamp(a,0.0,1.0)*0.35*amount*dry);
 }
 """
 
@@ -123,6 +133,9 @@ func setup(host) -> void:
 	add_child(place_loop)
 	oneshot = AudioStreamPlayer.new()
 	add_child(oneshot)
+	outside_bus()
+	place_loop.bus = OUTSIDE
+	oneshot.bus = OUTSIDE
 
 # Called each morning from survival.overnight().
 func morning(lines: Array) -> void:
@@ -202,6 +215,7 @@ func _process(delta: float) -> void:
 	var wet: bool = (h.nightfx != null and h.nightfx.raining) or (not h.night and s.seasons != null and s.seasons.weather in ["drizzle","storm"])
 	wet = wet and not s.seasons.winter
 	rain_amount = move_toward(rain_amount,1.0 if wet else 0.0,delta*0.5)
+	wipers()
 	for q in glass:
 		var mat: ShaderMaterial = q.material_override
 		mat.set_shader_parameter("amount",rain_amount)
@@ -220,6 +234,7 @@ func _process(delta: float) -> void:
 		place_loop.volume_db = -80.0
 		return
 	place_sounds(delta)
+	muffle(delta)
 	car_lights(delta)
 
 # ---------- the place you're camped at ----------
@@ -232,26 +247,36 @@ func place_kind() -> String:
 func place_sounds(delta: float) -> void:
 	var kind := place_kind()
 	var loop := ""
+	var loud := -30.0
 	match kind:
-		"lake": loop = "frogs" if (h.night or h.energy <= 2) else ""
-		"mountains": loop = "creek"
-	if h.survival.seasons.winter: loop=""
+		"lake":
+			loop = "frogs" if (h.night or h.energy <= 2) else "creek"
+			loud = -30.0 if loop == "frogs" else -38.0   # v74: water lapping at the shore
+		"mountains":
+			loop = "creek"
+			loud = -28.0
+		"woods", "grove":
+			loop = "wind"     # v74: the trees, above the wind against the walls
+			loud = -31.0
+	if h.survival.seasons.winter: loop = "wind" if kind in ["woods","grove","mountains"] else ""
 	if loop != "":
 		var stream: AudioStream = h.sound.get_sound(loop)
 		if place_loop.stream != stream:
 			place_loop.stream = stream
 			place_loop.play()
-		place_loop.volume_db = move_toward(place_loop.volume_db,-28.0 if loop == "creek" else -30.0,delta*10.0)
+		place_loop.volume_db = move_toward(place_loop.volume_db,loud,delta*10.0)
 	else:
 		place_loop.volume_db = move_toward(place_loop.volume_db,-80.0,delta*20.0)
 	next_oneshot -= delta
 	if next_oneshot > 0.0 or h.event_active: return
 	next_oneshot = rng.randf_range(25.0,60.0)
 	var pick := ""
+	# v74: each kind of place has its own small noises.
 	match kind:
-		"lake": pick = "loon" if rng.randf() < 0.5 else ""
-		"woods", "grove": pick = "branch"
-		"farm", "house": pick = "loose_door"
+		"lake": pick = ["loon","loon","splash",""][rng.randi() % 4]
+		"woods", "grove": pick = ["branch","branch","creak"][rng.randi() % 3]
+		"mountains": pick = ["whistle","branch",""][rng.randi() % 3]
+		"farm", "house": pick = ["loose_door","shutter","creak"][rng.randi() % 3]
 	if h.night and pick == "" and rng.randf() < 0.4: pick = "owl"
 	if h.survival.seasons.winter and kind in ["lake","mountains"]: pick = "lake_ice" if h.outdoor.active else ""
 	if pick == "": return
@@ -291,3 +316,59 @@ func car_lights(delta: float) -> void:
 	oneshot.volume_db = -22.0
 	oneshot.pitch_scale = 1.0
 	oneshot.play()
+
+# ---------- v74/v82: the wipers ----------
+# dusk.gd turns the blades (Codex: they pivot at the lower seal and stay on the
+# glass). Here the same sweep clears these drops too, and it squeaks.
+var wipe_before := 0.0
+func wipers() -> void:
+	var driving: bool = h.v4 != null and h.v4.driving
+	var a: float = h.dusk.wipe_angle
+	if a > 0.02 and wipe_before <= 0.02 and h.sound != null: h.sound.play_fx("squeak",-24.0,0.8)
+	wipe_before = a
+	if glass.is_empty(): return
+	var mat: ShaderMaterial = glass[0].material_override
+	mat.set_shader_parameter("drive",1.0 if driving else 0.0)
+	mat.set_shader_parameter("angle",h.dusk.wipe_front)
+	mat.set_shader_parameter("clearing",h.dusk.wipe_clearing)
+
+# ---------- v74: the walls between you and outside ----------
+# Everything that happens outside goes through one bus. With the door shut the
+# camper's walls take the top off it; open the door and the world is close.
+const OUTSIDE := "Outside"
+var cutoff := 900.0
+var lowpass: AudioEffectLowPassFilter
+
+func outside_bus() -> void:
+	var i := AudioServer.get_bus_index(OUTSIDE)
+	if i < 0:
+		AudioServer.add_bus()
+		i = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i,OUTSIDE)
+		AudioServer.set_bus_send(i,"Master")
+		lowpass = AudioEffectLowPassFilter.new()
+		lowpass.cutoff_hz = cutoff
+		lowpass.resonance = 0.4
+		AudioServer.add_bus_effect(i,lowpass)
+	else:
+		lowpass = AudioServer.get_bus_effect(i,0)
+	if h.sound != null:
+		for n in ["wind","life","rain_loop"]:
+			var p = h.sound.get(n)
+			if p is AudioStreamPlayer: p.bus = OUTSIDE
+
+func muffle_target() -> float:
+	if h.outdoor != null and h.outdoor.active: return 16000.0
+	match h.detail_mode:
+		"door": return 16000.0
+		"rear": return 2600.0
+		"peephole": return 1800.0
+	if h.v4 != null and h.v4.driving: return 1300.0
+	return 850.0
+
+func muffle(delta: float) -> void:
+	if lowpass == null: return
+	var target := muffle_target()
+	# Opening up is quick; closing the door shuts it off fast too, but not at once.
+	cutoff = lerpf(cutoff,target,clampf(delta*4.0,0.0,1.0))
+	lowpass.cutoff_hz = cutoff

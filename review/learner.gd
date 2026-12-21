@@ -32,6 +32,7 @@ var habit := {}       # the habits this run plays
 var run_no := 0
 var line_no := 0
 var memory_keys := {}
+var base := 0
 var force := {}       # force=gather:1,rooms:0 fixes a habit (option index) for A/B tests
 
 func _initialize() -> void:
@@ -43,6 +44,7 @@ func _initialize() -> void:
 				"lines": lines = int(kv[1])
 				"days": max_days = int(kv[1])
 				"mode": mode = kv[1]
+				"base": base = int(kv[1])   # v74: parallel batches with their own seeds
 				"force":
 					for pair in kv[1].split(","):
 						var f := pair.split(":")
@@ -147,8 +149,8 @@ func play_run(i: int) -> Dictionary:
 	root.add_child(g)
 	await process_frame
 	await process_frame
-	g.rng.seed = 7000 + line_no*1000 + i
-	seed(9000 + line_no*1000 + i)
+	g.rng.seed = 7000 + line_no*1000 + i + base*100000
+	seed(9000 + line_no*1000 + i + base*100000)
 	var s = g.survival
 	s.mode = mode
 	if mode == "hard": s.seasons.setup(s)

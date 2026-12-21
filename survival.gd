@@ -24,12 +24,13 @@ const ROSTER := [
 	 "wants":["food","hot_meal","stove"],
 	 "trait":"trapper","trait_text":"Trapper: finds extra food at stops, may catch something in the morning, and fishes for you.",
 	 "weak":"hungry","weak_text":"Big appetite: eats two portions every night.","honest":0.6},
-	{"id":"sofie","name":"Tess","sprite":"passenger_braids",
-	 "intro":"I heard your engine. Sounds like something's loose on the pulley.",
-	 "story":"I was an apprentice at a garage in Bemidji. I can patch almost anything with tape and wire.",
-	 "story2":"The boss gave me the keys the day it started. Told me to drive. I didn't have a licence.",
-	 "story3":"I keep a list of every car that still runs. It's getting shorter.",
-	 "help":"fix","help_text":"Ask Tess to patch something together",
+	# Casey has a 3D figure; the door picture is still to come (see roster_ok).
+	{"id":"casey","name":"Casey","sprite":"passenger_mechanic",
+	 "intro":"Your fan belt's screaming. I could hear you a mile off. So could they.",
+	 "story":"I ran the pit crew at the dirt track in Proctor. Four tires in nineteen seconds. Nobody's asked me to hurry since.",
+	 "story2":"I had the only truck that started. I told six people I'd come back for them. It threw a rod at the bridge.",
+	 "story3":"I walked back. It took two days. The door was open and the coffee was still on the table.",
+	 "help":"fix","help_text":"Ask Casey to patch something together",
 	 "wants":["batteries","music","water"],
 	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, wrecks give up more, and works on the engine for you.",
 	 "weak":"impatient","weak_text":"Impatient: loses trust twice as fast.","honest":0.75},
@@ -155,7 +156,7 @@ const EVENT_TITLES := {
 	"dyr":"Rummaging outside","stille":"A quiet night","fred":"The night passes","banken":"A knock at the door",
 	"skaenderi":"An argument","forvandling":"The passenger has changed",
 	"ulv":"A wolf in the clearing","kulde":"The cold comes in","rotter":"Scratching under the floor",
-	"lys":"Headlights on the road","raab":"A voice in the woods","storm":"A storm","vildsvin":"Wild boar",
+	"lys":"Headlights on the road","raab":"A voice in the woods","storm":"A storm","gale":"The storm","vildsvin":"Wild boar",
 	"hjort":"A deer by the camper","vindue":"A face at the rear window","stjerner":"A clear sky",
 	"soevnloes":"Sleepless","radiostemme":"A voice on the radio","hare":"Something small under the camper",
 	"hagl":"Hail","mareridt":"A nightmare","koeleskab":"The fridge door at night","betro":"A confession",
@@ -217,7 +218,7 @@ var run_salt := 0   # v58: decides which stops have water
 var satiety := 70
 var hydration := 75
 const NIGHT_HUNGER := 26
-const NIGHT_THIRST := 48
+const NIGHT_THIRST := 47
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
 var visitor := {}
@@ -248,6 +249,12 @@ var wood := 0
 var wound := 0          # nights an untreated wound has festered (0 = none)
 var talk_paid_day := -1
 var sick := 0           # nights of stomach sickness left
+# v75 (Agge): three kinds of hurt, each with its own cure. A cut wants a
+# bandage, a fever wants medicine (and warmth), a sprained ankle wants
+# strapping with tape. None of them is explained; the body says it.
+var fever := 0          # nights of fever left
+var sprain := 0         # days until the ankle holds
+var strapped := false
 var snare_set := false
 var snare_stop := -1
 var charm := false
@@ -281,6 +288,11 @@ var place   # v67: where you are, and what's left of it
 var camp_fire_day := -1    # v67: a fire outside tonight keeps animals off
 var fire_warm_day := -1    # v67: sat by it before bed
 var stove_wood_day := -1   # v67: the stove only lasts the night on real wood
+# v74 (Agge: prepare for winter): wood cut in the snow is wet. It hisses,
+# smokes and gives half the heat until it has dried a night by a lit stove.
+# Wood stacked before the snow stays dry.
+var wet_wood := 0
+var stove_wet_day := -1
 var goals
 var horde
 var fortune   # v55: risk and reward nights
@@ -363,6 +375,14 @@ func setup(host) -> void:
 	late.setup(self)
 	keep = preload("res://keepsakes.gd").new()
 	keep.setup(self)
+	block = preload("res://roadblock.gd").new()
+	block.setup(self)
+	gale = preload("res://gale.gd").new()
+	gale.setup(self)
+	quiet = preload("res://quiet.gd").new()
+	quiet.setup(self)
+	walker = preload("res://walker.gd").new()
+	walker.setup(self)
 
 # ---------- Item pipeline ----------
 
@@ -413,7 +433,10 @@ func give(id: String, n: int) -> int:
 		"matches": matches = after
 		"flashlight": h.flashlight_uses = after
 		"raw_meat": raw_meat = after
-		"wood": wood = after
+		"wood":
+			wood = after
+			if after > before and seasons != null and seasons.winter: wet_wood += after - before
+			wet_wood = clampi(wet_wood,0,wood)
 		"bottle": bottles_full = after
 		"scrap": scrap = after
 		"empty_bottle": bottles_empty = after
@@ -476,6 +499,7 @@ func chance(base: int, mods: Array) -> Dictionary:
 	all_mods.append([mood < 25,-10,"bad mood"])
 	all_mods.append([charm,5,"luck"])
 	all_mods.append([sick > 0,-5,"you feel sick"])
+	all_mods.append([fever > 0,-8,"the fever"])
 	for m in all_mods:
 		if m[0]:
 			pct += m[1]
@@ -483,7 +507,7 @@ func chance(base: int, mods: Array) -> Dictionary:
 	return {"pct":clampi(pct,5,95),"reasons":reasons}
 
 # v68 (continuity): reason texts were written for one passenger per trait
-# ("Tess seals it"). Dale and Kenzie share a trait, so put in the real name.
+# ("Dale seals it"). Several people share a trait, so put in the real name.
 func who_did(text: String) -> String:
 	if passenger.is_empty(): return text
 	for p in ROSTER:
@@ -611,9 +635,11 @@ func resource_words(text: String) -> String:
 		var what := m.get_string(1).to_lower()
 		var n := int(m.get_string(3))
 		var rep := ""
-		if m.get_string(2) == "-": rep = "less " + what
+		if m.get_string(2) == "-": rep = ("fewer " if what in ["batteries","bandages","matches","blankets"] else "less ") + what
 		elif n == 0: rep = "no room for more " + what
 		elif what.contains("blanket"): rep = "an emergency blanket" if n <= 1 else "a few blankets"
+		elif what in ["batteries","bandages","matches"]: rep = ("a few " if n <= 3 else "plenty of ") + what
+		elif what == "bandage": rep = "a bandage" if n <= 1 else "a few bandages"
 		else: rep = ("a little " if n <= 1 else ("some " if n <= 3 else "plenty of ")) + what
 		var before := text.substr(0,m.get_start()).strip_edges(false,true)
 		if before == "" or before.ends_with(".") or before.ends_with("!") or before.ends_with("?") or before.ends_with("\"") or before.ends_with(":"):
@@ -765,7 +791,7 @@ func missing_line() -> String:
 	return ""
 # Nights about people (who knocks, who you ride with) still talk: those are
 # choices about a person, not about what you are holding.
-const TALK_NIGHTS := ["banken","skaenderi","forvandling","betro","koeleskab"]
+const TALK_NIGHTS := ["banken","skaenderi","forvandling","betro","koeleskab","gale"]
 func talk_night(e: String) -> bool:
 	return e in TALK_NIGHTS or e.begins_with("p_") or e.begins_with("r_") or e.begins_with("f_")
 
@@ -844,7 +870,10 @@ func hide_card() -> void:
 	h.pines.reset_picture(self)
 	card.hide()
 	clear_prepared()
-	if sight != null and is_instance_valid(sight): sight.queue_free()
+	if sight != null and is_instance_valid(sight):
+		sight.queue_free()
+		var hw = h.v4.highway if h.get("v4") != null else null
+		if hw != null and hw.showing_camp: hw.window.set_deferred("render_target_update_mode",SubViewport.UPDATE_ONCE)
 	sight = null
 
 # v66 (Agge): a rare sight stands out there on the road, part of the
@@ -854,6 +883,20 @@ func road_sight(key: String, height: float, dist: float) -> void:
 	var path := "res://art/%s.png" % key
 	if not ResourceLoader.exists(path): return
 	var tex: Texture2D = load(path)
+	# v75 (audit): after a drive the windshield shows the camp, drawn by its
+	# own camera from the parking spot (north_drive.draw_camp). The sight has
+	# to stand in that world, in front of that camera, or it is never seen.
+	var hw = h.v4.highway if h.get("v4") != null else null
+	var c = h.outdoor
+	if hw != null and hw.showing_camp and c != null and c.root != null:
+		var pose: Transform3D = c.parking_pose()
+		var at: Vector3 = pose * Vector3(h.rng.randf_range(-2.2,2.2),0,2.72 + maxf(dist,10.0)) - c.ORIGIN
+		at.y = 0.0
+		sight = c.hp.sprite_at(tex,at,height,c.root)
+		sight.layers = hw.PREVIEW_LAYER
+		sight.modulate = Color(0.9,0.9,0.92)
+		hw.window.render_target_update_mode = SubViewport.UPDATE_ONCE
+		return
 	sight = Sprite3D.new()
 	sight.texture = tex
 	sight.pixel_size = height/tex.get_height()
@@ -888,14 +931,15 @@ func add_choice(choice: Dictionary) -> Button:
 		choice["_hidden"] = true
 		night_hidden.append(choice)
 		live_choices.append(choice)
-		return Button.new()
-	var b := Button.new()
+		return silent_choice()
+	var b: Button
 	if choice.get("sleep",false):
 		b = sleep_pill
 		sleep_pill.show()
 	else:
+		b = Button.new()
 		card_choices.add_child(b)
-	b.text = text
+	b.text = text + risk_tag(choice)
 	b.disabled = not can_pay(cost)
 	if b.disabled: b.text += "  · missing"
 	# v64 (Agge): no hints about what is wise or what might happen; only
@@ -906,6 +950,31 @@ func add_choice(choice: Dictionary) -> Button:
 	b.pressed.connect(func(): pick(choice))
 	live_choices.append(choice)
 	return b
+
+# v74 (point 5): before you choose, the kind of risk is shown, never the odds.
+# A choice can say it outright ("risk":"hurt"/"loud"/"trust"); otherwise the
+# verb gives it away. Anything that can go either way is "uncertain".
+const RISK_WORDS := {
+	"hurt":["fight","attack","hit ","chase","catch","swing","take it down","grab","wrestle","push","go out","step out","investigate","climb","pry","break in","jump"],
+	"loud":["shout","bang","honk","shoot","fire a","start the engine","smash","yell","tap the glass","knock","rev","horn"],
+	"trust":["ask them to leave","refuse","accuse","confront","search their","check for bites","say no","lie","turn them away"],
+}
+const RISK_TEXT := {"hurt":"you could get hurt","loud":"it makes noise","trust":"it costs trust","uncertain":"it could go either way"}
+
+func risk_kind(choice: Dictionary) -> String:
+	if choice.has("risk"): return str(choice.risk)
+	var l := str(choice.get("label","")).to_lower()
+	for k in RISK_WORDS:
+		for w in RISK_WORDS[k]:
+			if l.begins_with(w) or l.contains(" " + w): return k
+	var pct: int = int(choice.get("pct",-1))
+	if pct >= 0 and pct < 100 and choice.has("lose"): return "uncertain"
+	return ""
+
+func risk_tag(choice: Dictionary) -> String:
+	var k := risk_kind(choice)
+	if k == "" or choice.get("sleep",false): return ""
+	return "  · " + str(RISK_TEXT.get(k,k))
 
 func tile_style(border: Color, glow: Color, bg: Color) -> StyleBoxFlat:
 	var st := StyleBoxFlat.new()
@@ -954,12 +1023,19 @@ func resource_home(cost: Dictionary) -> Node3D:
 	if area == null or not area.visible: return null
 	return area
 
+# Give proxy buttons the same lifetime as the rest of the choices.
+func silent_choice() -> Button:
+	var proxy := Button.new()
+	proxy.hide()
+	card_choices.add_child(proxy)
+	return proxy
+
 func register_prepared(area: Node3D, choice: Dictionary, text: String) -> Button:
 	# A stand-in button that is never shown, so callers can still disable it.
-	var b := Button.new()
+	var b := silent_choice()
 	b.disabled = not can_pay(choice.get("cost",{}))
 	choice["_button"] = b
-	choice["_text"] = text if not b.disabled else text + "  · missing"
+	choice["_text"] = (text + risk_tag(choice)) if not b.disabled else text + "  · missing"
 	if not prepared.has(area): prepared[area] = []
 	prepared[area].append(choice)
 	var names := []
@@ -1108,6 +1184,7 @@ func pick(choice: Dictionary) -> void:
 	if item != "":
 		if pct < 0: pct = int(ITEM_RELIABILITY.get(item,88))
 		pct = mini(pct,95)
+	if pct >= 0: pct = clampi(pct + item_fit(choice),5,95)
 	var success := pct < 0 or roll(pct)
 	var at_night := dswtf()
 	if night_event != "" and night_choice.is_empty():
@@ -1125,7 +1202,7 @@ func pick(choice: Dictionary) -> void:
 	if at_night and h.anims != null:
 		if item != "": await h.anims.use_item(item)
 		elif cost.has("food") or cost.has("raw_meat") or cost.has("dog_food"): await h.anims.throw_out()
-		elif cost.has("matches"): await h.anims.use_item("Matches")
+		elif h.anims.item_for_cost(cost) != "": await h.anims.use_item(h.anims.item_for_cost(cost))
 	var roll_text := "" if pct < 0 or at_night else ("" if success else "Bad luck. ")
 	var result = await callback.call()
 	if result == null: return
@@ -1153,6 +1230,36 @@ func pick(choice: Dictionary) -> void:
 const ITEM_RELIABILITY := {"Binoculars":90,"Notebook":95,"Cassette player":85,"Pocket watch":80,
 	"Hand saw":82,"Wool socks":92,"Lightsticks":85,"Disposable camera":60,"Flare":88,"Rope":85,"Paracord":88,
 	"Whistle":70,"Snare":65,"Patch kit":85,"Fishing rod":75,"Radio":80,"Walkie-talkie":75}
+
+# v75 (Agge): in the dangerous evening and night events some things work far
+# better than others, and some make it worse. Never explained, the same every
+# run: the player who has been here before knows what to carry out of the house.
+# Keys are item labels or the resource a choice spends.
+const ITEM_FIT := {
+	"vandrere":{"Rope":20,"Paracord":20,"tape":0,"Flare":-35,"Hatchet":-10,"Crowbar":-10,"Hand saw":-10,"Pocketknife":-15},
+	"ulv":{"raw_meat":5,"matches":15,"food":-25,"dog_food":-5},
+	"vildsvin":{"food":0},
+	"tag":{"tape":5},
+	"rotter":{"Snare":20,"flashlight":-20},
+	"storm":{"Rope":10,"tape":-5},
+	"kulde":{"Wool socks":10,"blankets":0},
+	"m_deer":{"Flare":-10,"Hatchet":15},
+	"m_wolf":{"raw_meat":8,"Hatchet":-15},
+	"m_bear":{"raw_meat":7,"Flare":-25},
+	"m_horde":{"Flare":8,"tape":-20},
+	"m_stag2":{"Rope":20},
+	"m_stag3":{"Hatchet":-10},
+	"under":{"Flare":0},
+}
+
+func item_fit(choice: Dictionary) -> int:
+	var table: Dictionary = ITEM_FIT.get(current_event,{})
+	if table.is_empty(): return 0
+	var item := str(choice.get("item",""))
+	if table.has(item): return int(table[item])
+	for k in choice.get("cost",{}):
+		if table.has(k): return int(table[k])
+	return 0
 
 func item_failed(item: String) -> String:
 	var plural := item.ends_with("s") and not item.ends_with("ss")
@@ -1266,6 +1373,7 @@ func can_flee() -> bool:
 	return jobs.fuel >= 8 and jobs.wear < 100
 
 func night_drive() -> void:
+	note_turn(h.day,"you drove off in the dark")
 	jobs.after_drive()
 	horde.on_drive()
 	h.stop_number += 1
@@ -1393,10 +1501,12 @@ func start_night() -> void:
 	# v37: staying at the same stop night after night draws them in.
 	if h.stop_number == last_stop: stay_nights += 1
 	else: stay_nights = 0
+	if stay_nights == 3: note_turn(h.day,"you stayed too long in one place")
 	last_stop = h.stop_number
 	var event: String = monsters.override(tonight)
 	# v52: the horde decides at nightfall: if you didn't drive, it's here.
 	if horde.arrives_tonight(): event = "m_horde"
+	elif gale != null and gale.tonight(): event = "gale"
 	var calm := ["fred","regn","laek","stille","dyr","banken","stjerner","hjort","taage","ugle","hare","hund","strom"]
 	var draw_chance: float = noise*0.25 + stay_nights*0.3
 	var drawn: bool = event in calm and draw_chance > 0 and h.rng.randf() < draw_chance
@@ -1430,35 +1540,49 @@ func start_night() -> void:
 	night_notes.clear()
 	night_missing.clear()
 	trace = {"day":h.day+1,"kind":trace_kind(event)}
+	# v74: a quiet night, and in the morning a second set of prints goes all
+	# the way round the camper. Nothing else happened. Nothing you saw.
+	if trace.kind == "" and event in CALM_EVENTS and h.get("director") != null and h.director.ok("footprints",0.3):
+		trace = {"day":h.day+1,"kind":"feet","circle":true}
 	if drawn: night_notes.append("They found me. I stayed in one place too long." if found_here else "All that noise yesterday drew something in.")
 	if not no_cues and h.nightfx != null: h.nightfx.wake()
 	h.companion.set_meta("worried",true)
 	var warn := dog_warning()
 	# v56: you hear it before you see it.
 	var cue: Array = night_cue(event)
+	var scene: bool = not no_cues and h.get("pov") != null and h.pov.has_scene(event)
+	var scene_started := false
 	if not cue.is_empty() and not no_cues:
 		if warn and h.nightfx != null:
 			h.nightfx.head_up()
 			await h.get_tree().create_timer(0.9).timeout
 		h.sound.silence(cue_wait + 1.0)
 		h.sound.cue(cue[0])
+		# v76 (Agge): the reaction is a mini cutscene. The head is not yours
+		# until it's over; it follows the sound and ends where the night shows.
+		if scene:
+			scene_started = true
+			h.pov.night_scene(event,cue_wait,h.nightfx.lead_time(event) + 0.6)
 		if talk_night(event): h.message.text = str(cue[1])
 		await h.get_tree().create_timer(cue_wait).timeout
 	if warn and h.has_dog and h.anims != null:
 		h.anims.dog_hop()
 		if h.sound != null: h.sound.play_fx("growl",-10.0,1.3)
 	night_phase = "choose"
+	if scene and not scene_started: h.pov.night_scene(event,1.0,h.nightfx.lead_time(event) + 0.6)
 	h.nightfx.play(event)
 	# v69 (night list D15): some quiet nights aren't. Steps around the camper,
 	# then nothing. No card says so.
 	# v72: and the deeper into the run, the more often.
-	if event in ["stille","fred"] and not no_cues and h.sound != null and roll(mini(30+h.day*2,65)):
+	if event in ["stille","fred"] and not no_cues and h.sound != null and (h.director.ok("silent",mini(30+h.day*2,65)/100.0) if h.get("director") != null else roll(mini(30+h.day*2,65))):
 		h.nightfx.silent(h.day,h.rng)
 	if not event in ["fred","stille","stjerner"]: h.nightfx.alert(event in HOSTILE_EVENTS or event.begins_with("m_") or event in ZOMBIE_EVENTS)
 	if not no_cues and not talk_night(event): await h.get_tree().create_timer(h.nightfx.lead_time(event)).timeout
+	if scene and h.pov.playing: await h.pov.finished
 	# v67: the head goes back so the camper (and what you could use) is in view.
 	h.nightfx.release()
 	if (event in HOSTILE_EVENTS or event in ["forvandling","m_horde","m_woman2","m_stag2","m_stag3"]) and h.sound != null: h.sound.drone()
+	if event == "m_horde" and h.get("pov") != null: h.pov.rumble(0.35,9.0)
 	if monsters.handles(event):
 		monsters.start(event,warn)
 		return
@@ -1484,6 +1608,7 @@ func start_night() -> void:
 		"banken": night_knock(warn)
 		"skaenderi": night_argument()
 		"forvandling": night_turned(warn)
+		"gale": gale.start(warn)
 		_: ev.start(event,warn)
 
 # Review scripts and the headless simulator skip the pause (they can turn it back on).
@@ -1511,7 +1636,7 @@ func dog_warning() -> bool:
 # Shared modifiers for anything that threatens the camper at night.
 func guard_mods(warned: bool) -> Array:
 	return [[warned,10,"the dog warned you"],[has_trait("guard"),10,"Marcus keeps watch"],
-		[watch_night == h.day,10,"someone is on watch"],[reinforced_night == h.day,15,"the door is reinforced"],
+		[watch_night == h.day,14,"someone is on watch"],[reinforced_night == h.day,15,"the door is reinforced"],
 		[has_trait("carpenter"),5,"Gus checked the hinges"]] + up.guard_mods()
 
 func lit_mod() -> Array:
@@ -1574,7 +1699,7 @@ func night_leak() -> void:
 	h.stage.show_leak()
 	h.play_rain()
 	show_card("The roof hatch leaks","Water drips from the roof hatch onto the rug. The cold creeps in. Without help you'll lose health and mood.")
-	var tape := chance(75,[[has_trait("mechanic"),25,"Tess seals it"]])
+	var tape := chance(75,[[has_trait("mechanic"),25,"Dale seals it"]])
 	add_choice({"label":"Tape the hatch","cost":{"tape":1},"pct":tape.pct,"reasons":tape.reasons,
 		"win":func(): return await leak_fix(true,true),"lose":func(): return await leak_fix(true,false)})
 	add_choice({"label":"Use the blanket","cost":{"blankets":1},"win":func():
@@ -1615,7 +1740,7 @@ func night_walkers(warned: bool) -> void:
 		"lose":func():
 			h.stage.set_lantern(false)
 			return walkers_break_in()})
-	var bar := chance(80,[[warned,10,"the dog gave you time"],[has_trait("mechanic"),10,"Tess reinforces it"],[has_trait("guard"),10,"Marcus holds it shut"],[has_trait("carpenter"),15,"Gus braces it"],[reinforced_night == h.day,15,"the door is reinforced"],[has_weakness("knees"),-10,"Doris can't help"],[helper and not has_weakness("knees"),5,"there are two of you"]])
+	var bar := chance(80,[[warned,10,"the dog gave you time"],[has_trait("mechanic"),10,"Dale reinforces it"],[has_trait("guard"),10,"Marcus holds it shut"],[has_trait("carpenter"),15,"Gus braces it"],[reinforced_night == h.day,15,"the door is reinforced"],[has_weakness("knees"),-10,"Doris can't help"],[helper and not has_weakness("knees"),5,"there are two of you"]])
 	add_choice({"label":"Barricade","cost":{"tape":1},"pct":bar.pct,"reasons":bar.reasons,
 		"win":func():
 			change_mood(-2)
@@ -1850,8 +1975,10 @@ func overnight_warmth(lines: Array) -> void:
 		why.append("insulation")
 	if stove_day == evening:
 		# v67: kindling burns out in an hour. Wood lasts the night.
-		target += 30 if stove_wood_day == evening else 10
+		target += (16 if stove_wet_day == evening else 30) if stove_wood_day == evening else 10
 		why.append("stove")
+		# A night by the stove dries a little of the wet wood.
+		if wet_wood > 0: wet_wood -= 1
 	if fire_warm_day == evening: target += 10
 	if meal_day == evening: target += 8
 	target += 7*mini(h.blankets,2)
@@ -1954,6 +2081,9 @@ func morning_energy(lines: Array) -> int:
 		morning_notes.append("I slept late. " + " ".join(said))
 	if day_len < 6: lines.append("Winter: the light goes early.")
 	if sick > 0: lines.append("You're sick. Big jobs take longer today.")
+	if fever > 0:
+		late = mini(late+1,day_len-2)
+		lines.append("Fever. Your legs are water and the light hurts.")
 	return day_len - late
 
 var night_notes: Array = []     # v65: what the night meant, for the diary
@@ -2004,6 +2134,8 @@ func overnight() -> String:
 			harm += 8
 			change_mood(-4)
 			lines.append("The wound on your arm is hot and red. Health -8. It needs a clean dressing.")
+			# v75: left long enough, a dirty wound brings a fever with it.
+			if wound >= 4 and fever == 0: fever = 3
 		else:
 			lines.append("The scratch on your arm throbs.")
 	if sick > 0:
@@ -2012,6 +2144,7 @@ func overnight() -> String:
 		hydration = maxi(0,hydration-12)
 		satiety = maxi(0,satiety-8)
 		lines.append("Your stomach cramps all night. Health -4, extra thirst and hunger." if sick > 0 else "The stomach cramps finally ease.")
+	overnight_hurts(lines)
 	if raw_meat > 0 and not has_trait("butcher") and roll(35):
 		give("raw_meat",-1)
 		lines.append("One piece of raw meat has gone bad.")
@@ -2037,20 +2170,25 @@ func overnight() -> String:
 		h.health = maxi(0,h.health-(harm-heal))
 	h.energy = morning_energy(lines)
 	energy_debt = 0
+	# v76: after a bad night the view isn't steady for the first seconds.
+	if bad_night and not no_cues and h.get("pov") != null: h.pov.tremble(5.0)
 	bad_night = false
 	noise = 0
 	talks_today = 0
 	jobs.new_day()
 	seasons.morning(lines)
+	jobs.morning_wear(lines,night_event in ["regn","storm","gale"])
 	if h.ambience != null: h.ambience.morning(lines)
 	if keep != null: keep.morning(lines)
 	if ev != null and ev.side != null: ev.side.morning(lines)
 	omen_morning(lines)
+	if walker != null: walker.morning(lines)
 	if has_trait("trapper") and place.left("game") > 0 and roll(30):
 		place.take("game")
 		give("raw_meat",1)
 		lines.append("Walt caught a hare in his snare. Raw meat +1.")
 	tonight = pick_tonight()
+	if quiet != null: tonight = quiet.night(tonight)
 	if stay_nights >= 1 and h.stop_number == last_stop:
 		lines.append("More tracks around the camper than yesterday. Staying here is getting dangerous.")
 	var tier := danger_tier()
@@ -2136,7 +2274,15 @@ func overnight_passenger(lines: Array) -> void:
 	# Warning signs before someone gives up on you.
 	if p.trust >= 10 and p.trust < 40 and roll(35):
 		lines.append(["%s counted the tins in the fridge when they thought you were asleep." % p.name,"%s sleeps with their bag packed and their boots on." % p.name,"%s has been looking at the road map a lot." % p.name][h.rng.randi()%3])
-	if p.trust < 10:
+	# v74: before they walk, they pack. One day to change their mind.
+	if p.trust < 10 and h.company != null and h.company.last_chance(lines): pass
+	elif int(p.get("leaving_day",-1)) == h.day - 1 and p.trust < 20:
+		p.erase("leaving_day")
+		lines.append("The bag is gone from the door. So is %s." % p.name)
+		rival.on_left(p)
+		remove_passenger()
+		change_mood(-6)
+	elif p.trust < 10:
 		var stolen := ""
 		if roll(40):
 			for id in ["batteries","tape","medicine","food"]:
@@ -2151,7 +2297,9 @@ func overnight_passenger(lines: Array) -> void:
 	elif p.trust < 25:
 		lines.append("%s seems distant and talks about making it alone." % p.name)
 	if not passenger.is_empty(): set_seat()
-	if not passenger.is_empty() and h.company != null: h.company.morning(lines,night_event)
+	if not passenger.is_empty() and h.company != null:
+		h.company.promise_check(lines)
+		h.company.morning(lines,night_event)
 
 func remember(what: String, trust: int) -> void:
 	if passenger.is_empty() or away(): return
@@ -2175,6 +2323,7 @@ var run_stats := {"met":0,"rode":[],"lost":0,"bad_nights":0,"quiet_nights":0}
 
 func new_visitor() -> Dictionary:
 	run_stats.met = int(run_stats.met) + 1
+	if walker != null: walker.choose()
 	var pool := []
 	for i in ROSTER.size():
 		if i not in seen and roster_ok(i): pool.append(i)
@@ -2188,8 +2337,22 @@ func new_visitor() -> Dictionary:
 
 # v57: a person can only come to the door once there's a picture of them.
 func roster_ok(i: int) -> bool:
+	return i != walker_idx and has_picture(i)   # v75: he walks; he never knocks as a stranger
+
+func has_picture(i: int) -> bool:
 	var sp: String = ROSTER[i].sprite
 	return ResourceLoader.exists("res://art/%s.png" % sp) or FileAccess.file_exists("res://art/%s.png" % sp)
+
+# v83: Tess is no longer in the game. A run saved with her goes on with Dale,
+# the other mechanic, and keeps the trust you had built.
+func replace_removed_people() -> void:
+	var dale: Dictionary = {}
+	for i in ROSTER.size():
+		if ROSTER[i].id == "dale":
+			dale = ROSTER[i]
+			if walker_idx >= 0 and not has_picture(walker_idx): walker_idx = i
+	for p in [passenger,visitor,rival.who]:
+		if str(p.get("id","")) == "sofie": p.merge(dale,true)
 
 # v44: one person from the roster, ready to be a visitor or a passenger.
 func person(index: int) -> Dictionary:
@@ -2239,11 +2402,13 @@ func lift_drive() -> void:
 	jobs.pending_note = "%s gets out at the turn for %s. \"This is me. Thank you.\" %s" % [p.name,p.lift_to,thanks]
 	remove_passenger()
 
+var cast := preload("res://cast_3d.gd").new()
+var wardrobe:=preload("res://timber_cast.gd").new()
 func visitor_texture(v: Dictionary) -> Texture2D:
 	if v.has("poses"):
 		var t: Texture2D = h.stage.load_picture(v.poses.get(v.get("pose","stand"),v.sprite))
 		if t != null: return people.wound_texture(t,v)
-	return people.wound_texture(h.stage.load_picture(v.sprite),v)
+	return people.wound_texture(wardrobe.dress(h.stage.load_picture(v.sprite),str(v.get("id",""))),v)
 
 # Seated pose from how the passenger feels about you right now.
 func seat_pose(p: Dictionary) -> String:
@@ -2263,7 +2428,7 @@ func open_door_view() -> void:
 		h.message.text = "No one is outside. Just the wind in the trees."
 		# v72: later in a run, now and then, someone stands far out at the
 		# edge of the lens, half behind the frame. Look again and they're gone.
-		if h.day >= 4 and edge_day != h.day and roll(mini(6+h.day,24)):
+		if h.day >= 4 and edge_day != h.day and (h.director.ok("edge",mini(6+h.day,24)/100.0) if h.get("director") != null else roll(mini(6+h.day,24))):
 			edge_day = h.day
 			var tex: Texture2D = h.stage.load_picture(["zombie_camp_hunched","passenger_older_man","passenger_beanie"][h.rng.randi()%3])
 			if tex != null:
@@ -2392,6 +2557,7 @@ func invite() -> void:
 	set_seat()
 	change_mood(6)
 	var name: String = passenger.name
+	note_turn(h.day,"you let %s in" % name)
 	var text := "You open the door and let %s in. %s Mood +6. Click them to talk." % [name,passenger.trait_text]
 	text += " " + boarding_gift()
 	finish_door(text)
@@ -2400,7 +2566,7 @@ func invite() -> void:
 # What it is depends on who they are; how much is luck, and now and then
 # they have nothing left at all.
 const GIFTS := {"asha":[["bandages",1,1],["medicine",1,1]],"bent":[["raw_meat",1,2],["food",1,2]],
-	"sofie":[["tape",1,1],["scrap",1,3]],"karsten":[["batteries",1,2],["food",1,1]],"jun":[["bottle",1,2],["empty_bottle",1,2]],
+	"casey":[["tape",1,1],["scrap",1,3]],"karsten":[["batteries",1,2],["food",1,1]],"jun":[["bottle",1,2],["empty_bottle",1,2]],
 	"mira":[["food",1,2],["matches",1,2]],"henning":[["food",2,3],["wood",1,2]],"inger":[["medicine",1,1],["bandages",1,1]],
 	"preben":[["raw_meat",2,3]],"dale":[["scrap",2,3],["tape",1,1]],"kenzie":[["food",1,1],["matches",1,2]],"tom":[["blankets",1,1],["food",1,2]],"viggo":[["matches",1,2],["batteries",1,1]],"ejnar":[["wood",1,2],["scrap",1,2]],"tove":[["blankets",1,1],["food",1,1]]}
 const GIFT_LINES := ["%s digs in a coat pocket and puts %s on the table. \"For the ride.\"","%s empties a backpack onto the floor: %s. \"It's all I've got.\"","%s hands you %s without a word."]
@@ -2423,6 +2589,7 @@ func refuse() -> void:
 		remember("how you saw the bite on %s before they did" % name.replace("The stranger","the stranger"),2)
 	elif visitor.asked_who:
 		remember("%s, the one you turned away at the door" % name,-3)
+	if visitor.asked_who: note_turn(h.day,"you turned %s away" % name)
 	else:
 		change_mood(-3)
 		text += " You feel guilty. Mood -3."
@@ -2445,6 +2612,10 @@ func set_seat() -> void:
 	# v73: their things on the table show where trust stands.
 	if h.get("company") != null: h.company.call_deferred("sync_things")
 	var seat: Sprite3D = h.companion.get_child(0)
+	if cast.h == null: cast.setup(h)
+	var figure: bool = cast.seat({} if away() else passenger)
+	seat.visible = not figure
+	if seat.has_meta("blink"): seat.remove_meta("blink")
 	var area: Node3D
 	for a in h.interactables:
 		if a.get_meta("label","") == "Passenger": area = a
@@ -2452,6 +2623,9 @@ func set_seat() -> void:
 		h.companion.visible = false
 		if area != null: area.visible = false
 		return
+	if area != null:
+		area.position = cast.SOFA_EDGE + Vector3(-0.32,0.95,0) if figure else h.companion.position + Vector3.UP*0.62
+		area.get_child(0).shape.size = Vector3(0.85,1.35,0.62) if figure else Vector3(0.70,1.15,0.35)
 	if passenger.has("poses"):
 		var pose_tex: Texture2D = h.stage.load_picture(passenger.poses[seat_pose(passenger)])
 		if pose_tex != null:
@@ -2469,6 +2643,9 @@ func set_seat() -> void:
 		var img := full.get_image()
 		var crop := img.get_region(Rect2i(0,0,img.get_width(),int(img.get_height()*0.56)))
 		seat.texture = ImageTexture.create_from_image(crop)
+		var key:String=passenger.get("id","")
+		if wardrobe.lids.has(key) and passenger.get("wound","")=="":
+			seat.set_meta("blink",[seat.texture,wardrobe.lids[key],4.6+posmod(key.hash(),37)*.085])
 		seat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Head to hips of an adult is ~0.9 m; the cabin is ~1.3x real scale.
 		var tall := 1.22
@@ -2485,6 +2662,7 @@ const TRIP_PLACES := ["the houses down the road","the gas station","the town","t
 
 func send_out(target: String, dog: bool = false):
 	var p := passenger
+	note_turn(h.day,"you sent %s out to search" % str(p.name))
 	if dog: dog_leaves()
 	var r: float = h.rng.randf()
 	var d := 1 if r < 0.4 else (2 if r < 0.75 else (3 if r < 0.95 else 4))
@@ -2663,6 +2841,9 @@ func expedition_return(lines: Array) -> void:
 	var line := "%s is back from %s with %s." % [p.name,trip.where,", ".join(got)]
 	var gear_line: String = outing.passenger_back(p,true)
 	if gear_line != "": line += " " + gear_line
+	if h.company != null:
+		var story: String = h.company.trip_story(p)
+		if story != "": line += " " + story
 	if moved: line += " They followed your tire tracks for miles."
 	if dog:
 		line += " The dog found half of it, they say."
@@ -2704,6 +2885,7 @@ func dog_lost(lines: Array) -> void:
 		change_mood(-8)
 
 func remove_passenger(reason: String = "") -> void:
+	if not passenger.is_empty(): note_turn(h.day,"%s was gone" % str(passenger.name))
 	# v69: everyone who rode with you leaves a polaroid above the door.
 	if keep != null: keep.remember(passenger,reason)
 	passenger = {}
@@ -2718,6 +2900,9 @@ func passenger_menu() -> void:
 	if p.get("want","") != "": want_line = " They asked for %s." % WANT_TEXT.get(p.want,"something")
 	if is_lift(p): want_line += " Riding as far as %s." % p.lift_to
 	h.message.text = "%s %s. %s%s" % [p.name,mood_line,p.trait_text,want_line]
+	if h.company != null and h.company.leaving():
+		h.company.leaving_menu()
+		return
 	# v60 (Agge): a real conversation costs 1 energy; once paid, the rest of
 	# today's talk is free.
 	var paid: bool = talk_paid_day == h.day
@@ -3066,6 +3251,9 @@ const RUNS := preload("res://runs.gd")
 # Called by main.start_intro for a real run (tests keep the fixed seed).
 func begin_run(m: String) -> void:
 	mode = m
+	if h.get("director") != null: h.director.reset()
+	if gale != null: gale.reset()
+	if walker != null: walker.reset()
 	h.rng.seed = RUNS.seed_for(m)
 	story.setup(self)
 	seasons.setup(self)
@@ -3249,7 +3437,13 @@ func listen_radio() -> void:
 		return
 	radio_day = h.day
 	music_day = h.day
+	h.anims.held_use("Radio")
 	h.anims.radio_tune()
+	# v74: now and then, between two stations, something that isn't one.
+	var odd: String = h.uneasy.radio_line() if h.get("uneasy") != null else ""
+	if odd != "":
+		h.message.text = odd
+		return
 	change_mood(3)
 	var goal_line: String = goals.radio_line()
 	# v69: the stations go quiet one by one.
@@ -3262,12 +3456,59 @@ func listen_radio() -> void:
 		return
 	if goal_line != "":
 		h.message.text = "Radio: %s Mood +3." % goal_line
+	elif radio_ahead < 2 and next_kind == "" and h.day >= 4 and h.day < JUNE_LAST and roll(14):
+		# v74: once or twice a run, June passes on a call about a place up
+		# the road. It's true: the next stop is that place.
+		radio_ahead += 1
+		var k: String = ["lake","house","woods","mountains"][h.rng.randi() % 4]
+		next_kind = k
+		h.message.text = "Radio, June: \"%s\" Mood +3." % JUNE_AHEAD[k]
 	elif roll(65) and RADIO_HINTS.has(tonight):
-		h.message.text = "Radio: \"%s\" Mood +3." % RADIO_HINTS[tonight]
+		h.message.text = radio_forecast()
 	elif roll(35):
 		h.message.text = find_lore("Radio, a voice through the static","voice")
 	else:
 		h.message.text = "Radio: "+h.pines.broadcast(h.day)+" Mood +3."
+
+# v74: the radio as narrator. While June is on the air she reads the night's
+# forecast and she's nearly always right. When she's gone, the emergency loop
+# keeps playing a forecast that was recorded weeks ago.
+const JUNE_LAST := 25
+var radio_ahead := 0
+var voices_heard: Array = []
+var block_day := -9          # v75: the last road block
+var block_poor := false      # v75: the logging track ends somewhere poorer
+var went_back_day := -9      # v75: you turned back toward the horde today
+var block                    # v75: roadblock.gd
+var gale                     # v75: gale.gd, a storm seen coming that cannot be outrun
+var quiet                    # v75: quiet.gd, a quiet day or two
+var quiet_day := -20
+var quiet_count := 0
+var quiet_moment := ""
+var walker                   # v75: walker.gd, the man walking north
+var walker_idx := -1
+var walker_step := 0
+var walker_day := -10
+var walker_kind := false
+var walker_named := false
+const JUNE_AHEAD := {
+	"lake":"Somebody called in from up north. The lake road is clear, they say, and there are boats nobody's using.",
+	"house":"A man called from a farm off the highway. He's leaving. He says the cellar's still full, for whoever wants it.",
+	"woods":"A logger got through on the CB. The old logging camp up the road is empty. Dry, he says.",
+	"mountains":"Someone on the ridge road says the overlook is quiet. You can see anything coming from up there."}
+
+func radio_forecast() -> String:
+	var june: bool = h.day < JUNE_LAST
+	# v75: a storm on the way is on every station, June's or not.
+	var g: String = gale.radio_line() if gale != null else ""
+	if g != "": return "Radio, %s: \"%s\" Mood +3." % ["June reading the night's forecast" if june else "the emergency loop",g]
+	var key: String = tonight
+	if not roll(85 if june else 40):
+		var keys: Array = RADIO_HINTS.keys()
+		keys.erase(tonight)
+		key = keys[h.rng.randi() % keys.size()]
+	if june: return "Radio, June reading the night's forecast: \"%s\" Mood +3." % RADIO_HINTS[key]
+	return "Radio, the emergency loop, the same flat voice as always: \"%s\" Mood +3." % RADIO_HINTS[key]
 
 func cook_meal() -> void:
 	h.clear_choices()
@@ -3334,15 +3575,25 @@ func light_stove() -> void:
 	sfx("strike")
 	h.anims.strike_flame(gear.last_fire,"stove")
 	var gain := 8
+	var wet_note := ""
 	if wood > 0:
-		give("wood",-(2 if seasons.winter and wood >= 2 else 1))
+		var burn := 2 if seasons.winter and wood >= 2 else 1
+		var dry := wood - wet_wood
+		var wet_burn := maxi(0,burn - dry)
+		give("wood",-burn)
+		# Dry wood goes first; give() trims wet_wood to what is left.
+		wet_wood = clampi(wet_wood - wet_burn,0,wood)
 		gain += 4
 		stove_wood_day = h.day
+		if wet_burn > 0:
+			stove_wet_day = h.day
+			gain -= 3
+			wet_note = " The wet wood hisses and smokes. It won't give much heat."
 	change_mood(gain)
 	h.set_stove(true)
 	h.update_status()
 	h.clear_choices()
-	h.message.text = "The kindling catches. Orange light flickers across the floor. Mood +%d." % gain
+	h.message.text = "The kindling catches. Orange light flickers across the floor. Mood +%d.%s" % [gain,wet_note]
 	if h.detail_mode == "stove": h.button("Back [Esc]",h.close_detail,h.choices)
 
 func pot_menu() -> void:
@@ -3354,24 +3605,69 @@ func pot_menu() -> void:
 	if h.detail_mode == "kitchen": h.button("Back [Esc]",h.close_detail,h.choices)
 	else: h.button("Close",h.clear_choices,h.choices)
 
+# v75: the fever and the ankle, night by night.
+func overnight_hurts(lines: Array) -> void:
+	# A cold night with no fire can start a fever on its own.
+	if fever == 0 and warmth < 15 and roll(25): fever = 2
+	if fever > 0:
+		var warm: bool = warmth >= 35
+		fever = maxi(0,fever - (2 if warm else 1))
+		h.health = maxi(1,h.health-5)
+		hydration = maxi(0,hydration-10)
+		change_mood(-3)
+		lines.append("You sweat through the blanket and shake at the same time." if fever > 0 else "The fever broke in the night. You're weak, but it broke.")
+		# Someone who cares sits with you.
+		if not passenger.is_empty() and not away() and int(passenger.get("trust",0)) >= 40:
+			h.health = mini(100,h.health+2)
+			lines.append("%s kept a wet cloth on your forehead half the night." % passenger.name)
+	if sprain > 0:
+		sprain = maxi(0,sprain - (2 if strapped else 1))
+		if sprain == 0:
+			strapped = false
+			lines.append("The ankle holds your weight again.")
+		elif not strapped: lines.append("Your ankle is fat and purple. Out there, every step is slow.")
+
+func ankle_mods() -> Array:
+	return [[sprain > 0 and not strapped,-15,"your ankle"],[sprain > 0 and strapped,-5,"your strapped ankle"]]
+
+# A bad blow can turn an ankle. Called where a fall or a struggle hurts you.
+func maybe_sprain(pct: int) -> bool:
+	if sprain > 0 or not roll(pct): return false
+	sprain = 4
+	strapped = false
+	return true
+
+func strap_ankle() -> void:
+	if sprain <= 0 or strapped or h.tape <= 0: return
+	give("tape",-1)
+	strapped = true
+	h.anims.held_use("Tape")
+	h.anims.heal()
+	h.update_status()
+	h.clear_choices()
+	h.message.text = "You wind the tape tight round the ankle and under the heel. It will hold you."
+	h.button("Back [Esc]",h.close_detail,h.choices)
+
 # v66 (Agge): each thing has its job. The bottle of medicine is for
 # sickness (cramps, fever: weak, hungry, thirsty). Bandages are for wounds.
 # A full medkit does both.
 func medicine_menu() -> void:
 	h.clear_choices()
 	h.message.text = "Medicine (%s). For sickness: fever, cramps, a bad stomach." % h.amount_word("Medicine")
+	var had_fever: bool = fever > 0
 	var fix: Button = h.button("Take the medicine",func():
 		give("medicine",-1)
-		sfx("pour")
+		h.anims.held_use("Medicine")
 		h.anims.heal()
 		sick = 0
+		fever = 0
 		var doris: bool = has_trait("pharmacist") and not away()
 		h.health = mini(100,h.health+(15 if doris else 5))
 		h.update_status()
 		h.clear_choices()
-		h.message.text = "Bitter. An hour later the cramps let go." if not doris else "%s checks the dose twice and gives you something for the stomach too. By noon you feel human." % passenger.name
+		h.message.text = ("Bitter. By noon the fever is down and you can think again." if had_fever else "Bitter. An hour later the cramps let go.") if not doris else "%s checks the dose twice and gives you something for the stomach too. By noon you feel human." % passenger.name
 		h.button("Back [Esc]",h.close_detail,h.choices),h.choices)
-	fix.disabled = medicine <= 0 or sick <= 0
+	fix.disabled = medicine <= 0 or (sick <= 0 and fever <= 0)
 	h.button("Back [Esc]",h.close_detail,h.choices)
 
 func medkit_menu() -> void:
@@ -3379,16 +3675,18 @@ func medkit_menu() -> void:
 	h.message.text = "The medkit (%s). Dressings, pills, a needle. For anything." % h.amount_word("First aid")
 	var fix: Button = h.button("Open the medkit",func():
 		give("medkit",-1)
-		sfx("tear")
+		h.anims.held_use("First aid")
 		h.anims.heal()
 		wound = 0
 		sick = 0
+		fever = 0
+		if sprain > 0: strapped = true
 		h.health = mini(100,h.health+25)
 		h.update_status()
 		h.clear_choices()
 		h.message.text = "You clean, dress and swallow what you need. You'll mend now."
 		h.button("Back [Esc]",h.close_detail,h.choices),h.choices)
-	fix.disabled = medkits <= 0 or (wound == 0 and sick == 0 and h.health >= 100)
+	fix.disabled = medkits <= 0 or (wound == 0 and sick == 0 and fever == 0 and (sprain == 0 or strapped) and h.health >= 100)
 	h.button("Back [Esc]",h.close_detail,h.choices)
 
 func bandage_heal() -> int:
@@ -3461,7 +3759,20 @@ func morning_event() -> void:
 func road_event() -> bool:
 	# v67 (Agge): a drive is a drive, not a lottery. Now and then the road
 	# itself has something on it.
-	if game_over or h.health <= 0 or not roll(22): return false
+	if game_over or h.health <= 0: return false
+	if quiet != null and quiet.today(): return false
+	if walker != null:
+		walker.choose()
+		morning_active = true
+		h.event_active = true
+		after_card = h.open_stop
+		if walker.road():
+			result_title = card_title.text
+			return true
+		morning_active = false
+		h.event_active = false
+		after_card = Callable()
+	if not roll(22): return false
 	result_title = ""
 	morning_active = true
 	h.event_active = true
@@ -3500,16 +3811,25 @@ func because_lines(lines: Array) -> void:
 	out.shuffle()
 	if not out.is_empty(): lines.append(out[0])
 
-func death_chain() -> String:
+# v74: "How it ended": the three to five turns that led here, in order.
+func timeline() -> Array:
+	var near := turns.filter(func(t): return h.day - int(t.day) <= 20)
+	if near.size() < 3: near = turns.duplicate()
+	return near.slice(maxi(0,near.size()-5))
+
+func death_chain(with_start: bool = true) -> String:
 	var parts := []
 	# Where it started: the earliest turning point in the last two weeks.
 	for t in turns:
+		if not with_start: break
 		if h.day - int(t.day) <= 14:
 			parts.append("It started on day %d: %s." % [int(t.day),t.text])
 			break
 	if satiety < 25: parts.append("You hadn't eaten properly for days.")
 	if hydration < 25: parts.append("You were badly dehydrated.")
 	if sick > 0: parts.append("You were sick.")
+	if fever > 0: parts.append("You had a fever.")
+	if sprain > 0 and not strapped: parts.append("You could hardly walk.")
 	if wound > 0: parts.append("A wound never healed.")
 	if mood < 20: parts.append("You had stopped hoping.")
 	var recent := []
@@ -3567,6 +3887,7 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 	current_event = ""
 	hide_card()
 	h.clear_choices()
+	h.message.text = ""
 	# v41: the run is over, so its save goes; the record stays.
 	var sg = preload("res://save_game.gd")
 	sg.delete()
@@ -3640,7 +3961,9 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 	mk.call(reason,22,Color("e8dcc0"))
 	# v51: the death report: how it came to this, so the next run can learn.
 	if dead:
-		var chain := death_chain()
+		var line_up := timeline()
+		if line_up.size() >= 2: col.add_child(timeline_row(line_up))
+		var chain := death_chain(line_up.size() < 2)
 		if chain != "": mk.call(chain,17,Color("b8a888"))
 	mk.call(run_summary(),17,Color("b8a888"))
 	mk.call("You lasted %d days. %s Endings found: %d of %d." % [h.day,record,found,goals.ENDINGS.size()],18,Color("a89878"))
@@ -3696,3 +4019,53 @@ func release_run() -> void:
 	late = null
 	keep = null
 	outing = null
+
+func timeline_row(line_up: Array) -> Control:
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_theme_constant_override("separation",6)
+	var head := Label.new()
+	head.text = "HOW IT ENDED"
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_font_override("font",h.ui.font)
+	head.add_theme_font_size_override("font_size",15)
+	head.add_theme_color_override("font_color",Color("9b8b70"))
+	box.add_child(head)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation",8)
+	box.add_child(row)
+	var steps := line_up.duplicate()
+	steps.append({"day":h.day,"text":"the end of the road","last":true})
+	for i in steps.size():
+		var st: Dictionary = steps[i]
+		if i > 0:
+			var arrow := Label.new()
+			arrow.text = ">"
+			arrow.add_theme_font_override("font",h.ui.font)
+			arrow.add_theme_font_size_override("font_size",18)
+			arrow.add_theme_color_override("font_color",Color("6e604c"))
+			arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(arrow)
+		var cell := VBoxContainer.new()
+		cell.custom_minimum_size = Vector2(150,0)
+		cell.add_theme_constant_override("separation",2)
+		var d := Label.new()
+		d.text = "DAY %d" % int(st.day)
+		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		d.add_theme_font_override("font",h.ui.font)
+		d.add_theme_font_size_override("font_size",16)
+		d.add_theme_color_override("font_color",Color("c9563f") if st.get("last",false) else Color("e6d6aa"))
+		cell.add_child(d)
+		var tx := Label.new()
+		var words := str(st.text)
+		tx.text = words.substr(0,1).to_upper() + words.substr(1)
+		tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tx.custom_minimum_size = Vector2(150,0)
+		tx.add_theme_font_override("font",h.ui.font)
+		tx.add_theme_font_size_override("font_size",14)
+		tx.add_theme_color_override("font_color",Color("b8a888"))
+		cell.add_child(tx)
+		row.add_child(cell)
+	return box

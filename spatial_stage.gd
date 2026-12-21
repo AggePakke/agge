@@ -15,7 +15,7 @@ const NEW_PROPS := {
 const GEAR_SIZE := {"Tape":0.14,"First aid":0.2,"Flashlight":0.16,"Batteries":0.16,"Emergency blanket":0.2,"Medicine":0.17,"Bandages":0.13,"Dog food":0.40}
 const PASSENGERS := [
 	"passenger_mira","passenger_older_man","passenger_asha","passenger_burgundy",
-	"passenger_jun","passenger_braids","passenger_beanie","passenger_older_woman"
+	"passenger_jun","passenger_beanie","passenger_older_woman"
 ]
 # v19: every loose sprite gets a natural home at real-world scale.
 # The cabin is built ~1.3x real size, so heights here are real cm x 1.3.
@@ -433,7 +433,9 @@ func build_pickups() -> void:
 					if c is MeshInstance3D: c.visible = false
 				var pot := prop(object,"Pot",Vector3.DOWN*0.11,0.30)
 				pot.pixel_size = minf(pot.pixel_size,0.56/pot.texture.get_width())
-				pot.position.y = -0.11 + pot.pixel_size*pot.texture.get_height()*0.5
+				# The handle fills the right third of the image. Align the bowl with the burner.
+				pot.offset.x=.112/pot.pixel_size
+				pot.position.y = -0.104 + pot.pixel_size*pot.texture.get_height()*0.5
 				contact_shadow(object,Vector3.DOWN*0.105,0.40)
 		if label == "Bucket":
 			var bucket := prop(object,label,Vector3.DOWN*0.21,0.42)

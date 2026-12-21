@@ -78,7 +78,12 @@ func _process(delta: float) -> void:
 		life.stream = get_sound("crickets" if h.night else "birds")
 		life.volume_db = -26.0 if h.night else -30.0
 		life.play()
+	# v75 (Agge): clearer nights without words. While something hostile is out
+	# there and you choose, the crickets stop and your heart is in your ears.
+	var sv = h.survival
+	var threat: bool = not away and sv != null and h.night and sv.night_phase == "choose" and (sv.current_event in sv.HOSTILE_EVENTS or str(sv.current_event).begins_with("m_") or sv.current_event in sv.ZOMBIE_EVENTS)
 	if away or (h.survival!=null and h.survival.seasons!=null and h.survival.seasons.winter): life.volume_db = -80.0
+	elif threat: life.volume_db = move_toward(life.volume_db,-70.0,delta*40.0)
 	elif not h.night and h.ambience != null and not h.ambience.birds_ok(): life.volume_db = -80.0
 	elif hush > 0.0: life.volume_db = -60.0
 	elif h.stage!=null and h.stage.frost.step in [1,2]: life.volume_db = -35.0 if h.stage.frost.step==1 else -39.0
@@ -95,6 +100,7 @@ func _process(delta: float) -> void:
 	if not away and hp < 35 and hp > 0: target = lerpf(-22.0,-6.0,clampf((35.0-hp)/25.0,0.0,1.0))
 	# v69: your own heart, loud in your ears, while a stranger stands at the door.
 	if not away and h.detail_mode == "peephole" and h.survival != null and not h.survival.visitor.is_empty(): target = maxf(target,-15.0)
+	if threat: target = maxf(target,-19.0)
 	heart.volume_db = move_toward(heart.volume_db,target,delta*30.0)
 	next_creak -= delta
 	if next_creak <= 0.0:
@@ -179,6 +185,12 @@ func breathe() -> void:
 
 # A scare may happen tonight: rare, never two in three days, not on day 1-2.
 func scare_ready(chance: float) -> bool:
+	# v74: the director decides (pause, rhythm, tension); this keeps the old
+	# last_scare_day in step for code that still reads it.
+	if h.get("director") != null:
+		if not h.director.ok("jump",chance): return false
+		last_scare_day = h.day
+		return true
 	# v54: at least two days apart (was three), so they come back sooner.
 	if h.day < 3 or h.day - last_scare_day < 2: return false
 	if rng.randf() >= chance: return false
@@ -221,7 +233,7 @@ func make(kind: String) -> AudioStreamWAV:
 	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2,"steps":3.0,"scrape":2.2,"chop":1.8,"splash":1.6,"pour":1.4,"strike":0.9,"tear":0.7,
 		"knock":1.5,"growl":2.0,"howl":2.6,"thunder":3.0,"whistle":1.2,"hiss":2.2,"shutter":0.35,"glass":1.0,
 		"engine":3.4,"shot":1.4,"snore":2.4,"squeak":1.2,"yawn":2.0,"drip":1.6,"thump":0.6,"bell":2.0,"rain":6.0,"motor":4.0,
-		"frogs":6.0,"creek":6.0,"branch":0.8,"loose_door":1.4,"owl":2.2,"car_far":5.0,"loon":3.0,"tick":1.0,"powder":0.86,"lake_ice":1.7}[kind]
+		"frogs":6.0,"creek":6.0,"branch":0.8,"loose_door":1.4,"owl":2.2,"car_far":5.0,"loon":3.0,"tick":1.0,"powder":0.86,"lake_ice":1.7,"skid":1.5,"saw":2.4}[kind]
 	var n := int(RATE*length)
 	var data := PackedByteArray()
 	data.resize(n*2)
@@ -342,6 +354,18 @@ func make(kind: String) -> AudioStreamWAV:
 				v = ((ph[0]*2.0-1.0)*0.25 + lp*0.9)*grit*sin(PI*clampf(t/2.2,0.0,1.0))*0.9
 			# v63 (Agge, "sound instead of text"): small sounds for the routine
 			# things, so the line under the view can be shorter.
+			# v76: hard braking on a gritty road, and a hand saw in green wood.
+			"skid":
+				lp += (r.randf_range(-1,1)-lp)*0.55
+				lp2 += (r.randf_range(-1,1)-lp2)*0.06
+				var chatter := 0.6 + 0.4*sin(TAU*(26.0-12.0*t)*t)
+				v = (lp*0.7 + lp2*1.4)*chatter*clampf(t*12.0,0.0,1.0)*clampf((1.5-t)/0.5,0.0,1.0)
+			"saw":
+				# Strokes in and out: rasp rising and falling, a short gap between.
+				var st := fmod(t,0.6)/0.6
+				lp += (r.randf_range(-1,1)-lp)*0.45
+				var teeth := 0.55 + 0.45*sin(TAU*(140.0+60.0*st)*t)
+				v = lp*teeth*sin(PI*st)*1.3
 			"chop":
 				# Three hatchet blows into wood: a knock and a short split.
 				var k := fmod(t,0.6)

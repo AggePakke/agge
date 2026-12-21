@@ -26,6 +26,9 @@ var shake := true          # camera rattles during events
 var flashes := true        # v69: red and white screen flashes, lightning
 var guidance := true       # v71: road-book pages the first time things happen
 var big_text := false      # v69: larger card, message and button text
+var colour_vision := 0     # v74: 0 normal, 1 red-green, 2 blue-yellow
+var clear_hover := false   # v74: a stronger hover glow
+var low_detail := false    # v74: for weak PCs: no shadows, fewer drops
 var window_size := 0       # v69: index in SIZES, used when not fullscreen
 const SIZES := [Vector2i(1280,720),Vector2i(1600,900),Vector2i(1920,1080),Vector2i(2560,1440)]
 var waiting_action := ""   # v69: the key being changed
@@ -133,6 +136,22 @@ func build() -> void:
 	toggle_row(s,"Camera shake",shake,func(on): shake = on; save_settings())
 	toggle_row(s,"Screen flashes",flashes,func(on): flashes = on; save_settings())
 	toggle_row(s,"Larger text",big_text,func(on): big_text = on; apply_text(); save_settings())
+	toggle_row(s,"Low detail (weak PCs)",low_detail,func(on):
+		low_detail = on
+		if h.access != null: h.access.apply()
+		save_settings())
+	toggle_row(s,"Clear highlight",clear_hover,func(on):
+		clear_hover = on
+		if h.access != null: h.access.apply()
+		save_settings())
+	var cv := Button.new()
+	cv.text = "Colour vision: " + str(preload("res://access.gd").MODES[colour_vision])
+	cv.pressed.connect(func():
+		colour_vision = (colour_vision + 1) % 3
+		cv.text = "Colour vision: " + str(preload("res://access.gd").MODES[colour_vision])
+		if h.access != null: h.access.apply()
+		save_settings())
+	s.add_child(cv)
 	toggle_row(s,"Road book tips",guidance,func(on):
 		guidance = on
 		if h != null and h.guide != null: h.guide.enabled = on; h.guide.dismiss()
@@ -170,7 +189,7 @@ func build() -> void:
 		key_buttons[a[0]] = b
 		grid.add_child(b)
 	c.add_child(grid)
-	c.add_child(label("Mouse: look and click · Right-click: back\n1-8: fixed views in the camper · Esc: this menu",15,Color("a89878")))
+	c.add_child(label("Mouse: look and click · Right-click: back\n1-8: fixed views in the camper · Esc: this menu\nController: left stick moves the pointer · A: click · B: back\nShoulders: look left and right · Y: turn the seat · X: diary · Start: this menu",15,Color("a89878")))
 	c.add_child(button("Reset keys",func():
 		keys.reset()
 		refresh_keys()))
@@ -323,6 +342,9 @@ func load_settings() -> void:
 	shake = cfg.get_value("video","shake",shake)
 	flashes = cfg.get_value("video","flashes",flashes)
 	big_text = cfg.get_value("video","big_text",big_text)
+	colour_vision = int(cfg.get_value("video","colour_vision",colour_vision))
+	clear_hover = bool(cfg.get_value("video","clear_hover",clear_hover))
+	low_detail = bool(cfg.get_value("video","low_detail",low_detail))
 	guidance = cfg.get_value("game","guidance",guidance)
 	window_size = cfg.get_value("video","window_size",window_size)
 	music_volume = cfg.get_value("audio","music",music_volume)
@@ -337,6 +359,9 @@ func save_settings() -> void:
 	cfg.set_value("video","shake",shake)
 	cfg.set_value("video","flashes",flashes)
 	cfg.set_value("video","big_text",big_text)
+	cfg.set_value("video","colour_vision",colour_vision)
+	cfg.set_value("video","clear_hover",clear_hover)
+	cfg.set_value("video","low_detail",low_detail)
 	cfg.set_value("game","guidance",guidance)
 	cfg.set_value("video","window_size",window_size)
 	cfg.set_value("audio","music",music_volume)

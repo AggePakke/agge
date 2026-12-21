@@ -23,8 +23,18 @@ func setup(survival) -> void:
 func morning(lines: Array) -> void:
 	var already := winter
 	winter = winter or h.day>=winter_day
+	if winter and not already and h.survival != null:
+		h.survival.note_turn(h.day,"winter came" + (" with no firewood stacked" if int(h.survival.wood) == 0 else ""))
 	roll_weather(lines)
+	if s.get("gale") != null: s.gale.morning(lines)
+	if s.get("quiet") != null: s.quiet.morning(lines)
 	if already: return  # v57: the cold now lives in survival.warmth
+	# v74: the signs come early and in no fixed order of days, so you can
+	# read the season, not count it.
+	if h.day == winter_day - 9 - posmod(winter_day,2):
+		lines.append("Frost on the windshield this morning. It's gone by noon, but it was there.")
+	elif h.day == winter_day - 6:
+		lines.append("The birches turned yellow overnight. The wind is taking the leaves.")
 	if not warned and h.day >= winter_day - 3:
 		warned = true
 		lines.append("Geese overhead all morning, flying south in long lines. The air smells of metal.")
@@ -38,7 +48,7 @@ var first_snow_pending := false
 func first_snow_card() -> bool:
 	if not first_snow_pending: return false
 	first_snow_pending = false
-	s.jobs.open_card("Winter","Snow on the hood. Our tracks are filling in.\nThe nights are colder. I wake up hungry. There's less water under the ice, and the animals are hiding. I can melt snow in a pot over the fire.")
+	s.jobs.open_card("Winter","Snow on the hood. Our tracks are filling in.\nThe nights are colder. I wake up hungry. There's less water under the ice, and the animals are hiding. I can melt snow in a pot over the fire.\nWood I cut now will be wet. The road is slow in the snow, and so are they.")
 	h.pines.picture(s,"snow")
 	s.add_choice({"label":"Pull the blankets closer","win":func():
 		s.change_mood(-4)
@@ -98,7 +108,7 @@ func roll_weather(lines: Array) -> void:
 func mods() -> Array:
 	return [[winter,-12,"winter: everything is frozen or hiding"],[weather == "fog",6,"the fog hides you"],
 		[weather == "heat",-6,"the heat wears you down"],[weather == "wind",-5,"the wind carries your scent"],[weather == "storm",-12,"the storm"],
-		[s.past == "hunter",10,"you grew up hunting"],[s.past == "nurse",-6,"you never learned the woods"],[s.past == "mechanic",-5,"your knee"]]
+		s.ankle_mods()[0],s.ankle_mods()[1],[s.past == "hunter",10,"you grew up hunting"],[s.past == "nurse",-6,"you never learned the woods"],[s.past == "mechanic",-5,"your knee"]]
 
 func water_scale() -> float:
 	return 0.6 if winter else 1.0

@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cx012yxioga1f"
-path="res://.godot/imported/passenger_braids.png-214d336a99b825929af84ef828f932fb.ctex"
+uid="uid://d1ludflhqoby0"
+path="res://.godot/imported/wreck_open_hub.png-bd7c18dc6b0103471f3cdae21f68ad4f.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "9da830c46143f2b05dff97cdad364553"
 }
 
 [deps]
 
-source_file="res://art/passenger_braids.png"
-dest_files=["res://.godot/imported/passenger_braids.png-214d336a99b825929af84ef828f932fb.ctex"]
+source_file="res://models/roadblock/wreck_open_hub.png"
+dest_files=["res://.godot/imported/wreck_open_hub.png-bd7c18dc6b0103471f3cdae21f68ad4f.ctex"]
 
 [params]
 
@@ -23,7 +26,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

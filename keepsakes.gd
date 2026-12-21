@@ -199,15 +199,15 @@ func on_drive() -> bool:
 
 static func save_last_run(day: int, reason: String, page: String) -> void:
 	var cfg := ConfigFile.new()
-	cfg.load(RECORDS)
+	preload("res://save_game.gd").safe_load(cfg,RECORDS)
 	cfg.set_value("last_run","day",day)
 	cfg.set_value("last_run","reason",reason)
 	cfg.set_value("last_run","page",page)
-	cfg.save(RECORDS)
+	preload("res://save_game.gd").safe_save(cfg,RECORDS)
 
 static func last_run() -> Dictionary:
 	var cfg := ConfigFile.new()
-	if cfg.load(RECORDS) != OK or not cfg.has_section("last_run"): return {}
+	if preload("res://save_game.gd").safe_load(cfg,RECORDS) != OK or not cfg.has_section("last_run"): return {}
 	var page: String = str(cfg.get_value("last_run","page",""))
 	if page == "": return {}
 	return {"day":int(cfg.get_value("last_run","day",0)),"reason":str(cfg.get_value("last_run","reason","")),"page":page}
