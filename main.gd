@@ -73,6 +73,7 @@ var v4
 var anims
 var nightfx
 var interaction_visuals
+var access   # v74: colour vision, clear highlight, controller
 var animation_busy := false
 var detail_mode := ""
 var saved_camera_transform: Transform3D
@@ -141,6 +142,8 @@ func _ready() -> void:
 	ui.setup(self)
 	pause_menu = preload("res://pause_menu.gd").new()
 	pause_menu.setup(self)
+	access = preload("res://access.gd").new()
+	access.setup(self)
 	sound = preload("res://soundscape.gd").new()
 	sound.setup(self)
 	music = preload("res://music.gd").new()

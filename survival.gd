@@ -903,7 +903,7 @@ func add_choice(choice: Dictionary) -> Button:
 		sleep_pill.show()
 	else:
 		card_choices.add_child(b)
-	b.text = text
+	b.text = text + risk_tag(choice)
 	b.disabled = not can_pay(cost)
 	if b.disabled: b.text += "  · missing"
 	# v64 (Agge): no hints about what is wise or what might happen; only
@@ -914,6 +914,31 @@ func add_choice(choice: Dictionary) -> Button:
 	b.pressed.connect(func(): pick(choice))
 	live_choices.append(choice)
 	return b
+
+# v74 (point 5): before you choose, the kind of risk is shown, never the odds.
+# A choice can say it outright ("risk":"hurt"/"loud"/"trust"); otherwise the
+# verb gives it away. Anything that can go either way is "uncertain".
+const RISK_WORDS := {
+	"hurt":["fight","attack","hit ","chase","catch","swing","take it down","grab","wrestle","push","go out","step out","investigate","climb","pry","break in","jump"],
+	"loud":["shout","bang","honk","shoot","fire a","start the engine","smash","yell","tap the glass","knock","rev","horn"],
+	"trust":["ask them to leave","refuse","accuse","confront","search their","check for bites","say no","lie","turn them away"],
+}
+const RISK_TEXT := {"hurt":"you could get hurt","loud":"it makes noise","trust":"it costs trust","uncertain":"it could go either way"}
+
+func risk_kind(choice: Dictionary) -> String:
+	if choice.has("risk"): return str(choice.risk)
+	var l := str(choice.get("label","")).to_lower()
+	for k in RISK_WORDS:
+		for w in RISK_WORDS[k]:
+			if l.begins_with(w) or l.contains(" " + w): return k
+	var pct: int = int(choice.get("pct",-1))
+	if pct >= 0 and pct < 100 and choice.has("lose"): return "uncertain"
+	return ""
+
+func risk_tag(choice: Dictionary) -> String:
+	var k := risk_kind(choice)
+	if k == "" or choice.get("sleep",false): return ""
+	return "  · " + str(RISK_TEXT.get(k,k))
 
 func tile_style(border: Color, glow: Color, bg: Color) -> StyleBoxFlat:
 	var st := StyleBoxFlat.new()
@@ -967,7 +992,7 @@ func register_prepared(area: Node3D, choice: Dictionary, text: String) -> Button
 	var b := Button.new()
 	b.disabled = not can_pay(choice.get("cost",{}))
 	choice["_button"] = b
-	choice["_text"] = text if not b.disabled else text + "  · missing"
+	choice["_text"] = (text + risk_tag(choice)) if not b.disabled else text + "  · missing"
 	if not prepared.has(area): prepared[area] = []
 	prepared[area].append(choice)
 	var names := []

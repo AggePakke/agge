@@ -6,6 +6,7 @@ var contours := {}
 var outline_material: ShaderMaterial
 var highlighted_sprite: Sprite3D
 var original_tint := Color.WHITE
+var halo_strength := 0.7   # v74: quieter by default; "Clear highlight" raises it
 
 func setup(host) -> void:
 	h = host
@@ -54,7 +55,7 @@ func refresh_hover() -> void:
 	sprite.modulate = base * (Color(1.025,1.055,1.02) if ready else Color(1.035,1.035,1.035))
 	var g := halo(sprite)
 	g.visible = ready
-	if ready: g.modulate = Color(0.65,0.87,0.56,0.075 if h.night else 0.14)
+	if ready: g.modulate = Color(0.65,0.87,0.56,minf(1.0,(0.075 if h.night else 0.14)*halo_strength))
 
 func hover(area) -> void:
 	var target = root_for(area) if area != null else null
