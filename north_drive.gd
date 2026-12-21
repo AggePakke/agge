@@ -90,6 +90,10 @@ void fragment(){
 		float turn=1.1+6.6*(1.-smoothstep(1.,23.,abs(near_stop)));
 		if(abs(abs(wx-turn)-.74)<.24+g*.12)road*=snow?.79:.86;
 	}
+	// Dappled bands stay fixed to the world rather than the camera.
+	float canopy=sin(along*.48+offset*.64)+.55*sin(along*.97-offset*.36)+.24*n;
+	float shade=smoothstep(.28,1.3,canopy);
+	road*=1.-shade*(.065+.09*smoothstep(1.,6.,x));
 	road*=.86+g*.16;
 	ALBEDO=mix(road*tint,vec3(.34,.38,.39)*tint,smoothstep(30.,110.,depth)*.8);
 }
@@ -151,6 +155,8 @@ func plant(h,key:String,x:float,z:float,height:float,parent=null):
 	s.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
 	s.shaded=false
 	s.set_meta("road_z",z)
+	s.set_meta("stand",.88+.12*absf(sin(z*13.47)) if height>2. else 1.)
+	s.flip_h=x<0 and int(z*10)%3==0
 	s.set_meta("base_y",s.position.y)
 	if parent==null:
 		s.set_meta("offset_x",x)
@@ -262,6 +268,16 @@ func populate(h):
 			# v73: young spruce right at the ditch, so the forest crowds the road.
 			if i%3==1 and absf(local)>30: plant(h,"forest_tree_spruce_dense",side*rng.randf_range(5.9,6.6),z+1.4,rng.randf_range(3.2,5.5))
 			plant(h,"forest_boulder_large" if seg==2 and i%3==0 else ("gray_rock" if i%5==1 else "dry_grass"),side*rng.randf_range(4.5,5.4),z+.6,1.35 if seg==2 and i%3==0 else rng.randf_range(.27,.72))
+	# Small uneven clumps give near-field parallax. Separate random stream.
+	var brush:=RandomNumberGenerator.new()
+	brush.seed=9971
+	for i in 64:
+		var z:=brush.randf_range(1.,464.)
+		var side:=1. if i%2 else -1.
+		if side>0 and absf(fposmod(z+78.,156.)-78.)<23.: continue
+		var keys:=["forest_fern_low","dry_grass","forest_grass_tall","forest_rocks_round","forest_deadfall_branches"]
+		for j in 3:
+			plant(h,keys[(i+j*j)%keys.size()],side*brush.randf_range(5.1,6.35),z+float(j)*.68,brush.randf_range(.27,.72))
 func park(h,kind:String):
 	if not view: build(h)
 	if not initialized:
@@ -326,6 +342,10 @@ func vary(ahead:int,seed_value:int):
 		var open:=signf(x)==clearing_side and absf(fposmod(z,LENGTH)-gap)<17.
 		var shift:=rng.randf_range(0,3.8) if absf(x)>6 else rng.randf_range(0,.65)
 		if open and absf(x)>6: shift+=9
+		if absf(x)>6:
+			# Thin the near row in short runs. Keep the distant treeline.
+			var group:=sin(z*.127+ahead*2.7+signf(x)*1.6)
+			shift+=smoothstep(.25,.97,group)*5.5
 		spr.position.x=x+signf(x)*shift+curve(z)
 
 # v73: must match hill() in the PAVEMENT shader.
@@ -353,6 +373,10 @@ func position_road(d:float):
 	var ch:=hill(travel)
 	var slope:=(hill(travel+5.)-hill(travel-5.))/10.
 	cam.rotation.x=deg_to_rad(-3)+atan(slope)*.8
+	if rolling and rolling.render_target_update_mode==SubViewport.UPDATE_ALWAYS:
+		var axes:=cam.basis*Basis(Vector3.UP,PI)
+		var pose:=Transform3D(axes,cam.position-axes*Vector3(.1,1.72,2.72))
+		project_pane(rolling_eye,pose,host.get_meta("cab_side"),Vector2(1.5,1.75),.18)
 	asphalt.set_shader_parameter("cam_h",ch)
 	asphalt.set_shader_parameter("bends",bends)
 	asphalt.set_shader_parameter("routes",surfaces)
@@ -363,6 +387,11 @@ func position_road(d:float):
 			s.position.z=-fposmod(float(s.get_meta("road_z"))-travel+2,468)+2
 			s.position.y=float(s.get_meta("base_y",0.0))+hill(travel-s.position.z)-ch
 			s.visible=s.position.z > -108
+			if s.visible:
+				var falloff:=smoothstep(14.,96.,-s.position.z)
+				var stand:float=s.get_meta("stand",1.)
+				s.modulate=roadside_tint*Color(stand,stand,stand).lerp(Color(.72,.82,.92),falloff*.79)
+				s.transparency=smoothstep(92.,107.,-s.position.z)
 	for n in props:
 		var rz:float=n.get_meta("road_z")
 		n.position.z=-fposmod(rz-travel+2,468)+2
@@ -392,8 +421,8 @@ func tick(time:float):
 			side_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 		var q:=u/depart_u
 		var c0=host.outdoor
+		eye.near=lerpf(3.,.3,smoothstep(0,.2,q))
 		place_eye(c0.approach.at(1.0-.4*q*q))
-		eye.near=lerpf(9.0,.3,smoothstep(0,.2,q))
 		position_road(0)
 		return
 	if u<sw:
@@ -412,8 +441,8 @@ func tick(time:float):
 	blink(p<.8 and fmod(time,.7)<.35)
 	var c=host.outdoor
 	if c.approach!=null:
+		eye.near=lerpf(.3,3.,smoothstep(.82,1.0,p))
 		place_eye(c.approach.at(s))
-		eye.near=lerpf(.3,9.0,smoothstep(.82,1.0,p))
 
 # How fast the camper is going at time t (0..1), for the engine and the sway.
 func speed_at(time:float)->float:
@@ -430,20 +459,29 @@ func blink(on:bool):
 	m.albedo_color=Color("62e070") if on else Color("1f3a22")
 
 func begin_approach():
+	rolling.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	snapshot=""
 	draw_camp(host,kinds[(slot+1)%3],next_stop)
 	window.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	side_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 
 func place_eye(pose:Transform3D):
+	project_pane(eye,pose,panel,panel.mesh.size,eye.near)
+	project_pane(side_eye,pose,host.get_meta("cab_side"),Vector2(1.5,1.75),.18)
+
+# Off-axis projection keeps the horizon continuous around the A-pillar.
+func project_pane(camera:Camera3D,pose:Transform3D,glass:Node3D,span:Vector2,clip:float):
 	var seat:=Vector3(.1,1.72,2.72)
-	eye.global_position=pose*seat
-	eye.global_basis=pose.basis*Basis.from_euler(Vector3(deg_to_rad(-3),PI,0))
-	var pane:Sprite3D=host.get_meta("cab_side")
-	side_eye.global_position=eye.global_position
-	side_eye.look_at(pose*pane.position,Vector3.UP)
+	var axes:=glass.basis.orthonormalized()
+	var delta:=axes.inverse()*(glass.position-seat)
+	camera.global_transform=pose*Transform3D(axes,seat)
+	var factor:=clip/-delta.z
+	camera.set_frustum(span.y*factor,Vector2(delta.x,delta.y)*factor,clip,340.)
 
 func stop():
+	window.render_target_update_mode=SubViewport.UPDATE_ONCE
+	side_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+	rolling.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	blink(false)
 	slot=(slot+1)%3
 	position_road(0)
@@ -460,6 +498,9 @@ var rear_eye:Camera3D
 var door_view:SubViewport
 var door_eye:Camera3D
 var plate_region:=Rect2()
+var rolling:SubViewport
+var rolling_eye:Camera3D
+var roadside_tint:=Color.WHITE
 var side_view:SubViewport
 var side_eye:Camera3D
 var window:SubViewport
@@ -475,7 +516,7 @@ const PREVIEW_LAYER:=8
 func build_window(h):
 	host=h
 	window=SubViewport.new()
-	window.size=Vector2i(640,360)
+	window.size=Vector2i(720,237)
 	window.world_3d=h.viewport.find_world_3d()
 	window.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	h.add_child(window)
@@ -499,6 +540,14 @@ func build_window(h):
 	side_eye.far=340
 	side_eye.fov=30
 	side_view.add_child(side_eye)
+	rolling=SubViewport.new()
+	rolling.size=side_view.size
+	rolling.world_3d=view.find_world_3d()
+	rolling.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	h.add_child(rolling)
+	rolling_eye=Camera3D.new()
+	rolling_eye.environment=cam.environment
+	rolling.add_child(rolling_eye)
 	# v71: the rear window and the peephole look at the same camp from the
 	# camper's real place and direction.
 	rear_view=SubViewport.new()
@@ -536,10 +585,13 @@ func build_window(h):
 func show_road():
 	if not showing_camp: return
 	showing_camp=false
+	window.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	side_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	var pane:Sprite3D=host.get_meta("cab_side")
-	pane.texture=host.stage.load_picture("frost_forrude" if season>=3 else "forrude")
-	pane.region_enabled=true
-	pane.pixel_size=1.5/pane.region_rect.size.x
+	pane.texture=rolling.get_texture()
+	pane.region_enabled=false
+	pane.pixel_size=1.5/rolling.size.x
+	rolling.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	sunlight.visible=false
 	restore_plates(host)
 	var c=host.outdoor
@@ -569,12 +621,8 @@ func draw_camp(h,k:String,stop_number:int):
 	snapshot=key
 	c.prepare_preview(k,stop_number,eye.environment,sky,sunlight)
 	var pose:Transform3D=c.parking_pose()
+	eye.near=3.0
 	place_eye(pose)
-	eye.fov=47
-	# v69: the camper never parks nose-first into a tree; whatever stands right
-	# in front of the glass is not drawn.
-	eye.near=9.0
-	side_eye.near=3.0
 	var pane:Sprite3D=h.get_meta("cab_side")
 	pane.region_enabled=false
 	pane.texture=side_view.get_texture()
@@ -586,8 +634,8 @@ func draw_camp(h,k:String,stop_number:int):
 	showing_camp=true
 	var mat:StandardMaterial3D=panel.material_override
 	mat.albedo_texture=window.get_texture()
-	mat.uv1_scale=Vector3(1,.585,1)
-	mat.uv1_offset=Vector3(0,.208,0)
+	mat.uv1_scale=Vector3.ONE
+	mat.uv1_offset=Vector3.ZERO
 	window.render_target_update_mode=SubViewport.UPDATE_ONCE
 	place_back(pose)
 	rear_view.render_target_update_mode=SubViewport.UPDATE_ONCE
@@ -638,7 +686,7 @@ func tint(daylight:Color):
 		var u:float=host.v4.drive_clock/duration
 		var first_cut:=depart_u if depart_u>0 else .09
 		var distance_to_cut:=minf(absf(u-first_cut),absf(u-switch_u()))
-		shade=smoothstep(.006,.032,distance_to_cut)
+		shade=smoothstep(.002,.011,distance_to_cut)
 	return (Color.WHITE if showing_camp else daylight)*Color(shade,shade,shade)
 
 
@@ -667,6 +715,7 @@ func weather(s)->void:
 	var base:=Color("abb9bf") if season>=3 else Color("b4ad99")
 	for spr in grove.sprites:
 		if spr.get_parent()==view: spr.modulate=base*t
+	roadside_tint=base*t
 	if distant!=null: distant.modulate=t.lerp(Color.WHITE,.3)
 	if rain_fx==null:
 		rain_fx=CPUParticles3D.new()

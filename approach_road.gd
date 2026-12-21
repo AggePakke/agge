@@ -181,6 +181,7 @@ func dress(turn: Vector3, end: Vector3) -> void:
 	flat_box(Vector3(turn.x-4.0,0.95,ROAD_Z+ROAD_W*0.5+1.06),Vector3(0.1,0.16,0.02),c.hp.flat("b0502e"))
 	flat_box(Vector3(turn.x+16.0,0.5,ROAD_Z-ROAD_W*0.5-1.1),Vector3(0.08,1.0,0.08),post)
 	landmarks(turn,post)
+	preload("res://verge.gd").shoulders(c,self)
 
 # v73: the turn-in reads from a distance: a gravel mouth off the shoulder,
 # an old mailbox on a post and a pair of orange reflector posts.

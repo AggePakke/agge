@@ -1,5 +1,37 @@
 extends RefCounted
 
+var visitor: Sprite3D
+var window_time := -1.0
+var window_stop := -1
+
+# Fixed in the opening, between the pane and the center mullion.
+func window(c,porch:Node3D):
+	visitor=Sprite3D.new()
+	visitor.texture=c.art("monster_pale_woman")
+	visitor.region_enabled=true
+	visitor.region_rect=Rect2(0,0,290,336)
+	visitor.pixel_size=.0028
+	visitor.position=Vector3(2.28,1.50,-3.036)
+	visitor.rotation.y=PI
+	visitor.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	visitor.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
+	visitor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	visitor.modulate=Color("4b545a")
+	visitor.visible=false
+	porch.add_child(visitor)
+
+func window_tick(c,delta:float):
+	if c.kind!="house" or c.zstate!="hidden" or c.station!="camp" or c.h.event_active or (c.walking and visitor.visible):
+		hide_watcher()
+		return
+	if c.walking: return
+	window_time-=delta
+	if window_time<=0 or absf(c.look_yaw)>19:
+		hide_watcher()
+	elif window_time<2.6:
+		visitor.visible=true
+		visitor.position.x=2.28+.11*smoothstep(1.7,2.6,window_time)
+
 var watcher: Sprite3D
 var seen := -1
 var timer := -1.0
@@ -74,17 +106,26 @@ func dress(c,k: String,parent: Node3D) -> void:
 func arrive(c) -> void:
 	hide_watcher()
 	select_variant(c,c.h.stop_number)
+	if c.kind=="house" and c.h.day>=3 and window_stop!=c.h.stop_number and c.h.energy<=3:
+		window_stop=c.h.stop_number
+		if posmod(hash([window_stop,c.h.day,314]),3)==0: window_time=4.2
 	if c.kind!="woods" or c.h.day<3 or seen==c.h.day or last_stop==c.h.stop_number: return
 	if c.h.energy>2 and c.h.survival.seasons.weather!="fog": return
+	watcher.modulate=Color("657079") if c.h.survival.seasons.weather=="fog" else Color("505e70")
 	last_stop = c.h.stop_number
 	if posmod(hash([c.h.day,last_stop,719]),4)==0: timer = 3.6
 
 func hide_watcher() -> void:
+	window_time=-1.0
+	if visitor: visitor.hide()
 	timer = -1.0
 	if watcher: watcher.visible = false
 
 func tick(c,delta: float) -> void:
+	if window_time>=0: window_tick(c,delta)
 	if timer<0: return
+	# Wait out the step down. Station changes and threats still cancel the sighting.
+	if c.walking and c.station=="camp" and not watcher.visible and not c.h.event_active and c.zstate=="hidden": return
 	if c.walking or c.zstate!="hidden" or c.station!="camp" or c.kind!="woods" or c.h.event_active:
 		hide_watcher()
 		return
@@ -92,6 +133,8 @@ func tick(c,delta: float) -> void:
 	if timer<=0 or (watcher.visible and absf(c.look_yaw)>9):
 		hide_watcher()
 	elif timer<1.6:
+		var foot:=preload("res://footing.gd").surface(c,"woods",watcher.position.x,watcher.position.z)
+		watcher.position.y=foot+watcher.pixel_size*watcher.texture.get_height()*.5
 		watcher.visible = true
 		seen = c.h.day
 

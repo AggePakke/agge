@@ -184,6 +184,7 @@ func build() -> void:
 		hp.root = r
 		call("build_" + k)
 		dusk_woods.dress(self,k,r)
+		preload("res://verge.gd").dress(self,k)
 	hp.root = root
 	grove.flock(root)
 	# v63: now and then an animal stands far off at the edge of the clearing.
@@ -379,7 +380,7 @@ func build_lake() -> void:
 	var keel := hp.bx(Vector3(-6.6,0.45,SHORE_Z-1.3),Vector3(0.06,0.04,3.0),hp.flat("2c3a33"))
 	keel.rotation_degrees.y = 14
 	hp.bx(Vector3(-6.6,0.02,SHORE_Z-1.3),Vector3(1.12,0.05,3.05),hp.flat("6b5d48")).rotation_degrees.y = 14
-	trees_at([Vector2(-11,2),Vector2(-13.5,6),Vector2(-11.8,9.2),Vector2(9.5,2.5),Vector2(11.5,6.5),Vector2(8.6,9.4),Vector2(-14,0),Vector2(14,0.5)],6,9)
+	trees_at([Vector2(-13,2),Vector2(-16,4.5),Vector2(-14.6,7.3),Vector2(9.5,2.5),Vector2(11.5,6.5),Vector2(8.6,9.4),Vector2(-14,0),Vector2(14,0.5)],6,9)
 	scatter(["fern","dry_grass","gray_rock","white_flowers"],14,Rect2(-9,1,18,9))
 	# v64: Codex' cattails and round stones along the waterline.
 	for i in 6:
@@ -459,6 +460,7 @@ func farmhouse_details() -> void:
 	porch.position = Vector3(-4.5,0,17)
 	porch.rotation_degrees.y = 8
 	hp.root.add_child(porch)
+	dusk_woods.window(self,porch)
 	var oak := hp.flat("675443")
 	var trim := hp.flat("413c33")
 	var zinc := hp.flat("485356")
@@ -1255,9 +1257,8 @@ func enter(fresh: bool = false) -> void:
 			foot.z = minf(foot.z,SHORE_Z-2.0)
 			if foot.x > DOCK_X.x-1.0 and foot.x < DOCK_X.y+1.0:
 				foot.x = DOCK_X.y+1.5
-		w.position = Vector3(foot.x,w.position.y,foot.z)
 		w.flip_h = rng.randf() < 0.5
-		w.visible = true
+		preload("res://verge.gd").animal(self,w,foot)
 	for area in spots:
 		var k: String = area.get_meta("kind","")
 		area.visible = k == "" or k == kind
