@@ -41,3 +41,4 @@ Read this before building the next passenger or figure model.
 24. Check the size in the camper. A costume is a person plus the mascot head (Billy 1.98 m).
 25. Narrow hips by moving the hip joints, but overlapping thighs hide half of each thigh: widen the legs about their own axis (leg_k) so they stay natural.
 26. Narrow shoulders on the clothing too (shoulder_in on the shoulder band), not only the arm joints (arm_in), or the figure gets a broad "triangle" top over thin legs.
+27. The hip is the sides of the lower torso and pelvis where the hanging arms rest: bring that in (hip_in, a few cm a side, fading out down the upper thigh), never the whole leg spacing or the leg thickness.

@@ -48,7 +48,7 @@ CHARS = {
                   chin=82, head_w=29, head_d=70, neck_w=16, neck_d=18, neck_y=778, jaw=0.5,
                   foot_w=17, waist=212, arm_bake=66, head_merge=True, hand_len=30, torso_depth=1.12,
                   parts=[dict(name="hair", bone="head", rows=(14, 100), side_max=774)],
-                  face_reach=1.2, arm_in=10, shoulder_in=0.10, thigh_c=0.70, hip_k=0.74, leg_splay=5, leg_k=1.12,
+                  face_reach=1.2, arm_in=10, shoulder_in=0.10, thigh_c=0.70, hip_k=0.74, leg_splay=5, leg_k=1.12, hip_in=0.03,
                   shoulder=80, elbow=148, wrist=200),
     "billy": dict(front=(0, 480, 600, 1024), side=(600, 480, 900, 1024), back=(900, 480, 1536, 1024),
                   height=1.98, armpit=668, torso=86, crotch=830, ankle=955, neck=616, arm_y=746,
@@ -690,6 +690,17 @@ def make_warp(c, F, px, legs, arm_prof, keep_deg=3.0):
             if skip is not None:
                 wp = wp * ~skip
             out[:, 0] *= 1.0 - (1.0 - pk) * wp
+        hin = c.get("hip_in", 0.0)
+        if hin > 0:
+            # The hip itself (sides of the lower torso and the pelvis, where
+            # the hanging arms rest) comes in hin metres a side; the legs
+            # below the crotch keep their width, the middle hardly moves.
+            Hz = min(v[0][1] for v in L.values())
+            wp = (smoothstep((arm_z - 0.06 - co[:, 2]) / 0.10)
+                  * smoothstep((co[:, 2] - (Hz - 0.20)) / 0.16))
+            if skip is not None:
+                wp = wp * ~skip
+            out[:, 0] -= np.sign(out[:, 0]) * hin * np.minimum(np.abs(out[:, 0]) / 0.09, 1.0) * wp
         lk = c.get("leg_k", 1.0)
         if lk != 1.0:
             # Fuller legs: each leg widened about its own axis (thighs to
