@@ -84,6 +84,7 @@ var survival
 var pines := preload("res://pines.gd").new()
 var guide
 var company
+var uneasy   # v74: small wrong things (uneasy.gd)
 var director = preload("res://director.gd").new()   # v74: when things happen
 var ambience   # v69: the body, rain on glass, place sounds, cars at night
 var ui
@@ -162,6 +163,8 @@ func _ready() -> void:
 	company = preload("res://company.gd").new()
 	company.setup(self)
 	director.setup(self)
+	uneasy = preload("res://uneasy.gd").new()
+	uneasy.setup(self)
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
 		visual.layers = FRIDGE_LAYER
 	for light in world.find_children("*","Light3D",true,false):
@@ -748,6 +751,7 @@ func close_detail(instant: bool = false) -> void:
 	if detail_mode == "rear":
 		set_rear_curtains(false)
 		survival.horde.clear_figures()
+		if uneasy != null: uneasy.on_rear_close()
 	if detail_mode == "door":
 		var hinge: Node3D = get_meta("side_door")
 		create_tween().set_trans(Tween.TRANS_SINE).tween_property(hinge,"rotation_degrees:y",0.0,0.45)
@@ -796,6 +800,7 @@ func open_rear_window() -> void:
 		survival.horde.show_figures()
 		message.text = "You look out of the rear window. " + survival.horde.hint()
 	button("Back [Esc]",close_detail,choices)
+	if uneasy != null: uneasy.on_rear_open()
 	if night and sound.scare_ready(0.22): jump_rear()
 
 # ---------- v43: jumpscares ----------

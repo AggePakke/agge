@@ -1231,6 +1231,8 @@ func prepare_preview(k:String,stop_number:int,e:Environment,sky:ProceduralSkyMat
 	for m in w.specks+w.leaves: m.visible=false
 	for m in w.haze: m.material_override.albedo_color.a=.03
 	for m in w.water: m.material_override.albedo_color.a=.1
+	# v74: the morning's prints show from the door and the windows too.
+	if stop_number==h.stop_number: show_traces()
 	camp_layers(8)
 
 
@@ -1336,6 +1338,18 @@ func show_traces() -> void:
 	var side := -1.0 if r.randf() < 0.5 else 1.0
 	# From the tree line, past the fire, to just behind where you stand.
 	var pts := [Vector3(side*9.0,0,9.5),Vector3(side*4.5,0,7.0),Vector3(side*1.9,0,4.6),Vector3(side*1.2,0,1.6),Vector3(side*0.4,0,-0.6)]
+	# v74: or all the way round the camper and off again, on a night nothing came.
+	if t.get("circle",false):
+		var pose := parking_pose()
+		var mid: Vector3 = pose.origin - ORIGIN
+		mid.y = 0.0
+		var fwd: Vector3 = pose.basis.z
+		var across: Vector3 = pose.basis.x
+		pts = [mid + across*10.0 + fwd*3.0]
+		for i in 15:
+			var a := TAU*float(i)/14.0
+			pts.append(mid + across*cos(a)*2.9 + fwd*sin(a)*6.4)
+		pts.append(mid - across*9.0 - fwd*4.0)
 	var step := 0.55 if k == "feet" else (0.4 if k == "paws" else 0.5)
 	var n := 0
 	for i in pts.size()-1:
@@ -1366,7 +1380,7 @@ func show_traces() -> void:
 			d += step
 			n += 1
 	# Feet stop by the camper and mill about there.
-	if k == "feet":
+	if k == "feet" and not t.get("circle",false):
 		for i in 7:
 			foot_print(Vector3(r.randf_range(-1.2,1.2),0,r.randf_range(-1.4,-0.3)),r.randf_range(0,TAU),mud)
 

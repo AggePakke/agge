@@ -1430,6 +1430,10 @@ func start_night() -> void:
 	night_notes.clear()
 	night_missing.clear()
 	trace = {"day":h.day+1,"kind":trace_kind(event)}
+	# v74: a quiet night, and in the morning a second set of prints goes all
+	# the way round the camper. Nothing else happened. Nothing you saw.
+	if trace.kind == "" and event in CALM_EVENTS and h.get("director") != null and h.director.ok("footprints",0.3):
+		trace = {"day":h.day+1,"kind":"feet","circle":true}
 	if drawn: night_notes.append("They found me. I stayed in one place too long." if found_here else "All that noise yesterday drew something in.")
 	if not no_cues and h.nightfx != null: h.nightfx.wake()
 	h.companion.set_meta("worried",true)
@@ -3251,6 +3255,11 @@ func listen_radio() -> void:
 	radio_day = h.day
 	music_day = h.day
 	h.anims.radio_tune()
+	# v74: now and then, between two stations, something that isn't one.
+	var odd: String = h.uneasy.radio_line() if h.get("uneasy") != null else ""
+	if odd != "":
+		h.message.text = odd
+		return
 	change_mood(3)
 	var goal_line: String = goals.radio_line()
 	# v69: the stations go quiet one by one.
