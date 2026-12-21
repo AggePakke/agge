@@ -43,6 +43,13 @@ func run():
 	for j in 5:
 		c.pick_camp_variant(j)
 		await shot("site"+str(c.camp_variant))
+	for energy in [6,3,1]:
+		g.energy=energy
+		c.light_camp()
+		await shot("sky"+str(energy))
+	g.night=true
+	c.light_camp()
+	await shot("moon")
 	c.fire_lit=true
 	c.update_fire_visual()
 	await shot("fire")

@@ -1,6 +1,7 @@
 extends Node3D
 # Tess, an articulated seated cut of the mechanic. Forward is local Z.
 var head:=Node3D.new()
+var plait:=Node3D.new()
 var eyes:=Node3D.new()
 var torso:=Node3D.new()
 var clock:=0.
@@ -15,7 +16,22 @@ func weave():
 			var v:float=[.79,.81,.85,.89,.92][rng.randi()%5]
 			img.set_pixel(x,y,Color(v,v,v))
 	grain=ImageTexture.create_from_image(img)
-const JACKET="753f32"
+# Worn buffalo check and alternating ribs on the wool underlayer.
+func cloth(rib:bool):
+	var im:=grain.get_image()
+	for y in 32:
+		for x in 32:
+			var col:=im.get_pixel(x,y)
+			var thread:=1.0 if (x+y)%3 else .89
+			if rib:
+				col*=Color(.64,.65,.76) if y%8<3 else Color(1.33,1.22,1.01)
+			else:
+				if x%16<7: col*=Color(.67,.74,.84)
+				if y%16<7: col*=Color(.6,.68,.78)
+				if x%16==11 or y%16==11: col*=Color(1.22,1.38,1.29)
+			im.set_pixel(x,y,col*thread)
+	return ImageTexture.create_from_image(im)
+const JACKET="994c37"
 const HIDE="482b25"
 const HAIR="382622"
 const SKIN="bf8461"
@@ -32,9 +48,11 @@ func finish(p:Node3D,m:Mesh,c:String,at:Vector3)->MeshInstance3D:
 		if not grain: weave()
 		if c in [SKIN,"bb7853","a36850","da936e","dbbc93"]:
 			mat.albedo_color=Color(c).darkened(.18)
+		elif c in [JACKET,KNIT,"824737"]: mat.albedo_texture=cloth(c==KNIT)
 		else: mat.albedo_texture=grain
 		mat.uv1_triplanar=true
 		mat.uv1_scale=Vector3.ONE*3.1
+		if c in [JACKET,KNIT,"824737"]: mat.uv1_scale=Vector3.ONE*(1.55 if c!=KNIT else 3.)
 		mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		mat.cull_mode=BaseMaterial3D.CULL_DISABLED
 		mats[c]=mat
@@ -107,21 +125,23 @@ func _ready():
 		box(self,boot.x+.044,-.706,boot.z,.287,.159,.178,"423027")
 		box(self,boot.x+.044,-.789,boot.z,.298,.04,.183,"251f1c")
 	# Narrow chin, off-centre nose, swept fringe, one high eyebrow.
-	hull(head,SKIN,[[-.167,.064,.076,-.008,.052],[-.115,.117,.127,-.004,.016],[-.013,.16,.154,0,.002],[.117,.151,.152,0,0],[.167,.087,.088,0,0]])
-	hull(head,"bb7853",[[-.072,.029,.026,-.008,.15],[-.053,.035,.038,-.007,.161],[.031,.017,.02,0,.134]],5)
-	box(head,-.007,-.103,.134,.072,.009,.009,"623934",.075)
-	box(head,.005,-.113,.13,.042,.006,.007,"da936e")
+	hull(head,SKIN,[[-.178,.047,.055,-.018,.085],[-.154,.078,.084,-.014,.055],[-.102,.109,.118,-.008,.026],[-.026,.165,.154,0,.002],[.117,.151,.152,0,0],[.167,.087,.088,0,0]])
+	hull(head,"bb7853",[[-.081,.024,.021,-.015,.168],[-.056,.04,.044,-.011,.166],[.031,.017,.02,0,.134]],5)
+	box(head,-.013,-.106,.138,.059,.008,.009,"542d28",-.045)
+	box(head,.024,-.101,.136,.023,.008,.009,"542d28",.43)
+	box(head,-.01,-.116,.138,.042,.006,.007,"da936e")
 	hull(head,HAIR,[[.026,.167,.162,0,-.013],[.122,.185,.179,-.017,-.015],[.192,.134,.137,-.036,-.02],[.218,.066,.081,-.027,-.03]])
 	link(head,Vector3(-.052,.065,-.076),Vector3(-.112,-.174,-.11),.126,.076,HAIR)
 	for s in [-1,1]:
 		box(head,s*.149,-.028,.002,.041,.079,.047,"a36850")
 		link(head,Vector3(s*.139,.111,.055),Vector3(s*.146,-.075,.07),.047,.015,HAIR)
-		box(eyes,s*.061,.001,.145,.066,.026,.008,"dbbc93",s*.047)
-		box(eyes,s*.061-.007,.003,.151,.023,.028,.007,"33251e")
+		box(eyes,s*.061,.001+s*.002,.145,.071,.032,.008,"dbbc93",s*.047)
+		box(eyes,s*.061-.009,.003,.151,.026,.032,.007,"33251e")
 		box(eyes,s*.061-.01,.009,.156,.006,.006,.003,"edcfab")
-		box(head,s*.061,.015,.15,.077,.009,.011,INK,s*.07)
-		box(head,s*.063,.038+s*.008,.151,.083,.016,.009,HAIR,s*.148)
-		for j in 3: box(head,s*(.064+j*.011),-.033+(j%2)*.008,.141,.005,.005,.005,"925337")
+		box(head,s*.061,.018+s*.002,.15,.077,.009,.011,INK,s*.07)
+		box(head,s*.063,.038+s*.008,.151,.083,.016,.009,HAIR,s*.093-.13)
+		box(head,s*.064,-.021,.147,.05,.006,.005,"925337",s*.15)
+		for j in 3: box(head,s*(.064+j*.011),-.044+(j%2)*.011,.146,.008,.008,.006,"925337")
 		var cx:float=s*.083-.012
 		box(head,cx,.131,.142,.156,.106,.066,HIDE,-.105)
 		box(head,cx,.133,.177,.142,.094,.017,BRASS,-.105)
@@ -130,21 +150,32 @@ func _ready():
 		box(head,cx+.008,.138,.198,.006,.054,.004,"4c6660",-.55)
 	for j in 3:
 		link(head,Vector3(-.12+j*.026,.105,.122),Vector3(-.135+j*.016,.024+j*.016,.105),.032,.009,HAIR)
+	for j in 4:
+		var root:=Vector3(.026+j*.019,.114,.122)
+		link(head,root,Vector3(.115+j*.011,.029-j*.016,.132-j*.009),.033,.007,"523125" if j%2 else HAIR)
+	link(head,Vector3(-.108,.158,-.07),Vector3(-.174,.221,-.135),.091,.066,HAIR)
+	box(torso,.18,.397,.199,.096,.043,.009,"b39870",.08)
+	for j in 4:
+		box(torso,.15+j*.017,.397,.205,.009,.019,.004,HIDE,.08)
 	for j in 5:
 		box(torso,.105,.25+j*.046,.221,.015,.018,.01,BRASS)
 	box(head,-.01,.13,.179,.039,.034,.025,"534133")
 	link(head,Vector3(.164,-.04,.036),Vector3(.204,.134,-.027),.009,.009,"d69a39")
 	link(head,Vector3(.204,.134,-.027),Vector3(.207,.151,-.032),.009,.002,"ddc492")
+	head.add_child(plait)
+	plait.position=Vector3(-.129,-.092,-.003)
 	for j in 8:
-		var a:=Vector3(-.129+.013*(j%2),-.092-j*.049,-.003+minf(.147,j*.032))
-		link(head,a,a+Vector3(.012*(-1 if j%2 else 1),-.074,.034),.051-j*.003,.041-j*.003,"503125" if j%2 else HAIR)
-	box(head,-.12,-.49,.167,.054,.028,.055,"984032")
+		var a:=Vector3(-.129+.013*(j%2),-.092-j*.049,-.003+minf(.262,j*.047))
+		link(plait,a-plait.position,a-plait.position+Vector3(.012*(-1 if j%2 else 1),-.074,.034),.051-j*.003,.041-j*.003,"503125" if j%2 else HAIR)
+	box(plait,.009,-.398,.292,.054,.028,.055,"984032")
 func _process(dt):
 	if not is_visible_in_tree(): return
 	clock+=dt
 	var beat:=fmod(clock,10.)
 	var glance:=smoothstep(3.,3.45,beat)*(1.-smoothstep(5.2,5.86,beat))
-	torso.rotation.y=.27
+	torso.rotation.y=.46
+	torso.rotation.z=-.068
 	torso.rotation.x=.066+.011*sin(clock*1.83)
-	head.rotation=Vector3(.012+.123*glance,-.32-.39*glance,.089-.065*glance)
+	head.rotation=Vector3(.012+.123*glance,-.61-.44*glance,.168-.065*glance)
+	plait.rotation.y=.27+.42*glance+.018*sin(clock*1.83)
 	eyes.visible=fmod(clock,4.7)>.125 and absf(beat-3.15)>.061

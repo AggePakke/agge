@@ -1388,6 +1388,8 @@ func enter(fresh: bool = false) -> void:
 	walking = false
 	var sky: ProceduralSkyMaterial = h.stage.sky
 	saved.sky_top = sky.sky_top_color
+	saved.cover = sky.sky_cover
+	saved.cover_mod = sky.sky_cover_modulate
 	saved.sky_horizon = sky.sky_horizon_color
 	saved.ground_horizon = sky.ground_horizon_color
 	light_camp()
@@ -1524,6 +1526,29 @@ func walk_to(name: String) -> void:
 
 # Called from main.close_detail when the camp view closes.
 # A short winter day still reaches dusk before the last action.
+# Sample around a cylinder so the cloud bank wraps at the panorama seam.
+static var cloud_bank:Texture2D
+static func cloud_map()->Texture2D:
+	if cloud_bank: return cloud_bank
+	var noise:=FastNoiseLite.new()
+	noise.seed=218
+	noise.frequency=.021
+	noise.fractal_octaves=5
+	var im:=Image.create(1024,512,false,Image.FORMAT_RGBA8)
+	for x in 1024:
+		var a:=TAU*x/1024.
+		var u:=163.*cos(a)
+		var v:=163.*sin(a)
+		for y in range(145,246):
+			var t:=float(246-y)
+			var n:=noise.get_noise_3d(u,v,3.*y)+.18*smoothstep(0.,38.,t)
+			if n<.11: continue
+			var col:=Color("afa6a0") if n<.14 else (Color("9899a0") if n<.26 else Color("626d80"))
+			col.a=.84*smoothstep(0.,23.,t)*smoothstep(145.,187.,y)
+			im.set_pixel(x,y,col)
+	cloud_bank=ImageTexture.create_from_image(im)
+	return cloud_bank
+
 func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:DirectionalLight3D=null) -> void:
 	if not e: e=h.env.environment
 	if not sky: sky=h.stage.sky
@@ -1547,7 +1572,7 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 	sky.ground_horizon_color = sky.sky_horizon_color
 
 	e.ambient_light_color = Color("8397b3").lerp(Color("a0b6c4"),daylight)
-	e.ambient_light_energy = 0.47 + 0.05 * daylight
+	e.ambient_light_energy = 0.53 - 0.01 * daylight
 	e.fog_light_color = Color("59697a").lerp(Color("829497"),daylight)
 	e.fog_density = 0.004 + 0.002 * (1.0 - daylight)
 	if foggy:
@@ -1592,6 +1617,12 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 		sun.light_energy = 0.14
 		sun.light_color = Color("acc7ea")
 		ridge_tint = Color("586c85")
+	sky.sky_cover=cloud_map()
+	var tint:= (Color("e9b9af") if dawn else Color("eda189")).lerp(Color("b2c9d6"),daylight)
+	if light_night: tint=Color("314560")
+	if wet: tint=tint.darkened(.27)
+	tint.a=.18 if foggy else .79
+	sky.sky_cover_modulate=tint
 	for material in ridges:
 		material.albedo_color = ridge_tint.lightened(0.20) if foggy else ridge_tint
 		material.disable_fog = not foggy and not wet
@@ -1629,6 +1660,8 @@ func on_close() -> void:
 	# v69 merge: closing a view that never opened the stop has nothing to restore.
 	if saved.has("sky_top"):
 		h.stage.sky.sky_top_color = saved.sky_top
+		h.stage.sky.sky_cover = saved.cover
+		h.stage.sky.sky_cover_modulate = saved.cover_mod
 		h.stage.sky.sky_horizon_color = saved.sky_horizon
 		h.stage.sky.ground_horizon_color = saved.ground_horizon
 		e.ambient_light_color = saved.amb
