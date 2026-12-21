@@ -57,11 +57,32 @@ func apply() -> void:
 	var mode: int = int(pm.colour_vision) if pm != null else 0
 	filter.visible = mode > 0
 	filter_mat.set_shader_parameter("mode",mode)
+	low_detail(pm != null and pm.low_detail)
 	var iv = h.interaction_visuals
 	if iv != null and iv.outline_material != null:
 		var clear: bool = pm != null and pm.clear_hover
 		iv.outline_material.set_shader_parameter("glow_color",Color(0.68,0.88,0.61,0.26 if clear else 0.085))
 		iv.halo_strength = 2.0 if clear else 0.7
+
+# ---------- low detail ----------
+# Shadows are the dearest thing in the picture on a weak graphics chip. The
+# camper keeps its lamp light, only without cast shadows.
+var low_defaults := {}
+func low_detail(on: bool) -> void:
+	if not on and low_defaults.is_empty(): return
+	var vp: Viewport = h.get_viewport()
+	var subs: Array = h.find_children("*","SubViewport",true,false)
+	if on and low_defaults.is_empty():
+		for l in [h.get("sun"),h.get("lamp")]:
+			if l is Light3D: low_defaults[l] = l.shadow_enabled
+		if vp != null: low_defaults[vp] = vp.positional_shadow_atlas_size
+		for v in subs: low_defaults[v] = (v as SubViewport).positional_shadow_atlas_size
+	for k in low_defaults:
+		if not is_instance_valid(k): continue
+		if k is Light3D: k.shadow_enabled = false if on else bool(low_defaults[k])
+		elif k is Viewport: k.positional_shadow_atlas_size = 512 if on else int(low_defaults[k])
+	RenderingServer.directional_shadow_atlas_set_size(1024 if on else 4096,true)
+	if not on: low_defaults.clear()
 
 # ---------- controller ----------
 const STICK_SPEED := 900.0

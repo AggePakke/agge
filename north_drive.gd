@@ -394,6 +394,8 @@ func tick(time:float):
 			departing=true
 			window.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 			side_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+			# v74 (weak PCs): the road isn't on the glass yet while you pull out.
+			view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		var q:=u/depart_u
 		var c0=host.outdoor
 		place_eye(c0.approach.at(1.0-.4*q*q))
@@ -538,6 +540,7 @@ func build_window(h):
 	window.add_child(sunlight)
 
 func show_road():
+	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	if not showing_camp: return
 	showing_camp=false
 	var pane:Sprite3D=host.get_meta("cab_side")
@@ -553,6 +556,10 @@ func show_road():
 	mat.uv1_offset=Vector3.ZERO
 	mat.albedo_texture=view.get_texture()
 	snapshot=""
+	# v74 (weak PCs): on the open road nobody looks at the camp views; stop
+	# drawing them until the turn-in brings them back (begin_approach).
+	window.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	side_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 
 func refresh(h):
 	if not panel or not h.is_node_ready() or h.outdoor.active or h.intro_active or h.survival==null: return
