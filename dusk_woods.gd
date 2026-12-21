@@ -10,13 +10,13 @@ func window(c,porch:Node3D):
 	visitor.texture=c.art("monster_pale_woman")
 	visitor.region_enabled=true
 	visitor.region_rect=Rect2(0,0,290,336)
-	visitor.pixel_size=.0028
+	visitor.pixel_size=.0031
 	visitor.position=Vector3(2.28,1.50,-3.036)
 	visitor.rotation.y=PI
 	visitor.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	visitor.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
 	visitor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	visitor.modulate=Color("4b545a")
+	visitor.modulate=Color("a4ada8")
 	visitor.visible=false
 	porch.add_child(visitor)
 
@@ -32,7 +32,10 @@ func window_tick(c,delta:float):
 		if not visitor.visible and not c.h.survival.no_cues:
 			c.h.hollow.play(c.h,"creak",Vector3(-2,0,4),-16,.86)
 		visitor.visible=true
-		visitor.position.x=2.28+.11*smoothstep(1.7,2.6,window_time)
+		var retreat:=smoothstep(1.82,2.6,window_time)+1.-smoothstep(.0,.56,window_time)
+		visitor.position.x=2.47+.12*retreat
+		visitor.position.y=1.48-.08*retreat
+		visitor.modulate=Color("aeb6ae").lerp(Color("50595b"),retreat)
 
 var watcher: Sprite3D
 var seen := -1

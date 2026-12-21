@@ -37,6 +37,7 @@ var root: Node3D
 var kind_roots := {}
 var kind := "lake"
 var wildlife: Array = []
+var wildlife_time:=0.
 var built := false
 var active := false
 var camera: Camera3D
@@ -352,6 +353,24 @@ func build_lake() -> void:
 		for x in [DOCK_X.x-0.085,DOCK_X.y+0.085]:
 			hp.bx(Vector3(x,-0.095,zz),Vector3(0.14,1.11,0.14),posts)
 		hp.bx(Vector3(3.15,0.012,zz),Vector3(1.13,0.096,0.13),posts)
+	# Dock ladder on the water side, away from the fishing spot.
+	var zinc:=hp.flat("696e65")
+	var cord:=hp.flat("81684b")
+	for zz in [14.25,14.83]:
+		hp.bx(Vector3(3.84,.04,zz),Vector3(.05,1.26,.05),zinc)
+		hp.bx(Vector3(3.69,.67,zz),Vector3(.35,.05,.05),zinc)
+		hp.bx(Vector3(3.54,.46,zz),Vector3(.05,.4,.05),zinc)
+	for i in 4:
+		hp.bx(Vector3(3.84,.18-i*.23,14.54),Vector3(.065,.045,.58),zinc)
+	for zz in [13.5,15.6,DOCK_END-.1]:
+		for i in 3: hp.bx(Vector3(2.515,.35+.029*i,zz),Vector3(.17,.022,.17),cord)
+	for j in 2:
+		var start:float=[13.5,15.6][j]
+		var span:float=[2.1,1.8][j]
+		for i in 6:
+			var t:float=(i+.5)/6.
+			var rope:=hp.bx(Vector3(2.515,.391-.178*sin(t*PI),start+t*span),Vector3(.031,.031,span/6.+.019),cord)
+			rope.rotation.x=atan(.178*PI*cos(t*PI)/span)
 	# v67: the far shore is a painted plate: low peaks, two wooded ridges.
 	var shore := preload("res://backdrops.gd").make("lake",11)
 	backdrop(shore,95)
@@ -463,6 +482,33 @@ func farmhouse_details() -> void:
 	porch.rotation_degrees.y = 8
 	hp.root.add_child(porch)
 	dusk_woods.window(self,porch)
+	# A broken louver and a peeling fascia. Keep the watcher window clear.
+	var faded:=hp.flat("726051")
+	var coal:=hp.flat("393932")
+	for x in [-3.08,-1.36,1.41,3.12]:
+		var shutter:=Node3D.new()
+		porch.add_child(shutter)
+		shutter.position=Vector3(x,1.49,-3.102)
+		if x==3.12: shutter.rotation.z=.24
+		hp.bx(Vector3.ZERO,Vector3(.32,1.43,.052),coal,shutter)
+		for j in 8:
+			if j==2 and x==3.12: continue
+			hp.bx(Vector3(0,.6-j*.17,-.04),Vector3(.30,.135,.05),faded,shutter).rotation.x=.24
+	for x in [-3.46,3.46]:
+		hp.bx(Vector3(x,1.5,-3.045),Vector3(.1,2.96,.07),faded,porch)
+	# Door casing, recessed panels and an old brass latch.
+	for x in [-.5,.5]:
+		hp.bx(Vector3(x,1.,-3.065),Vector3(.075,2.,.09),faded,porch)
+	for y in [.65,1.58]:
+		hp.bx(Vector3(0,y,-3.044),Vector3(.72,.67,.018),coal,porch)
+		hp.bx(Vector3(0,y,-3.058),Vector3(.66,.61,.018),hp.flat("54483b"),porch)
+	hp.bx(Vector3(-.391,1.13,-3.083),Vector3(.081,.24,.086),coal,porch)
+	hp.bx(Vector3(-.32,1.16,-3.137),Vector3(.19,.035,.04),hp.flat("ab8758"),porch)
+	for j in 6:
+		hp.bx(Vector3(0,.204,-3.075-j*.159),Vector3(2.14,.017,.15),hp.flat("725e4c" if j%2==0 else "695744"),porch)
+	for x in [-3.08,-1.36,1.41,3.12]:
+		for y in [1.01,1.98]:
+			hp.bx(Vector3(x,y,-3.182),Vector3(.235,.046,.026),coal,porch)
 	var oak := hp.flat("675443")
 	var trim := hp.flat("413c33")
 	var zinc := hp.flat("485356")
@@ -1527,6 +1573,7 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 		var s_col: Color = sky.sky_horizon_color
 		wm.set_shader_parameter("sky",s_col.lerp(Color("c9d3d6"),0.15))
 		wm.set_shader_parameter("deep",Color("17262b").lerp(s_col,0.12).darkened(0.25 if h.night else 0.0))
+		wm.set_shader_parameter("rainfall",.95 if h.survival.seasons.weather=="storm" else (.36 if h.survival.seasons.weather=="drizzle" else 0.))
 		wm.set_shader_parameter("ice",1.0 if winter and wm == water_mat else 0.0)
 	h.stage.frost.camp_light(self,e,sky,sun)
 	preload("res://footing.gd").settle(self)
@@ -1575,6 +1622,17 @@ func _process(delta: float) -> void:
 	if last_light != h.energy or light_weather != h.survival.seasons.weather or light_winter != h.survival.seasons.winter or light_night != h.night: light_camp()
 	grove.tick(delta,kind if h.detail_mode=="camp" and not h.event_active and h.ambience.quiet_day!=h.day else "")
 	dusk_woods.tick(self,delta)
+	if h.detail_mode=="camp" and not h.event_active:
+		wildlife_time+=delta
+		for animal in wildlife:
+			if not animal.visible: continue
+			var w:Sprite3D=animal
+			var crow:bool=w==wildlife.back()
+			var beat:=fmod(wildlife_time,5.1)
+			var dip:=sin(PI*clampf(beat/.44,0.,1.)) if crow else 0.
+			var dy:float=.006*sin(wildlife_time*2.35)-dip*.11
+			w.scale.y=1.+dy
+			w.offset.y=w.texture.get_height()*.5*dy/(1.+dy)
 	animate_fire(delta)
 
 	update_zombie(delta)

@@ -192,22 +192,63 @@ func cube(parent:Node3D,at:Vector3,size:Vector3,color:String)->MeshInstance3D:
 	parent.add_child(m)
 	return m
 
+# Cross sections give the sill, shoulder and hood separate planes.
+func coachwork(c:Node3D,paint:String,glass:String,wagon:bool):
+	var panels:=SurfaceTool.new()
+	panels.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base:=Color(paint)
+	var rows:Array=[]
+	for spec in [[-2.10,.79,.70],[-1.88,.875,.77],[-1.14,.875,.835],[1.17,.875,.84],[1.93,.86,.81],[2.10,.80,.76]]:
+		var z:float=spec[0]
+		var w:float=spec[1]
+		var y:float=spec[2]
+		rows.append([Vector3(-w+.07,.29,z),Vector3(-w,.46,z),Vector3(-w,y-.075,z),Vector3(-w+.115,y,z),Vector3(w-.115,y,z),Vector3(w,y-.075,z),Vector3(w,.46,z),Vector3(w-.07,.29,z)])
+	for i in rows.size()-1:
+		for j in 8:
+			var k:=(j+1)%8
+			var tone:=base.darkened([.45,.12,0.,.04,0.,.12,.45,.6][j])
+			quad(panels,rows[i][j],rows[i][k],rows[i+1][k],rows[i+1][j],tone)
+	for row in [rows.front(),rows.back()]:
+		for i in 3: quad(panels,row[i],row[i+1],row[6-i],row[7-i],base.darkened(.16))
+	var end:=1.68 if wagon else .69
+	var back:=1.86 if wagon else 1.16
+	for s in [-1.,1.]:
+		var a:=Vector3(s*.81,.80,-1.34)
+		var b:=Vector3(s*.695,1.31,-.74)
+		var d:=Vector3(s*.81,.8,back)
+		var e:=Vector3(s*.695,1.31,end)
+		quad(panels,a,b,e,d,Color(glass))
+		for pair in [[a,b],[d,e],[Vector3(s*.81,.8,.046),Vector3(s*.695,1.31,.046)]]:
+			var off:=Vector3(s*.007,0,0)
+			var dx:=Vector3(0,0,.068)
+			quad(panels,pair[0]+off,pair[1]+off,pair[1]+off+dx,pair[0]+off+dx,base)
+		cube(c,Vector3(s*.87,.56,0),Vector3(.022,.044,3.8),"312f29")
+		cube(c,Vector3(s*.88,.72,-.12),Vector3(.035,.044,.19),"aaa28a")
+		cube(c,Vector3(s*.91,.89,-.91),Vector3(.21,.105,.112),"3e3a32")
+		if wagon: cube(c,Vector3(s*.57,1.395,.47),Vector3(.048,.075,2.28),"3b3932")
+	for pair in [[-1.34,-.74],[back,end]]:
+		quad(panels,Vector3(-.81,.80,pair[0]),Vector3(.81,.8,pair[0]),Vector3(.695,1.31,pair[1]),Vector3(-.695,1.31,pair[1]),Color(glass).lightened(.05))
+	cube(c,Vector3(0,1.325,(end-.74)*.5),Vector3(1.43,.066,end+.83),paint)
+	panels.generate_normals()
+	var shell:=MeshInstance3D.new()
+	shell.mesh=panels.commit()
+	var mat:=StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo=true
+	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	mat.roughness=.91
+	shell.material_override=mat
+	c.add_child(shell)
+
+func quad(st:SurfaceTool,a:Vector3,b:Vector3,c:Vector3,d:Vector3,tone:Color):
+	st.set_color(tone)
+	for p in [a,b,c,a,c,d]: st.add_vertex(p)
+
 func car(paint:String,burnt:bool)->Node3D:
 	var c:=Node3D.new()
 	var body:=paint if not burnt else "312a24"
 	var glass:="324044" if not burnt else "1e1b19"
-	cube(c,Vector3(0,.54,0),Vector3(1.75,.51,4.2),body)
-	cube(c,Vector3(0,.806,0),Vector3(1.7,.054,4.1),body)
-	cube(c,Vector3(0,1.04,-.18),Vector3(1.55,.47,1.88),glass)
-	cube(c,Vector3(0,1.305,-.18),Vector3(1.56,.075,1.93),body)
+	coachwork(c,body,glass,cars.size()%2==0)
 	for side in [-1,1]:
-		var z:float=-.18+side*1.065
-		var pane:=cube(c,Vector3(0,1.038,z),Vector3(1.51,.525,.05),glass)
-		pane.rotation.x=-side*.51
-		for x in [-.76,.76]:
-			var pillar:=cube(c,Vector3(x,1.038,z),Vector3(.066,.55,.067),body)
-			pillar.rotation.x=-side*.51
-		cube(c,Vector3(side*.78,1.04,-.23),Vector3(.04,.48,.086),body)
 		cube(c,Vector3(0,.36,side*2.12),Vector3(1.79,.138,.13),"44453e")
 		for x in [-.63,.63]:
 			var color:="39271e" if burnt else ("87382a" if side==1 else "bbb391")
@@ -229,7 +270,7 @@ func car(paint:String,burnt:bool)->Node3D:
 			cube(c,Vector3(side*.94,.33,axle),Vector3(.018,.235,.235),"5c584c")
 	cube(c,Vector3(0,.565,2.117),Vector3(.38,.132,.032),"918a72" if not burnt else "393531")
 	cube(c,Vector3(0,.577,-2.117),Vector3(.75,.225,.032),"242625")
-	if not burnt:
+	if not burnt and cars.size()%2==1:
 		var hinge:=Node3D.new()
 		hinge.position=Vector3(-.875,.72,-.92)
 		hinge.rotation.y=-.83
@@ -472,6 +513,12 @@ func position_road(d:float):
 		n.position.y=float(n.get_meta("base_y",0.0))+hill(travel-n.position.z)-ch
 		n.rotation.y=-atan((curve(rz+3)-curve(rz-3))/6.)+float(n.get_meta("yaw",0.0))
 		n.visible=n.position.z > -150 and n.get_meta("on",true)
+		if n.visible and n in walkers:
+			var t:=Time.get_ticks_msec()*.001+rz
+			var figure:Sprite3D=n.get_child(0)
+			figure.position.x=.055*sin(t*1.35)
+			figure.position.y=.9+.011*absf(sin(t*1.35))
+			figure.flip_h=n.position.x<cam.position.x
 
 # v71 (Agge): the last seconds of a drive happen in the camp's own world: you
 # see the road, slow down, turn onto the track and stop where you then stand.

@@ -2247,11 +2247,12 @@ func lift_drive() -> void:
 	jobs.pending_note = "%s gets out at the turn for %s. \"This is me. Thank you.\" %s" % [p.name,p.lift_to,thanks]
 	remove_passenger()
 
+var wardrobe:=preload("res://timber_cast.gd").new()
 func visitor_texture(v: Dictionary) -> Texture2D:
 	if v.has("poses"):
 		var t: Texture2D = h.stage.load_picture(v.poses.get(v.get("pose","stand"),v.sprite))
 		if t != null: return people.wound_texture(t,v)
-	return people.wound_texture(h.stage.load_picture(v.sprite),v)
+	return people.wound_texture(wardrobe.dress(h.stage.load_picture(v.sprite),str(v.get("id",""))),v)
 
 # Seated pose from how the passenger feels about you right now.
 func seat_pose(p: Dictionary) -> String:
@@ -2453,6 +2454,7 @@ func set_seat() -> void:
 	# v73: their things on the table show where trust stands.
 	if h.get("company") != null: h.company.call_deferred("sync_things")
 	var seat: Sprite3D = h.companion.get_child(0)
+	if seat.has_meta("blink"): seat.remove_meta("blink")
 	var area: Node3D
 	for a in h.interactables:
 		if a.get_meta("label","") == "Passenger": area = a
@@ -2477,6 +2479,9 @@ func set_seat() -> void:
 		var img := full.get_image()
 		var crop := img.get_region(Rect2i(0,0,img.get_width(),int(img.get_height()*0.56)))
 		seat.texture = ImageTexture.create_from_image(crop)
+		var key:String=passenger.get("id","")
+		if wardrobe.lids.has(key) and passenger.get("wound","")=="":
+			seat.set_meta("blink",[seat.texture,wardrobe.lids[key],4.6+posmod(key.hash(),37)*.085])
 		seat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Head to hips of an adult is ~0.9 m; the cabin is ~1.3x real scale.
 		var tall := 1.22

@@ -420,6 +420,15 @@ func build_room() -> void:
 	box(Vector3(0,-0.34,0.10),Vector3(1.30,0.055,0.19),"trim",rear)
 	box(Vector3(0,-0.258,0.098),Vector3(0.20,0.05,0.045),"black",rear)
 	build_rear_window_dressing()
+	# Narrow folded metal ribs and an inset air return clear of the roof hatch.
+	for side in [-1,1]:
+		box(Vector3(1.95*side,2.73,-1.23),Vector3(.095,.084,6.38),"oak_edge")
+		for z in [-2.7,-1.65,-.60]:
+			box(Vector3(side*1.955,2.70,z),Vector3(.107,.072,.062),"metal")
+	box(Vector3(.93,2.754,-1.55),Vector3(.71,.044,.39),"trim")
+	box(Vector3(.93,2.726,-1.55),Vector3(.65,.015,.33),"black")
+	for i in 8:
+		box(Vector3(.93,2.714,-1.69+i*.04),Vector3(.63,.018,.019),"metal").rotation.x=.36
 	box(Vector3(0,-0.25,0.126),Vector3(0.105,0.025,0.045),"metal",rear)
 	build_sideboard()
 	build_cab()
@@ -430,6 +439,12 @@ func build_room() -> void:
 	box(Vector3(-1.28,0.34,-1.45),Vector3(1.25,0.65,2.0),"wood")
 	box(Vector3(-1.28,0.71,-1.45),Vector3(1.32,0.18,2.04),"fabric")
 	box(Vector3(-1.89,1.15,-1.45),Vector3(0.16,0.9,2.04),"fabric")
+	# Slatted kick panel and stitched welts on the bench.
+	box(Vector3(-.649,.37,-1.45),Vector3(.02,.35,1.58),"trim")
+	for i in 6:
+		box(Vector3(-.633,.239+.052*i,-1.45),Vector3(.025,.027,1.52),"oak_edge")
+	for y in [.65,.77]:
+		box(Vector3(-.616,y,-1.45),Vector3(.018,.014,2.),"trim")
 	var counter_root := Node3D.new()
 	world.add_child(counter_root)
 	set_meta("counter_root",counter_root)
@@ -451,7 +466,18 @@ func build_room() -> void:
 	box(Vector3(1.72,1.44,-2.60),Vector3(0.30,0.045,0.045),"metal")
 	box(Vector3(1.58,1.41,-2.60),Vector3(0.04,0.06,0.04),"metal")
 	box(Vector3(1.5,1.17,-1.45),Vector3(0.8,0.08,0.73),"black")
-	for z in [-1.65,-1.25]: cylinder(Vector3(1.5,1.22,z),0.16,0.035,"metal")
+	for z in [-1.65,-1.25]:
+		cylinder(Vector3(1.5,1.22,z),.16,.035,"metal")
+		cylinder(Vector3(1.5,1.239,z),.115,.012,"black")
+		for i in 4:
+			var a:=i*PI*.5
+			box(Vector3(1.5+.13*cos(a),1.25,z+.13*sin(a)),Vector3(.094,.021,.022),"trim").rotation.y=-a
+		cylinder(Vector3(1.06,1.174,z),.038,.052,"metal").rotation.z=PI*.5
+		box(Vector3(1.031,1.187,z),Vector3(.009,.027,.009),"cream")
+	for side in [-1,1]:
+		var z:=float(-2.60+side*.122)
+		cylinder(Vector3(1.86,1.176,z),.043,.061,"metal")
+		box(Vector3(1.84,1.214,z),Vector3(.097,.019,.027),"blue" if side==1 else "red")
 	# Open cubbies create a reachable second home for small kitchen supplies.
 	var kitchen_access := hotspot("Kitchen",Vector3(1.50,0.60,-1.60),Vector3(0.98,1.08,3.76))
 	kitchen_access.set_meta("outline_root",counter_root)
@@ -459,6 +485,11 @@ func build_room() -> void:
 	# blocks so each opening and the items inside stay visible from the seat.
 	for y in [2.15,2.59]:
 		box(Vector3(1.75,y,-1.90),Vector3(0.48,0.045,2.72),"wood")
+	for z in [-3.23,-1.46,-.57]:
+		box(Vector3(1.95,2.015,z),Vector3(.024,.218,.04),"trim")
+		box(Vector3(1.82,2.017,z),Vector3(.027,.328,.04),"trim").rotation.z=.90
+	for y in [2.15,2.59]:
+		box(Vector3(1.502,y+.017,-1.9),Vector3(.026,.078,2.74),"oak_edge")
 	var shelf_back := box(Vector3(2.025,2.37,-1.90),Vector3(0.025,0.40,2.68),"blue")
 	for z_divider in [-3.25,-2.35,-1.45,-0.55]:
 		box(Vector3(1.75,2.37,z_divider),Vector3(0.48,0.40,0.035),"oak_edge")
@@ -725,7 +756,10 @@ func open_right_shelf() -> void:
 
 func open_passenger_view() -> void:
 	if survival.passenger.is_empty() or event_active or turning or animation_busy or health <= 0: return
-	look_view("passenger",Vector3(-0.30,1.66,0.55),companion.position+Vector3(0,0.95,0),50)
+	var seated:bool=survival.passenger.has("poses")
+	var actor:Sprite3D=companion.get_child(0)
+	var top:float=actor.position.y+actor.texture.get_height()*actor.pixel_size*.5 if actor.texture else 1.16
+	look_view("passenger",Vector3(-0.43,1.60,0.37),companion.position+Vector3(0,clampf(top-.43,.25,.68) if seated else .76,0),41 if seated else 39)
 	survival.passenger_menu()
 
 func open_hatch_view() -> void:
@@ -1368,6 +1402,9 @@ func build_fridge() -> void:
 	var root := hotspot("Fridge",Vector3(-1.53,0.49,0.02),Vector3(0.98,0.98,0.93))
 	root.rotation_degrees.y = -90
 	box(Vector3.ZERO,Vector3(0.89,0.97,0.89),"cream",root)
+	box(Vector3(.442,0,0),Vector3(.018,.94,.853),"black",root)
+	for y in [-.32,.32]:
+		box(Vector3(.47,y,-.418),Vector3(.063,.093,.041),"metal",root)
 	fridge_door = box(Vector3(0.46,0,0),Vector3(0.062,0.91,0.82),"cream",root)
 	box(Vector3(0.50,0.10,0.28),Vector3(0.05,0.32,0.065),"trim",root)
 	box(Vector3(0.50,-0.33,0),Vector3(0.015,0.065,0.59),"blue",root)
