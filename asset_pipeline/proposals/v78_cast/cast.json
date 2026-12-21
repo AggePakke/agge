@@ -1,0 +1,1034 @@
+{
+ "thin_man": {
+  "sheet": "../v78_cast/sheets/sheet1.png",
+  "front": [
+   0,
+   0,
+   880,
+   724
+  ],
+  "side": [
+   880,
+   0,
+   1288,
+   724
+  ],
+  "back": [
+   1288,
+   0,
+   2172,
+   724
+  ],
+  "height": 1.9,
+  "armpit": 202,
+  "torso": 102.5,
+  "crotch": 400,
+  "ankle": 648,
+  "neck": 118,
+  "chin": 99,
+  "waist": 320,
+  "arm_y": 1072.0,
+  "neck_y": 1073.5,
+  "head_w": 48.5,
+  "head_d": 89.3,
+  "neck_w": 17.0,
+  "neck_d": 26.4,
+  "jaw": 0.5,
+  "foot_w": 25.3,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 42.1,
+  "shoulder": 99.5,
+  "elbow": 217.4,
+  "wrist": 313.9,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 8,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 10,
+  "fig_h": 702,
+  "side_mid": 1072.0,
+  "parts": [
+   {
+    "name": "hair",
+    "bone": "head",
+    "rows": [
+     10,
+     99
+    ],
+    "lum": 95
+   }
+  ],
+  "shoulder_in": 0.1,
+  "arm_in": 21.1
+ },
+ "leopard_lady": {
+  "sheet": "../v78_cast/sheets/sheet2.png",
+  "front": [
+   0,
+   0,
+   648,
+   504
+  ],
+  "side": [
+   648,
+   0,
+   875,
+   504
+  ],
+  "back": [
+   875,
+   0,
+   1536,
+   504
+  ],
+  "height": 1.68,
+  "armpit": 147,
+  "torso": 64.5,
+  "crotch": 286,
+  "ankle": 451,
+  "neck": 128,
+  "chin": 105,
+  "waist": 230,
+  "arm_y": 769.5,
+  "neck_y": 758.0,
+  "head_w": 36.5,
+  "head_d": 83.6,
+  "neck_w": 12.8,
+  "neck_d": 26.4,
+  "jaw": 0.5,
+  "foot_w": 17.6,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 29.4,
+  "shoulder": 61.5,
+  "elbow": 153.5,
+  "wrist": 228.8,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 8,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 6,
+  "fig_h": 490,
+  "side_mid": 769.5,
+  "parts": [
+   {
+    "name": "hair",
+    "bone": "head",
+    "rule": "color",
+    "ref": [
+     200,
+     165,
+     100
+    ],
+    "tol": 60,
+    "rows": [
+     6,
+     132
+    ]
+   }
+  ],
+  "shoulder_in": 0.08,
+  "arm_in": 9.8
+ },
+ "mechanic": {
+  "sheet": "../v78_cast/sheets/sheet2.png",
+  "front": [
+   0,
+   504,
+   648,
+   1024
+  ],
+  "side": [
+   648,
+   504,
+   875,
+   1024
+  ],
+  "back": [
+   875,
+   504,
+   1536,
+   1024
+  ],
+  "height": 1.62,
+  "armpit": 654,
+  "torso": 82.5,
+  "crotch": 817,
+  "ankle": 974,
+  "neck": 607,
+  "chin": 590,
+  "waist": 751,
+  "arm_y": 763.0,
+  "neck_y": 762.5,
+  "head_w": 35.5,
+  "head_d": 79.8,
+  "neck_w": 18.9,
+  "neck_d": 25.2,
+  "jaw": 0.5,
+  "foot_w": 18.3,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 30.5,
+  "shoulder": 79.5,
+  "elbow": 163.6,
+  "wrist": 232.3,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 8,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 511,
+  "fig_h": 509,
+  "side_mid": 763.0,
+  "parts": [
+   {
+    "name": "hair",
+    "bone": "head",
+    "rule": "color",
+    "ref": [
+     165,
+     80,
+     40
+    ],
+    "tol": 55,
+    "rows": [
+     511,
+     694
+    ]
+   }
+  ],
+  "shoulder_in": 0.1,
+  "arm_in": 12.7
+ },
+ "grandma": {
+  "sheet": "../v78_cast/sheets/sheet3.png",
+  "front": [
+   0,
+   0,
+   627,
+   489
+  ],
+  "side": [
+   627,
+   0,
+   880,
+   489
+  ],
+  "back": [
+   880,
+   0,
+   1536,
+   489
+  ],
+  "height": 1.55,
+  "armpit": 162,
+  "torso": 94.0,
+  "crotch": 314,
+  "ankle": 438,
+  "neck": 124,
+  "chin": 114,
+  "waist": 253,
+  "arm_y": 751.0,
+  "neck_y": 753.2,
+  "head_w": 55.0,
+  "head_d": 105.4,
+  "neck_w": 19.2,
+  "neck_d": 33.3,
+  "jaw": 0.5,
+  "foot_w": 17.2,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 28.7,
+  "shoulder": 91.0,
+  "elbow": 170.8,
+  "wrist": 236.2,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 10,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 4,
+  "fig_h": 478,
+  "side_mid": 751.0,
+  "parts": [
+   {
+    "name": "hair",
+    "bone": "head",
+    "rule": "color",
+    "ref": [
+     165,
+     160,
+     160
+    ],
+    "tol": 45,
+    "rows": [
+     4,
+     124
+    ]
+   }
+  ],
+  "shoulder_in": 0.12,
+  "arm_in": 14.3
+ },
+ "bodybuilder": {
+  "sheet": "../v78_cast/sheets/sheet3.png",
+  "front": [
+   0,
+   489,
+   627,
+   1024
+  ],
+  "side": [
+   627,
+   489,
+   880,
+   1024
+  ],
+  "back": [
+   880,
+   489,
+   1536,
+   1024
+  ],
+  "height": 1.88,
+  "armpit": 634,
+  "torso": 86.0,
+  "crotch": 815,
+  "ankle": 965,
+  "neck": 582,
+  "chin": 565,
+  "waist": 742,
+  "arm_y": 745.5,
+  "neck_y": 749.2,
+  "head_w": 30.0,
+  "head_d": 63.6,
+  "neck_w": 26.0,
+  "neck_d": 26.0,
+  "jaw": 0.5,
+  "foot_w": 18.6,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 31.0,
+  "shoulder": 83.0,
+  "elbow": 181.1,
+  "wrist": 261.3,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 8,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 496,
+  "fig_h": 516,
+  "side_mid": 745.5,
+  "parts": [],
+  "shoulder_in": 0.03,
+  "arm_in": 5.2
+ },
+ "hunter": {
+  "sheet": "../v78_cast/sheets/sheet4.png",
+  "front": [
+   0,
+   0,
+   652,
+   496
+  ],
+  "side": [
+   652,
+   0,
+   879,
+   496
+  ],
+  "back": [
+   879,
+   0,
+   1536,
+   496
+  ],
+  "height": 1.76,
+  "armpit": 164,
+  "torso": 88.0,
+  "crotch": 311,
+  "ankle": 450,
+  "neck": 113,
+  "chin": 100,
+  "waist": 252,
+  "arm_y": 759.5,
+  "neck_y": 765.5,
+  "head_w": 34.0,
+  "head_d": 96.9,
+  "neck_w": 25.5,
+  "neck_d": 30.6,
+  "jaw": 0.5,
+  "foot_w": 17.6,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 29.3,
+  "shoulder": 85.0,
+  "elbow": 178.1,
+  "wrist": 254.3,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 8,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 6,
+  "fig_h": 489,
+  "side_mid": 759.5,
+  "parts": [
+   {
+    "name": "cap",
+    "bone": "head",
+    "rule": "color",
+    "ref": [
+     200,
+     100,
+     45
+    ],
+    "tol": 60,
+    "rows": [
+     6,
+     86
+    ]
+   }
+  ],
+  "shoulder_in": 0.08,
+  "arm_in": 9.8
+ },
+ "beanie_kid": {
+  "sheet": "../v78_cast/sheets/sheet4.png",
+  "front": [
+   0,
+   496,
+   652,
+   1024
+  ],
+  "side": [
+   652,
+   496,
+   879,
+   1024
+  ],
+  "back": [
+   879,
+   496,
+   1536,
+   1024
+  ],
+  "height": 1.72,
+  "armpit": 683,
+  "torso": 85.0,
+  "crotch": 800,
+  "ankle": 970,
+  "neck": 619,
+  "chin": 606,
+  "waist": 753,
+  "arm_y": 753.5,
+  "neck_y": 761.5,
+  "head_w": 38.0,
+  "head_d": 87.4,
+  "neck_w": 17.4,
+  "neck_d": 27.6,
+  "jaw": 0.5,
+  "foot_w": 18.8,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 31.3,
+  "shoulder": 82.0,
+  "elbow": 174.9,
+  "wrist": 250.9,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 10,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 496,
+  "fig_h": 521,
+  "side_mid": 753.5,
+  "parts": [
+   {
+    "name": "beanie",
+    "bone": "head",
+    "rule": "band",
+    "rows": [
+     496,
+     524
+    ]
+   }
+  ],
+  "shoulder_in": 0.12,
+  "arm_in": 15.6
+ },
+ "goth": {
+  "sheet": "../v78_cast/sheets/sheet5.png",
+  "front": [
+   0,
+   0,
+   625,
+   493
+  ],
+  "side": [
+   625,
+   0,
+   889,
+   493
+  ],
+  "back": [
+   889,
+   0,
+   1536,
+   493
+  ],
+  "height": 1.7,
+  "armpit": 133,
+  "torso": 52.5,
+  "crotch": 271,
+  "ankle": 441,
+  "neck": 86,
+  "chin": 63,
+  "waist": 215,
+  "arm_y": 752.0,
+  "neck_y": 742.2,
+  "head_w": 31.5,
+  "head_d": 72.2,
+  "neck_w": 23.6,
+  "neck_d": 22.8,
+  "jaw": 0.5,
+  "foot_w": 17.2,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 28.6,
+  "shoulder": 49.5,
+  "elbow": 140.4,
+  "wrist": 214.7,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 8,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 7,
+  "fig_h": 477,
+  "side_mid": 752.0,
+  "parts": [
+   {
+    "name": "hair",
+    "bone": "head",
+    "rule": "dark",
+    "lum": 55,
+    "rows": [
+     7,
+     190
+    ]
+   }
+  ],
+  "shoulder_in": 0.08,
+  "arm_in": 9.5
+ },
+ "biker": {
+  "sheet": "../v78_cast/sheets/sheet5.png",
+  "front": [
+   0,
+   493,
+   625,
+   1024
+  ],
+  "side": [
+   625,
+   493,
+   889,
+   1024
+  ],
+  "back": [
+   889,
+   493,
+   1536,
+   1024
+  ],
+  "height": 1.86,
+  "armpit": 638,
+  "torso": 83.5,
+  "crotch": 800,
+  "ankle": 967,
+  "neck": 612,
+  "chin": 597,
+  "waist": 735,
+  "arm_y": 755.5,
+  "neck_y": 747.2,
+  "head_w": 31.5,
+  "head_d": 66.5,
+  "neck_w": 23.4,
+  "neck_d": 21.0,
+  "jaw": 0.5,
+  "foot_w": 18.4,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 30.7,
+  "shoulder": 80.5,
+  "elbow": 168.8,
+  "wrist": 241.1,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 8,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 502,
+  "fig_h": 512,
+  "side_mid": 755.5,
+  "parts": [
+   {
+    "name": "cap",
+    "bone": "head",
+    "rule": "color",
+    "ref": [
+     150,
+     50,
+     45
+    ],
+    "tol": 55,
+    "rows": [
+     502,
+     577
+    ]
+   }
+  ],
+  "shoulder_in": 0.06,
+  "arm_in": 7.7
+ },
+ "asha": {
+  "sheet": "../v78_cast/sheets/sheet6.png",
+  "front": [
+   0,
+   0,
+   625,
+   493
+  ],
+  "side": [
+   625,
+   0,
+   893,
+   493
+  ],
+  "back": [
+   893,
+   0,
+   1536,
+   493
+  ],
+  "height": 1.58,
+  "armpit": 143,
+  "torso": 71.0,
+  "crotch": 282,
+  "ankle": 437,
+  "neck": 77,
+  "chin": 67,
+  "waist": 226,
+  "arm_y": 751.0,
+  "neck_y": 753.0,
+  "head_w": 33.0,
+  "head_d": 69.3,
+  "neck_w": 12.9,
+  "neck_d": 21.9,
+  "jaw": 0.5,
+  "foot_w": 17.0,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 28.3,
+  "shoulder": 68.0,
+  "elbow": 148.1,
+  "wrist": 213.6,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 8,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 8,
+  "fig_h": 472,
+  "side_mid": 751.0,
+  "parts": [
+   {
+    "name": "hair",
+    "bone": "head",
+    "rule": "dark",
+    "lum": 70,
+    "rows": [
+     8,
+     58
+    ]
+   },
+   {
+    "name": "scarf",
+    "bone": "chest",
+    "rule": "color",
+    "ref": [
+     110,
+     125,
+     50
+    ],
+    "tol": 50,
+    "source": "front",
+    "rows": [
+     71,
+     199
+    ]
+   }
+  ],
+  "shoulder_in": 0.1,
+  "arm_in": 11.8
+ },
+ "trucker": {
+  "sheet": "../v78_cast/sheets/sheet6.png",
+  "front": [
+   0,
+   493,
+   625,
+   1024
+  ],
+  "side": [
+   625,
+   493,
+   893,
+   1024
+  ],
+  "back": [
+   893,
+   493,
+   1536,
+   1024
+  ],
+  "height": 1.8,
+  "armpit": 647,
+  "torso": 85.0,
+  "crotch": 810,
+  "ankle": 965,
+  "neck": 610,
+  "chin": 593,
+  "waist": 744,
+  "arm_y": 758.0,
+  "neck_y": 755.5,
+  "head_w": 27.0,
+  "head_d": 83.6,
+  "neck_w": 19.2,
+  "neck_d": 26.4,
+  "jaw": 0.5,
+  "foot_w": 18.1,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 30.2,
+  "shoulder": 82.0,
+  "elbow": 169.0,
+  "wrist": 240.2,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 10,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 507,
+  "fig_h": 504,
+  "side_mid": 758.0,
+  "parts": [
+   {
+    "name": "cap",
+    "bone": "head",
+    "rule": "band",
+    "rows": [
+     507,
+     529
+    ]
+   }
+  ],
+  "shoulder_in": 0.09,
+  "arm_in": 10.1
+ },
+ "mira": {
+  "sheet": "../v78_cast/sheets/sheet7.png",
+  "front": [
+   0,
+   0,
+   642,
+   493
+  ],
+  "side": [
+   642,
+   0,
+   893,
+   493
+  ],
+  "back": [
+   893,
+   0,
+   1536,
+   493
+  ],
+  "height": 1.66,
+  "armpit": 140,
+  "torso": 69.0,
+  "crotch": 314,
+  "ankle": 440,
+  "neck": 106,
+  "chin": 96,
+  "waist": 244,
+  "arm_y": 767.5,
+  "neck_y": 766.0,
+  "head_w": 33.0,
+  "head_d": 79.8,
+  "neck_w": 23.1,
+  "neck_d": 24.4,
+  "jaw": 0.5,
+  "foot_w": 17.1,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 28.5,
+  "shoulder": 66.0,
+  "elbow": 140.5,
+  "wrist": 201.4,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 10,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 8,
+  "fig_h": 475,
+  "side_mid": 767.5,
+  "parts": [],
+  "shoulder_in": 0.12,
+  "arm_in": 14.2
+ },
+ "older_man": {
+  "sheet": "../v78_cast/sheets/sheet7.png",
+  "front": [
+   0,
+   493,
+   642,
+   1024
+  ],
+  "side": [
+   642,
+   493,
+   893,
+   1024
+  ],
+  "back": [
+   893,
+   493,
+   1536,
+   1024
+  ],
+  "height": 1.78,
+  "armpit": 647,
+  "torso": 97.5,
+  "crotch": 795,
+  "ankle": 967,
+  "neck": 602,
+  "chin": 591,
+  "waist": 735,
+  "arm_y": 759.0,
+  "neck_y": 756.2,
+  "head_w": 32.5,
+  "head_d": 78.8,
+  "neck_w": 24.4,
+  "neck_d": 24.9,
+  "jaw": 0.5,
+  "foot_w": 18.4,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 30.7,
+  "shoulder": 94.5,
+  "elbow": 179.0,
+  "wrist": 248.2,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 10,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 502,
+  "fig_h": 511,
+  "side_mid": 759.0,
+  "parts": [
+   {
+    "name": "hair",
+    "bone": "head",
+    "rule": "color",
+    "ref": [
+     175,
+     172,
+     165
+    ],
+    "tol": 60,
+    "rows": [
+     502,
+     576
+    ]
+   }
+  ],
+  "shoulder_in": 0.12,
+  "arm_in": 15.3
+ },
+ "nurse": {
+  "sheet": "../v78_cast/sheets/sheet8.png",
+  "front": [
+   0,
+   0,
+   628,
+   505
+  ],
+  "side": [
+   628,
+   0,
+   899,
+   505
+  ],
+  "back": [
+   899,
+   0,
+   1536,
+   505
+  ],
+  "height": 1.68,
+  "armpit": 144,
+  "torso": 68.0,
+  "crotch": 291,
+  "ankle": 447,
+  "neck": 107,
+  "chin": 97,
+  "waist": 232,
+  "arm_y": 762.5,
+  "neck_y": 765.0,
+  "head_w": 29.0,
+  "head_d": 79.8,
+  "neck_w": 15.0,
+  "neck_d": 23.6,
+  "jaw": 0.5,
+  "foot_w": 17.4,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 29.0,
+  "shoulder": 65.0,
+  "elbow": 141.3,
+  "wrist": 203.8,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 8,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 8,
+  "fig_h": 483,
+  "side_mid": 762.5,
+  "parts": [
+   {
+    "name": "hair",
+    "bone": "head",
+    "rule": "dark",
+    "lum": 95,
+    "rows": [
+     8,
+     97
+    ]
+   }
+  ],
+  "shoulder_in": 0.1,
+  "arm_in": 12.1
+ },
+ "teen": {
+  "sheet": "../v78_cast/sheets/sheet8.png",
+  "front": [
+   0,
+   505,
+   628,
+   1024
+  ],
+  "side": [
+   628,
+   505,
+   899,
+   1024
+  ],
+  "back": [
+   899,
+   505,
+   1536,
+   1024
+  ],
+  "height": 1.6,
+  "armpit": 655,
+  "torso": 70.0,
+  "crotch": 796,
+  "ankle": 966,
+  "neck": 618,
+  "chin": 608,
+  "waist": 739,
+  "arm_y": 732.0,
+  "neck_y": 745.8,
+  "head_w": 32.0,
+  "head_d": 82.6,
+  "neck_w": 24.0,
+  "neck_d": 26.1,
+  "jaw": 0.5,
+  "foot_w": 17.8,
+  "arm_bake": 66,
+  "head_merge": true,
+  "hand_len": 29.6,
+  "shoulder": 67.0,
+  "elbow": 141.2,
+  "wrist": 201.9,
+  "hip_k": 0.85,
+  "thigh_c": 0.85,
+  "leg_splay": 4.0,
+  "hip_in": 0.03,
+  "round_shoulders": 8,
+  "leg_k": 1.08,
+  "face_reach": 1.2,
+  "top_row": 517,
+  "fig_h": 494,
+  "side_mid": 732.0,
+  "parts": [
+   {
+    "name": "backpack",
+    "bone": "chest",
+    "rule": "color",
+    "ref": [
+     130,
+     115,
+     70
+    ],
+    "tol": 45,
+    "rows": [
+     626,
+     787
+    ],
+    "side_max": 732
+   }
+  ],
+  "shoulder_in": 0.1,
+  "arm_in": 12.4
+ }
+}

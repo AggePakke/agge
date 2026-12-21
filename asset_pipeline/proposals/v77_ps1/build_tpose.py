@@ -48,12 +48,12 @@ CHARS = {
                   chin=82, head_w=29, head_d=70, neck_w=16, neck_d=18, neck_y=778, jaw=0.5,
                   foot_w=17, waist=212, arm_bake=66, head_merge=True, hand_len=30, torso_depth=1.12,
                   parts=[dict(name="hair", bone="head", rows=(14, 100), side_max=774)],
-                  face_reach=1.2, arm_in=16, shoulder_in=0.13, thigh_c=0.70, hip_k=0.74, leg_splay=5, leg_k=1.12, hip_in=0.05, round_shoulders=8,
+                  face_reach=1.2, arm_in=16, shoulder_in=0.13, thigh_c=0.70, hip_k=0.74, leg_splay=5, leg_k=1.12, hip_in=0.05, round_shoulders=8, no_lift=False, torso_weights=False,
                   shoulder=80, elbow=148, wrist=200),
     "billy": dict(front=(0, 480, 600, 1024), side=(600, 480, 900, 1024), back=(900, 480, 1536, 1024),
                   height=1.98, armpit=668, torso=86, crotch=830, ankle=955, neck=616, arm_y=746,
                   chin=616, head_w=99, head_d=200, neck_w=40, neck_d=34, neck_y=742, jaw=0.0,
-                  foot_w=30, waist=775, arm_bake=64, head_guard=72, face_reach=2.0, thigh_c=0.75, leg_splay=4.5,
+                  foot_w=30, waist=775, arm_bake=64, head_guard=72, face_reach=2.0, thigh_c=0.75, leg_splay=4.5, no_lift=False, torso_weights=False,
 
                   shoulder=84, elbow=160, wrist=218,
                   # the tail hangs between the legs in the front view and behind
@@ -319,8 +319,16 @@ def build_volume(key, c, sheet):
             a = v.rgba[..., :3].astype(np.int32)
             rr_, gg, bb = a[..., 0], a[..., 1], a[..., 2]
             lum = (rr_ * 3 + gg * 6 + bb) / 10
-            if part.get("rule") == "light":       # muzzle, teeth: pale parts
+            rule = part.get("rule")
+            if rule == "light":                    # muzzle, teeth: pale parts
                 m = v.mask & (lum > part.get("lum", 140))
+            elif rule == "color":                  # a cap, a scarf, grey hair: near one colour
+                ref = np.array(part["ref"])
+                m = v.mask & (np.sqrt(((a - ref) ** 2).sum(-1)) < part.get("tol", 50))
+            elif rule == "dark":                   # black hair
+                m = v.mask & (lum < part.get("lum", 60))
+            elif rule == "band":                   # everything in the rows (a beanie)
+                m = v.mask.copy()
             else:                                  # hair: brown and darker
                 m = v.mask & (rr_ > gg + 8) & (rr_ > bb + 25) & (lum < part.get("lum", 125))
             band = np.zeros_like(m)
@@ -340,6 +348,10 @@ def build_volume(key, c, sheet):
         else:
             bcol = np.round(Bk.cx - Bk.x0 - X[:, 0]).astype(int)      # mirrored
         okc = (bcol >= 0) & (bcol < bmask.shape[1])
+        # A piece never reaches past the torso's side: in a T-pose the arms
+        # and hands share colours with hair or scarves and would otherwise
+        # ride the head or chest bone as loose flaps.
+        okc &= np.abs(X[:, 0]) <= part.get("x_max", c["torso"])
         for k, r in enumerate(rows):
             srow = S.bottom - (F.bottom - r)
             brow = r if front_src else Bk.bottom - (F.bottom - r)
@@ -659,14 +671,24 @@ def make_warp(c, F, px, legs, arm_prof, keep_deg=3.0):
                 wa = (smoothstep((np.abs(xz[:, 0]) / px - max(sh - 8, c["torso"] - 6)) / 34.0)     # from the joint out, nothing inside it lifts
                       # under the armpit only the torso side stays put; the
                       # arm itself turns whole, top and underside alike
-                      * np.maximum(smoothstep((xz[:, 1] - arm_z + 0.01) / 0.05),
+                      * np.maximum.reduce([smoothstep((xz[:, 1] - arm_z + 0.01) / 0.05),
                                    smoothstep((np.abs(xz[:, 0]) / px - c["torso"]) / 10.0)
-                                   * smoothstep((xz[:, 1] - arm_z + 0.07) / 0.02))
+                                   * smoothstep((xz[:, 1] - arm_z + 0.07) / 0.02),
+                                   # well outside the torso everything above
+                                   # the waist is arm (drooping sleeves, hands)
+                                   smoothstep((np.abs(xz[:, 0]) / px - c["torso"] - 14) / 8.0)
+                                   * smoothstep((xz[:, 1] - waist_z - 0.04) / 0.03)])
                       # never the head (only right above the shoulders)
                       * np.where(np.abs(xz[:, 0]) / px < c.get("head_guard", 40),
                                  smoothstep((neck_z + 0.014 - xz[:, 1]) / 0.006), 1.0))
                 ra = rot(xz, piv, -sg * bake)
+                z_before = xz[:, 1].copy()
                 xz = xz * (1 - wa)[:, None] + ra * wa[:, None]
+                # Turning the arm down about the joint lifts whatever lies
+                # inside the joint: that is the pointed shoulder corner.
+                # Nothing of the shoulder may rise above where it was drawn.
+                if c.get("no_lift", True):
+                    xz[:, 1] = np.minimum(xz[:, 1], z_before)
             # legs
             w = smoothstep((H[1] + 0.03 - xz[:, 1]) / 0.10) * smoothstep(np.abs(xz[:, 0]) / 0.03)
             f = smoothstep((A[1] + 0.02 - xz[:, 1]) / 0.05)
@@ -794,7 +816,7 @@ def apply_warp(ob, c, warp, F, S, px):
         zr = lambda R: (F.bottom + F.y0 - R) * px
         ax_ = np.abs(co[:, 0]) / px
         sel = ((co[:, 2] > zr(c["armpit"]) - 0.02) & (co[:, 2] < zr(c["neck"]) + 0.01)
-               & (ax_ > c["torso"] - 18) & (ax_ < c["shoulder"] + 20))
+               & (ax_ > c["torso"] - 18) & (ax_ < c["shoulder"] + c.get("round_w", 20)))
         if skip is not None:
             sel &= ~skip
         for spec in ob.get("rigid", []):
@@ -808,10 +830,44 @@ def apply_warp(ob, c, warp, F, S, px):
             np.add.at(nb, ed[:, 0], 1); np.add.at(nb, ed[:, 1], 1)
             avg = acc / np.maximum(nb, 1)[:, None]
             w[sel] = w[sel] * 0.4 + avg[sel] * 0.6
+    ob["tpose_xz"] = co[:, [0, 2]].ravel().tolist()     # where each vertex was drawn
     for v, p in zip(me.vertices, w):
         v.co = p
     me.update()
     return final
+
+
+def torso_weights(ob, c, F, px):
+    """Bone heat lets a raised arm drag the side of a long coat or jacket
+    up with it (a wing under the arm). What was drawn as torso (inside the
+    torso's side, below the armpit) belongs to the torso bones only."""
+    vg = ob.vertex_groups
+    arm = {g.index for g in vg if g.name.split(".")[0] in ("upperarm", "forearm", "hand", "shoulder")}
+    chest = vg["chest"].index
+    xz = np.array(ob["tpose_xz"]).reshape(-1, 2)
+    arm_z = (F.bottom + F.y0 - c["armpit"]) * px
+    ax = np.abs(xz[:, 0]) / px
+    t = np.maximum(smoothstep(((c["torso"] - 4) - ax) / 8.0)
+                   * smoothstep((arm_z - 0.02 - xz[:, 1]) / 0.04),
+                   # well below the drawn arm a flared coat is torso too,
+                   # however wide (the hands stay out at arm's length)
+                   smoothstep((arm_z - 0.06 - xz[:, 1]) / 0.03)
+                   * smoothstep((c["torso"] * 1.6 - ax) / 10.0))
+    rigid = np.zeros(len(xz), bool)
+    for spec in ob.get("rigid", []):
+        _, a0, a1 = spec.split(":")
+        rigid[int(a0):int(a1)] = True
+    for v in ob.data.vertices:
+        k = t[v.index]
+        if k <= 0 or rigid[v.index]:
+            continue
+        moved = 0.0
+        for g in list(v.groups):
+            if g.group in arm:
+                moved += g.weight * k
+                g.weight *= 1.0 - k
+        if moved > 0:
+            vg[chest].add([v.index], moved, "ADD")
 
 
 def build_rig(key, c, F, S, px, has_tail, legs, final=None):
@@ -1106,11 +1162,21 @@ def export(rig, ob, path):
           "actions", [a.name for a in bpy.data.actions])
 
 
-sheet = np.array(Image.open(SHEET).convert("RGBA"))
+# More figures from a JSON cast file (v78: auto-read landmarks per sheet).
+if os.environ.get("CAST_JSON"):
+    import json
+    CHARS = json.load(open(os.environ["CAST_JSON"]))
+_sheets = {}
+def sheet_for(c):
+    path = os.path.join(HERE, c.get("sheet", SHEET))
+    if path not in _sheets:
+        _sheets[path] = np.array(Image.open(path).convert("RGBA"))
+    return _sheets[path]
 for key, c in CHARS.items():
     if ONLY and key not in ONLY:
         continue
     reset()
+    sheet = sheet_for(c)
     V, F, S, Bk, fx, sy, rows, arm_prof, legs = build_volume(key, c, sheet)
     V, VT, parts = V
     ob, px = mesh_from_volume(key, c, V, F, S, fx, sy, rows)
@@ -1119,9 +1185,16 @@ for key, c in CHARS.items():
     if VT is not None:
         pieces.append(("tail", VT, 180))
     for part, VP in parts:
+        if VP.sum() < 30:
+            print("part", part.get("name"), "found nothing, skipped")
+            continue
         pieces.append((part["bone"], VP, part.get("tris", 320)))
     for bone_name, VP, tr in pieces:
-        pob, _ = mesh_from_volume(key + "_" + bone_name, c, VP, F, S, fx, sy, rows, tris=tr)
+        try:
+            pob, _ = mesh_from_volume(key + "_" + bone_name, c, VP, F, S, fx, sy, rows, tris=tr)
+        except ValueError:
+            print("piece on", bone_name, "too thin, skipped")
+            continue
         nb = len(ob.data.vertices)
         bpy.ops.object.select_all(action="DESELECT")
         ob.select_set(True)
@@ -1138,6 +1211,8 @@ for key, c in CHARS.items():
     material(ob, tex)
     rig = build_rig(key, c, F, S, px, "tail_front" in c, legs, final)
     bind(rig, ob)
+    if c.get("torso_weights", True):
+        torso_weights(ob, c, F, px)
     part_weights(rig, ob)
     animate(rig, "tail_front" in c, c.get("arm_bake", 0.0))
     export(rig, ob, os.path.join(OUT, "tpose_%s.glb" % key))
