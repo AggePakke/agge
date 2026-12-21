@@ -33,7 +33,7 @@ func setup(host) -> void:
 	for entry in JSON.parse_string(FileAccess.get_file_as_string("res://data/tutorial_cards.json")):
 		cards[entry.id] = entry
 	var cfg := ConfigFile.new()
-	if cfg.load(RECORDS) == OK and OS.get_environment("STILL_HERE_GUIDE_FRESH") != "1":
+	if preload("res://save_game.gd").safe_load(cfg,RECORDS) == OK and OS.get_environment("STILL_HERE_GUIDE_FRESH") != "1":
 		for k in cfg.get_section_keys("guide") if cfg.has_section("guide") else []: seen[k] = true
 	var f := FontFile.new()
 	f.data = load("res://fonts/PixelifySans.ttf").data
@@ -101,9 +101,9 @@ func want(id: String) -> void:
 func remember(id: String) -> void:
 	seen[id] = true
 	var cfg := ConfigFile.new()
-	cfg.load(RECORDS)
+	preload("res://save_game.gd").safe_load(cfg,RECORDS)
 	cfg.set_value("guide",id,true)
-	cfg.save(RECORDS)
+	preload("res://save_game.gd").safe_save(cfg,RECORDS)
 
 func present(id: String) -> void:
 	showing = id

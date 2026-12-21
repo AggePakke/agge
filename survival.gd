@@ -3349,6 +3349,7 @@ func listen_radio() -> void:
 # keeps playing a forecast that was recorded weeks ago.
 const JUNE_LAST := 25
 var radio_ahead := 0
+var voices_heard: Array = []   # v74: the odd radio voices, never twice in a run (saved)
 const JUNE_AHEAD := {
 	"lake":"Somebody called in from up north. The lake road is clear, they say, and there are boats nobody's using.",
 	"house":"A man called from a farm off the highway. He's leaving. He says the cellar's still full, for whoever wants it.",

@@ -47,16 +47,16 @@ const FRAGMENTS := [
 
 static func seen() -> Array:
 	var cfg := ConfigFile.new()
-	cfg.load(RECORDS)
+	preload("res://save_game.gd").safe_load(cfg,RECORDS)
 	return cfg.get_value("lore","seen",[])
 
 static func mark(i: int) -> void:
 	var cfg := ConfigFile.new()
-	cfg.load(RECORDS)
+	preload("res://save_game.gd").safe_load(cfg,RECORDS)
 	var list: Array = cfg.get_value("lore","seen",[])
 	if not i in list: list.append(i)
 	cfg.set_value("lore","seen",list)
-	cfg.save(RECORDS)
+	preload("res://save_game.gd").safe_save(cfg,RECORDS)
 
 # The next piece: one you haven't read, if any is left. Returns [title, text].
 # kind "note" or "voice": a fragment tagged for the other one is skipped.

@@ -18,7 +18,10 @@ const GAP_MAX := 95.0
 const PER_DAY := 3
 
 var h
-var s
+# v74: always the live survival, also when called from outside before _process ran.
+var s:
+	get: return h.survival if h != null else null
+	set(_v): pass
 var clock := 0.0
 var next_at := 40.0
 var enabled := true
@@ -33,7 +36,6 @@ static func wanted(host) -> bool:
 	return host.get_tree().current_scene == host
 
 func calm() -> bool:
-	if s == null: s = h.survival
 	if s == null: return false
 	if h.intro_active or h.animation_busy or h.turning or h.event_active or h.night: return false
 	if h.stage != null and h.stage.cinematic: return false

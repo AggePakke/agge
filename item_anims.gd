@@ -40,6 +40,8 @@ func flashlight_on() -> void:
 # ---------- Fire ----------
 
 func flame_light(at: Vector3, color: String, peak: float, time: float) -> void:
+	# v74: a light can be asked for after the camper is gone (a run restarted).
+	if h == null or not is_instance_valid(h) or h.world == null: return
 	var l := OmniLight3D.new()
 	l.position = at
 	l.light_color = Color(color)

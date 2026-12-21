@@ -116,14 +116,13 @@ const VOICES := [
 
 func radio_line() -> String:
 	if not h.director.ok("radio_voice",0.3): return ""
-	var used: Array = h.survival.get_meta("voices",[])
+	var used: Array = h.survival.voices_heard
 	var pool := []
 	for i in VOICES.size():
 		if not i in used: pool.append(i)
 	if pool.is_empty(): return ""
 	var i: int = pool[randi() % pool.size()]
 	used.append(i)
-	h.survival.set_meta("voices",used)
 	h.survival.change_mood(-2)
 	if h.sound != null: h.sound.play_fx("hiss",-16.0,0.7)
 	return "Radio: " + VOICES[i]
