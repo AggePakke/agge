@@ -788,7 +788,7 @@ func open_passenger_view() -> void:
 		survival.passenger_menu()
 		return
 	if survival.cast.visible():
-		look_view("passenger",Vector3(-.10,1.60,.10),survival.cast.face(),44)
+		look_view("passenger",survival.cast.TALK_FROM,survival.cast.face(),50)
 		survival.passenger_menu()
 		return
 	var actor:Sprite3D=companion.get_child(0)

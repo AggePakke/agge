@@ -32,6 +32,7 @@ func run() -> void:
 		s.set_seat()
 		var figure: bool = s.cast.FIGURES.has(id)
 		if s.cast.visible() != figure: print("V82 figure wrong for ",id); ok = false
+		if figure and not s.cast.node.find_children("*","AnimationPlayer",true,false)[0].is_playing(): print("V82 not sitting: ",id); ok = false
 		var seat: Sprite3D = g.companion.get_child(0)
 		if seat.visible == (figure or id == "sofie"): print("V82 two of ",id); ok = false
 		await create_timer(0.3).timeout

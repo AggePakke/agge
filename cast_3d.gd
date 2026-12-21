@@ -41,7 +41,10 @@ func seat(passenger: Dictionary) -> bool:
 		for m in node.find_children("*","MeshInstance3D",true,false): pixel_look(m)
 		shown = key
 		var player: AnimationPlayer = node.find_children("*","AnimationPlayer",true,false)[0]
-		player.play("Sit-loop")
+		# The importer drops the "-loop" from the clip's name and loops it.
+		var clip := "Sit" if player.has_animation("Sit") else "Sit-loop"
+		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		player.play(clip)
 		player.seek(randf()*player.current_animation_length,true)
 	return true
 
@@ -55,6 +58,12 @@ func pixel_look(m: MeshInstance3D) -> void:
 		c.metallic_specular = 0.15
 		m.set_surface_override_material(i,c)
 
-# Where the "talk to them" view looks: the chest and face of whoever sits there.
+# "Talk to them": from the aisle, a little toward the driver's side, so the
+# face is turned to you. Tall and short people both fit.
+const TALK_FROM := Vector3(0.62,1.46,-0.62)
 func face() -> Vector3:
-	return SOFA_EDGE + Vector3(-0.28,1.27,0.0)
+	var top := 1.75
+	var bones: Skeleton3D = node.find_children("*","Skeleton3D",true,false)[0]
+	var head := bones.find_bone("head")
+	if head >= 0: top = (bones.global_transform*bones.get_bone_global_pose(head)).origin.y
+	return SOFA_EDGE + Vector3(-0.25,top-0.12,0.0)
