@@ -216,8 +216,8 @@ var run_salt := 0   # v58: decides which stops have water
 # Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
 var satiety := 70
 var hydration := 75
-const NIGHT_HUNGER := 26
-const NIGHT_THIRST := 48
+const NIGHT_HUNGER := 27
+const NIGHT_THIRST := 46
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
 var visitor := {}
@@ -2150,7 +2150,15 @@ func overnight_passenger(lines: Array) -> void:
 	# Warning signs before someone gives up on you.
 	if p.trust >= 10 and p.trust < 40 and roll(35):
 		lines.append(["%s counted the tins in the fridge when they thought you were asleep." % p.name,"%s sleeps with their bag packed and their boots on." % p.name,"%s has been looking at the road map a lot." % p.name][h.rng.randi()%3])
-	if p.trust < 10:
+	# v74: before they walk, they pack. One day to change their mind.
+	if p.trust < 10 and h.company != null and h.company.last_chance(lines): pass
+	elif int(p.get("leaving_day",-1)) == h.day - 1 and p.trust < 20:
+		p.erase("leaving_day")
+		lines.append("The bag is gone from the door. So is %s." % p.name)
+		rival.on_left(p)
+		remove_passenger()
+		change_mood(-6)
+	elif p.trust < 10:
 		var stolen := ""
 		if roll(40):
 			for id in ["batteries","tape","medicine","food"]:
@@ -2165,7 +2173,9 @@ func overnight_passenger(lines: Array) -> void:
 	elif p.trust < 25:
 		lines.append("%s seems distant and talks about making it alone." % p.name)
 	if not passenger.is_empty(): set_seat()
-	if not passenger.is_empty() and h.company != null: h.company.morning(lines,night_event)
+	if not passenger.is_empty() and h.company != null:
+		h.company.promise_check(lines)
+		h.company.morning(lines,night_event)
 
 func remember(what: String, trust: int) -> void:
 	if passenger.is_empty() or away(): return
@@ -2677,6 +2687,9 @@ func expedition_return(lines: Array) -> void:
 	var line := "%s is back from %s with %s." % [p.name,trip.where,", ".join(got)]
 	var gear_line: String = outing.passenger_back(p,true)
 	if gear_line != "": line += " " + gear_line
+	if h.company != null:
+		var story: String = h.company.trip_story(p)
+		if story != "": line += " " + story
 	if moved: line += " They followed your tire tracks for miles."
 	if dog:
 		line += " The dog found half of it, they say."
@@ -2732,6 +2745,9 @@ func passenger_menu() -> void:
 	if p.get("want","") != "": want_line = " They asked for %s." % WANT_TEXT.get(p.want,"something")
 	if is_lift(p): want_line += " Riding as far as %s." % p.lift_to
 	h.message.text = "%s %s. %s%s" % [p.name,mood_line,p.trait_text,want_line]
+	if h.company != null and h.company.leaving():
+		h.company.leaving_menu()
+		return
 	# v60 (Agge): a real conversation costs 1 energy; once paid, the rest of
 	# today's talk is free.
 	var paid: bool = talk_paid_day == h.day
