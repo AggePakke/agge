@@ -155,7 +155,7 @@ const EVENT_TITLES := {
 	"dyr":"Rummaging outside","stille":"A quiet night","fred":"The night passes","banken":"A knock at the door",
 	"skaenderi":"An argument","forvandling":"The passenger has changed",
 	"ulv":"A wolf in the clearing","kulde":"The cold comes in","rotter":"Scratching under the floor",
-	"lys":"Headlights on the road","raab":"A voice in the woods","storm":"A storm","vildsvin":"Wild boar",
+	"lys":"Headlights on the road","raab":"A voice in the woods","storm":"A storm","gale":"The storm","vildsvin":"Wild boar",
 	"hjort":"A deer by the camper","vindue":"A face at the rear window","stjerner":"A clear sky",
 	"soevnloes":"Sleepless","radiostemme":"A voice on the radio","hare":"Something small under the camper",
 	"hagl":"Hail","mareridt":"A nightmare","koeleskab":"The fridge door at night","betro":"A confession",
@@ -370,6 +370,8 @@ func setup(host) -> void:
 	keep.setup(self)
 	block = preload("res://roadblock.gd").new()
 	block.setup(self)
+	gale = preload("res://gale.gd").new()
+	gale.setup(self)
 
 # ---------- Item pipeline ----------
 
@@ -621,9 +623,11 @@ func resource_words(text: String) -> String:
 		var what := m.get_string(1).to_lower()
 		var n := int(m.get_string(3))
 		var rep := ""
-		if m.get_string(2) == "-": rep = "less " + what
+		if m.get_string(2) == "-": rep = ("fewer " if what in ["batteries","bandages","matches","blankets"] else "less ") + what
 		elif n == 0: rep = "no room for more " + what
 		elif what.contains("blanket"): rep = "an emergency blanket" if n <= 1 else "a few blankets"
+		elif what in ["batteries","bandages","matches"]: rep = ("a few " if n <= 3 else "plenty of ") + what
+		elif what == "bandage": rep = "a bandage" if n <= 1 else "a few bandages"
 		else: rep = ("a little " if n <= 1 else ("some " if n <= 3 else "plenty of ")) + what
 		var before := text.substr(0,m.get_start()).strip_edges(false,true)
 		if before == "" or before.ends_with(".") or before.ends_with("!") or before.ends_with("?") or before.ends_with("\"") or before.ends_with(":"):
@@ -775,7 +779,7 @@ func missing_line() -> String:
 	return ""
 # Nights about people (who knocks, who you ride with) still talk: those are
 # choices about a person, not about what you are holding.
-const TALK_NIGHTS := ["banken","skaenderi","forvandling","betro","koeleskab"]
+const TALK_NIGHTS := ["banken","skaenderi","forvandling","betro","koeleskab","gale"]
 func talk_night(e: String) -> bool:
 	return e in TALK_NIGHTS or e.begins_with("p_") or e.begins_with("r_") or e.begins_with("f_")
 
@@ -1465,6 +1469,7 @@ func start_night() -> void:
 	var event: String = monsters.override(tonight)
 	# v52: the horde decides at nightfall: if you didn't drive, it's here.
 	if horde.arrives_tonight(): event = "m_horde"
+	elif gale != null and gale.tonight(): event = "gale"
 	var calm := ["fred","regn","laek","stille","dyr","banken","stjerner","hjort","taage","ugle","hare","hund","strom"]
 	var draw_chance: float = noise*0.25 + stay_nights*0.3
 	var drawn: bool = event in calm and draw_chance > 0 and h.rng.randf() < draw_chance
@@ -1514,6 +1519,11 @@ func start_night() -> void:
 			await h.get_tree().create_timer(0.9).timeout
 		h.sound.silence(cue_wait + 1.0)
 		h.sound.cue(cue[0])
+		# v75: the head turns toward it, and you hold your breath.
+		if h.get("pov") != null:
+			var where: String = h.nightfx.EVENT_FOCUS.get(event,"door") if h.nightfx != null else "door"
+			h.pov.glance({"door":-24.0,"curtains":22.0,"rear":0.0,"hatch":0.0,"floor":0.0}.get(where,-14.0),cue_wait*0.5)
+			h.pov.hold_breath(cue_wait + 1.0)
 		if talk_night(event): h.message.text = str(cue[1])
 		await h.get_tree().create_timer(cue_wait).timeout
 	if warn and h.has_dog and h.anims != null:
@@ -1531,6 +1541,7 @@ func start_night() -> void:
 	# v67: the head goes back so the camper (and what you could use) is in view.
 	h.nightfx.release()
 	if (event in HOSTILE_EVENTS or event in ["forvandling","m_horde","m_woman2","m_stag2","m_stag3"]) and h.sound != null: h.sound.drone()
+	if event == "m_horde" and h.get("pov") != null: h.pov.rumble(0.35,9.0)
 	if monsters.handles(event):
 		monsters.start(event,warn)
 		return
@@ -1556,6 +1567,7 @@ func start_night() -> void:
 		"banken": night_knock(warn)
 		"skaenderi": night_argument()
 		"forvandling": night_turned(warn)
+		"gale": gale.start(warn)
 		_: ev.start(event,warn)
 
 # Review scripts and the headless simulator skip the pause (they can turn it back on).
@@ -1583,7 +1595,7 @@ func dog_warning() -> bool:
 # Shared modifiers for anything that threatens the camper at night.
 func guard_mods(warned: bool) -> Array:
 	return [[warned,10,"the dog warned you"],[has_trait("guard"),10,"Marcus keeps watch"],
-		[watch_night == h.day,10,"someone is on watch"],[reinforced_night == h.day,15,"the door is reinforced"],
+		[watch_night == h.day,14,"someone is on watch"],[reinforced_night == h.day,15,"the door is reinforced"],
 		[has_trait("carpenter"),5,"Gus checked the hinges"]] + up.guard_mods()
 
 func lit_mod() -> Array:
@@ -2116,7 +2128,7 @@ func overnight() -> String:
 	talks_today = 0
 	jobs.new_day()
 	seasons.morning(lines)
-	jobs.morning_wear(lines,night_event == "regn" or night_event == "storm")
+	jobs.morning_wear(lines,night_event in ["regn","storm","gale"])
 	if h.ambience != null: h.ambience.morning(lines)
 	if keep != null: keep.morning(lines)
 	if ev != null and ev.side != null: ev.side.morning(lines)
@@ -3162,6 +3174,7 @@ const RUNS := preload("res://runs.gd")
 func begin_run(m: String) -> void:
 	mode = m
 	if h.get("director") != null: h.director.reset()
+	if gale != null: gale.reset()
 	h.rng.seed = RUNS.seed_for(m)
 	story.setup(self)
 	seasons.setup(self)
@@ -3386,7 +3399,8 @@ var voices_heard: Array = []
 var block_day := -9          # v75: the last road block
 var block_poor := false      # v75: the logging track ends somewhere poorer
 var went_back_day := -9      # v75: you turned back toward the horde today
-var block                    # v75: roadblock.gd   # v74: the odd radio voices, never twice in a run (saved)
+var block                    # v75: roadblock.gd
+var gale                     # v75: gale.gd, a storm seen coming that cannot be outrun
 const JUNE_AHEAD := {
 	"lake":"Somebody called in from up north. The lake road is clear, they say, and there are boats nobody's using.",
 	"house":"A man called from a farm off the highway. He's leaving. He says the cellar's still full, for whoever wants it.",
@@ -3395,6 +3409,9 @@ const JUNE_AHEAD := {
 
 func radio_forecast() -> String:
 	var june: bool = h.day < JUNE_LAST
+	# v75: a storm on the way is on every station, June's or not.
+	var g: String = gale.radio_line() if gale != null else ""
+	if g != "": return "Radio, %s: \"%s\" Mood +3." % ["June reading the night's forecast" if june else "the emergency loop",g]
 	var key: String = tonight
 	if not roll(85 if june else 40):
 		var keys: Array = RADIO_HINTS.keys()

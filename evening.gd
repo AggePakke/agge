@@ -26,6 +26,18 @@ func close_card(text: String) -> void:
 	h.update_status()
 	if text != "": h.message.text = text
 
+var offer_day := -1
+var offer := false
+# Decided once a day. Trust has to be there; time spent together today makes
+# the offer much more likely. Never explained.
+func offer_watch() -> bool:
+	if offer_day == h.day: return offer
+	offer_day = h.day
+	var p: Dictionary = s.passenger
+	var spent: bool = s.talk_paid_day == h.day or s.jobs.afternoon_day == h.day
+	offer = int(p.get("trust",0)) >= 35 and s.roll(60 if spent else 14)
+	return offer
+
 func show() -> void:
 	var lines := []
 	var lit: bool = h.stage.lantern_light.visible
@@ -37,7 +49,8 @@ func show() -> void:
 	elif s.dog_with == "passenger": lines.append("The dog is out with %s." % str(s.passenger.get("name","them")))
 	var p: Dictionary = s.passenger
 	var here: bool = not p.is_empty() and not s.away()
-	if s.watch_night == h.day: lines.append("Someone will keep watch.")
+	if s.watch_night == h.day: lines.append("%s sits by the door with the lights off." % str(p.get("name","Someone")) if here else "Someone will keep watch.")
+	elif here and offer_watch(): lines.append("%s: \"I'm not tired. I can sit up with the door tonight.\"" % p.name)
 	elif here: lines.append(h.company.evening_line() if h.get("company") != null else "%s is already half asleep." % p.name)
 	if s.satiety < 40: lines.append("You're going to bed hungry.")
 	if s.hydration < 40: lines.append("Your mouth is dry.")
@@ -102,10 +115,12 @@ func show() -> void:
 			h.feed_dog()
 			show()
 			return null})
-	if here and s.watch_night != h.day:
-		s.add_choice({"label":"Ask %s to keep watch" % p.name,"win":func():
+	# v75 (Agge): no watch on demand. Now and then, and more often on a day
+	# you spent with them, the passenger offers to sit up with the door.
+	if here and offer_watch() and s.watch_night != h.day:
+		s.add_choice({"label":"Let %s keep watch" % p.name,"win":func():
 			s.watch_night = h.day
-			s.trust_change(-2 if int(p.trust) < 50 else 0)
+			s.trust_change(1)
 			show()
 			return null})
 	# v61 (Agge): one more job in the dark, at a price.

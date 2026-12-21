@@ -88,11 +88,15 @@ func play(event: String) -> void:
 		"strom": power_cut()
 		"skud":
 			gunshots()
+			if h.get("pov") != null: later(0.4,func(): h.pov.glance(14.0,1.2))
 			sound_at(0.4,"shot",-6.0)
 			sound_at(1.4,"shot",-9.0,0.9)
-		"storm", "hagl":
+		"storm", "hagl", "gale":
 			storm()
 			sound_at(0.8,"thunder",-4.0)
+			if h.get("pov") != null:
+				later(0.8,func(): h.pov.shake(0.35,0.04))
+				h.pov.rumble(0.18,8.0)
 			if event == "hagl": sound_at(0.2,"glass",-6.0,1.3)
 		"regn":
 			rain()

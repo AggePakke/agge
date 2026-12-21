@@ -114,6 +114,7 @@ func punch(strength: float = 1.0) -> void:
 	t.tween_property(cam,"fov",fov0 - 11.0*strength,0.05)
 	t.tween_property(cam,"fov",fov0,0.45).set_trans(Tween.TRANS_SINE)
 	h.anims.rattle(0.12*strength)
+	if h.get("pov") != null: h.pov.flinch()
 
 func hit(strength: float = 1.0) -> void:
 	h.sound.sting(0.0)

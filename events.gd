@@ -69,6 +69,7 @@ func hurt(lo: int, hi: int) -> int:
 	# v69: the long dark hits harder; it's meant to kill by violence, not by want.
 	if s.hard(): dmg = int(round(dmg*1.3))
 	h.anims.rattle(0.03 + 0.002*dmg)
+	if h.get("pov") != null: h.pov.flinch()
 	# A tourniquet kit takes the worst out of one big injury.
 	if dmg >= 14 and s.gear.has("Tourniquet"):
 		s.gear.use_up("Tourniquet")

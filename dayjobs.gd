@@ -587,6 +587,7 @@ func tools_menu() -> void:
 	if locked_box:
 		var b: Button = h.button("Open the locked box",func(): box_card(),h.choices)
 		b.disabled = h.energy <= 0
+	if s.get("gale") != null: s.gale.tools_buttons()
 	h.button("Close",h.clear_choices,h.choices)
 
 func repair_card() -> void:

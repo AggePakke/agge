@@ -123,6 +123,7 @@ func save() -> void:
 		"gear":grab(s.gear,SKIP.gear),
 		"goals":grab(s.goals,SKIP.goals),
 		"horde":grab(s.horde,SKIP.horde),
+		"gale":s.gale.save_data() if s.get("gale") != null else {},
 		"fortune":grab(s.fortune,SKIP.fortune),
 		"seasons":grab(s.seasons,SKIP.seasons),
 		"story":grab(s.story,SKIP.story),
@@ -161,6 +162,7 @@ func load_run() -> bool:
 	if h.get("director") != null: h.director.load_data(data.get("director",{}))
 	put(s,data.survival)
 	put(s.jobs,data.jobs)
+	if s.get("gale") != null: s.gale.load_data(data.get("gale",{}))
 	put(s.monsters,data.monsters)
 	put(s.gear,data.gear)
 	put(s.goals,data.get("goals",{}))

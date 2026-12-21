@@ -74,6 +74,7 @@ var anims
 var nightfx
 var interaction_visuals
 var access   # v74: colour vision, clear highlight, controller
+var pov      # v75: the camera as your head at events
 var animation_busy := false
 var detail_mode := ""
 var saved_camera_transform: Transform3D
@@ -144,6 +145,8 @@ func _ready() -> void:
 	pause_menu.setup(self)
 	access = preload("res://access.gd").new()
 	access.setup(self)
+	pov = preload("res://pov.gd").new()
+	pov.setup(self)
 	sound = preload("res://soundscape.gd").new()
 	sound.setup(self)
 	music = preload("res://music.gd").new()
@@ -728,8 +731,23 @@ func open_left_shelf() -> void:
 func open_right_shelf() -> void:
 	if event_active or turning or animation_busy or health <= 0: return
 	look_view("shelf_right",Vector3(0.50,1.47,2.40),Vector3(1.90,1.44,2.40),64)
-	message.text = "Spare parts up top, medical things on the bottom board. Click one to look at it."
+	message.text = right_shelf_words()
 	button("Back [Esc]",close_detail,choices)
+
+# v75 (audit): say what is really on the boards. An empty board is not
+# "medical things".
+func right_shelf_words() -> String:
+	var low := false
+	var high := false
+	for area in interactables:
+		if not is_instance_valid(area) or not area.visible: continue
+		if area.get_meta("view","") != "shelf_right": continue
+		if area.global_position.y < 1.2: low = true
+		else: high = true
+	if low and high: return "Spare parts up top, medical things on the bottom board. Click one to look at it."
+	if high: return "Spare parts up top. The bottom board is bare."
+	if low: return "Medical things on the bottom board. The spare-part boards are bare."
+	return "Bare boards. Whatever you find for the engine or a wound can go here."
 
 func open_passenger_view() -> void:
 	if survival.passenger.is_empty() or event_active or turning or animation_busy or health <= 0: return
@@ -2000,6 +2018,7 @@ func start_event() -> void:
 	survival.start_night()
 
 func play_door_rattle() -> void:
+	if pov != null: pov.glance(-18.0,0.8)
 	var hinge: Node3D = get_meta("side_door")
 	var rest := hinge.rotation_degrees
 	var t := create_tween()
@@ -2354,7 +2373,10 @@ func update_head(delta: float) -> void:
 		if absf(dy) > 0.30 and m.y < 0.85: target_pitch = -signf(dy)*clampf((absf(dy)-0.30)/0.18,0,1)*12.0
 	yaw = lerpf(yaw,target_yaw,clampf(delta*3.0,0,1))
 	pitch = lerpf(pitch,target_pitch,clampf(delta*3.0,0,1))
-	camera.rotation_degrees = Vector3((-2 if looking_forward else -6)+pitch,yaw+(180 if looking_forward else 0),0)
+	var py: float = pov.yaw if pov != null else 0.0
+	var pp: float = pov.pitch if pov != null else 0.0
+	var pr: float = pov.roll if pov != null else 0.0
+	camera.rotation_degrees = Vector3((-2 if looking_forward else -6)+pitch+pp,yaw+py+(180 if looking_forward else 0),pr)
 
 # v35b: during an event with prepared items, the view keys only move the head
 # closer (the card and its choices stay), so items on the shelves can be found.
