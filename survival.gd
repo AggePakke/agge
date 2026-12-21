@@ -1541,23 +1541,26 @@ func start_night() -> void:
 	var warn := dog_warning()
 	# v56: you hear it before you see it.
 	var cue: Array = night_cue(event)
+	var scene: bool = not no_cues and h.get("pov") != null and h.pov.has_scene(event)
+	var scene_started := false
 	if not cue.is_empty() and not no_cues:
 		if warn and h.nightfx != null:
 			h.nightfx.head_up()
 			await h.get_tree().create_timer(0.9).timeout
 		h.sound.silence(cue_wait + 1.0)
 		h.sound.cue(cue[0])
-		# v75: the head turns toward it, and you hold your breath.
-		if h.get("pov") != null:
-			var where: String = h.nightfx.EVENT_FOCUS.get(event,"door") if h.nightfx != null else "door"
-			h.pov.glance({"door":-24.0,"curtains":22.0,"rear":0.0,"hatch":0.0,"floor":0.0}.get(where,-14.0),cue_wait*0.5)
-			h.pov.hold_breath(cue_wait + 1.0)
+		# v76 (Agge): the reaction is a mini cutscene. The head is not yours
+		# until it's over; it follows the sound and ends where the night shows.
+		if scene:
+			scene_started = true
+			h.pov.night_scene(event,cue_wait,h.nightfx.lead_time(event) + 0.6)
 		if talk_night(event): h.message.text = str(cue[1])
 		await h.get_tree().create_timer(cue_wait).timeout
 	if warn and h.has_dog and h.anims != null:
 		h.anims.dog_hop()
 		if h.sound != null: h.sound.play_fx("growl",-10.0,1.3)
 	night_phase = "choose"
+	if scene and not scene_started: h.pov.night_scene(event,1.0,h.nightfx.lead_time(event) + 0.6)
 	h.nightfx.play(event)
 	# v69 (night list D15): some quiet nights aren't. Steps around the camper,
 	# then nothing. No card says so.
@@ -1566,6 +1569,7 @@ func start_night() -> void:
 		h.nightfx.silent(h.day,h.rng)
 	if not event in ["fred","stille","stjerner"]: h.nightfx.alert(event in HOSTILE_EVENTS or event.begins_with("m_") or event in ZOMBIE_EVENTS)
 	if not no_cues and not talk_night(event): await h.get_tree().create_timer(h.nightfx.lead_time(event)).timeout
+	if scene and h.pov.playing: await h.pov.finished
 	# v67: the head goes back so the camper (and what you could use) is in view.
 	h.nightfx.release()
 	if (event in HOSTILE_EVENTS or event in ["forvandling","m_horde","m_woman2","m_stag2","m_stag3"]) and h.sound != null: h.sound.drone()

@@ -34,6 +34,7 @@ var focused := false
 func focus(event: String) -> void:
 	var where: String = EVENT_FOCUS.get(event,"")
 	if where == "" or h.detail_mode != "" or h.looking_forward: return
+	if h.get("pov") != null and h.pov.playing: return   # v76: the cutscene has the head
 	focused = true
 	h.peek_frame(FOCUS[where])
 
