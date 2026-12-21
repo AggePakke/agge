@@ -40,6 +40,8 @@ func run():
 	nearest(p)
 	p.position = Vector3(0.15,0.0,-0.9)
 	p.rotation_degrees.y = -12.0
+	if OS.get_environment("PS1_SCALE") != "":
+		p.scale = Vector3.ONE*float(OS.get_environment("PS1_SCALE"))
 	var ap: AnimationPlayer = null
 	if rigged:
 		ap = p.find_children("*","AnimationPlayer",true,false)[0]

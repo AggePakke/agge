@@ -23,6 +23,7 @@ import numpy as np
 from mathutils import Vector, Matrix, Quaternion
 from PIL import Image
 from skimage import measure, filters
+from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHEET = os.path.join(HERE, "tpose_lenny_billy.png")
@@ -46,12 +47,14 @@ CHARS = {
                   # long hair behind and below is not geometry), neck size/centre
                   chin=82, head_w=29, head_d=70, neck_w=16, neck_d=18, neck_y=778, jaw=0.5,
                   foot_w=17, waist=212, arm_bake=66, head_merge=True, hand_len=30, torso_depth=1.12,
-                  parts=[dict(name="hair", bone="head", rows=(14, 100), side_max=774)],
+                  parts=[dict(name="hair", bone="head", rows=(14, 100), side_max=774, hug=[(52, 2), (101, 5)])],
+                  face_reach=2.4,
+                  shoulder_in=0.12, pelvis_k=0.88,
                   shoulder=80, elbow=148, wrist=200),
     "billy": dict(front=(0, 480, 600, 1024), side=(600, 480, 900, 1024), back=(900, 480, 1536, 1024),
-                  height=1.78, armpit=668, torso=86, crotch=830, ankle=955, neck=616, arm_y=746,
+                  height=1.98, armpit=668, torso=86, crotch=830, ankle=955, neck=616, arm_y=746,
                   chin=616, head_w=99, head_d=200, neck_w=40, neck_d=34, neck_y=742, jaw=0.0,
-                  foot_w=30, waist=775, arm_bake=64, head_guard=72,
+                  foot_w=30, waist=775, arm_bake=64, head_guard=72, face_reach=2.0, pelvis_k=0.80, pelvis_up=0.12,
 
                   shoulder=84, elbow=160, wrist=218,
                   # the tail hangs between the legs in the front view and behind
@@ -348,6 +351,11 @@ def build_volume(key, c, sheet):
             sy_ = smask[srow, sy]
             if bx.any() and sy_.any():
                 VP[k] = np.maximum(VP[k], (bx[:, None] & sy_[None, :]).astype(np.float32))
+            # On top of the skull the hair lies on it: no rim standing off.
+            for lim, it in part.get("hug", []):
+                if r < lim:
+                    VP[k] *= ndimage.binary_dilation(V[k] > 0.5, iterations=it)
+                    break
         parts.append((part, VP))
     return (V, VT, parts), F, S, Bk, fx, sy, rows, arm_prof, legs
 
@@ -545,9 +553,15 @@ def bake_texture(ob, c, F, S, Bk, px, arm_prof, path, size=512):
         fr = sample(imgs[0], xs + F.cx - F.x0, row)
         sd = sample(imgs[1], ys + S.cx - S.x0, S.bottom - (F.bottom - row))
         bk = sample(imgs[2], -xs + Bk.cx - Bk.x0, Bk.bottom - (F.bottom - row))
-        wf = np.clip(-N[:, 1], 0, 1) ** 3 + 1e-4
-        wb = np.clip(N[:, 1], 0, 1) ** 3
-        ws = (np.abs(N[:, 0]) * gain) ** 3
+        # Sharp blend (a narrow seam) so a feature is never seen twice; on
+        # the head the front drawing reaches further round (stretched, not
+        # doubled) before the side drawing takes over.
+        head = (row + F.y0) < c["chin"] + 6
+        fb = np.where(head, c.get("face_reach", 1.6), 1.0)
+        ex = 7
+        wf = (np.clip(-N[:, 1], 0, 1) * fb) ** ex + 1e-6
+        wb = np.clip(N[:, 1], 0, 1) ** ex
+        ws = (np.abs(N[:, 0]) * gain) ** ex
         col = (fr * wf[:, None] + sd * ws[:, None] + bk * wb[:, None]) / (wf + ws + wb)[:, None]
         # Sleeves: unwrapped round the arm (as drawn in the T-pose) so the
         # top and underside take the sleeve, front half from the front.
@@ -609,10 +623,11 @@ def make_warp(c, F, px, legs, arm_prof, keep_deg=3.0):
         phi = math.atan(abs(m))
         alpha = -sg * (phi - math.radians(keep_deg))
         # Inward: thigh centre ends one thigh half width from the middle.
+        hk = c.get("hip_k", 0.80)
         dx = max(abs(H[0]) - hw[0] * px * 0.92, 0.0)
         # Rule: armpit to armpit is at least as wide as the hips, so the
         # outside of each thigh ends inside the torso's half width.
-        dx = max(dx, abs(H[0]) + hw[0] * px - c["torso"] * px * 0.92)
+        dx = max(dx, abs(H[0]) + hw[0] * px - c["torso"] * px * hk)
         L[sg] = (H, A, alpha, dx)
     ax, azc, ah = arm_prof
     order = np.argsort(ax)
@@ -664,6 +679,27 @@ def make_warp(c, F, px, legs, arm_prof, keep_deg=3.0):
             res[:, 0] -= sg * dx * wi * np.minimum(np.abs(res[:, 0]) / abs(H[0]), 1.0)
             out[idx, 0] = res[:, 0]
             out[idx, 2] = res[:, 1]
+        pk = c.get("pelvis_k", 1.0)
+        if pk < 1.0:
+            # Narrower pelvis: from just above the waist down to the hip
+            # joints the body is drawn in, fading out over the upper thigh.
+            Hz = min(v[0][1] for v in L.values())
+            wp = (smoothstep((waist_z + c.get("pelvis_up", 0.06) - co[:, 2]) / 0.08)
+                  * smoothstep((co[:, 2] - (Hz - 0.14)) / 0.12))
+            if skip is not None:
+                wp = wp * ~skip
+            out[:, 0] *= 1.0 - (1.0 - pk) * wp
+        si = c.get("shoulder_in", 0.0)
+        if si > 0:
+            # Narrower shoulders: everything that sat in the shoulder band of
+            # the T-pose (the arms too, so they are moved, not shortened)
+            # slides in after the arms are lowered; the head stays.
+            sh_px = c["shoulder"] * px
+            wz = (smoothstep((co[:, 2] - (arm_z - 0.10)) / 0.08)
+                  * smoothstep((neck_z - 0.01 - co[:, 2]) / 0.03))
+            if skip is not None:
+                wz = wz * ~skip
+            out[:, 0] -= np.sign(out[:, 0]) * si * np.minimum(np.abs(out[:, 0]), sh_px) * wz
         return out
     return warp
 
@@ -686,6 +722,22 @@ def apply_warp(ob, c, warp, F, S, px):
     w = warp(co, skip)
     if skip is not None:
         w[skip, 0] *= 0.7          # the tail narrower, clear of the closed legs
+        # The tail's root goes into the seat of the suit (+y is the back):
+        # no gap between body and tail, seen from the side.
+        # Along its whole length it lies against the back of the suit, so it
+        # reads as attached from the side, not as a stick hanging free.
+        t, bdy = w[skip], w[~skip]
+        zs = np.linspace(t[:, 2].min(), t[:, 2].max(), 14)
+        sh = []
+        for z in zs:
+            bz = (np.abs(bdy[:, 2] - z) < 0.04) & (np.abs(bdy[:, 0]) < 0.12)
+            tz = np.abs(t[:, 2] - z) < 0.04
+            if bz.any() and tz.any():
+                sh.append(max(t[tz, 1].min() - (bdy[bz, 1].max() - 0.015), 0.0))
+            else:
+                sh.append(0.0)
+        sh = np.convolve(np.pad(sh, 2, mode="edge"), np.ones(5) / 5.0, "valid")
+        w[skip, 1] -= np.interp(t[:, 2], zs, sh)
     w[:, 2] -= z0
     w *= k
     for v, p in zip(me.vertices, w):
