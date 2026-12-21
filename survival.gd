@@ -380,6 +380,8 @@ func setup(host) -> void:
 	gale.setup(self)
 	quiet = preload("res://quiet.gd").new()
 	quiet.setup(self)
+	walker = preload("res://walker.gd").new()
+	walker.setup(self)
 
 # ---------- Item pipeline ----------
 
@@ -867,7 +869,10 @@ func hide_card() -> void:
 	h.pines.reset_picture(self)
 	card.hide()
 	clear_prepared()
-	if sight != null and is_instance_valid(sight): sight.queue_free()
+	if sight != null and is_instance_valid(sight):
+		sight.queue_free()
+		var hw = h.v4.highway if h.get("v4") != null else null
+		if hw != null and hw.showing_camp: hw.window.set_deferred("render_target_update_mode",SubViewport.UPDATE_ONCE)
 	sight = null
 
 # v66 (Agge): a rare sight stands out there on the road, part of the
@@ -877,6 +882,20 @@ func road_sight(key: String, height: float, dist: float) -> void:
 	var path := "res://art/%s.png" % key
 	if not ResourceLoader.exists(path): return
 	var tex: Texture2D = load(path)
+	# v75 (audit): after a drive the windshield shows the camp, drawn by its
+	# own camera from the parking spot (north_drive.draw_camp). The sight has
+	# to stand in that world, in front of that camera, or it is never seen.
+	var hw = h.v4.highway if h.get("v4") != null else null
+	var c = h.outdoor
+	if hw != null and hw.showing_camp and c != null and c.root != null:
+		var pose: Transform3D = c.parking_pose()
+		var at: Vector3 = pose * Vector3(h.rng.randf_range(-2.2,2.2),0,2.72 + maxf(dist,10.0)) - c.ORIGIN
+		at.y = 0.0
+		sight = c.hp.sprite_at(tex,at,height,c.root)
+		sight.layers = hw.PREVIEW_LAYER
+		sight.modulate = Color(0.9,0.9,0.92)
+		hw.window.render_target_update_mode = SubViewport.UPDATE_ONCE
+		return
 	sight = Sprite3D.new()
 	sight.texture = tex
 	sight.pixel_size = height/tex.get_height()
@@ -2148,6 +2167,7 @@ func overnight() -> String:
 	if keep != null: keep.morning(lines)
 	if ev != null and ev.side != null: ev.side.morning(lines)
 	omen_morning(lines)
+	if walker != null: walker.morning(lines)
 	if has_trait("trapper") and place.left("game") > 0 and roll(30):
 		place.take("game")
 		give("raw_meat",1)
@@ -2288,6 +2308,7 @@ var run_stats := {"met":0,"rode":[],"lost":0,"bad_nights":0,"quiet_nights":0}
 
 func new_visitor() -> Dictionary:
 	run_stats.met = int(run_stats.met) + 1
+	if walker != null: walker.choose()
 	var pool := []
 	for i in ROSTER.size():
 		if i not in seen and roster_ok(i): pool.append(i)
@@ -2302,6 +2323,7 @@ func new_visitor() -> Dictionary:
 # v57: a person can only come to the door once there's a picture of them.
 func roster_ok(i: int) -> bool:
 	var sp: String = ROSTER[i].sprite
+	if i == walker_idx: return false   # v75: he walks; he never knocks as a stranger
 	return ResourceLoader.exists("res://art/%s.png" % sp) or FileAccess.file_exists("res://art/%s.png" % sp)
 
 # v44: one person from the roster, ready to be a visitor or a passenger.
@@ -3191,6 +3213,7 @@ func begin_run(m: String) -> void:
 	mode = m
 	if h.get("director") != null: h.director.reset()
 	if gale != null: gale.reset()
+	if walker != null: walker.reset()
 	h.rng.seed = RUNS.seed_for(m)
 	story.setup(self)
 	seasons.setup(self)
@@ -3421,6 +3444,12 @@ var quiet                    # v75: quiet.gd, a quiet day or two
 var quiet_day := -20
 var quiet_count := 0
 var quiet_moment := ""
+var walker                   # v75: walker.gd, the man walking north
+var walker_idx := -1
+var walker_step := 0
+var walker_day := -10
+var walker_kind := false
+var walker_named := false
 const JUNE_AHEAD := {
 	"lake":"Somebody called in from up north. The lake road is clear, they say, and there are boats nobody's using.",
 	"house":"A man called from a farm off the highway. He's leaving. He says the cellar's still full, for whoever wants it.",
@@ -3691,6 +3720,17 @@ func road_event() -> bool:
 	# itself has something on it.
 	if game_over or h.health <= 0: return false
 	if quiet != null and quiet.today(): return false
+	if walker != null:
+		walker.choose()
+		morning_active = true
+		h.event_active = true
+		after_card = h.open_stop
+		if walker.road():
+			result_title = card_title.text
+			return true
+		morning_active = false
+		h.event_active = false
+		after_card = Callable()
 	if not roll(22): return false
 	result_title = ""
 	morning_active = true

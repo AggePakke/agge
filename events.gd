@@ -647,6 +647,7 @@ func morning() -> bool:
 	if s.seasons.first_snow_card(): return true
 	if s.fortune.morning(): return true
 	if s.quiet != null and s.quiet.card(): return true
+	if s.walker != null and s.walker.door(): return true
 	if s.quiet != null and s.quiet.today(): return false
 	if s.snare_set:
 		s.snare_set = false
