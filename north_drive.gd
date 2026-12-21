@@ -766,7 +766,7 @@ func place_block(h,kind:String,time:float):
 		block.add_child(t)
 	else:
 		block.add_child(block_model("wreck_open",Vector3(-1.4,0,.2),156.0))
-		block.add_child(block_model("wreck_burnt",Vector3(2.4,0,1.6),31.0))
+		block.add_child(block_model("wreck_burnt" if randf() < 0.6 else "wreck_rust",Vector3(2.4,0,1.6),31.0))
 		block.add_child(block_model("warning_triangle",Vector3(-.6,0,6.0),4.0))
 	var rz:=slot*LENGTH+road_d(time)+13.0
 	prop_at(block,1.1,rz)
