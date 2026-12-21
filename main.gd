@@ -1509,8 +1509,11 @@ var wood_shown := -1
 func sync_wood() -> void:
 	if survival == null or not has_meta("wood_pile"): return
 	var n: int = survival.wood
-	if n == wood_shown: return
-	wood_shown = n
+	# v74: wet wood shows darker on the pile.
+	var wet: int = survival.wet_wood
+	var key_now := n*10 + mini(wet,9)
+	if key_now == wood_shown: return
+	wood_shown = key_now
 	var pile: Sprite3D = get_meta("wood_pile")
 	var key := "firewood_stack_2" if n <= 2 else ("firewood_stack" if n == 3 else "firewood_stack_4")
 	var path := "res://art/%s.png" % key
@@ -1518,6 +1521,7 @@ func sync_wood() -> void:
 	pile.visible = n > 0
 	pile.texture = load(path)
 	pile.pixel_size = 0.42/pile.texture.get_width()
+	pile.modulate = Color(0.62,0.66,0.72) if wet >= n and n > 0 else (Color(0.82,0.84,0.88) if wet > 0 else Color.WHITE)
 	pile.position.y = 0.06 + pile.texture.get_height()*pile.pixel_size*0.5
 
 func sync_bottles() -> void:

@@ -616,6 +616,8 @@ func drive_cost() -> int:
 	if s.up != null and s.up.has("engine"): c = int(c*0.75)
 	# v69 (Agge's idea 15): driving in a storm costs.
 	if s.seasons != null and s.seasons.weather == "storm": c += 6
+	# v74: snow on the road: slower, thirstier, harder on the engine.
+	if s.seasons != null and s.seasons.winter: c += 3
 	return c
 
 # v57: how far the tank goes, in drives, not numbers.
@@ -648,7 +650,7 @@ func after_drive() -> void:
 	fuel = maxi(0,fuel - drive_cost() - h.rng.randi_range(0,4))
 	h.update_fuel_gauge()
 	if fuel < 15: pending_note = "The fuel light came on as you pulled in."
-	wear = mini(100,wear + h.rng.randi_range(8,14) - (4 if s.up.has("engine") else 0) - (4 if s.past == "mechanic" else 0))
+	wear = mini(100,wear + h.rng.randi_range(8,14) + (2 if s.seasons.winter else 0) - (4 if s.up.has("engine") else 0) - (4 if s.past == "mechanic" else 0))
 	wear = maxi(0,wear)
 	# v69 (Agge's idea 16): a tired engine tells you before it quits.
 	if h.sound != null and wear >= 50: h.sound.play_fx("tick",-10.0 if wear >= 70 else -16.0)

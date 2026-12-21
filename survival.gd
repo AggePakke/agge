@@ -281,6 +281,11 @@ var place   # v67: where you are, and what's left of it
 var camp_fire_day := -1    # v67: a fire outside tonight keeps animals off
 var fire_warm_day := -1    # v67: sat by it before bed
 var stove_wood_day := -1   # v67: the stove only lasts the night on real wood
+# v74 (Agge: prepare for winter): wood cut in the snow is wet. It hisses,
+# smokes and gives half the heat until it has dried a night by a lit stove.
+# Wood stacked before the snow stays dry.
+var wet_wood := 0
+var stove_wet_day := -1
 var goals
 var horde
 var fortune   # v55: risk and reward nights
@@ -413,7 +418,10 @@ func give(id: String, n: int) -> int:
 		"matches": matches = after
 		"flashlight": h.flashlight_uses = after
 		"raw_meat": raw_meat = after
-		"wood": wood = after
+		"wood":
+			wood = after
+			if after > before and seasons != null and seasons.winter: wet_wood += after - before
+			wet_wood = clampi(wet_wood,0,wood)
 		"bottle": bottles_full = after
 		"scrap": scrap = after
 		"empty_bottle": bottles_empty = after
@@ -1854,8 +1862,10 @@ func overnight_warmth(lines: Array) -> void:
 		why.append("insulation")
 	if stove_day == evening:
 		# v67: kindling burns out in an hour. Wood lasts the night.
-		target += 30 if stove_wood_day == evening else 10
+		target += (16 if stove_wet_day == evening else 30) if stove_wood_day == evening else 10
 		why.append("stove")
+		# A night by the stove dries a little of the wet wood.
+		if wet_wood > 0: wet_wood -= 1
 	if fire_warm_day == evening: target += 10
 	if meal_day == evening: target += 8
 	target += 7*mini(h.blankets,2)
@@ -3344,15 +3354,25 @@ func light_stove() -> void:
 	sfx("strike")
 	h.anims.strike_flame(gear.last_fire,"stove")
 	var gain := 8
+	var wet_note := ""
 	if wood > 0:
-		give("wood",-(2 if seasons.winter and wood >= 2 else 1))
+		var burn := 2 if seasons.winter and wood >= 2 else 1
+		var dry := wood - wet_wood
+		var wet_burn := maxi(0,burn - dry)
+		give("wood",-burn)
+		# Dry wood goes first; give() trims wet_wood to what is left.
+		wet_wood = clampi(wet_wood - wet_burn,0,wood)
 		gain += 4
 		stove_wood_day = h.day
+		if wet_burn > 0:
+			stove_wet_day = h.day
+			gain -= 3
+			wet_note = " The wet wood hisses and smokes. It won't give much heat."
 	change_mood(gain)
 	h.set_stove(true)
 	h.update_status()
 	h.clear_choices()
-	h.message.text = "The kindling catches. Orange light flickers across the floor. Mood +%d." % gain
+	h.message.text = "The kindling catches. Orange light flickers across the floor. Mood +%d.%s" % [gain,wet_note]
 	if h.detail_mode == "stove": h.button("Back [Esc]",h.close_detail,h.choices)
 
 func pot_menu() -> void:
