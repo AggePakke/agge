@@ -1274,6 +1274,7 @@ func can_flee() -> bool:
 	return jobs.fuel >= 8 and jobs.wear < 100
 
 func night_drive() -> void:
+	note_turn(h.day,"you drove off in the dark")
 	jobs.after_drive()
 	horde.on_drive()
 	h.stop_number += 1
@@ -1401,6 +1402,7 @@ func start_night() -> void:
 	# v37: staying at the same stop night after night draws them in.
 	if h.stop_number == last_stop: stay_nights += 1
 	else: stay_nights = 0
+	if stay_nights == 3: note_turn(h.day,"you stayed too long in one place")
 	last_stop = h.stop_number
 	var event: String = monsters.override(tonight)
 	# v52: the horde decides at nightfall: if you didn't drive, it's here.
@@ -2417,6 +2419,7 @@ func invite() -> void:
 	set_seat()
 	change_mood(6)
 	var name: String = passenger.name
+	note_turn(h.day,"you let %s in" % name)
 	var text := "You open the door and let %s in. %s Mood +6. Click them to talk." % [name,passenger.trait_text]
 	text += " " + boarding_gift()
 	finish_door(text)
@@ -2448,6 +2451,7 @@ func refuse() -> void:
 		remember("how you saw the bite on %s before they did" % name.replace("The stranger","the stranger"),2)
 	elif visitor.asked_who:
 		remember("%s, the one you turned away at the door" % name,-3)
+	if visitor.asked_who: note_turn(h.day,"you turned %s away" % name)
 	else:
 		change_mood(-3)
 		text += " You feel guilty. Mood -3."
@@ -2510,6 +2514,7 @@ const TRIP_PLACES := ["the houses down the road","the gas station","the town","t
 
 func send_out(target: String, dog: bool = false):
 	var p := passenger
+	note_turn(h.day,"you sent %s out to search" % str(p.name))
 	if dog: dog_leaves()
 	var r: float = h.rng.randf()
 	var d := 1 if r < 0.4 else (2 if r < 0.75 else (3 if r < 0.95 else 4))
@@ -2732,6 +2737,7 @@ func dog_lost(lines: Array) -> void:
 		change_mood(-8)
 
 func remove_passenger(reason: String = "") -> void:
+	if not passenger.is_empty(): note_turn(h.day,"%s was gone" % str(passenger.name))
 	# v69: everyone who rode with you leaves a polaroid above the door.
 	if keep != null: keep.remember(passenger,reason)
 	passenger = {}
@@ -3575,10 +3581,17 @@ func because_lines(lines: Array) -> void:
 	out.shuffle()
 	if not out.is_empty(): lines.append(out[0])
 
-func death_chain() -> String:
+# v74: "How it ended": the three to five turns that led here, in order.
+func timeline() -> Array:
+	var near := turns.filter(func(t): return h.day - int(t.day) <= 20)
+	if near.size() < 3: near = turns.duplicate()
+	return near.slice(maxi(0,near.size()-5))
+
+func death_chain(with_start: bool = true) -> String:
 	var parts := []
 	# Where it started: the earliest turning point in the last two weeks.
 	for t in turns:
+		if not with_start: break
 		if h.day - int(t.day) <= 14:
 			parts.append("It started on day %d: %s." % [int(t.day),t.text])
 			break
@@ -3642,6 +3655,7 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 	current_event = ""
 	hide_card()
 	h.clear_choices()
+	h.message.text = ""
 	# v41: the run is over, so its save goes; the record stays.
 	var sg = preload("res://save_game.gd")
 	sg.delete()
@@ -3715,7 +3729,9 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 	mk.call(reason,22,Color("e8dcc0"))
 	# v51: the death report: how it came to this, so the next run can learn.
 	if dead:
-		var chain := death_chain()
+		var line_up := timeline()
+		if line_up.size() >= 2: col.add_child(timeline_row(line_up))
+		var chain := death_chain(line_up.size() < 2)
 		if chain != "": mk.call(chain,17,Color("b8a888"))
 	mk.call(run_summary(),17,Color("b8a888"))
 	mk.call("You lasted %d days. %s Endings found: %d of %d." % [h.day,record,found,goals.ENDINGS.size()],18,Color("a89878"))
@@ -3771,3 +3787,53 @@ func release_run() -> void:
 	late = null
 	keep = null
 	outing = null
+
+func timeline_row(line_up: Array) -> Control:
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_theme_constant_override("separation",6)
+	var head := Label.new()
+	head.text = "HOW IT ENDED"
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_font_override("font",h.ui.font)
+	head.add_theme_font_size_override("font_size",15)
+	head.add_theme_color_override("font_color",Color("9b8b70"))
+	box.add_child(head)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation",8)
+	box.add_child(row)
+	var steps := line_up.duplicate()
+	steps.append({"day":h.day,"text":"the end of the road","last":true})
+	for i in steps.size():
+		var st: Dictionary = steps[i]
+		if i > 0:
+			var arrow := Label.new()
+			arrow.text = ">"
+			arrow.add_theme_font_override("font",h.ui.font)
+			arrow.add_theme_font_size_override("font_size",18)
+			arrow.add_theme_color_override("font_color",Color("6e604c"))
+			arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(arrow)
+		var cell := VBoxContainer.new()
+		cell.custom_minimum_size = Vector2(150,0)
+		cell.add_theme_constant_override("separation",2)
+		var d := Label.new()
+		d.text = "DAY %d" % int(st.day)
+		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		d.add_theme_font_override("font",h.ui.font)
+		d.add_theme_font_size_override("font_size",16)
+		d.add_theme_color_override("font_color",Color("c9563f") if st.get("last",false) else Color("e6d6aa"))
+		cell.add_child(d)
+		var tx := Label.new()
+		var words := str(st.text)
+		tx.text = words.substr(0,1).to_upper() + words.substr(1)
+		tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tx.custom_minimum_size = Vector2(150,0)
+		tx.add_theme_font_override("font",h.ui.font)
+		tx.add_theme_font_size_override("font_size",14)
+		tx.add_theme_color_override("font_color",Color("b8a888"))
+		cell.add_child(tx)
+		row.add_child(cell)
+	return box

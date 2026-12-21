@@ -23,6 +23,8 @@ func setup(survival) -> void:
 func morning(lines: Array) -> void:
 	var already := winter
 	winter = winter or h.day>=winter_day
+	if winter and not already and h.survival != null:
+		h.survival.note_turn(h.day,"winter came" + (" with no firewood stacked" if int(h.survival.wood) == 0 else ""))
 	roll_weather(lines)
 	if already: return  # v57: the cold now lives in survival.warmth
 	# v74: the signs come early and in no fixed order of days, so you can
