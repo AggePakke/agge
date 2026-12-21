@@ -32,3 +32,10 @@ Read this before building the next passenger or figure model.
 - Feet and hands too big, too long or too thin, taken straight from a drawing in perspective or in T-pose.
 - Animations with too few keys. Add breathing, weight shift, head turns, wind-up and overlap.
 - Not comparing with the previous version from all sides before delivering.
+
+## v77g (Agge 15:53Z)
+20. Hips clearly narrower than the shoulders (hip_k 0.80, pelvis_k about 0.85); shoulders not too broad (shoulder_in).
+21. Hair lies on the skull (part "hug"): no rim standing off the crown.
+22. Tails and accessories lie against the body seen from the side, never a free-hanging stick.
+23. Glasses and snouts: sharp texture seam (exponent 7) and the front drawing reaching further round the head (face_reach), so nothing is seen twice.
+24. Check the size in the camper. A costume is a person plus the mascot head (Billy 1.98 m).
