@@ -2,8 +2,9 @@
 v77/v78 build_tpose.py. The rest pose now already has the arms hanging."""
 import math, os
 import bpy
-import numpy as np
 from mathutils import Vector, Matrix, Quaternion
+
+from sofa import Sofa
 
 HZ, WRIST = 1.0, 1.0
 
@@ -19,12 +20,13 @@ def key_pose(rig, frame, rots, loc=None):
                 r = [r]
             R = Matrix.Identity(3)
             for ax, deg in r:
-                R = Matrix.Rotation(math.radians(deg), 3, ax) @ R
+                R = (ax if deg is None else Matrix.Rotation(math.radians(deg), 3, ax)) @ R
             q = (M.inverted() @ R @ M).to_quaternion()
         pb.rotation_quaternion = q
         pb.location = (M.inverted() @ Vector(loc[pb.name])) if loc and pb.name in loc else Vector()
-        pb.keyframe_insert("rotation_quaternion", frame=frame)
-        pb.keyframe_insert("location", frame=frame)
+        if frame is not None:
+            pb.keyframe_insert("rotation_quaternion", frame=frame)
+            pb.keyframe_insert("location", frame=frame)
 
 
 def action(rig, name, keys, loop=True):
@@ -38,43 +40,6 @@ def action(rig, name, keys, loop=True):
     return act
 
 
-def reach(rig, bake, target, start=(80.0, 20.0, -95.0, -34.0)):
-    """Angles (down, forward, elbow, turn in) that bring the left hand to a
-    point in front of the chest, found by trying; the right arm mirrors it."""
-    pb = rig.pose.bones
-    rng = np.random.default_rng(3)
-    lo, hi = np.array([45.0, -35.0, -140.0, -80.0]), np.array([90.0, 75.0, -8.0, 25.0])
-    def cost(v):
-        for n, r in (("upperarm.L", [("Y", v[0] - bake), ("X", -v[1]), ("Z", v[3])]), ("forearm.L", [("X", v[2])])):
-            M = pb[n].bone.matrix_local.to_3x3(); R = Matrix.Identity(3)
-            for ax, deg in r: R = Matrix.Rotation(math.radians(float(deg)), 3, ax) @ R
-            pb[n].rotation_mode = "QUATERNION"; pb[n].rotation_quaternion = (M.inverted() @ R @ M).to_quaternion()
-        bpy.context.view_layer.update()
-        h = pb["hand.L"]
-        c = 0.5 * (h.head + h.tail)
-        return (c - target).length + 0.0006 * abs(v[0] - 80) + 0.12 * max(0.0, (pb["forearm.L"].head.z - h.head.z) * -1 - 0.25)
-    best = np.array(start); b = cost(best); step = 1.0
-    for i in range(700):
-        v = np.clip(best + rng.normal(size=4) * np.array([8, 14, 18, 14]) * step, lo, hi)
-        c = cost(v)
-        if c < b: best, b = v, c
-        step = max(0.06, step * 0.994)
-    for n in ("upperarm.L", "forearm.L"): pb[n].rotation_quaternion = Quaternion()
-    print("hands meet within %.3f m" % b, [round(float(x)) for x in best])
-    return [float(x) for x in best]
-
-
-def thigh_top(rig, th):
-    """How far the front of the thigh lies from its bone: the height of the
-    lap above the hip joint once the figure sits."""
-    ob = next(o for o in bpy.data.objects if o.type == "MESH" and o.vertex_groups)
-    g = ob.vertex_groups["thigh.L"].index
-    p = th.head_local.lerp(th.tail_local, 0.66)
-    d = [p.y - v.co.y for v in ob.data.vertices if -0.05 * th.length < p.z - v.co.z < 0.30 * th.length
-         and any(q.group == g and q.weight > 0.5 for q in v.groups)]
-    return max(d) if d else 0.07
-
-
 def animate(rig, rest, meet, has_tail=False):
     """Small acted loops on the relaxed rest pose. Every turn is a rotation
     about rest-space axes: X pitches forward/back, Y raises/lowers a limb
@@ -86,19 +51,6 @@ def animate(rig, rest, meet, has_tail=False):
     # The rest pose hangs, so every elbow and wrist hinge is rest-space X.
     def hz(down, fwd):
         return 1.0
-
-    warm_angles = reach(rig, rest, meet + Vector((0.030, 0, 0)))
-    # Sitting: the hands rest on top of the level thighs.
-    th = bones["thigh.L"]
-    top = thigh_top(rig, th)
-    lean = ("spine", "chest")
-    for n in lean:
-        M = bones[n].matrix_local.to_3x3()
-        rig.pose.bones[n].rotation_mode = "QUATERNION"
-        rig.pose.bones[n].rotation_quaternion = (M.inverted() @ Matrix.Rotation(math.radians(-3), 3, "X") @ M).to_quaternion()
-    sd, sf, se_, st = reach(rig, rest, th.head_local + Vector((0.01, -0.66 * th.length, top + 0.010 - 0.046 * th.length)), (86.0, 5.0, -45.0, 0.0))
-    for n in lean:
-        rig.pose.bones[n].rotation_quaternion = Quaternion()
 
     def arms(l_down=86.0, r_down=86.0, l_fwd=0.0, r_fwd=0.0, l_el=10.0, r_el=10.0,
              l_twist=0.0, r_twist=0.0, l_hand=12.0, r_hand=12.0, l_hroll=0.0, r_hroll=0.0, exact=False):
@@ -153,8 +105,11 @@ def animate(rig, rest, meet, has_tail=False):
     # Wave: a small wind-up, the shoulder lifts the arm, the forearm swings
     # from the elbow with the hand trailing, the head tips toward it.
     up = arms(r_down=8, r_fwd=8, r_el=0)
+    ob = next(o for o in bpy.data.objects if o.type == "MESH" and o.vertex_groups)
+    g = ob.vertex_groups["head"].index       # a big costume head: wave further out
+    big = max(abs(v.co.x) for v in ob.data.vertices if any(q.group == g and q.weight > .9 for q in v.groups)) > 0.17 * bones["head"].head_local.z
     def wave(sw, hand):
-        return pose(arms(r_down=2, r_fwd=8, r_el=0), {"forearm.R": [("Y", 72 + sw)], "hand.R": ("Y", hand),
+        return pose(arms(r_down=2, r_fwd=8, r_el=0), {"forearm.R": [("Y", (44 if big else 72) + sw * (0.8 if big else 1))], "hand.R": ("Y", hand),
                     "shoulder.R": ("Y", 8), "chest": [("Z", -5), ("Y", 2)], "neck": ("Z", -4),
                     "head": [("Z", -6), ("Y", 6)]})
     action(rig, "Wave", [
@@ -167,41 +122,25 @@ def animate(rig, rest, meet, has_tail=False):
         (72, pose(arms()), None)], loop=False)
     # Warming the hands: bent forward a little, shoulders hunched, the hands
     # rubbing against each other, a shiver every so often.
-    def warm(d, sh=0.0):
-        # Hands together in front of the chest: upper arms hang a little
-        # forward and turn in, elbows bent up; a belly pushes them out.
-        wd, wf, we, wi = warm_angles
-        return pose(arms(wd, wd, wf, wf, 0, 0,
-                         0, 0, 20 - d, 20 + d, d * 1.5, -d * 1.5, exact=True),
-                    {"upperarm.L": ("Z", wi), "upperarm.R": ("Z", -wi),
-                     "forearm.L": ("X", we + d), "forearm.R": ("X", we - d)},
-                    {"shoulder.L": ("Y", -7), "shoulder.R": ("Y", 7), "spine": ("X", -4),
+    so = Sofa(rig, key_pose, has_tail)
+    def warm(d, sh=0.0, solve=False):
+        body = pose({"shoulder.L": ("Y", -7), "shoulder.R": ("Y", 7), "spine": ("X", -4),
                      "chest": [("X", -5), ("Z", sh)], "neck": ("X", 4), "head": [("X", 6), ("Z", sh * 0.5)]},
                     tail(0, 8))
-    action(rig, "WarmHands", [(1, warm(0), None), (7, warm(6), None), (13, warm(-3), None),
-                              (19, warm(6), None), (25, warm(-3, 2.5), None), (28, warm(3, -2.5), None),
+        return so.warm_solve(body, meet.z) if solve else so.warm(body, d * 0.0016)
+    warm(0, solve=True)
+    action(rig, "WarmHands", [(1, warm(0), None), (7, warm(6), None), (13, warm(-5), None),
+                              (19, warm(6), None), (25, warm(-5, 2.5), None), (28, warm(3, -2.5), None),
                               (31, warm(0, 2), None), (38, warm(6), None), (48, warm(0), None)])
-    # Sitting: thighs level, shins down, knees forward; hands rest on the
-    # thighs; breathing, a look round, one foot tapping.
-    def sit(extra=None, tap=0.0):
-        p = pose(arms(sd, sd, sf, sf, 0, 0, 0, 0, 10 - tap, 10, exact=True),
-                 {"upperarm.L": ("Z", st), "upperarm.R": ("Z", -st), "forearm.L": ("X", se_), "forearm.R": ("X", se_)},
-                 {"thigh.L": ("X", -86), "thigh.R": ("X", -86),
-                  "shin.L": ("X", 86 - tap), "shin.R": ("X", 86),
-                  "foot.L": ("X", tap * 0.6), "spine": ("X", -3), "chest": ("X", -3)},
-                 {"tail": [("X", 72)]} if has_tail else {})
-        if extra:
-            p = pose(p, extra)
-        return p
-    drop = {"root": (0, 0.03, -leg * 0.47)}
+    # Sitting on the camper's sofa: breathing, a leg swinging. The driver's
+    # seat is to the right, so the head is turned half that way, looks right
+    # at the player for a while and then down the aisle again.
+    def sit(look, nod=0.0, breath=0.0, swing=0.0):
+        return so.pose({"chest": [("X", -breath)], "neck": ("Z", -0.40 * look), "head": [("Z", -0.60 * look), ("X", nod)]}, swing)
     action(rig, "Sit", [
-        (1, sit(), drop),
-        (20, sit({"chest": ("X", -2), "head": ("Z", 4)}, 6), drop),
-        (30, sit({"chest": ("X", -2), "head": ("Z", 6)}, 0), drop),
-        (44, sit({"neck": ("Z", 10), "head": [("Z", 16), ("X", -3)]}, 6), drop),
-        (56, sit({"neck": ("Z", 10), "head": [("Z", 16), ("X", -3)], "chest": ("X", -1)}, 0), drop),
-        (76, sit({"head": [("Z", -4), ("X", 5)]}), drop),
-        (96, sit(), drop)])
+        (1, sit(38), so.loc), (18, sit(40, 1, 2, 9), so.loc), (32, sit(62, -2, 0), so.loc),
+        (48, sit(64, -1, 2, 8), so.loc), (60, sit(60, 2, 0), so.loc), (74, sit(14, 5, 1.5), so.loc),
+        (84, sit(16, 4, 0), so.loc), (96, sit(38), so.loc)])
 
 
 def export(rig, ob, path):

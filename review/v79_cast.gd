@@ -1,9 +1,9 @@
 extends SceneTree
-# v79 proposal check: all rigged passengers in the engine, playing their
+# v79/v80 proposal check: all rigged passengers in the engine, playing their
 # clips. Loaded from a folder outside the game; nothing is added to it.
 # CAST_DIR = folder with .glb files, CAST_OUT = folder for stills.
 # Run with --write-movie for a video.
-const NAMES := ["thin_man","leopard_lady","mechanic","grandma","bodybuilder","hunter","beanie_kid","goth","biker","asha","trucker","mira","older_man","nurse","teen"]
+const NAMES := ["lenny","billy","thin_man","leopard_lady","mechanic","grandma","bodybuilder","hunter","beanie_kid","goth","biker","asha","trucker","mira","older_man","nurse","teen"]
 const CLIPS := ["Idle-loop","Wave","WarmHands-loop","Sit-loop"]
 var players: Array[AnimationPlayer] = []
 var figures: Array[Node3D] = []
@@ -42,7 +42,7 @@ func run():
 	world.add_child(sun)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 4.75
+	cam.size = 6.35
 	cam.position = Vector3(0,0,12)
 	world.add_child(cam)
 	for i in NAMES.size():
@@ -51,16 +51,23 @@ func run():
 			push_error("cannot load " + NAMES[i]); quit(1); return
 		soften(f)
 		world.add_child(f)
-		f.position = Vector3((i % 8 - 3.5 + (0.5 if i > 7 else 0.0)) * 1.04,0.18 - floorf(i / 8.0) * 2.32,0)
+		f.position = Vector3((i % 9 - 4.0 + (0.5 if i > 8 else 0.0)) * 1.22,0.28 - floorf(i / 9.0) * 3.0,0)
 		var ap: AnimationPlayer = f.find_children("*","AnimationPlayer",true,false)[0]
 		var skel: Skeleton3D = f.find_children("*","Skeleton3D",true,false)[0]
 		var missing := CLIPS.filter(func(c): return not ap.has_animation(c))
 		print("CAST %s bones %d clips %s missing %s" % [NAMES[i],skel.get_bone_count(),ap.get_animation_list(),missing])
+		# a piece of the camper's sofa, shown while they sit
+		var sofa := Node3D.new(); sofa.name = "Sofa"; sofa.visible = false; f.add_child(sofa)
+		for part in [[Vector3(0.96,0.18,0.6),Vector3(0,0.71,-0.30),"8a6420"],[Vector3(0.9,0.62,0.55),Vector3(0,0.31,-0.31),"5a2c17"]]:
+			var box := MeshInstance3D.new(); box.mesh = BoxMesh.new(); box.mesh.size = part[0]; box.position = part[1]
+			var mat := StandardMaterial3D.new(); mat.albedo_color = Color(part[2]); mat.roughness = 1.0
+			box.material_override = mat; sofa.add_child(box)
 		players.append(ap)
 		figures.append(f)
 	for clip in CLIPS:
 		for ap in players:
 			ap.play(clip)
+		for f in figures: f.get_node("Sofa").visible = clip == "Sit-loop"
 		var t := 0.0
 		var length := 5.0 if clip != "Wave" else players[0].get_animation(clip).length
 		var shot := false

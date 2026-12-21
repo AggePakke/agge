@@ -30,6 +30,9 @@ import rig_anim
 
 CAST = json.load(open(os.path.join(HERE, "..", "v78_cast", "cast.json")))
 ATLAS = 1024
+# The camper is built about a fifth larger than life (worktop 1.15 m, side door
+# 2.42 m, sofa 0.80 m), so the figures are too: life-size heights looked small.
+SCALE = 1.22
 # Where the clean back line starts again under hair, a hood or a pack:
 # (front row, side x).
 BACK = {"goth": (200, 719), "beanie_kid": (680, 705), "asha": (150, 707), "nurse": (152, 713),
@@ -99,13 +102,13 @@ class Mesh:
 
 class Fig:
     def __init__(self, key):
-        self.key, self.d, self.c = key, FIG[key], CAST[key]
+        self.key, self.d, self.c = key, FIG[key], FIG[key].get("cast") or CAST[key]
         c = self.c
         sheet = np.array(Image.open(os.path.join(HERE, "..", "v78_cast", c["sheet"])))
         self.d = dict(self.d)
         self.F, self.S, self.B = (View(sheet, c[k]) for k in ("front", "side", "back"))
         self.H = float(self.F.bottom - self.F.top)
-        self.px = c["height"] / self.H
+        self.px = c["height"] * SCALE / self.H
         self.cx = float(self.d["cx"])
         pr = [(self.F.top, self.S.top)] + list(self.d["pairs"]) + [(self.F.bottom, self.S.bottom)]
         self.fr, self.sr = np.array([p[0] for p in pr], float), np.array([p[1] for p in pr], float)
@@ -269,7 +272,10 @@ class Fig:
         if r < pr[0][0]:
             f = mid + (f - mid) * dome(pr[0][0])
         b = mid + (b - mid) * dome(crown + 0.75 * (eye - crown))
-        b += (nb - b) * ss((r - eye) / (chin - eye))
+        if "backs" in d:         # a costume head is round at the back too
+            b = np.interp(r, [a for a, _ in d["backs"]], [x for _, x in d["backs"]])
+        else:
+            b += (nb - b) * ss((r - eye) / (chin - eye))
         n0, n1, nx, n2 = d["nose"]
         n0, n1, n2 = (float(self.to_front(v)) for v in (n0, n1, n2))
         g = lambda q: np.interp(q, [a for a, _ in pr], [b_ for _, b_ in pr])
@@ -287,7 +293,7 @@ class Fig:
                 n0, 0.5 * (n0 + n1), n1, max(n2, n1 + 1.5), mouth, 0.55 * mouth + 0.45 * chin, chin - .10 * (chin - mouth), chin]
         N, nb, nf = d["neck"]
         P, xf, rf, ys, ph = [], [], [], [], []
-        rise = 0.42 * (chin - eye)
+        rise = d.get("rise", 0.42) * (chin - eye)
         cen = 0.5 * (d["back"] + d["prof"][2][1])
         for i, r in enumerate(rows):
             line, a, b, c_, e = [], [], [], [], []
@@ -418,6 +424,16 @@ class Fig:
         hipr = self.hipr
         chest_r, spine_r = ap + 0.02 * H, 0.5 * (ap + hipr) + 0.02 * H
         P = np.array(P)
+        # The chest swells in one even curve from the collar to the armpit
+        # row, so no shelf or notch forms at the top of it.
+        yn, yb = P[0, 0, 1], P[5, 0, 1]
+        for i in range(1, 5):
+            t = i / 5.0
+            k = 1 - ss((ph[i] - 20) / 65.0)
+            dy = yn + (yb - yn) * (0.45 * t + 0.55 * math.sin(t * math.pi / 2)) - P[i, 0, 1]
+            dr = base + (rows[5] - base) * t - P[i, 0, 2]
+            P[i, :, 1] += dy * k; P[i, :, 2] += dr * k
+            rf[i] = rf[i] + dr * k; ys[i] = ys[i] + dy * k
         def bodyw(r):
             if r <= chest_r: return {"chest": 1.0}
             if r <= spine_r:
@@ -459,7 +475,7 @@ class Fig:
             R = len(rows) - 1
             self.grid([q, q2, q3], lambda r, c: W(R, c), dict(xf=xf[-1], rf=np.full(17, end - 2), ys=ys[-1], phi=ph[-1]),
                       (60, 8), closed=True, ids=[list(map(int, idx[-1])), [None] * 17, [None] * 17],
-                      tint=np.array([[.4] * 17, [.25] * 17, [.18] * 17]), flip=True, mode="torso")
+                      tint=np.array([[.75] * 17, [.55] * 17, [.45] * 17]), flip=True, mode="torso")
         self.end = end
 
     def arm(self, sg):
@@ -554,10 +570,13 @@ class Fig:
         x1 = j + 0.05 * Ld                       # stay inside the drawn sleeve
         rf.append(np.clip([self.tP[r, c][2] for r, c in zip(rws, cc)], at(x1) + 0.12 * (ab(x1) - at(x1)), at(x1) + 0.80 * (ab(x1) - at(x1)))); xf.append(np.array([self.tP[r, c][0] for r, c in zip(rws, cc)]) * 0.98)
         ph.append(np.array([90, 0, 0, 0, 0, 90, 180, 180, 180, 180, 90])); ws.append({})
-        dcap = np.array([math.sin(math.radians(48)), math.cos(math.radians(48))])
         depth = max(r_up * 1.02, 0.5 * r_up + 0.5 * hdep)
-        ring(J + np.array([r_up * 0.02, r_up * 0.16]), dcap, r_up * 0.98, depth, j + 0.05 * Ld, 0,
-             {"upperarm" + side: .72, "shoulder" + side: .28})
+        # The shoulder is a round cap: three rings turn from the slope of the
+        # shoulder down along the arm.
+        for tilt, rr_, cx_, cz_, x_, u_ in ((58, 0.84, -0.04, 0.40, .03, .60), (38, 0.95, -0.02, 0.50, .05, .80), (18, 1.0, 0.0, 0.62, .09, .95)):
+            q = math.radians(max(tilt, best))
+            ring(J + r_up * np.array([cx_, cz_]), np.array([math.sin(q), math.cos(q)]), r_up * rr_, depth * (0.94 if tilt == 62 else 1.0), j + x_ * Ld, 0,
+                 {"upperarm" + side: u_, "shoulder" + side: 1 - u_})
         for f in fr:
             x = j + f * Ld
             r = min(rad(x), lim)
@@ -584,13 +603,15 @@ class Fig:
         """Palm, closed fingers with painted gaps, and a thumb: the back of the
         hand looks outward and the thumb points forward."""
         H = self.H
+        d_ = self.d
         side = ".L" if sg > 0 else ".R"
         alpha = np.radians(np.arange(11) * 36.0)
-        big = 1.12 if self.key in ("bodybuilder", "biker", "hunter", "trucker", "older_man") else 1.0
+        big = d_["paw"] if "paw" in d_ else 1.12 if self.key in ("bodybuilder", "biker", "hunter", "trucker", "older_man") else 1.0
         prof = [(0.16, .0125, .0215, 0), (0.42, .0130, .0265, 0), (0.58, .0120, .0255, .001), (0.80, .0098, .0225, .005), (0.95, .0070, .0165, .010)]
         u = np.array([dv[1], -dv[0]])
         P = [wp]
         for f, th, wd, curl in prof:
+            if "paw" in d_: th *= 1.45
             cen = W0 + dv * L * f - u * curl * H * 1.3
             P.append([(sg * (cen + u * th * H * big * math.copysign(abs(math.cos(a)) ** .75, math.cos(a)))[0],
                        yc + wd * H * big * math.copysign(abs(math.sin(a)) ** .85, math.sin(a)),
@@ -658,7 +679,7 @@ class Fig:
             xf.append(0.5 * (a + b) - self.cx + 0.5 * (b - a) * 0.9 * sg * sp); rf.append(np.full(11, self.crotch + 1.0))
             ys.append(np.array([p[1] for p in Pt]) - self.shift)
             ph.append(np.abs((np.degrees(psi) + 180) % 360 - 180)); ws.append({})
-        fw = 0.034 * H * (1.12 if d["hip"] / H > 0.15 else 1.0)
+        fw = d.get("footw", 0.034 * H * (1.12 if d["hip"] / H > 0.15 else 1.0))
         for i, r in enumerate(rows + foot):
             a, b = drawn(r)
             hw = 0.5 * (b - a) * cosv
@@ -747,6 +768,8 @@ class Fig:
             hf = np.minimum(hf, op[0][2] + 1.5)
         if "tuck" in s:          # the lower back of long hair falls in to the neck
             hb = np.maximum(hb, s["tuck"][1] - 60 * (1 - ss((rr - s["tuck"][0] + 40) / 40.0)))
+        if name == "hair" and s.get("nape"):   # short hair closes in on the neck
+            hb = np.maximum(hb, d["neck"][1] - 5 - 60 * (1 - ss((rr - max(s["low"]) + 0.055 * H) / (0.055 * H))) ** 0.8 + 0)
         if name == "hair": self.hairback = float(hb[-1]) + 1
         o = np.array(op, float)
         T = np.radians([0, 20, 42, 66, 90, 114, 140, 160, 180])
@@ -787,6 +810,8 @@ class Fig:
                 lim = 1 + push / max(w, 6)
                 if 0 < k < lim and not (i == 0 and pole) and r > d["crown"] + 0.30 * (eye - d["crown"]):
                     x, y = x * lim / k, cen + (y - cen) * lim / k
+                if i == 0 and s.get("bald"):       # the fringe grows out of a bald head
+                    k_ = 0.985 / max(k, 1e-6); x, y = x * k_, cen + (y - cen) * k_
                 P[i, c] = (sg * x, y, r); xf[i, c] = sg * (x + (0.8 if fw else 0)); ph[i, c] = deg
         tint = np.ones((n, len(cols)))
         rf, ys = P[..., 2].copy(), P[..., 1].copy()
@@ -981,7 +1006,7 @@ class Fig:
         tint = np.ones((n, 7)); tint[:, 4:6] = .5
         self.grid(P, lambda r, c: {bone: 1.0}, dict(xf=xf, rf=rf, ys=0, phi=180 if back else 0), size, closed=True, mode="shell", tint=tint, flip=back)
 
-    def box(self, x0, x1, y0, y1, r0, r1, w, size=(110, 90), p=5.0, taper=0.92, srcx=None):
+    def box(self, x0, x1, y0, y1, r0, r1, w, size=(110, 90), p=5.0, taper=0.92, ymin=-1e9):
         """Backpack, tool pouch: a box with rounded corners."""
         a = np.radians([0, 40, 50, 90, 130, 140, 180, 220, 230, 270, 310, 320, 360])
         mx, my, hx, hy = 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * abs(x1 - x0), 0.5 * (y1 - y0)
@@ -991,7 +1016,7 @@ class Fig:
             sx, cy = se(a, p)
             r = r0 + (r1 - r0) * v
             P.append(np.stack([mx + hx * k * sx, my + hy * k * cy, np.full(13, r)], -1))
-            xf.append(mx + hx * .95 * sx); ys.append(my + hy * .95 * cy - self.shift); rf.append(np.full(13, np.clip(r, r0 + 1.5, r1 - 1.5)))
+            xf.append(mx + hx * .95 * sx); ys.append(np.maximum(my + hy * .95 * cy - self.shift, ymin)); rf.append(np.full(13, np.clip(r, r0 + 1.5, r1 - 1.5)))
             ph.append(np.abs((np.degrees(a) + 180) % 360 - 180))
         self.grid(P, w, dict(xf=xf, rf=rf, ys=ys, phi=ph), size, closed=True, mode="shell", flip=True)
 
@@ -1010,7 +1035,7 @@ class Fig:
     def eyewear(self):
         d, H = self.d, self.H
         if "glasses" in d:
-            g = d["glasses"]; r0, r1 = g["rows"]; y = g["y"]; col = (62, 36, 30)
+            g = d["glasses"]; r0, r1 = g["rows"]; y = g["y"]; col = g.get("col", (62, 36, 30))
             for x0, x1 in g["xs"]:
                 x0, x1 = x0 - self.cx, x1 - self.cx
                 sg = 1 if x0 + x1 > 0 else -1
@@ -1018,9 +1043,9 @@ class Fig:
                 k = [(x0 + 2, r0), (x1 - 2, r0), (x1, r0 + 4), (x1 - 1, r1 - 3), (x1 - 4, r1), (x0 + 4, r1), (x0 + 1, r1 - 3), (x0, r0 + 4)]
                 for i in range(8):
                     a, b = k[i], k[(i + 1) % 8]
-                    self.tube((a[0], yo(a[0]), a[1]), (b[0], yo(b[0]), b[1]), 1.15, col, 4)
+                    self.tube((a[0], yo(a[0]), a[1]), (b[0], yo(b[0]), b[1]), g.get("thick", 1.15), col, 4)
                 out = x1 if sg > 0 else x0
-                w = self.skull(66)[0] + 1.5
+                w = self.skull(0.5 * (r0 + r1))[0] + 1.5
                 self.tube((out, yo(out), r0 + 4), (sg * w, g["arm"] + 22, r0 + 5), 1.0, col, 4)
                 self.tube((sg * w, g["arm"] + 22, r0 + 5), (sg * (w + 1), g["arm"], r0 + 8), 1.0, col, 4)
             self.tube((-5.5, y, r0 + 6), (5.5, y, r0 + 6), 1.2, col, 4)
@@ -1047,6 +1072,54 @@ class Fig:
                     self.tube((sg * (g["dx"] + R), g["y"] - 3, g["row"] - 2), (sg * (g["dx"] + R + 3), g["y"] - 32, g["row"] + 27), 1.2, (24, 22, 24), 4)
             self.tube((-6, g["y"], g["row"]), (6, g["y"], g["row"]), 1.6, (60, 46, 30) if gog else (24, 22, 24), 4)
 
+    def ball(self, c, rad, size, bone="head", view=0, p=2.0, tint=1.0):
+        """A soft lump for a costume: centre and radii in (x, side y, row),
+        its pole towards the front (view 0) or the back (view 180)."""
+        a = np.radians(np.arange(13) * 30.0)
+        sg = 1 if view == 0 else -1
+        P, xf, rf, ys, ph, tn = [], [], [], [], [], []
+        for t in np.radians([0, 26, 50, 72, 92, 118]):
+            sx, cy = se(a, p)
+            k = math.sin(t)
+            P.append(np.stack([c[0] + rad[0] * k * sx, np.full(13, c[1] + sg * rad[1] * math.cos(t)), c[2] - rad[2] * k * cy], -1))
+            q = min(k, 1.0) * 0.94
+            xf.append(c[0] + rad[0] * q * sx); rf.append(c[2] - rad[2] * q * cy); ys.append(P[-1][:, 1] - sg)
+            ph.append(np.where(np.abs(np.sin(a)) > .4, min(math.degrees(t), 66), 0) if view == 0 else np.full(13, 180.0)); tn.append(np.full(13, tint * (1.0 if math.degrees(t) < 100 else .7)))
+        self.grid(P, lambda r, c_: {bone: 1.0}, dict(xf=xf, rf=rf, ys=ys, phi=ph), size, closed=True, pole=0, mode="shell", tint=np.array(tn), flip=sg < 0)
+
+    def mascot(self):
+        """Billy: a costume head with muzzle, nose, teeth, round ears, a
+        button eye and a flat tail on a bone of its own."""
+        m, H = self.d["mascot"], self.H
+        for x, y, r, a, b, c in m["balls"]:
+            self.ball((x, y, r), (a, b, c), (64, 56))
+        for x, y, r, a, b, c in m["ears"]:      # front half and back half
+            self.ball((x, y, r), (a, b, c), (44, 40)); self.ball((x, y + 1, r), (a, b, c), (44, 40), view=180)
+        x0, x1, y0, y1, r0, r1 = m["teeth"]
+        self.shift, keep = 0.0, self.shift
+        self.box(x0, x1, y0, y1, r0, r1, lambda r, c: {"head": 1.0}, size=(50, 34), p=6.0, taper=1.0, ymin=y0 + 11)
+        self.shift = keep
+        t = m["tail"]
+        self.T = View(np.array(Image.open(os.path.join(HERE, t["sheet"]))), (0, 0, 112, 200))
+        rows = np.array([q[0] for q in t["w"]], float); hw = np.array([q[1] for q in t["w"]], float)
+        a = np.radians(np.arange(13) * 30.0)
+        k = (t["to"] - t["at"]) / rows[-1]
+        P, xs, rs = [], [], []
+        ln = [self.lohi(r)[0] for r in np.linspace(t["at"], self.crotch, 6)]
+        root = self.lohi(t["at"])[0]
+        for r, w in zip(rows, hw):
+            f = r / rows[-1]
+            row = t["at"] + r * k
+            y = min(root + 5 - t["out"] * f ** 1.1, min(ln))  if f > .05 else root + 8
+            th = t["thick"] * (1 - 0.45 * f) * min(1, w / 14.0)
+            sx, cy = se(a, 2.3)
+            P.append(np.stack([w * .92 * sx, y - th * cy, np.full(13, row)], -1))
+            xs.append(-sx * w * .95 / 56.0); rs.append(np.full(13, (r + 1) / 200.0))
+        self.tailj = (P[0][:, 1].mean(), t["at"]), (P[-1][:, 1].mean(), t["to"])
+        P.append(np.tile(P[-1].mean(0), (13, 1))); P[-1][:, 2] += 1; xs.append(xs[-1] * 0); rs.append(rs[-1])
+        n = len(P)
+        self.grid(P, lambda r, c: {"tail": 1.0}, dict(xf=xs, rf=rs, ys=0, phi=0), (120, 90), closed=True, pole=n - 1, mode="patch", patch=("T", 0, 112, 0, 200), flip=False)
+
     # ------------------------------------------------------------ all of it
     def build(self):
         d, H = self.d, self.H
@@ -1065,6 +1138,7 @@ class Fig:
         if "hood" in d: self.shell(d["hood"], "hood", size=(180, 100), lining=True, push=4.0)
         for c in d.get("collar", []): self.collar(c)
         self.eyewear()
+        if "mascot" in d: self.mascot()
         if "bun" in d:
             y, r, R = d["bun"]
             a = np.radians(np.arange(11) * 36.0)
@@ -1149,7 +1223,7 @@ class Fig:
                 col = self.paint_hand(s, skin, g["mode"], rng)
             elif g["mode"] == "patch":
                 v_, x0, x1, r0, r1 = g["patch"]
-                l_, h_ = {"F": self.F, "B": self.B}[v_].get(0.5 * (x0 + x1) + 0.5 * (x1 - x0) * s["xf"], r0 + (r1 - r0) * s["rf"])
+                l_, h_ = {"F": self.F, "B": self.B, "T": getattr(self, "T", None)}[v_].get(0.5 * (x0 + x1) + 0.5 * (x1 - x0) * s["xf"], r0 + (r1 - r0) * s["rf"])
                 col = l_ + h_
             elif g["mode"] == "flat":
                 col = np.stack([s["xf"], s["rf"], s["ys"]], -1)
@@ -1206,6 +1280,12 @@ class Fig:
     def paint_hand(self, s, skin, mode, rng):
         v = s["rf"]
         h, w = v.shape
+        if "paw" in self.d:             # a costume paw keeps its drawn fur
+            a = np.radians(s["xf"]) if mode == "hand" else np.zeros_like(v)
+            x = self.tip - 0.105 * self.H * (1 - np.clip(v, .06, .92))
+            t_, b_ = np.interp(x, self.adx, self.at), np.interp(x, self.adx, self.ab)
+            lo, hi = self.F.get(self.cx + x, t_ + (b_ - t_) * (0.5 + 0.36 * np.sin(a)))
+            return (lo + hi) * (1.0 - 0.18 * (np.cos(a) < 0))[..., None]
         n = ndimage.gaussian_filter(rng.normal(size=(h, w)), 0.7) * 0.10
         if mode == "thumb":
             k = 1.02 + n - 0.10 * v
@@ -1289,6 +1369,9 @@ class Fig:
             bone("hand" + s, V(*Wr), V(*T), "forearm" + s, True)
             a, k, n, t = self.legj[s]
             bone("thigh" + s, V(*a), V(*k), "hips"); bone("shin" + s, V(*k), V(*n), "thigh" + s, True); bone("foot" + s, V(*n), V(*t), "shin" + s, True)
+        if hasattr(self, "tailj"):
+            (ya, ra), (yb, rb) = self.tailj
+            bone("tail", V(0, ya, ra), V(0, yb, rb), "hips")
         bpy.ops.object.mode_set(mode="OBJECT")
         return rig
 
@@ -1308,7 +1391,7 @@ def main():
         chest = f.r2 + 0.085 * f.H
         front = max(f.lohi(r)[1] for r in np.linspace(chest - 0.03 * f.H, chest + 0.09 * f.H, 8))
         meet = Vector(f.world((0, front + 0.045 * f.H, chest)))
-        rig_anim.animate(rig, f.hang, meet)
+        rig_anim.animate(rig, f.hang, meet, hasattr(f, "tailj"))
         rig_anim.export(rig, ob, os.path.join(out, "%s.glb" % key))
         tip = f.joints[".L"][3][2]
         print("%-13s tris %d tex %.2f arm x%.2f hang %.0f body forward %.1f px, fingertips at %.2f, crotch %.2f of height" % (

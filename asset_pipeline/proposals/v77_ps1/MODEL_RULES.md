@@ -46,3 +46,5 @@ Read this before building the next passenger or figure model.
 ## v79 (2026-12-21)
 The 15 passengers are now built by `../v79_cast` (rings, not voxels). See its README
 for the lessons on arm length, back line, face blending and inside-out faces.
+
+v80 (20:34Z): intet hak øverst på brystet eller bag på nakken (især store figurer); hænder må aldrig gå gennem kroppen, når figuren sidder; højden skal passe til camperen (1,22 x naturlig størrelse); alle skal kunne sidde på sofaen uden at gå igennem den; Lenny og Billy skal have samme præcision som resten.

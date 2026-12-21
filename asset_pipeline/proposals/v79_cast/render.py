@@ -32,6 +32,11 @@ for f in files:
         g, m, e = (nt.nodes.new("ShaderNode" + k) for k in ("NewGeometry", "MixShader", "Emission"))
         e.inputs[0].default_value = (1, 0, 1, 1)
         nt.links.new(g.outputs["Backfacing"], m.inputs[0]); nt.links.new(s0, m.inputs[1]); nt.links.new(e.outputs[0], m.inputs[2]); nt.links.new(m.outputs[0], o.inputs["Surface"])
+    bpy.ops.mesh.primitive_cube_add(location=(0, .66, .71)); sofa = bpy.context.object   # the camper's sofa, for the Sit clip
+    sofa.scale = (1.02, .66, .09)
+    bpy.ops.mesh.primitive_cube_add(location=(0, .66, .31)); wood = bpy.context.object; wood.scale = (1.0, .625, .31)
+    mt = bpy.data.materials.new("sofa"); mt.use_nodes = True; mt.node_tree.nodes["Principled BSDF"].inputs[0].default_value = (.16, .07, .05, 1)
+    sofa.data.materials.append(mt); wood.data.materials.append(mt)
     cells = []
     for v in views:
         v0 = v; head = v.startswith("h"); v = v.lstrip("ht")
@@ -45,6 +50,7 @@ for f in files:
             a = next(a for a in bpy.data.actions if a.name.startswith(n)); rig.animation_data_create(); rig.animation_data.action = a
             if hasattr(rig.animation_data, "action_slot") and a.slots: rig.animation_data.action_slot = a.slots[0]
             sc.frame_set(int(fr))
+        sofa.hide_render = wood.hide_render = not act.startswith("Sit")
         a = math.radians(float(ang))
         d = Vector((math.sin(a), -math.cos(a), 0))      # 0 = face on
         c = Vector((0, 0, hz + .10 * H * .8)) if head else Vector((0, 0, H * .70)) if v0.startswith("t") else Vector((0, 0, H * .5))

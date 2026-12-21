@@ -26,3 +26,12 @@ Lessons
 - Blender's Cycles hides inside-out faces. Always run `BACK=1` and look in Godot.
 - Normals are smooth with sharp edges over 62 degrees, not flat shaded: flat
   shading made the unwanted edges.
+
+## v80 (Agge 2026-12-21 20:34Z): polish, Lenny and Billy, the sofa
+
+- Chest and nape: the front rows between collar and armpit follow one even curve (no notch); short hair closes in on the neck.
+- Shoulders: a round cap of three rings.
+- `lenny` and `billy` are now built the same way. `straighten.py` redraws their sheet with straight legs into `sheets/`; Billy's muzzle, nose, eye, ears, teeth and tail are parts of `mascot()`, the tail on its own bone.
+- `SCALE = 1.22`: the camper is built about a fifth larger than life, so the figures are too. Relative heights are unchanged.
+- `sofa.py`: the Sit clip is made for the camper's sofa (0.80 m high). Place the model on the floor right under the front edge, facing the aisle: Godot position (-0.62, 0, z), rotation y 90. Hands rest on the thighs, or on the belly when a belly or a wide coat is in the way; the arms are solved joint by joint on the bent mesh, also in WarmHands.
+- Checks: `check_sit.py *.glb` (millimetres inside the cushion, sofa front and body, every 5th frame) and `review/v80_camper.gd` (standing and sitting in the real camper). Hands: at most 3 mm. Cushion: at most 18 mm, meant as the give of the seat.
