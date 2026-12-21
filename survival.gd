@@ -216,8 +216,8 @@ var run_salt := 0   # v58: decides which stops have water
 # Personal needs, 0-100. Supplies (fridge portions, jug litres) are separate.
 var satiety := 70
 var hydration := 75
-const NIGHT_HUNGER := 27
-const NIGHT_THIRST := 46
+const NIGHT_HUNGER := 26
+const NIGHT_THIRST := 47
 const ACTION_HUNGER := 3
 const ACTION_THIRST := 3
 var visitor := {}
@@ -3299,12 +3299,40 @@ func listen_radio() -> void:
 		return
 	if goal_line != "":
 		h.message.text = "Radio: %s Mood +3." % goal_line
+	elif radio_ahead < 2 and next_kind == "" and h.day >= 4 and h.day < JUNE_LAST and roll(14):
+		# v74: once or twice a run, June passes on a call about a place up
+		# the road. It's true: the next stop is that place.
+		radio_ahead += 1
+		var k: String = ["lake","house","woods","mountains"][h.rng.randi() % 4]
+		next_kind = k
+		h.message.text = "Radio, June: \"%s\" Mood +3." % JUNE_AHEAD[k]
 	elif roll(65) and RADIO_HINTS.has(tonight):
-		h.message.text = "Radio: \"%s\" Mood +3." % RADIO_HINTS[tonight]
+		h.message.text = radio_forecast()
 	elif roll(35):
 		h.message.text = find_lore("Radio, a voice through the static","voice")
 	else:
 		h.message.text = "Radio: "+h.pines.broadcast(h.day)+" Mood +3."
+
+# v74: the radio as narrator. While June is on the air she reads the night's
+# forecast and she's nearly always right. When she's gone, the emergency loop
+# keeps playing a forecast that was recorded weeks ago.
+const JUNE_LAST := 25
+var radio_ahead := 0
+const JUNE_AHEAD := {
+	"lake":"Somebody called in from up north. The lake road is clear, they say, and there are boats nobody's using.",
+	"house":"A man called from a farm off the highway. He's leaving. He says the cellar's still full, for whoever wants it.",
+	"woods":"A logger got through on the CB. The old logging camp up the road is empty. Dry, he says.",
+	"mountains":"Someone on the ridge road says the overlook is quiet. You can see anything coming from up there."}
+
+func radio_forecast() -> String:
+	var june: bool = h.day < JUNE_LAST
+	var key: String = tonight
+	if not roll(85 if june else 40):
+		var keys: Array = RADIO_HINTS.keys()
+		keys.erase(tonight)
+		key = keys[h.rng.randi() % keys.size()]
+	if june: return "Radio, June reading the night's forecast: \"%s\" Mood +3." % RADIO_HINTS[key]
+	return "Radio, the emergency loop, the same flat voice as always: \"%s\" Mood +3." % RADIO_HINTS[key]
 
 func cook_meal() -> void:
 	h.clear_choices()
