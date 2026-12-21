@@ -27,11 +27,14 @@ func person() -> Dictionary:
 	if s.walker_idx < 0 or s.walker_idx >= s.ROSTER.size(): return {}
 	return s.ROSTER[s.walker_idx]
 
+# The road calls him "he" until you ask his name.
+const NOT_HIM := ["asha","casey","mira","inger","tove","kenzie"]
+
 func choose() -> void:
 	if s.walker_idx >= 0: return
 	var pool := []
 	for i in s.ROSTER.size():
-		if s.roster_ok(i): pool.append(i)
+		if s.roster_ok(i) and not s.ROSTER[i].id in NOT_HIM: pool.append(i)
 	if pool.is_empty(): return
 	s.walker_idx = pool[h.rng.randi() % pool.size()]
 

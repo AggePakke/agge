@@ -783,10 +783,6 @@ func right_shelf_words() -> String:
 func open_passenger_view() -> void:
 	if survival.passenger.is_empty() or event_active or turning or animation_busy or health <= 0: return
 	var seated:bool=survival.passenger.has("poses")
-	if survival.tess_demo and survival.tess_demo.visible:
-		look_view("passenger",Vector3(-.43,1.60,.37),companion.position+Vector3(.19,.736,0),40)
-		survival.passenger_menu()
-		return
 	if survival.cast.visible():
 		look_view("passenger",survival.cast.TALK_FROM,survival.cast.face(),50)
 		survival.passenger_menu()

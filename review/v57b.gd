@@ -34,7 +34,7 @@ func _initialize() -> void:
 		if is_instance_valid(a) and str(a.get_meta("label","")) == "Fridge": g.hover_label.text = g.hover_text(a)
 	await shot("b02_tooltip",0.3)
 	g.set_process(true)
-	s.run_stats = {"met":5,"rode":["Asha","Tess"],"lost":0,"bad_nights":9,"quiet_nights":7}
+	s.run_stats = {"met":5,"rode":["Asha","Dale"],"lost":0,"bad_nights":9,"quiet_nights":7}
 	s.end_run("The cold got you in the end.")
 	await shot("b03_slut",3.5)
 	print("V57B_OK")

@@ -15,7 +15,7 @@ const NEW_PROPS := {
 const GEAR_SIZE := {"Tape":0.14,"First aid":0.2,"Flashlight":0.16,"Batteries":0.16,"Emergency blanket":0.2,"Medicine":0.17,"Bandages":0.13,"Dog food":0.40}
 const PASSENGERS := [
 	"passenger_mira","passenger_older_man","passenger_asha","passenger_burgundy",
-	"passenger_jun","passenger_braids","passenger_beanie","passenger_older_woman"
+	"passenger_jun","passenger_beanie","passenger_older_woman"
 ]
 # v19: every loose sprite gets a natural home at real-world scale.
 # The cabin is built ~1.3x real size, so heights here are real cm x 1.3.

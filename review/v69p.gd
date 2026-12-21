@@ -31,22 +31,22 @@ func run() -> void:
 	await create_timer(0.6).timeout
 	var s = g.survival
 	s.no_cues = true
-	# Tess fixes the engine; no daylight spent, and only once a day.
-	board(s,"sofie")
+	# Dale fixes the engine; no daylight spent, and only once a day.
+	board(s,"dale")
 	s.jobs.wear = 60
 	g.energy = 3
 	s.jobs.repair_card()
-	var c := find(s,"Get Tess")
-	assert(not c.is_empty(), "Tess offers")
+	var c := find(s,"Get Dale")
+	assert(not c.is_empty(), "Dale offers")
 	await create_timer(0.2).timeout
 	await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(out.path_join("p01_tess.png"))
+	root.get_texture().get_image().save_png(out.path_join("p01_dale.png"))
 	await s.pick(c)
 	assert(g.energy == 3 and s.jobs.wear < 60, "free repair")
 	s.hide_card()
 	s.jobs.repair_card()
-	assert(find(s,"Get Tess").is_empty(), "once a day")
+	assert(find(s,"Get Dale").is_empty(), "once a day")
 	s.hide_card()
 	# A liar can't.
 	g.day += 1

@@ -24,7 +24,7 @@ func run() -> void:
 	await create_timer(0.9).timeout
 	for i in s.ROSTER.size():
 		var id: String = s.ROSTER[i].id
-		if not id in ["asha","mira","henning","dale","kenzie","sofie","jun","ejnar"]: continue
+		if not id in ["asha","mira","henning","dale","kenzie","jun","ejnar"]: continue
 		s.passenger = s.person(i)
 		s.passenger.trust = 50
 		s.passenger.infection = 0
@@ -34,7 +34,7 @@ func run() -> void:
 		if s.cast.visible() != figure: print("V82 figure wrong for ",id); ok = false
 		if figure and not s.cast.node.find_children("*","AnimationPlayer",true,false)[0].is_playing(): print("V82 not sitting: ",id); ok = false
 		var seat: Sprite3D = g.companion.get_child(0)
-		if seat.visible == (figure or id == "sofie"): print("V82 two of ",id); ok = false
+		if seat.visible == figure: print("V82 two of ",id); ok = false
 		await create_timer(0.3).timeout
 		await shot("seat_"+id)
 		g.open_passenger_view()

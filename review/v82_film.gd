@@ -32,7 +32,7 @@ func run() -> void:
 		"people":
 			if g.looking_forward: g.turn_seat()
 			await create_timer(1.0).timeout
-			for id in ["henning","mira","kenzie","dale","asha","sofie"]:
+			for id in ["henning","mira","kenzie","dale","asha"]:
 				for i in s.ROSTER.size():
 					if s.ROSTER[i].id == id: s.passenger = s.person(i)
 				s.passenger.trust = 55

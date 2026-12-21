@@ -40,7 +40,7 @@ All files are separate PNG images in `art/`. The 40 new sprites have transparent
 - `art/white_flowers.png`
 - `art/pinecone.png`
 
-## Passenger cutouts (8)
+## Passenger cutouts (7)
 
 Full-body, static character sprites intended to layer over a background, including the peephole scene.
 
@@ -49,7 +49,6 @@ Full-body, static character sprites intended to layer over a background, includi
 - `art/passenger_asha.png`
 - `art/passenger_burgundy.png`
 - `art/passenger_jun.png`
-- `art/passenger_braids.png`
 - `art/passenger_beanie.png`
 - `art/passenger_older_woman.png`
 

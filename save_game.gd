@@ -173,6 +173,7 @@ func load_run() -> bool:
 	put(s.scars,data.get("scars",{}))
 	put(s.rival,data.get("rival",{}))
 	put(s.people,data.get("people",{}))
+	s.replace_removed_people()
 	put(s.place,data.get("place",{}))
 	if s.keep != null: s.keep.from_save(data.get("keep",{}))
 	if s.ev != null and s.ev.side != null: s.ev.side.from_save(data.get("side",{}))

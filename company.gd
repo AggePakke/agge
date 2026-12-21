@@ -243,7 +243,7 @@ func mood_line() -> String:
 const PERSONAL := {
 	"asha":["Asha counts the bandages, then counts them again.","Asha tucks her hospital badge under her shirt when she thinks you're looking.","Asha writes a name on the fogged glass and wipes it away before it can run."],
 	"bent":["Walt bends a wire into a snare loop, tests it, bends it back.","Walt talks to the lake through the window, like he's asking it for something.","Walt looks north for a long time. \"Rainy Lake's up there somewhere.\""],
-	"sofie":["Tess listens to the camper creak and names each sound: hinge, strut, loose panel.","Tess adds a line to her list of cars that still run, then crosses one out.","Tess sits in the driver's seat with her hands on the wheel, not driving anywhere."],
+	"casey":["Casey listens to the camper creak and names each sound: hinge, strut, loose panel.","Casey lines up four wheel nuts on the table and times how fast they go back in the pocket.","Casey stops talking every time you cross a bridge."],
 	"karsten":["Marcus checks the door latch, the window latch, the door latch.","Marcus sleeps sitting up with his back to the wall.","Marcus stares at his own hands. \"I opened the door for them. Every single one.\""],
 	"jun":["Jun ties and unties a bowline with eyes closed.","Jun tells you about the twelve kids again. You let him.","Jun hums the campfire song from the scout camp under his breath."],
 	"mira":["Mira draws a smiley face in the dust on the dashboard.","Mira holds a dead phone to her ear and pretends to leave a message.","Mira asks if you think the others made it north. She doesn't wait for an answer."],
@@ -263,9 +263,9 @@ const PERSONAL := {
 const BOND := {
 	"nurse":["Asha presses her spare penlight into your hand. \"You keep it. I'm staying.\"","medicine"],
 	"trapper":["Walt gives you his good wire. \"Rainy Lake can wait. You can't.\"","raw_meat"],
-	"mechanic":["Tess writes the camper into her list of cars that still run, and underlines it.","tape"],
+	"mechanic":["Dale writes the camper's name on a strip of tape and sticks it over the engine cover. \"Now it can't quit on us.\"","tape"],
 	"guard":["Marcus hands you the key he wears round his neck. \"Whatever it opened is gone. Hold it anyway.\"","batteries"],
-	"scout":["Jun gives you the compass from his scout jacket. \"I always know the way back. To you now.\"","water"],
+	"scout":["Jun gives you a compass, the glass worn cloudy. \"I always know the way back. To you now.\"","water"],
 	"optimist":["Mira makes you promise you'll both get somewhere with lights on. You promise.","food"],
 	"farmer":["Earl gives you his seed packet. \"Someday someone plants these. Might as well be us.\"","wood"],
 	"pharmacist":["Doris opens the ceiling stash she never told anyone about. One strip is for you.","medicine"],
@@ -286,7 +286,8 @@ func bond() -> String:
 	s.give(b[1],1)
 	if s.story != null: s.story.add_page(name_of(),"%s and I don't need to talk much anymore." % name_of())
 	if h.sound != null: h.sound.sfx("tear",-12.0)
-	return b[0]
+	# Written for one person per trait; put in the real name.
+	return s.who_did(b[0])
 
 # ---------- their thread on the road ----------
 # After a drive, once they've told you enough, the new stop can hold
@@ -300,9 +301,9 @@ const THREAD := {
 	"bent":["A rowboat upside down by the water. Walt knocks on the hull like a door.",
 		"Smoke on the horizon, the thin kind from a smokehouse. Walt sits very straight.",
 		"A carved sign by a turnoff: RAINY LAKE FISH CAMP. Walt doesn't ask you to stop. You see him memorise it."],
-	"sofie":["A tow truck with the hook still down. Tess pats its fender like an old horse.",
-		"A garage with the door rolled up and every bay empty. Tess goes quiet.",
-		"Somebody's left a pickup with a note on the seat: IT RUNS. TAKE IT. Tess writes it on her list and leaves it for someone who needs it more."],
+	"casey":["A tow truck with the hook still down. Casey pats its fender like an old horse.",
+		"PROCTOR SPEEDWAY on a banner across a ditch. Casey folds one corner of it over, neatly, and leaves it.",
+		"Six names scratched into a guardrail, and under them: GOT A RIDE. DON'T WAIT. Casey reads it, sits down in the road, and laughs until it turns into something else."],
 	"karsten":["A warehouse with the doors chained from outside. Marcus doesn't look at it.",
 		"Someone has written THANK YOU MARCUS on a sheet of plywood by the road. It can't be him. He stares anyway.",
 		"Marcus asks you to stop for a moment. He takes off his guard badge and leaves it on a fence post."],

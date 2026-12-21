@@ -803,7 +803,7 @@ func stream() -> void:
 func flat_tyre() -> void:
 	card("A flat tire","The camper leans to one side. The front left tire is flat, a nail in the tread.")
 	if s.gear.offer("Patch kit"):
-		var patch = s.chance(90,[[s.has_trait("mechanic"),8,"Tess does it"]])
+		var patch = s.chance(90,[[s.has_trait("mechanic"),8,"Dale does it"]])
 		choice({"label":"Use the patch kit","pct":patch.pct,"reasons":patch.reasons,
 			"win":func():
 				s.gear.use_up("Patch kit")
@@ -811,7 +811,7 @@ func flat_tyre() -> void:
 			"lose":func():
 				s.gear.use_up("Patch kit")
 				return "The first plug won't hold. The second does. It costs you the morning. %s" % ("Daylight -1." if h.spend_energy() else "")})
-	var fix = s.chance(60,[[h.owns("Tool roll"),15,"you have tools"],[s.has_trait("mechanic"),20,"Tess knows how"]])
+	var fix = s.chance(60,[[h.owns("Tool roll"),15,"you have tools"],[s.has_trait("mechanic"),20,"Dale knows how"]])
 	choice({"label":"Change it by hand","hint":"Takes 1 daylight","pct":fix.pct,"reasons":fix.reasons,
 		"win":func():
 			h.spend_energy()
@@ -1114,7 +1114,7 @@ func herd() -> void:
 
 func truck() -> void:
 	card("A crashed supply truck","A semi on its side in the ditch. The cargo door is jammed, and something is moving inside.")
-	var open_it = s.chance(45,[[h.owns("Tool roll"),20,"the pry bar"],[s.gear.has("Hand saw"),10,"the saw cuts the strap"],[s.has_trait("mechanic"),10,"Tess finds the latch"]])
+	var open_it = s.chance(45,[[h.owns("Tool roll"),20,"the pry bar"],[s.gear.has("Hand saw"),10,"the saw cuts the strap"],[s.has_trait("mechanic"),10,"Dale finds the latch"]])
 	choice({"label":"Force the cargo door","hint":"Takes 1 daylight","pct":open_it.pct,"reasons":open_it.reasons,
 		"win":func():
 			h.spend_energy()

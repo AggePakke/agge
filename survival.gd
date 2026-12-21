@@ -24,12 +24,13 @@ const ROSTER := [
 	 "wants":["food","hot_meal","stove"],
 	 "trait":"trapper","trait_text":"Trapper: finds extra food at stops, may catch something in the morning, and fishes for you.",
 	 "weak":"hungry","weak_text":"Big appetite: eats two portions every night.","honest":0.6},
-	{"id":"sofie","name":"Tess","sprite":"passenger_braids",
-	 "intro":"I heard your engine. Sounds like something's loose on the pulley.",
-	 "story":"I was an apprentice at a garage in Bemidji. I can patch almost anything with tape and wire.",
-	 "story2":"The boss gave me the keys the day it started. Told me to drive. I didn't have a licence.",
-	 "story3":"I keep a list of every car that still runs. It's getting shorter.",
-	 "help":"fix","help_text":"Ask Tess to patch something together",
+	# Casey has a 3D figure; the door picture is still to come (see roster_ok).
+	{"id":"casey","name":"Casey","sprite":"passenger_mechanic",
+	 "intro":"Your fan belt's screaming. I could hear you a mile off. So could they.",
+	 "story":"I ran the pit crew at the dirt track in Proctor. Four tires in nineteen seconds. Nobody's asked me to hurry since.",
+	 "story2":"I had the only truck that started. I told six people I'd come back for them. It threw a rod at the bridge.",
+	 "story3":"I walked back. It took two days. The door was open and the coffee was still on the table.",
+	 "help":"fix","help_text":"Ask Casey to patch something together",
 	 "wants":["batteries","music","water"],
 	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, wrecks give up more, and works on the engine for you.",
 	 "weak":"impatient","weak_text":"Impatient: loses trust twice as fast.","honest":0.75},
@@ -506,7 +507,7 @@ func chance(base: int, mods: Array) -> Dictionary:
 	return {"pct":clampi(pct,5,95),"reasons":reasons}
 
 # v68 (continuity): reason texts were written for one passenger per trait
-# ("Tess seals it"). Dale and Kenzie share a trait, so put in the real name.
+# ("Dale seals it"). Several people share a trait, so put in the real name.
 func who_did(text: String) -> String:
 	if passenger.is_empty(): return text
 	for p in ROSTER:
@@ -1698,7 +1699,7 @@ func night_leak() -> void:
 	h.stage.show_leak()
 	h.play_rain()
 	show_card("The roof hatch leaks","Water drips from the roof hatch onto the rug. The cold creeps in. Without help you'll lose health and mood.")
-	var tape := chance(75,[[has_trait("mechanic"),25,"Tess seals it"]])
+	var tape := chance(75,[[has_trait("mechanic"),25,"Dale seals it"]])
 	add_choice({"label":"Tape the hatch","cost":{"tape":1},"pct":tape.pct,"reasons":tape.reasons,
 		"win":func(): return await leak_fix(true,true),"lose":func(): return await leak_fix(true,false)})
 	add_choice({"label":"Use the blanket","cost":{"blankets":1},"win":func():
@@ -1739,7 +1740,7 @@ func night_walkers(warned: bool) -> void:
 		"lose":func():
 			h.stage.set_lantern(false)
 			return walkers_break_in()})
-	var bar := chance(80,[[warned,10,"the dog gave you time"],[has_trait("mechanic"),10,"Tess reinforces it"],[has_trait("guard"),10,"Marcus holds it shut"],[has_trait("carpenter"),15,"Gus braces it"],[reinforced_night == h.day,15,"the door is reinforced"],[has_weakness("knees"),-10,"Doris can't help"],[helper and not has_weakness("knees"),5,"there are two of you"]])
+	var bar := chance(80,[[warned,10,"the dog gave you time"],[has_trait("mechanic"),10,"Dale reinforces it"],[has_trait("guard"),10,"Marcus holds it shut"],[has_trait("carpenter"),15,"Gus braces it"],[reinforced_night == h.day,15,"the door is reinforced"],[has_weakness("knees"),-10,"Doris can't help"],[helper and not has_weakness("knees"),5,"there are two of you"]])
 	add_choice({"label":"Barricade","cost":{"tape":1},"pct":bar.pct,"reasons":bar.reasons,
 		"win":func():
 			change_mood(-2)
@@ -2336,9 +2337,22 @@ func new_visitor() -> Dictionary:
 
 # v57: a person can only come to the door once there's a picture of them.
 func roster_ok(i: int) -> bool:
+	return i != walker_idx and has_picture(i)   # v75: he walks; he never knocks as a stranger
+
+func has_picture(i: int) -> bool:
 	var sp: String = ROSTER[i].sprite
-	if i == walker_idx: return false   # v75: he walks; he never knocks as a stranger
 	return ResourceLoader.exists("res://art/%s.png" % sp) or FileAccess.file_exists("res://art/%s.png" % sp)
+
+# v83: Tess is no longer in the game. A run saved with her goes on with Dale,
+# the other mechanic, and keeps the trust you had built.
+func replace_removed_people() -> void:
+	var dale: Dictionary = {}
+	for i in ROSTER.size():
+		if ROSTER[i].id == "dale":
+			dale = ROSTER[i]
+			if walker_idx >= 0 and not has_picture(walker_idx): walker_idx = i
+	for p in [passenger,visitor,rival.who]:
+		if str(p.get("id","")) == "sofie": p.merge(dale,true)
 
 # v44: one person from the roster, ready to be a visitor or a passenger.
 func person(index: int) -> Dictionary:
@@ -2388,7 +2402,6 @@ func lift_drive() -> void:
 	jobs.pending_note = "%s gets out at the turn for %s. \"This is me. Thank you.\" %s" % [p.name,p.lift_to,thanks]
 	remove_passenger()
 
-var tess_demo:Node3D
 var cast := preload("res://cast_3d.gd").new()
 var wardrobe:=preload("res://timber_cast.gd").new()
 func visitor_texture(v: Dictionary) -> Texture2D:
@@ -2553,7 +2566,7 @@ func invite() -> void:
 # What it is depends on who they are; how much is luck, and now and then
 # they have nothing left at all.
 const GIFTS := {"asha":[["bandages",1,1],["medicine",1,1]],"bent":[["raw_meat",1,2],["food",1,2]],
-	"sofie":[["tape",1,1],["scrap",1,3]],"karsten":[["batteries",1,2],["food",1,1]],"jun":[["bottle",1,2],["empty_bottle",1,2]],
+	"casey":[["tape",1,1],["scrap",1,3]],"karsten":[["batteries",1,2],["food",1,1]],"jun":[["bottle",1,2],["empty_bottle",1,2]],
 	"mira":[["food",1,2],["matches",1,2]],"henning":[["food",2,3],["wood",1,2]],"inger":[["medicine",1,1],["bandages",1,1]],
 	"preben":[["raw_meat",2,3]],"dale":[["scrap",2,3],["tape",1,1]],"kenzie":[["food",1,1],["matches",1,2]],"tom":[["blankets",1,1],["food",1,2]],"viggo":[["matches",1,2],["batteries",1,1]],"ejnar":[["wood",1,2],["scrap",1,2]],"tove":[["blankets",1,1],["food",1,1]]}
 const GIFT_LINES := ["%s digs in a coat pocket and puts %s on the table. \"For the ride.\"","%s empties a backpack onto the floor: %s. \"It's all I've got.\"","%s hands you %s without a word."]
@@ -2601,14 +2614,7 @@ func set_seat() -> void:
 	var seat: Sprite3D = h.companion.get_child(0)
 	if cast.h == null: cast.setup(h)
 	var figure: bool = cast.seat({} if away() else passenger)
-	var demo:bool=not OS.get_cmdline_user_args().has("--flat-tess") and passenger.get("id","")=="sofie" and passenger.get("wound","")==""
-	if demo and not tess_demo:
-		tess_demo=preload("res://tess_demo.gd").new()
-		h.companion.add_child(tess_demo)
-		tess_demo.position=Vector3(.19,0,0)
-		tess_demo.rotation.y=.27
-	if tess_demo: tess_demo.visible=demo
-	seat.visible=not demo and not figure
+	seat.visible = not figure
 	if seat.has_meta("blink"): seat.remove_meta("blink")
 	var area: Node3D
 	for a in h.interactables:

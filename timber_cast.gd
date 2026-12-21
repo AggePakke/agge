@@ -3,7 +3,7 @@ extends RefCounted
 var cache:Dictionary={}
 var lids:Dictionary={}
 var im:Image
-const EYES={"asha":[43,19,-3],"bent":[46,21,3],"sofie":[44,16,-4],"karsten":[49,16,2],"jun":[46,18,4],"mira":[42,19,-2],"henning":[55,16,3],"inger":[44,18,-3]}
+const EYES={"asha":[43,19,-3],"bent":[46,21,3],"karsten":[49,16,2],"jun":[46,18,4],"mira":[42,19,-2],"henning":[55,16,3],"inger":[44,18,-3]}
 func bar(x:int,y:int,w:int,h:int,c:String):
 	im.fill_rect(Rect2i(x,y,w,h),Color(c))
 func line(x:int,y:int,u:int,v:int,c:String,w:=1):
@@ -56,20 +56,6 @@ func dress(tex:Texture2D,id:String)->Texture2D:
 			line(48,27,54,29,"906d48")
 			line(47,32,63,34,"a08056")
 			bar(61,32,5,4,"382821")
-		"sofie":
-			# Flipped-up mechanic goggles and a pencil behind the ear.
-			for a in [30,44]:
-				bar(a,4,14,9,"362821")
-				bar(a+1,4,12,8,"947950")
-				bar(a+2,5,10,6,"263538")
-				line(a+3,8,a+6,5,"72847a",2)
-				bar(a+4,6,2,1,"c1bba2")
-			line(54,22,57,9,"b5853a",2)
-			line(57,10,58,7,"e3b674")
-			for i in 7:
-				bar(27-i%2,38+i*4,7,3,"342319")
-				bar(27+i%2,38+i*4,3,1,"805638")
-			bar(27,65,6,2,"a44834")
 		"karsten":
 			line(39,12,47,15,"301f17",2)
 			line(51,15,58,11,"362119",2)
