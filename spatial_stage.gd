@@ -433,7 +433,9 @@ func build_pickups() -> void:
 					if c is MeshInstance3D: c.visible = false
 				var pot := prop(object,"Pot",Vector3.DOWN*0.11,0.30)
 				pot.pixel_size = minf(pot.pixel_size,0.56/pot.texture.get_width())
-				pot.position.y = -0.11 + pot.pixel_size*pot.texture.get_height()*0.5
+				# The handle fills the right third of the image. Align the bowl with the burner.
+				pot.offset.x=.112/pot.pixel_size
+				pot.position.y = -0.104 + pot.pixel_size*pot.texture.get_height()*0.5
 				contact_shadow(object,Vector3.DOWN*0.105,0.40)
 		if label == "Bucket":
 			var bucket := prop(object,label,Vector3.DOWN*0.21,0.42)

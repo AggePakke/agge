@@ -757,6 +757,10 @@ func open_right_shelf() -> void:
 func open_passenger_view() -> void:
 	if survival.passenger.is_empty() or event_active or turning or animation_busy or health <= 0: return
 	var seated:bool=survival.passenger.has("poses")
+	if survival.tess_demo and survival.tess_demo.visible:
+		look_view("passenger",Vector3(-.43,1.60,.37),companion.position+Vector3(.19,.736,0),40)
+		survival.passenger_menu()
+		return
 	var actor:Sprite3D=companion.get_child(0)
 	var top:float=actor.position.y+actor.texture.get_height()*actor.pixel_size*.5 if actor.texture else 1.16
 	look_view("passenger",Vector3(-0.43,1.60,0.37),companion.position+Vector3(0,clampf(top-.43,.25,.68) if seated else .76,0),41 if seated else 39)

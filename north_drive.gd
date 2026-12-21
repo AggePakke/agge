@@ -23,6 +23,7 @@ var initialized:=false
 const PAVEMENT = """shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform bool snow;
+uniform int bridge_slot = -1;
 uniform float travel;
 uniform float cam_h;
 uniform vec3 shapes;
@@ -38,8 +39,9 @@ float curve(float s,float a,float shape){
 float hill(float along){
 	float local=mod(along,156.);
 	float near_stop=min(local,156.-local);
+	float span=int(floor(along/156.))==bridge_slot?smoothstep(14.,34.,abs(local-96.)):1.;
 	float a=6.2831853*along/468.;
-	return (1.7*sin(a*3.+.7)+.8*sin(a*7.+2.1))*smoothstep(28.,62.,near_stop);
+	return (1.7*sin(a*3.+.7)+.8*sin(a*7.+2.1))*smoothstep(28.,62.,near_stop)*span;
 }
 float grain(vec2 p){
 	vec3 a=fract(vec3(p.xyx)*.1031);
@@ -48,7 +50,12 @@ float grain(vec2 p){
 }
 void vertex(){
 	float depth=(1.-UV.y)*229.-64.;
-	VERTEX.y+=hill(mod(depth+travel,468.))-cam_h;
+	float at=mod(depth+travel,468.);
+	VERTEX.y+=hill(at)-cam_h;
+	if(int(floor(at/156.))==bridge_slot){
+		float drop=(1.-smoothstep(12.,14.,abs(mod(at,156.)-96.)))*smoothstep(3.9,5.2,abs(UV.x*100.-50.));
+		VERTEX.y-=drop*.72;
+	}
 }
 void fragment(){
 	float depth=(1.-UV.y)*229.-64.;
@@ -87,6 +94,22 @@ void fragment(){
 	float paint=(1.-dirt)*(snow?.35:1.);
 	if(abs(x-3.45)<.07 && g>.18 && paint>.2) road=mix(road,vec3(.80,.80,.74),paint);
 	if(x<.075 && mod(p.y,9.)<3.2 && g>(snow?.7:.1)+dirt) road=mix(road,vec3(.80,.64,.30),paint);
+	// The deck and water share the same rolling coordinates as the rails.
+	if (idx==bridge_slot && local>=83. && local<=109.) {
+		float plank=floor(along*3.);
+		float board=grain(vec2(plank,0.));
+		float seam=step(.93,fract(along*3.));
+		vec3 timber=mix(vec3(.30,.24,.18),vec3(.48,.41,.31),board);
+		timber*=.92+grain(vec2(floor(offset*2.),plank))*.14-seam*.36;
+		if (x<4.2) {
+			road=snow?mix(timber,vec3(.68,.72,.74),rut<.35?.34:.86):timber;
+			if(abs(x-3.66)<.11)road*=.48;
+		} else {
+			float wave=grain(floor(vec2(wx*.8,along*5.)));
+			road=mix(vec3(.16,.225,.245),vec3(.35,.43,.45),wave);
+			if(snow)road=mix(road,vec3(.63,.69,.72),.76);
+		}
+	}
 	// Dappled bands stay fixed to the world rather than the camera.
 	float canopy=sin(along*.48+offset*.64)+.55*sin(along*.97-offset*.36)+.24*n;
 	float shade=smoothstep(.28,1.3,canopy);
@@ -112,7 +135,7 @@ func build(h):
 	var plane=PlaneMesh.new()
 	plane.size=Vector2(100,229)
 	plane.subdivide_depth=229
-	plane.subdivide_width=8
+	plane.subdivide_width=49
 	floor_mesh.mesh=plane
 	floor_mesh.position.z=-50.5
 	var shader=Shader.new()
@@ -168,6 +191,8 @@ func plant(h,key:String,x:float,z:float,height:float,parent=null):
 var props:Array=[]
 var cars:Array=[]
 var barriers:Array=[]
+var crossing:int=-1
+var rails:Array=[]
 var walkers:Array=[]
 
 func prop_at(n:Node3D,x:float,z:float,yaw:=0.0)->Node3D:
@@ -294,6 +319,19 @@ func warning_board()->Node3D:
 	return root
 
 func build_props(h):
+	for side in [-1,1]:
+		for i in 13:
+			var segment:=Node3D.new()
+			cube(segment,Vector3(0,.14,0),Vector3(.32,.28,2.025),"514235")
+			cube(segment,Vector3(0,.93,0),Vector3(.175,.15,2.03),"87694a")
+			cube(segment,Vector3(0,.59,0),Vector3(.115,.12,2.03),"604a37")
+			cube(segment,Vector3(0,.56,.94),Vector3(.19,1.12,.19),"4d4036")
+			if i in [0,4,8,12]:
+				cube(segment,Vector3(0,.93,1.041),Vector3(.145,.145,.02),"cf9c4b")
+			if i==12: cube(segment,Vector3(0,.56,-.94),Vector3(.19,1.12,.19),"4d4036")
+			segment.hide()
+			view.add_child(segment)
+			rails.append(segment)
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=4471
 	var z:=8.0
@@ -396,10 +434,19 @@ func start(h,seconds:float,opening:=false):
 		if target=="": target=h.outdoor.force_kind if h.outdoor.force_kind!="" else s.place.roll_kind(1)
 	var ahead:=(slot+1)%3
 	kinds[ahead]=target
+	crossing=slot if target=="lake" and posmod(int(s.run_salt)+next_stop,3)!=1 else -1
+	asphalt.set_shader_parameter("bridge_slot",crossing)
 	# Vary the road beyond the arrival while it is still outside the visible range.
 	vary(slot,int(s.run_salt)*19+h.stop_number*541+target.hash())
 	vary(ahead,int(s.run_salt)*17+h.stop_number*7121+ahead*391+target.hash())
 	# Keep the distant end straight to meet the approach.
+	if crossing==slot:
+		bends[slot]=0.
+		shapes[slot]=0.
+		surfaces[slot]=2.
+		for tree in grove.sprites:
+			if tree.get_parent()==view and int(float(tree.get_meta("road_z"))/LENGTH)==slot:
+				tree.position.x=tree.get_meta("offset_x")
 	bends[ahead]=0.
 	shapes[ahead]=0.
 	for plant_sprite in grove.sprites:
@@ -423,7 +470,12 @@ func start(h,seconds:float,opening:=false):
 	approaching=false
 	tick(0)
 
+func in_channel(z:float)->bool:
+	return crossing>=0 and absf(z-crossing*LENGTH-96.)<15.8
+
 func reserve_shoulders():
+	for obj in cars+barriers:
+		if in_channel(obj.get_meta("road_z")): obj.set_meta("on",false)
 	# Suppress stems and shoulder posts in the footprint of a vehicle.
 	for obj in props:
 		if obj in cars or obj in walkers or obj in barriers: continue
@@ -431,7 +483,7 @@ func reserve_shoulders():
 	for spr in grove.sprites:
 		if spr.get_parent()==view:
 			var z:float=spr.get_meta("road_z")
-			spr.set_meta("reserved",occupied(z,spr.position.x-curve(z),.45))
+			spr.set_meta("reserved",in_channel(z) or occupied(z,spr.position.x-curve(z),.45))
 
 func occupied(z:float,x:float,pad:float)->bool:
 	for item in cars+barriers:
@@ -468,8 +520,9 @@ func hill(along:float)->float:
 	along=fposmod(along,468.)
 	var local:=fposmod(along,156.)
 	var near:=minf(local,156.-local)
+	var span:=smoothstep(14.,34.,absf(local-96.)) if int(along/156.)==crossing else 1.
 	var a:=TAU*along/468.
-	return (1.7*sin(a*3.+.7)+.8*sin(a*7.+2.1))*smoothstep(28.,62.,near)
+	return (1.7*sin(a*3.+.7)+.8*sin(a*7.+2.1))*smoothstep(28.,62.,near)*span
 
 func curve(z:float)->float:
 	var t:=clampf((fposmod(z,LENGTH)-32.)/92.,0,1)
@@ -496,6 +549,15 @@ func position_road(d:float):
 	asphalt.set_shader_parameter("routes",surfaces)
 	asphalt.set_shader_parameter("shapes",shapes)
 	asphalt.set_shader_parameter("travel",travel)
+	for i in rails.size():
+		var rail:Node3D=rails[i]
+		rail.visible=crossing>=0
+		if crossing<0: continue
+		var z:=crossing*LENGTH+84.+2.*(i%13)
+		var dy:=hill(z+1.)-hill(z-1.)
+		rail.position=Vector3(-3.92 if i<13 else 3.92,(hill(z+1.)+hill(z-1.))*.5-ch,travel-z)
+		rail.rotation.x=atan(dy*.5)
+		rail.scale.z=sqrt(1.+dy*dy*.25)
 	for s in grove.sprites:
 		if s.get_parent()==view:
 			s.position.z=-fposmod(float(s.get_meta("road_z"))-travel+64,468)+64
@@ -512,7 +574,7 @@ func position_road(d:float):
 		n.position.x=float(n.get_meta("offset_x"))+curve(rz)
 		n.position.y=float(n.get_meta("base_y",0.0))+hill(travel-n.position.z)-ch
 		n.rotation.y=-atan((curve(rz+3)-curve(rz-3))/6.)+float(n.get_meta("yaw",0.0))
-		n.visible=n.position.z > -150 and n.get_meta("on",true)
+		n.visible=n.position.z > -150 and n.get_meta("on",true) and not in_channel(rz)
 		if n.visible and n in walkers:
 			var t:=Time.get_ticks_msec()*.001+rz
 			var figure:Sprite3D=n.get_child(0)

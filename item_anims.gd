@@ -101,7 +101,8 @@ func strike_flame(what: String, where: String) -> void:
 func steam(at: Vector3, seconds: float) -> void:
 	var p := CPUParticles3D.new()
 	p.position = at
-	p.amount = 24
+	p.preprocess=.85
+	p.amount = 21
 	p.lifetime = 1.6
 	p.direction = Vector3(0,1,0)
 	p.spread = 12.0
@@ -111,9 +112,22 @@ func steam(at: Vector3, seconds: float) -> void:
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.4
 	var mesh := QuadMesh.new()
-	mesh.size = Vector2(0.07,0.07)
+	mesh.size = Vector2(0.115,0.13)
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.92,0.92,0.9,0.35)
+	m.albedo_color = Color(.89,.87,.82,.34)
+	var cloud:=Image.create(12,12,false,Image.FORMAT_RGBA8)
+	for y in 12:
+		for x in 12:
+			var a:=clampf(1.-Vector2(x-5.5+sin(y),y-5.5).length()/5.7,0.,1.)
+			cloud.set_pixel(x,y,Color(1.,1.,1.,floor(a*5.)/5.))
+	m.albedo_texture=ImageTexture.create_from_image(cloud)
+	m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	var fade:=Gradient.new()
+	fade.colors=PackedColorArray([Color(1,1,1,.95),Color(1,1,1,0)])
+	p.color_ramp=fade
+	m.vertex_color_use_as_albedo=true
+	p.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents=Vector3(.058,.002,.058)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
@@ -126,6 +140,34 @@ func steam(at: Vector3, seconds: float) -> void:
 
 func pot_steam() -> void:
 	steam(pot_pos()+Vector3(0,0.12,0),5.0)
+	var pot:Node3D=h.survival.gear.area_for("Pot")
+	if not pot or not pot.is_visible_in_tree(): return
+	if pot.has_node("Simmer"): return
+	var gas:=Node3D.new()
+	gas.name="Simmer"
+	pot.add_child(gas)
+	var blue:=StandardMaterial3D.new()
+	blue.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	blue.albedo_color=Color("557794")
+	var cone:=CylinderMesh.new()
+	cone.radial_segments=5
+	cone.top_radius=.003
+	cone.bottom_radius=.014
+	cone.height=.046
+	for j in 17:
+		var jet:=MeshInstance3D.new()
+		jet.mesh=cone
+		jet.material_override=blue
+		jet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var a:=TAU*j/17.
+		jet.position=Vector3(.183*cos(a),-.097,.183*sin(a))
+		gas.add_child(jet)
+	var boil:=gas.create_tween()
+	boil.tween_method(func(t:float):
+		for j in 17:
+			gas.get_child(j).scale.y=.86+.28*sin(t*24+j*12.7)
+		,0.,4.8,4.8)
+	boil.tween_callback(gas.queue_free)
 
 # ---------- Healing ----------
 

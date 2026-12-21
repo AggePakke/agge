@@ -2247,6 +2247,7 @@ func lift_drive() -> void:
 	jobs.pending_note = "%s gets out at the turn for %s. \"This is me. Thank you.\" %s" % [p.name,p.lift_to,thanks]
 	remove_passenger()
 
+var tess_demo:Node3D
 var wardrobe:=preload("res://timber_cast.gd").new()
 func visitor_texture(v: Dictionary) -> Texture2D:
 	if v.has("poses"):
@@ -2454,6 +2455,14 @@ func set_seat() -> void:
 	# v73: their things on the table show where trust stands.
 	if h.get("company") != null: h.company.call_deferred("sync_things")
 	var seat: Sprite3D = h.companion.get_child(0)
+	var demo:bool=not OS.get_cmdline_user_args().has("--flat-tess") and passenger.get("id","")=="sofie" and passenger.get("wound","")==""
+	if demo and not tess_demo:
+		tess_demo=preload("res://tess_demo.gd").new()
+		h.companion.add_child(tess_demo)
+		tess_demo.position=Vector3(.19,0,0)
+		tess_demo.rotation.y=.27
+	if tess_demo: tess_demo.visible=demo
+	seat.visible=not demo
 	if seat.has_meta("blink"): seat.remove_meta("blink")
 	var area: Node3D
 	for a in h.interactables:

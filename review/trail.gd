@@ -38,7 +38,7 @@ func run():
 	s.next_kind="lake"
 	s.place.forks_enabled=false
 	g.v4.drive_now()
-	for pair in [["first",5.5],["road",6.4],["car",7.5],["bend",9.6],["crest",12.3],["last",15.85],["track",17.4],["sign",19.45],["near",19.69],["lane",20.1],["turn",21.35],["stop",24.8]]:
+	for pair in [["first",5.5],["road",6.4],["car",7.5],["bend",9.6],["bridge",10.12],["span",11.92],["crest",12.3],["last",15.85],["track",17.4],["sign",19.45],["near",19.69],["lane",20.1],["turn",21.35],["stop",24.8]]:
 		while g.v4.drive_clock<pair[1] and g.v4.driving: await process_frame
 		await shot(pair[0])
 		if pair[0]=="road":

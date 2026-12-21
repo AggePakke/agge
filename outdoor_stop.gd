@@ -953,10 +953,38 @@ func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
 		can.reparent(cans,false)
 		can.position = spec[0]
 		can.rotation_degrees = spec[1]
+	# Abandoned folding chair, torn webbing and an empty enamel mug.
+	var chair:=Node3D.new()
+	fire_node.add_child(chair)
+	chair.position=Vector3(-1.5,0,-.3)
+	chair.rotation.y=-1.85
+	var tube:=hp.flat("686a61")
+	var cloth:=hp.flat("694136")
+	for x in [-.31,.31]:
+		for side in [-1,1]:
+			var leg:=hp.bx(Vector3(x,.247,0),Vector3(.036,.72,.036),tube,chair)
+			leg.rotation.x=side*.82
+		var stay:=hp.bx(Vector3(x,.765,.298),Vector3(.035,.65,.035),tube,chair)
+		stay.rotation.x=.18
+		hp.bx(Vector3(x,.26,0),Vector3(.052,.052,.059),rust,chair)
+	for j in 5:
+		hp.bx(Vector3(0,.485,-.204+.102*j),Vector3(.64,.025,.096),cloth,chair)
+		if j!=2:
+			var slat:=hp.bx(Vector3(0,.67+j*.084,.282+j*.015),Vector3(.64,.078,.023),cloth,chair)
+			slat.rotation.x=.18
+	var rim:=hp.cyl(Vector3.ZERO,.075,.137,hp.flat("b1a68d"))
+	rim.reparent(chair,false)
+	rim.position=Vector3(-.04,.569,-.095)
+	var inside:=hp.cyl(Vector3.ZERO,.064,.006,hp.flat("33291e"))
+	inside.reparent(chair,false)
+	inside.position=Vector3(-.04,.64,-.095)
+	hp.bx(Vector3(.047,.573,-.095),Vector3(.048,.059,.019),tube,chair)
 	camp_variants = [
 		[seats[0],seats[1]],
 		[seats[0],boulder,shelter],
 		[seats[1],crate,grate,cans],
+		[chair,crate,cans],
+		[chair,seats[0],grate],
 	]
 	pick_camp_variant()
 

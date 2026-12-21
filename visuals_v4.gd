@@ -456,7 +456,7 @@ func capture() -> void:
 
 func verify() -> void:
 	assert(h.companion is Node3D and not h.companion is Sprite3D)
-	assert(h.companion.get_child_count()==1 and dog.get_child_count()==1)
+	assert(h.companion.get_child(0) is Sprite3D and dog.get_child_count()==1)
 	h.open_fridge()
 	assert(h.detail_mode == "fridge")
 	h.close_detail()
