@@ -1193,7 +1193,7 @@ func pick(choice: Dictionary) -> void:
 	if at_night and h.anims != null:
 		if item != "": await h.anims.use_item(item)
 		elif cost.has("food") or cost.has("raw_meat") or cost.has("dog_food"): await h.anims.throw_out()
-		elif cost.has("matches"): await h.anims.use_item("Matches")
+		elif h.anims.item_for_cost(cost) != "": await h.anims.use_item(h.anims.item_for_cost(cost))
 	var roll_text := "" if pct < 0 or at_night else ("" if success else "Bad luck. ")
 	var result = await callback.call()
 	if result == null: return
@@ -3403,6 +3403,7 @@ func listen_radio() -> void:
 		return
 	radio_day = h.day
 	music_day = h.day
+	h.anims.held_use("Radio")
 	h.anims.radio_tune()
 	# v74: now and then, between two stations, something that isn't one.
 	var odd: String = h.uneasy.radio_line() if h.get("uneasy") != null else ""
@@ -3606,7 +3607,7 @@ func strap_ankle() -> void:
 	if sprain <= 0 or strapped or h.tape <= 0: return
 	give("tape",-1)
 	strapped = true
-	sfx("tear")
+	h.anims.held_use("Tape")
 	h.anims.heal()
 	h.update_status()
 	h.clear_choices()
@@ -3622,7 +3623,7 @@ func medicine_menu() -> void:
 	var had_fever: bool = fever > 0
 	var fix: Button = h.button("Take the medicine",func():
 		give("medicine",-1)
-		sfx("pour")
+		h.anims.held_use("Medicine")
 		h.anims.heal()
 		sick = 0
 		fever = 0
@@ -3640,7 +3641,7 @@ func medkit_menu() -> void:
 	h.message.text = "The medkit (%s). Dressings, pills, a needle. For anything." % h.amount_word("First aid")
 	var fix: Button = h.button("Open the medkit",func():
 		give("medkit",-1)
-		sfx("tear")
+		h.anims.held_use("First aid")
 		h.anims.heal()
 		wound = 0
 		sick = 0

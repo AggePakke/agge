@@ -69,7 +69,9 @@ func sparks(at: Vector3, color: String, count: int) -> void:
 	p.initial_velocity_max = 1.4
 	p.gravity = Vector3(0,-3.0,0)
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3.ONE*0.012
+	# Close to the eye the same chip would be a big square.
+	var near: float = clampf(h.camera.global_position.distance_to(at)/1.6,0.35,1.0) if h.camera != null else 1.0
+	mesh.size = Vector3.ONE*0.012*near
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(color)
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -328,6 +330,15 @@ func item_sprite(item: String) -> Sprite3D:
 		if c is Sprite3D: return c
 	return null
 
+const LOUD := ["Flashlight","Headlamp","Lantern","Radio","Rope","Tape","Duct tape"]
+# v81: what is paid with is seen too: the blanket, the tape, the pills.
+const PAID_WITH := {"medkit":"First aid","medicine":"Medicine","bandages":"Bandages","tape":"Tape","blankets":"Emergency blanket",
+	"batteries":"Batteries","flashlight":"Flashlight","bottle":"Water bottle","matches":"Matches"}
+func item_for_cost(cost: Dictionary) -> String:
+	for key in PAID_WITH:
+		if cost.has(key): return PAID_WITH[key]
+	return ""
+
 func use_item(item: String) -> void:
 	if item in ["Bucket","Pot"]: return  # they have their own walk out into the rain
 	if has_model(item):
@@ -337,14 +348,12 @@ func use_item(item: String) -> void:
 		# to the window, the crowbar to the door, the light to the curtains.
 		var spot := night_spot()
 		if spot != Vector3.INF and item in AT_THE_EVENT:
-			if not item in ["Hatchet","Crowbar","Pocketknife","Hand saw","Flare","Matches","Storm lighter","Lighter","Binoculars","Fishing rod"]:
-				item_effect(item,null,spot)
+			if item in LOUD: item_effect(item,null,spot)
 			await held_use(item,1,spot)
 			h.animation_busy = false
 			return
 		# Sound and light that have no motion of their own still play.
-		if not item in ["Hatchet","Crowbar","Pocketknife","Hand saw","Flare","Matches","Storm lighter","Lighter","Binoculars","Fishing rod"]:
-			item_effect(item,null,cam_at)
+		if item in LOUD: item_effect(item,null,cam_at)
 		await held_use(item)
 		h.animation_busy = false
 		return
@@ -510,9 +519,14 @@ func flourish(item: String) -> void:
 		"Cassette player", "Radio", "Walkie-talkie": fx("bell",-10.0)
 		_: sparks(at+Vector3(0,0.05,0),"fff4c8",6)
 
-# Food out of the fridge: a copy of the tin comes up toward you and is gone.
-func lift_away(node: Node3D) -> void:
+# Food out of the fridge: the tin itself comes off its shelf, is opened in
+# front of you, and is gone. If something is already out, a copy just lifts.
+func eat(node: Node3D) -> void:
 	if node == null: return
+	var label := str(node.get_meta("label",""))
+	if (held_node == null or not is_instance_valid(held_node)) and WM.has_model(label):
+		held_use(label,1,Vector3.INF,false,node)
+		return
 	var copy: Node3D = node.duplicate()
 	h.world.add_child(copy)
 	copy.global_transform = node.global_transform
@@ -534,7 +548,25 @@ func lift_away(node: Node3D) -> void:
 
 const WM := preload("res://weapon_models.gd")
 const HOLD := Vector3(0.1,-0.16,-0.55)
-const SWINGS := ["Hatchet","Crowbar","Pocketknife","Hand saw","Fishing rod","Flare"]
+# How each thing hangs in the air. Tools are turned side-on, so the shape
+# reads (the axe head, the blade). Things with a label or a lid face you,
+# tipped a little so you look down into them.
+const LIPS := Vector3(-0.1,0.02,0.18)
+const TOOL_POSE := Vector3(-12,-58,-8)
+const POSE := {
+	"Matches":Vector3(30,-20,0),"Storm lighter":Vector3(8,-22,-4),"Binoculars":Vector3(22,-24,0),"Canteen":Vector3(8,-22,-6),
+	"Water filter":Vector3(8,-22,-6),"Water tablets":Vector3(0,-18,-6),"Medicine":Vector3(8,-16,-6),"Bandages":Vector3(22,-20,0),
+	"First aid":Vector3(28,-18,0),"Tape":Vector3(4,-32,0),"Rope":Vector3(0,-14,0),"Road map":Vector3(0,-8,0),
+	"Batteries":Vector3(10,-15,-12),"Patch kit":Vector3(32,-18,0),"Jumper cables":Vector3(6,-15,0),"Lantern":Vector3(8,-20,0),
+	"Radio":Vector3(8,-20,-3),"Wool socks":Vector3(6,-20,-8),"Cutting board":Vector3(0,-22,-10),"Enamel mug":Vector3(24,-20,0),
+	"Water bottle":Vector3(8,-18,-8),"Empty bottle":Vector3(8,-18,-8),"Dog food":Vector3(8,-24,-4),"Emergency blanket":Vector3(28,-20,0),
+	"Sardines":Vector3(36,-18,0),"Jam":Vector3(20,-18,-4),"Peaches":Vector3(20,-18,-4),"Field ration":Vector3(30,-24,0),
+	"Canned food":Vector3(26,-18,0),"Pot":Vector3(26,-16,0),"Bucket":Vector3(24,-18,0),"Water bladder":Vector3(8,-20,-4),
+	"Tool roll":Vector3(16,-20,8),
+}
+const SIZE := {"Crowbar":1.15,"Field ration":1.05,"Canned food":1.15,"Jam":1.2,"Peaches":1.2,"Sardines":1.2,"Binoculars":1.0,"First aid":0.95,"Road map":0.85,"Canteen":1.0,"Lantern":1.1,"Jumper cables":1.1,"Radio":0.95,
+	"Wool socks":1.0,"Cutting board":0.75,"Water bottle":1.0,"Empty bottle":1.0,"Emergency blanket":1.0,"Dog food":0.95,
+	"Pot":0.8,"Bucket":0.55,"Water bladder":0.8,"Tool roll":0.75}
 var held_node: Node3D = null
 var hover: Node3D = null
 var hover_tween: Tween = null
@@ -544,10 +576,7 @@ var trail_tip := Vector3.ZERO
 var trail_on := false
 
 func has_model(item: String) -> bool:
-	var m: Node3D = WM.model_for(item)
-	if m == null: return false
-	m.free()
-	return true
+	return WM.has_model(item)
 
 func cam_local(world: Vector3) -> Vector3:
 	return h.camera.global_transform.affine_inverse() * world
@@ -559,12 +588,19 @@ var hold_pos := HOLD
 
 # at: a point in the world where the thing does its work (the stove, the
 # fire, the branch). Without it the thing floats in front of you.
-func held_use(item: String, times := 1, at := Vector3.INF, look := false) -> bool:
+# eaten: the thing itself (a tin in the fridge); it is used up and does not
+# fly back.
+func held_use(item: String, times := 1, at := Vector3.INF, look := false, eaten: Node3D = null) -> bool:
 	if h == null or h.camera == null: return false
 	if held_node != null and is_instance_valid(held_node): return false
 	var model: Node3D = WM.model_for(item)
 	if model == null: return false
 	held_node = model
+	var shelf_name := item
+	item = str(WM.ALIASES.get(item,item))
+	ready_parts(item,model)
+	# Seen in the cabin and in the fridge, which has its own layer.
+	for v in model.find_children("*","VisualInstance3D",true,false): (v as VisualInstance3D).layers = 3
 	var cam: Camera3D = h.camera
 	var world := at != Vector3.INF
 	# The work point sits on the line from your eye to the target, close
@@ -592,12 +628,10 @@ func held_use(item: String, times := 1, at := Vector3.INF, look := false) -> boo
 	key.position = Vector3(-0.2,0.25,0.3)
 	key.shadow_enabled = false
 	hover.add_child(key)
-	var upright: bool = not item in ["Binoculars","Tape","Road map","Rope"]
-	# Turned side-on, so the shape of the thing reads (the axe head, the blade).
-	var base_rot := Vector3(-12,-58,-8) if upright else Vector3(0,-8,0)
-	var size: float = {"Binoculars":1.0,"First aid":0.85,"Road map":0.85,"Canteen":1.0,"Lantern":1.1}.get(item,1.4)
+	var base_rot: Vector3 = POSE.get(item,TOOL_POSE)
+	var size: float = SIZE.get(item,1.4)
 	model.rotation_degrees = base_rot
-	var spr := item_sprite(item)
+	var spr: Node3D = eaten if eaten != null else item_sprite(shelf_name)
 	var spr_was := spr != null and spr.visible
 	var below := HOLD + Vector3(0.05,-0.55,0.05)
 	var from: Vector3 = cam.global_transform*below if world else below
@@ -623,7 +657,8 @@ func held_use(item: String, times := 1, at := Vector3.INF, look := false) -> boo
 	if is_instance_valid(model):
 		# Settle, then fly home.
 		var home := from
-		if spr_was and is_instance_valid(spr): home = spr.global_position if world else cam_local(spr.global_position)
+		if eaten != null: home = cam.global_transform*below if world else below
+		elif spr_was and is_instance_valid(spr): home = spr.global_position if world else cam_local(spr.global_position)
 		var mid2 := hover.position.lerp(home,0.5) + lift*0.7
 		var start := hover.position
 		var t2 := tw()
@@ -634,7 +669,8 @@ func held_use(item: String, times := 1, at := Vector3.INF, look := false) -> boo
 	if is_instance_valid(hover): hover.queue_free()
 	hover = null
 	held_node = null
-	if spr_was and is_instance_valid(spr): spr.visible = true
+	if eaten != null: h.stage.sync_stock()
+	elif spr_was and is_instance_valid(spr): spr.visible = true
 	return true
 
 const AT_THE_EVENT := ["Flare","Flashlight","Lantern","Crowbar","Hatchet","Pocketknife","Hand saw","Rope","Tape","Duct tape","Binoculars"]
@@ -718,6 +754,69 @@ func impact(m: Node3D, tip: Vector3, color: String, strength := 0.035) -> void:
 	rattle(strength)
 	if is_instance_valid(m): chips(m.global_transform*tip,color,14)
 
+# Parts that start packed away: the match in its closed box, the folded map,
+# the blanket still in its square.
+func ready_parts(item: String, m: Node3D) -> void:
+	match item:
+		"Matches": part(m,"stick").visible = false
+		"Emergency blanket": part(m,"sheet").visible = false
+		"Road map": fold_map(m,0.0)
+
+func part(m: Node3D, name: String) -> Node3D:
+	return m.find_child(name,true,false) as Node3D
+
+# The clamps' jaws: Godot renames the second pair, so by order, not by name.
+func jaw(clamp: Node3D, which: int) -> Node3D:
+	return clamp.find_children("jaw*","Node3D",true,false)[which]
+
+# 0 = folded shut, 1 = open, with the creases still standing a little.
+func fold_map(m: Node3D, k: float) -> void:
+	part(m,"right").rotation_degrees.y = lerpf(-178.0,14.0,k)
+	part(m,"right2").rotation_degrees.y = lerpf(177.0,-22.0,k)
+	part(m,"left").rotation_degrees.y = lerpf(-177.0,-14.0,k) if part(m,"left").position.x > 0.0 else lerpf(177.0,-14.0,k)
+
+# Lifts to the mouth, tips in swallows, comes down. No hands, no face: a
+# bottle goes in under the bottom edge of the view, a mug tips toward you.
+func swallow(t: Tween, m: Node3D, base: Vector3, tilt: float, gulps: int, to: Vector3, level: Node3D = null, sink := 0.0) -> void:
+	t.tween_property(m,"position",to,0.38).set_trans(Tween.TRANS_SINE)
+	t.parallel().tween_property(m,"rotation_degrees",base+Vector3(tilt,0,6),0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.tween_callback(func(): fx("pour",-9.0))
+	for k in gulps:
+		t.tween_property(m,"rotation_degrees:x",base.x+tilt+10.0,0.17).set_trans(Tween.TRANS_SINE)
+		if level != null: t.parallel().tween_property(level,"position:y",level.position.y-sink*(k+1)/gulps,0.17)
+		t.tween_property(m,"rotation_degrees:x",base.x+tilt,0.17).set_trans(Tween.TRANS_SINE)
+	t.tween_property(m,"position",Vector3.ZERO,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(m,"rotation_degrees",base,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+# Tipped toward you and emptied, a mouthful at a time.
+func mouthfuls(t: Tween, m: Node3D, base: Vector3, tilt: float) -> void:
+	t.tween_property(m,"position",Vector3(-0.05,0.02,0.08),0.28).set_trans(Tween.TRANS_SINE)
+	t.parallel().tween_property(m,"rotation_degrees",base+Vector3(tilt,0,0),0.28).set_trans(Tween.TRANS_SINE)
+	for k in 3:
+		t.tween_property(m,"position:y",0.035,0.12).set_trans(Tween.TRANS_SINE)
+		t.parallel().tween_property(m,"rotation_degrees:z",base.z+(5.0 if k%2==0 else -5.0),0.12)
+		t.tween_callback(func(): fx("knock",-20.0,2.6))
+		t.tween_property(m,"position:y",0.015,0.12).set_trans(Tween.TRANS_SINE)
+
+# A cap or a jar lid: twisted, lifted off to the side and put down out of view.
+func twist_off(t: Tween, cap: Node3D, up: float, side: float) -> void:
+	var c0 := cap.position
+	t.tween_property(cap,"rotation_degrees:y",300.0,0.26).set_trans(Tween.TRANS_SINE)
+	t.parallel().tween_property(cap,"position:y",c0.y+up*0.3,0.26)
+	t.tween_callback(func(): fx("strike",-18.0,2.2))
+	t.tween_property(cap,"position",c0+Vector3(side,up,0.0),0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(cap,"rotation_degrees:z",-35.0*signf(side),0.16)
+	t.tween_property(cap,"position",c0+Vector3(side*2.2,-0.32,0.0),0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_callback(func(): cap.visible = false)
+
+func twist_on(t: Tween, cap: Node3D, home: Vector3) -> void:
+	t.tween_callback(func(): cap.visible = true)
+	t.tween_property(cap,"position",home+Vector3(0,0.02,0),0.2).set_trans(Tween.TRANS_SINE)
+	t.parallel().tween_property(cap,"rotation_degrees:z",0.0,0.2)
+	t.tween_property(cap,"position",home,0.12)
+	t.parallel().tween_property(cap,"rotation_degrees:y",0.0,0.12)
+	t.tween_callback(func(): fx("strike",-20.0,1.8))
+
 func motion(item: String, m: Node3D, base: Vector3) -> void:
 	var t := tw()
 	match item:
@@ -769,7 +868,7 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.parallel().tween_property(m,"position",Vector3.ZERO,0.32)
 		"Fishing rod":
 			# Rod tips back over your shoulder, whips forward, the float sails, lands, the tip nods.
-			var line: Node3D = m.get_node_or_null("line")
+			var line: Node3D = part(m,"line")
 			t.tween_property(m,"rotation_degrees",base+Vector3(40,-6,0),0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN_OUT)
 			if line != null: t.parallel().tween_property(line,"rotation_degrees:x",-40.0,0.34)
 			t.tween_callback(func(): trail_start(m,Vector3(0,1.0,0)); fx("swing",-16.0,1.6))
@@ -788,7 +887,7 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.parallel().tween_property(m,"rotation_degrees",base,0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		"Flare":
 			# The cap twists off and drops, the striker scrapes, it catches and burns, and it waves.
-			var cap: Node3D = m.get_node_or_null("cap")
+			var cap: Node3D = part(m,"cap")
 			if cap != null:
 				t.tween_property(cap,"rotation_degrees:y",220.0,0.25).set_trans(Tween.TRANS_SINE)
 				t.tween_property(cap,"position",Vector3(0.06,0.18,0.02),0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -808,30 +907,37 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.tween_property(m,"position",Vector3.ZERO,0.3)
 			t.parallel().tween_property(m,"rotation_degrees",base,0.3)
 		"Matches":
-			var stick: Node3D = m.get_node_or_null("stick")
-			t.tween_property(m,"rotation_degrees",base+Vector3(0,30,-10),0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			if stick != null:
-				t.tween_property(stick,"position:y",0.12,0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-				t.tween_property(stick,"position:x",0.03,0.06)
-				t.tween_property(stick,"position:x",-0.03,0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-				t.tween_callback(func():
-					fx("strike",-4.0)
-					sparks(stick.global_position+Vector3(0,0.05,0),"ffb24a",10)
-					burn(stick,Vector3(0,0.055,0),1.3,0.4)
-					flame_light(stick.global_position,"ffae5a",2.0,1.2))
-				t.tween_property(stick,"position",Vector3(0,0.13,0),0.2).set_trans(Tween.TRANS_SINE)
-				t.tween_interval(0.8)
-			t.tween_property(m,"rotation_degrees",base,0.25)
+			# The box opens, one match comes up out of it, scrapes down the side and catches.
+			var box_lid := part(m,"lid")
+			var stick := part(m,"stick")
+			var s0 := stick.position
+			t.tween_property(box_lid,"rotation_degrees:x",-110.0,0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_callback(func(): stick.visible = true; fx("knock",-20.0,2.8))
+			t.tween_property(stick,"position",s0+Vector3(0,0.085,0),0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_property(box_lid,"rotation_degrees:x",0.0,0.12)
+			t.tween_property(stick,"position",Vector3(0.06,0.075,0.03),0.12)
+			t.parallel().tween_property(stick,"rotation_degrees:z",-25.0,0.12)
+			t.tween_property(stick,"position",Vector3(0.045,0.015,0.03),0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			t.tween_callback(func():
+				fx("strike",-4.0)
+				var top: Vector3 = stick.global_transform*Vector3(0,0.03,0)
+				sparks(top,"ffb24a",10)
+				burn(stick,Vector3(0,0.034,0),1.3,0.4)
+				flame_light(top,"ffae5a",2.0,1.2))
+			t.tween_property(stick,"position",Vector3(0.05,0.09,0.03),0.22).set_trans(Tween.TRANS_SINE)
+			t.parallel().tween_property(stick,"rotation_degrees:z",0.0,0.22)
+			t.tween_interval(0.95)
+			t.tween_callback(func(): stick.visible = false)
 		"Storm lighter", "Lighter":
-			var lid: Node3D = m.get_node_or_null("lid")
+			var lid: Node3D = part(m,"lid")
 			t.tween_property(m,"rotation_degrees",base+Vector3(0,25,0),0.15)
 			if lid != null: t.tween_property(lid,"rotation_degrees:z",-125.0,0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.tween_callback(func(): fx("strike",-8.0,2.0))
 			t.tween_interval(0.12)
 			t.tween_callback(func():
 				fx("strike",-6.0,1.4)
-				sparks(tip_pos(m,0.08),"ffb24a",8)
-				burn(m,Vector3(0,0.085,0),1.0,0.45)
+				sparks(tip_pos(m,0.07),"ffb24a",8)
+				burn(m,Vector3(0,0.07,0),1.0,0.45)
 				flame_light(tip_pos(m,0.09),"ffae5a",2.2,1.2))
 			t.tween_interval(0.9)
 			if lid != null: t.tween_property(lid,"rotation_degrees:z",0.0,0.08)
@@ -848,15 +954,12 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.tween_property(hover,"position",HOLD,0.35).set_trans(Tween.TRANS_SINE)
 			t.parallel().tween_property(m,"rotation_degrees",base,0.35)
 		"Canteen", "Water bladder":
-			# Cap side to you, tilt up as if someone drinks, a slosh, back down.
-			t.tween_property(m,"position",Vector3(-0.06,0.07,0.03),0.38).set_trans(Tween.TRANS_SINE)
-			t.parallel().tween_property(m,"rotation_degrees",base+Vector3(80,0,8),0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			t.tween_callback(func(): fx("pour",-8.0))
-			for k in 3:
-				t.tween_property(m,"rotation_degrees:x",base.x+92.0,0.18).set_trans(Tween.TRANS_SINE)
-				t.tween_property(m,"rotation_degrees:x",base.x+80.0,0.18).set_trans(Tween.TRANS_SINE)
-			t.tween_property(m,"position",Vector3.ZERO,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			t.parallel().tween_property(m,"rotation_degrees",base,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			# The cap comes off, it tips up as if someone drinks, and down again.
+			var can_cap := part(m,"cap")
+			var cc0 := can_cap.position if can_cap != null else Vector3.ZERO
+			if can_cap != null: twist_off(t,can_cap,0.03,0.05)
+			swallow(t,m,base,82.0,3,LIPS)
+			if can_cap != null: twist_on(t,can_cap,cc0)
 		"Medicine":
 			t.tween_property(m,"rotation_degrees",base+Vector3(0,0,-35),0.2)
 			for k in 5:
@@ -870,7 +973,7 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.parallel().tween_property(m,"position",Vector3.ZERO,0.3)
 		"Bandages":
 			# Down to the bottom of the view, where the wound is, and round and round it.
-			var tail: Node3D = m.get_node_or_null("tail")
+			var tail: Node3D = part(m,"tail")
 			var c0: Vector3 = hover.position
 			var wrap_at := c0 + Vector3(-0.1,-0.07,0.05)
 			t.tween_property(hover,"position",wrap_at,0.3).set_trans(Tween.TRANS_SINE)
@@ -879,20 +982,20 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.tween_method(func(a: float):
 				hover.position = wrap_at + Vector3(cos(a)*0.06,sin(a)*0.025,sin(a)*0.05)
 				m.rotation_degrees.x = base.x + rad_to_deg(a)*1.5,0.0,TAU*3.0,1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			if tail != null: t.parallel().tween_property(tail,"scale",Vector3(1,1,3.5),1.4)
+			if tail != null: t.parallel().tween_property(tail,"scale",Vector3(3.0,1,1),1.4)
 			t.tween_callback(func(): fx("tear",-4.0,0.8))
 			t.tween_interval(0.15)
 			if tail != null: t.tween_property(tail,"scale",Vector3.ONE,0.2)
 			t.parallel().tween_property(hover,"position",c0,0.3)
 			t.parallel().tween_property(m,"rotation_degrees",base,0.3)
 		"First aid":
-			var lid2: Node3D = m.get_node_or_null("lid")
+			var lid2: Node3D = part(m,"lid")
 			# Down into your lap, tipped toward you, and open.
 			t.tween_property(m,"position",Vector3(0.0,-0.1,0.06),0.3).set_trans(Tween.TRANS_SINE)
-			t.parallel().tween_property(m,"rotation_degrees",base+Vector3(35,0,0),0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.parallel().tween_property(m,"rotation_degrees",base+Vector3(12,0,0),0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.tween_callback(func(): fx("knock",-14.0,2.0))
 			if lid2 != null: t.tween_property(lid2,"rotation_degrees:x",-115.0,0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			t.tween_callback(func(): fx("tear",-8.0); sparks(tip_pos(m,0.13),"f4f0e8",6))
+			t.tween_callback(func(): fx("tear",-8.0))
 			t.tween_interval(0.7)
 			if lid2 != null: t.tween_property(lid2,"rotation_degrees:x",0.0,0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			t.tween_callback(func(): thud())
@@ -905,11 +1008,6 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.tween_property(m,"position",Vector3(0.05,0.02,-0.05),0.08)
 			t.tween_property(m,"position",Vector3.ZERO,0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.parallel().tween_property(m,"rotation_degrees",base,0.3)
-		"Rope_old", "Snare_old":
-			t.tween_property(m,"rotation_degrees:y",base.y+540.0,0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			t.parallel().tween_property(m,"position:y",0.07,0.45).set_trans(Tween.TRANS_SINE)
-			t.tween_callback(func(): fx("tear",-10.0,0.7))
-			t.tween_property(m,"position:y",0.0,0.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 		"Water filter":
 			# Down into the water, up, squeezed in pulses, clean drops falling.
 			t.tween_property(m,"position",Vector3(0,-0.16,0.02),0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
@@ -922,22 +1020,22 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 				t.tween_property(m,"scale",m.scale,0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.tween_property(m,"position",Vector3.ZERO,0.2)
 		"Water tablets":
-			# A thumbless push: the bubble pops, a tablet drops into the water below and fizzes.
-			var pill: Node3D = m.get_node_or_null("pill")
-			t.tween_property(m,"rotation_degrees",base+Vector3(0,50,0),0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			if pill != null:
-				t.tween_property(pill,"position:z",-0.02,0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-				t.tween_callback(func(): fx("tear",-10.0,2.0))
-				t.tween_property(pill,"position",Vector3(-0.017,-0.25,-0.05),0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-				t.parallel().tween_property(pill,"rotation_degrees",Vector3(260,40,0),0.45)
-				t.tween_callback(func(): fx("bell",-14.0,2.4); sparks(pill.global_position,"f0f8ff",10))
-				t.tween_interval(0.25)
-				t.tween_callback(func(): pill.visible = false)
+			# The bubble gives, a tablet drops into the water below and fizzes.
+			var pill := part(m,"pill")
+			var p0 := pill.position
+			t.tween_property(m,"rotation_degrees",base+Vector3(0,-34,0),0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.tween_property(pill,"position:z",p0.z-0.016,0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			t.tween_callback(func(): fx("tear",-10.0,2.0))
+			t.tween_property(pill,"position",p0+Vector3(-0.02,0.015,-0.03),0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			t.tween_property(pill,"position",p0+Vector3(-0.03,-0.35,-0.04),0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			t.parallel().tween_property(pill,"rotation_degrees",Vector3(260,40,0),0.45)
+			t.tween_callback(func(): fx("bell",-14.0,2.4); sparks(pill.global_position,"f0f8ff",10); pill.visible = false)
+			t.tween_interval(0.25)
 			t.tween_property(m,"rotation_degrees",base,0.25)
 		"Batteries":
 			# Up, a turn so the ends line up, and down one after the other into the torch: click, light.
-			var b0: Node3D = m.get_node_or_null("b0")
-			var b1: Node3D = m.get_node_or_null("b1")
+			var b0: Node3D = part(m,"b0")
+			var b1: Node3D = part(m,"b1")
 			t.tween_property(m,"position",Vector3(0,0.05,0),0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			if b0 != null and b1 != null:
 				t.tween_property(b0,"rotation_degrees:z",180.0,0.25)
@@ -952,9 +1050,9 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.tween_interval(0.5)
 		"Patch kit":
 			# The lid flips, a patch lifts out, turns over, slaps down and is rubbed flat.
-			var lid3: Node3D = m.get_node_or_null("lid")
-			var patch: Node3D = m.get_node_or_null("patch")
-			t.tween_property(m,"rotation_degrees",base+Vector3(30,40,0),0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			var lid3: Node3D = part(m,"lid")
+			var patch: Node3D = part(m,"patch")
+			t.tween_property(m,"rotation_degrees",base+Vector3(12,0,0),0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			if lid3 != null: t.tween_property(lid3,"rotation_degrees:x",-120.0,0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.tween_callback(func(): fx("knock",-14.0,2.6))
 			if patch != null:
@@ -973,29 +1071,34 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.tween_property(m,"rotation_degrees",base,0.25)
 		"Jumper cables":
 			# The clamps bite twice, then touch: a crack of sparks.
-			var c0: Node3D = m.get_node_or_null("c0")
-			var c1: Node3D = m.get_node_or_null("c1")
-			if c0 != null and c1 != null:
-				var j0: Node3D = c0.get_node("jaw")
-				var j1: Node3D = c1.get_node("jaw")
-				for k in 2:
-					t.tween_property(j0,"rotation_degrees:x",-40.0,0.1)
-					t.parallel().tween_property(j1,"rotation_degrees:x",-40.0,0.1)
-					t.tween_property(j0,"rotation_degrees:x",0.0,0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-					t.parallel().tween_property(j1,"rotation_degrees:x",0.0,0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-					t.tween_callback(func(): fx("knock",-14.0,2.8))
-				t.tween_property(c0,"position:x",-0.004,0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-				t.parallel().tween_property(c1,"position:x",0.004,0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-				t.tween_callback(func():
-					fx("strike",-2.0,2.2)
-					sparks(c0.global_position+c0.global_basis.y*0.13,"bfe4ff",26)
-					flame_light(c0.global_position+c0.global_basis.y*0.13,"a8d8ff",3.0,0.4)
-					rattle(0.02))
-				t.tween_property(c0,"position:x",-0.035,0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-				t.parallel().tween_property(c1,"position:x",0.035,0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			var c0 := part(m,"c0")
+			var c1 := part(m,"c1")
+			var x0 := c0.position.x
+			var x1 := c1.position.x
+			for k in 2:
+				t.tween_interval(0.09)
+				for c in [c0,c1]:
+					t.parallel().tween_property(jaw(c,0),"rotation_degrees:z",-22.0,0.09)
+					t.parallel().tween_property(jaw(c,1),"rotation_degrees:z",22.0,0.09)
+				t.tween_interval(0.05)
+				t.tween_interval(0.06)
+				for c in [c0,c1]:
+					t.parallel().tween_property(jaw(c,0),"rotation_degrees:z",0.0,0.06)
+					t.parallel().tween_property(jaw(c,1),"rotation_degrees:z",0.0,0.06)
+				t.tween_callback(func(): fx("knock",-14.0,2.8))
+			t.tween_property(c0,"position:x",signf(x0)*0.02,0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			t.parallel().tween_property(c1,"position:x",signf(x1)*0.02,0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			t.tween_callback(func():
+				var touch: Vector3 = (c0.global_transform*Vector3(0,0.1,0)+c1.global_transform*Vector3(0,0.1,0))*0.5
+				fx("strike",-2.0,2.2)
+				sparks(touch,"bfe4ff",26)
+				flame_light(touch,"a8d8ff",3.0,0.4)
+				rattle(0.02))
+			t.tween_property(c0,"position:x",x0,0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.parallel().tween_property(c1,"position:x",x1,0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		"Snare":
 			# The noose is pulled: it snaps shut with a jerk, then is opened again.
-			var loop: Node3D = m.get_node_or_null("loop")
+			var loop: Node3D = part(m,"loop")
 			t.tween_property(m,"rotation_degrees",base+Vector3(0,45,0),0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			if loop != null:
 				t.tween_property(loop,"scale",Vector3(1,0.35,0.35),0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -1007,7 +1110,7 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.tween_property(m,"rotation_degrees",base,0.25)
 		"Rope":
 			# The loose end flies out, whips round and a knot is yanked tight.
-			var end: Node3D = m.get_node_or_null("end")
+			var end: Node3D = part(m,"end")
 			if end != null:
 				t.tween_property(end,"rotation_degrees",Vector3(0,0,140),0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 				t.parallel().tween_property(end,"scale",Vector3(1,2.0,1),0.3)
@@ -1021,15 +1124,16 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 				t.tween_property(end,"rotation_degrees",Vector3.ZERO,0.25)
 				t.parallel().tween_property(end,"scale",Vector3.ONE,0.25)
 		"Road map":
-			m.scale = Vector3(0.3,1,1)*0.85
-			t.tween_property(m,"scale",Vector3.ONE*0.85,0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			t.parallel().tween_property(hover,"position",Vector3(-0.0,-0.12,-0.55),0.45).set_trans(Tween.TRANS_SINE)
-			t.tween_callback(func(): fx("tear",-12.0,0.6))
+			# It opens panel by panel, you read it, and it folds up again.
+			t.tween_property(hover,"position",Vector3(0,-0.06,-0.5),0.3).set_trans(Tween.TRANS_SINE)
+			t.tween_callback(func(): fx("tear",-14.0,0.6))
+			t.tween_method(func(k: float): fold_map(m,k),0.0,1.0,0.6).set_trans(Tween.TRANS_SINE)
 			for k in 2:
 				t.tween_property(hover,"rotation_degrees:x",4.0 if k == 0 else -3.0,0.5).set_trans(Tween.TRANS_SINE)
-			t.tween_property(m,"scale",Vector3(0.3,1,1)*0.85,0.3)
-			t.parallel().tween_property(hover,"position",HOLD,0.3)
-			t.parallel().tween_property(hover,"rotation_degrees:x",0.0,0.3)
+			t.tween_callback(func(): fx("tear",-16.0,0.7))
+			t.tween_method(func(k: float): fold_map(m,k),1.0,0.0,0.4).set_trans(Tween.TRANS_SINE)
+			t.parallel().tween_property(hover,"position",HOLD,0.4)
+			t.parallel().tween_property(hover,"rotation_degrees:x",0.0,0.4)
 		"Lantern":
 			t.tween_property(m,"position:y",0.09,0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.tween_callback(func(): fx("strike",-10.0,1.2); flame_light(tip_pos(m,0.09),"ffcf7a",3.0,1.6))
@@ -1047,12 +1151,124 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 				t.tween_property(m,"rotation_degrees:y",base.y+14.0,0.3).set_trans(Tween.TRANS_SINE)
 				t.tween_property(m,"rotation_degrees:y",base.y-10.0,0.3).set_trans(Tween.TRANS_SINE)
 			t.tween_property(m,"rotation_degrees",base,0.25)
+		"Water bottle", "Empty bottle":
+			var b_cap := part(m,"cap")
+			var bc0 := b_cap.position
+			twist_off(t,b_cap,0.035,0.05)
+			if item == "Water bottle": swallow(t,m,base,82.0,3,LIPS)
+			else: t.tween_interval(0.3)
+			twist_on(t,b_cap,bc0)
+		"Enamel mug":
+			swallow(t,m,base,42.0,3,Vector3(-0.07,0.05,0.06),part(m,"water"),0.04)
+		"Radio":
+			# The aerial goes up, the dial turns through the hiss and finds something.
+			var aerial := part(m,"antenna")
+			var dial := part(m,"knob")
+			var a0 := aerial.scale
+			aerial.scale = Vector3(a0.x,a0.y*0.35,a0.z)
+			t.tween_property(aerial,"scale",a0,0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			for k in 4:
+				t.tween_property(dial,"rotation_degrees:z",[-70.0,30.0,-40.0,-15.0][k],0.24).set_trans(Tween.TRANS_SINE)
+				t.parallel().tween_property(m,"rotation_degrees:z",base.z+[3.0,-3.0,2.0,0.0][k],0.24)
+			t.tween_interval(0.5)
+			t.tween_property(aerial,"scale",Vector3(a0.x,a0.y*0.35,a0.z),0.2)
+		"Sardines":
+			# The key-lid rolls back over the edge.
+			t.tween_callback(func(): fx("tear",-10.0,1.4))
+			t.tween_property(part(m,"lid"),"rotation_degrees:z",130.0,0.45).set_trans(Tween.TRANS_SINE)
+			mouthfuls(t,m,base,14.0)
+		"Canned food":
+			t.tween_callback(func(): fx("tear",-10.0,1.2))
+			t.tween_property(part(m,"lid"),"rotation_degrees:x",-110.0,0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			mouthfuls(t,m,base,20.0)
+		"Jam", "Peaches":
+			twist_off(t,part(m,"lid"),0.05,0.09)
+			t.tween_callback(func(): fx("knock",-16.0,2.4))
+			mouthfuls(t,m,base,24.0)
+		"Field ration":
+			t.tween_property(m,"rotation_degrees:z",base.z-10.0,0.12)
+			t.tween_callback(func(): fx("tear",-5.0,1.1); sparks(tip_pos(m,0.09),"b8a47a",6))
+			t.tween_property(m,"rotation_degrees:z",base.z+8.0,0.12)
+			mouthfuls(t,m,base,16.0)
+		"Dog food":
+			# Over toward the bowl; the kibble rattles out.
+			t.tween_property(m,"position",Vector3(-0.05,0.08,0),0.25).set_trans(Tween.TRANS_SINE)
+			t.tween_property(m,"rotation_degrees",base+Vector3(0,0,112),0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			for k in 4:
+				t.tween_callback(func(): crumbs(m,Vector3(0,0.24,0)); fx("knock",-18.0,2.2+0.2*k))
+				t.tween_property(m,"position:y",0.095,0.07)
+				t.tween_property(m,"position:y",0.075,0.07)
+			t.tween_property(m,"rotation_degrees",base,0.3)
+			t.parallel().tween_property(m,"position",Vector3.ZERO,0.3)
+		"Emergency blanket":
+			# The square is shaken out into a big crackling sheet, and pulled down round you.
+			var sheet := part(m,"sheet")
+			var sh0 := sheet.scale
+			t.tween_property(m,"position",Vector3(-0.05,0.06,-0.08),0.2)
+			t.tween_callback(func(): sheet.visible = true; sheet.scale = sh0*Vector3(0.3,0.2,1.0); fx("tear",-6.0,1.7))
+			t.tween_property(sheet,"scale",sh0,0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			for k in 2:
+				t.tween_property(m,"rotation_degrees:z",base.z+(7.0 if k==0 else -6.0),0.18).set_trans(Tween.TRANS_SINE)
+				t.tween_callback(func(): fx("tear",-16.0,2.2))
+			t.tween_property(m,"position",Vector3(-0.08,-0.42,0.16),0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			t.tween_callback(func(): sheet.visible = false)
+			t.tween_interval(0.1)
+		"Wool socks":
+			# Down out of sight, where your feet are. A tug, and another.
+			t.tween_property(m,"position",Vector3(-0.08,-0.36,0.05),0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			for k in 2:
+				t.tween_callback(func(): fx("tear",-18.0,0.6))
+				t.tween_property(m,"position:y",-0.32,0.1)
+				t.tween_property(m,"position:y",-0.38,0.14)
+			t.tween_interval(0.1)
+		"Tool roll", "Jack handle":
+			# Leaned into the work: three hard quarter turns.
+			t.tween_property(m,"position",Vector3(-0.05,-0.03,-0.1),0.24).set_trans(Tween.TRANS_SINE)
+			for k in 3:
+				t.tween_property(m,"rotation_degrees:z",base.z-34.0,0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				t.tween_callback(func(): fx("creak",-14.0,1.7+0.15*k); rattle(0.012))
+				t.tween_property(m,"rotation_degrees:z",base.z,0.2).set_trans(Tween.TRANS_SINE)
+			t.tween_property(m,"position",Vector3.ZERO,0.25)
+		"Cutting board":
+			t.tween_property(m,"rotation_degrees",base+Vector3(-52,0,8),0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			t.parallel().tween_property(m,"position",Vector3(-0.06,-0.05,0),0.3)
+			for k in 3:
+				t.tween_callback(func(): fx("chop",-16.0,1.8))
+				t.tween_property(m,"position:y",-0.06,0.05)
+				t.tween_property(m,"position:y",-0.05,0.11)
+			t.tween_property(m,"rotation_degrees",base,0.3)
+			t.parallel().tween_property(m,"position",Vector3.ZERO,0.3)
 		_:
 			t.tween_property(m,"rotation_degrees",base+Vector3(10,40,0),0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			t.tween_callback(func(): sparks(tip_pos(m,0.08),"fff4c8",6))
 			t.tween_property(m,"rotation_degrees",base,0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await t.finished
 	trail_stop()
+
+# Kibble falling out of the mouth of the bag.
+func crumbs(m: Node3D, at: Vector3) -> void:
+	if not is_instance_valid(m): return
+	var p := CPUParticles3D.new()
+	p.amount = 10
+	p.one_shot = true
+	p.explosiveness = 0.6
+	p.lifetime = 0.7
+	p.direction = Vector3(-0.4,-1,0)
+	p.spread = 14.0
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 0.5
+	p.gravity = Vector3(0,-4.0,0)
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.012,0.009,0.012)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("7a4e2a")
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.material = mat
+	p.mesh = mesh
+	h.world.add_child(p)
+	p.global_position = m.global_transform*at
+	p.emitting = true
+	h.get_tree().create_timer(1.2).timeout.connect(p.queue_free)
 
 # Flame and smoke on a node for a while (flare, match, lighter).
 func burn(node: Node3D, at: Vector3, seconds: float, size := 1.0) -> void:

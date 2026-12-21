@@ -597,6 +597,7 @@ func repair_card() -> void:
 		"win":func(_n):
 			var gain := 28 + (14 if s.has_trait("mechanic") else 0)
 			wear = maxi(0,wear-gain)
+			h.anims.held_use("Tool roll",2)
 			var extra := ""
 			if h.rng.randf() < 0.05:
 				s.give("batteries",1)
@@ -771,10 +772,12 @@ func patch_tyre() -> void:
 	if not h.spend_energy(): return
 	if s.gear.has("Patch kit"):
 		tyre = 0
+		h.anims.held_use("Patch kit")
 		h.message.text = "You jack it up, find the nail and plug the hole. %s" % s.gear.wear("Patch kit")
 	else:
 		s.give("tape",-1)
 		tyre = maxi(0,tyre-40)
+		h.anims.held_use("Tape")
 		h.message.text = "Tape won't hold for long, but it holds for now. Tape -1."
 	if h.sound != null: h.sound.play_fx("hiss",-10.0)
 	h.update_status()
@@ -784,6 +787,7 @@ func seal_hatch() -> void:
 	if not h.spend_energy(): return
 	s.give("tape",-1)
 	leak = 0
+	h.anims.held_use("Tape")
 	h.message.text = "You climb up and tape the seal all the way round. The brown ring stays, but the drip stops. Tape -1."
 	h.update_status()
 

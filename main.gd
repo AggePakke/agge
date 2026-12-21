@@ -1473,7 +1473,7 @@ func eat_from_fridge(item: Node3D = null) -> void:
 		if survival.satiety >= 92:
 			message.text = "You're not hungry. Better to save the food."
 			return
-		anims.lift_away(item if item != null else stage.fridge_stock[food-1])
+		anims.eat(item if item != null else stage.fridge_stock[food-1])
 		food -= 1
 		survival.feed(35)
 		survival.change_mood(2)
@@ -1520,6 +1520,7 @@ func bottle_menu() -> void:
 		if s.bottles_full <= 0: return
 		s.bottles_full -= 1
 		s.bottles_empty += 1
+		anims.held_use("Water bottle")
 		var got: int = s.hydrate(40)
 		update_status()
 		message.text = "You drink a bottle. You're %s now." % survival.need_word(survival.hydration,"water").to_lower()
@@ -1629,6 +1630,7 @@ func drink_water() -> void:
 		message.text = "You're not thirsty right now."
 	elif water > 0:
 		water -= 1
+		anims.held_use("Enamel mug")
 		var got: int = survival.hydrate(40)
 		update_status()
 		message.text = "You drink. You're %s now. The jug is %s." % [survival.need_word(survival.hydration,"water").to_lower(),amount_word("Water jug")]
@@ -1853,6 +1855,7 @@ func replace_batteries() -> void:
 	if batteries <= 0 or flashlight_uses == 3: return
 	batteries -= 1
 	flashlight_uses = 3
+	anims.held_use("Batteries")
 	clear_choices()
 	button("Back [Esc]",close_detail,choices)
 	message.text = "You change the batteries. The beam is bright again."
@@ -1861,6 +1864,7 @@ func replace_batteries() -> void:
 func feed_dog() -> void:
 	if dog_food <= 0 or dog_search_bonus: return
 	dog_food -= 1
+	anims.held_use("Dog food")
 	anims.dog_hop()
 	dog_search_bonus = true
 	survival.dog_fed_day = day
@@ -1980,7 +1984,7 @@ func use_bandage() -> void:
 	if bandages <= 0 or (health == 100 and survival.wound == 0):
 		return
 	bandages -= 1
-	survival.sfx("tear")
+	anims.held_use("Bandages")
 	anims.heal()
 	var heal: int = survival.bandage_heal()
 	health = mini(100,health + heal)

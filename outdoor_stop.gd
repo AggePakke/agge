@@ -1826,6 +1826,11 @@ func treated(n: int, how: String, drink: bool = false) -> void:
 	var j = h.survival.jobs
 	if how == "fire":
 		steam_puff()
+	# v81: the filter, the tablet or the drink itself is seen.
+	if h.anims != null:
+		if how == "tablet": h.anims.held_use("Water tablets")
+		elif how == "filter" and h.survival.gear.has("Water filter"): h.anims.held_use("Water filter")
+		elif drink and h.survival.gear.has("Canteen"): h.anims.held_use("Canteen")
 	var sick: bool = how == "raw" and h.survival.roll(25)
 	var text: String = j.pour(n,how,drink,sick)
 	h.message.text = text
@@ -1923,6 +1928,7 @@ func snare_menu() -> void:
 	var b: Button = h.button("Set the snare · 1 daylight",func():
 		if not h.spend_energy(): return
 		snare_set_day = h.day
+		if h.anims != null: h.anims.held_use("Snare")
 		h.message.text = "You set the snare across the trail and cover it with needles. Camp here again tomorrow to check it."
 		var worn: String = h.survival.gear.wear("Snare")
 		if worn != "": h.message.text += " " + worn
