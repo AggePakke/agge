@@ -1452,7 +1452,7 @@ func start_night() -> void:
 	# v69 (night list D15): some quiet nights aren't. Steps around the camper,
 	# then nothing. No card says so.
 	# v72: and the deeper into the run, the more often.
-	if event in ["stille","fred"] and not no_cues and h.sound != null and roll(mini(30+h.day*2,65)):
+	if event in ["stille","fred"] and not no_cues and h.sound != null and (h.director.ok("silent",mini(30+h.day*2,65)/100.0) if h.get("director") != null else roll(mini(30+h.day*2,65))):
 		h.nightfx.silent(h.day,h.rng)
 	if not event in ["fred","stille","stjerner"]: h.nightfx.alert(event in HOSTILE_EVENTS or event.begins_with("m_") or event in ZOMBIE_EVENTS)
 	if not no_cues and not talk_night(event): await h.get_tree().create_timer(h.nightfx.lead_time(event)).timeout
@@ -2263,7 +2263,7 @@ func open_door_view() -> void:
 		h.message.text = "No one is outside. Just the wind in the trees."
 		# v72: later in a run, now and then, someone stands far out at the
 		# edge of the lens, half behind the frame. Look again and they're gone.
-		if h.day >= 4 and edge_day != h.day and roll(mini(6+h.day,24)):
+		if h.day >= 4 and edge_day != h.day and (h.director.ok("edge",mini(6+h.day,24)/100.0) if h.get("director") != null else roll(mini(6+h.day,24))):
 			edge_day = h.day
 			var tex: Texture2D = h.stage.load_picture(["zombie_camp_hunched","passenger_older_man","passenger_beanie"][h.rng.randi()%3])
 			if tex != null:
@@ -3066,6 +3066,7 @@ const RUNS := preload("res://runs.gd")
 # Called by main.start_intro for a real run (tests keep the fixed seed).
 func begin_run(m: String) -> void:
 	mode = m
+	if h.get("director") != null: h.director.reset()
 	h.rng.seed = RUNS.seed_for(m)
 	story.setup(self)
 	seasons.setup(self)

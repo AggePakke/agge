@@ -179,6 +179,12 @@ func breathe() -> void:
 
 # A scare may happen tonight: rare, never two in three days, not on day 1-2.
 func scare_ready(chance: float) -> bool:
+	# v74: the director decides (pause, rhythm, tension); this keeps the old
+	# last_scare_day in step for code that still reads it.
+	if h.get("director") != null:
+		if not h.director.ok("jump",chance): return false
+		last_scare_day = h.day
+		return true
 	# v54: at least two days apart (was three), so they come back sooner.
 	if h.day < 3 or h.day - last_scare_day < 2: return false
 	if rng.randf() >= chance: return false

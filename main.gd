@@ -84,6 +84,7 @@ var survival
 var pines := preload("res://pines.gd").new()
 var guide
 var company
+var director = preload("res://director.gd").new()   # v74: when things happen
 var ambience   # v69: the body, rain on glass, place sounds, cars at night
 var ui
 var pause_menu
@@ -160,6 +161,7 @@ func _ready() -> void:
 	guide.setup(self)
 	company = preload("res://company.gd").new()
 	company.setup(self)
+	director.setup(self)
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
 		visual.layers = FRIDGE_LAYER
 	for light in world.find_children("*","Light3D",true,false):
@@ -821,7 +823,7 @@ func jump_rear() -> void:
 # v56: and when your mood is low, you start seeing things.
 var seen_day := -1
 func maybe_blackout() -> void:
-	if night and survival.mood < 35 and seen_day != day and rng.randf() < 0.14:
+	if night and survival.mood < 35 and seen_day != day and (director.ok("glimpse",0.14) if director != null else rng.randf() < 0.14):
 		seen_day = day
 		await get_tree().create_timer(rng.randf_range(1.0,3.0)).timeout
 		if detail_mode == "" and not animation_busy: await scares().glimpse()
