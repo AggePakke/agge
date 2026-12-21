@@ -48,7 +48,7 @@ CHARS = {
                   chin=82, head_w=29, head_d=70, neck_w=16, neck_d=18, neck_y=778, jaw=0.5,
                   foot_w=17, waist=212, arm_bake=66, head_merge=True, hand_len=30, torso_depth=1.12,
                   parts=[dict(name="hair", bone="head", rows=(14, 100), side_max=774)],
-                  face_reach=1.2, arm_in=8, thigh_c=0.72, leg_splay=4.5,
+                  face_reach=1.2, arm_in=16, thigh_c=0.55, hip_k=0.68, leg_splay=6,
                   shoulder=80, elbow=148, wrist=200),
     "billy": dict(front=(0, 480, 600, 1024), side=(600, 480, 900, 1024), back=(900, 480, 1536, 1024),
                   height=1.98, armpit=668, torso=86, crotch=830, ankle=955, neck=616, arm_y=746,
@@ -958,8 +958,8 @@ def animate(rig, has_tail, bake):
                 "forearm.R": [("Z", r_el), ("X", r_twist)],
                 # wrists: the hand bends at its own joint (not a stiff
                 # extension of the forearm) and rolls a little
-                "hand.L": [("Z", -l_hand), ("X", l_hroll)],
-                "hand.R": [("Z", r_hand), ("X", r_hroll)]}
+                "hand.L": [("Z", l_hand * 0.5), ("X", l_hroll)],
+                "hand.R": [("Z", -r_hand * 0.5), ("X", r_hroll)]}
 
     def pose(*parts):
         p = {}
