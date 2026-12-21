@@ -163,6 +163,29 @@ def build_volume(key, c, sheet):
     X = (fx + F.x0 - F.cx)[:, None]           # sheet px from the centre line
     Y = (sy + S.x0)[None, :].astype(np.float64)
     arm_band = (c["neck"], c["armpit"])
+    # Straight back: in a T-pose side drawing the shoulder and the hand that
+    # points at the viewer bulge the rows between the neck and the chest
+    # (a hump behind, a shelf in front). There the side outline may not
+    # reach past the line from the upper chest to the neck.
+    sh_top, sh_r = None, 0.0
+    if c.get("shoulder_r"):
+        # top of the shoulder where the torso side meets it (drawing row)
+        tops = []
+        for sg in (-1, 1):
+            col = int(round(F.cx + sg * c["torso"] - F.x0))
+            zz = np.flatnonzero(fm[:, col])
+            if len(zz):
+                tops.append(zz.min() + F.y0)
+        if tops:
+            sh_top = max(min(tops), c["neck"])
+            sh_r = c["shoulder_r"] * (F.bottom - F.top)
+    sb_ref = None
+    if c.get("straight_back"):
+        ref = c["armpit"] + int(c.get("back_ref", 0.06) * (F.bottom - F.top))
+        ys_ref = np.flatnonzero(sm[S.bottom - (F.bottom - (ref - F.y0))])
+        if len(ys_ref):
+            sb_ref = (ref, ys_ref.min() + S.x0, ys_ref.max() + S.x0,
+                      c["neck_y"] - c["neck_d"] * 1.15, c["neck_y"] + c["neck_d"] * 1.15)
     for k, r in enumerate(rows):
         sheet_row = r + F.y0
         if c["chin"] <= sheet_row < c["neck"]:
@@ -183,6 +206,11 @@ def build_volume(key, c, sheet):
         if len(ys) == 0:
             continue
         y0, y1 = ys.min() + S.x0, ys.max() + S.x0
+        if sb_ref is not None and c["neck"] <= sheet_row < sb_ref[0]:
+            t = (sheet_row - c["neck"]) / max(sb_ref[0] - c["neck"], 1)
+            t = 1.0 - (1.0 - t) ** 2            # rounded over the top of the back
+            y0 = max(y0, sb_ref[3] + (sb_ref[1] - sb_ref[3]) * t)
+            y1 = min(y1, sb_ref[4] + (sb_ref[2] - sb_ref[4]) * t)
         head = sheet_row < c["chin"]
         jaw = 0.0
         if head:
@@ -207,7 +235,12 @@ def build_volume(key, c, sheet):
         for run in runs:
             xs = X[run, 0]
             if in_arm_band:
-                keep = np.abs(xs) <= c["torso"]
+                lim = c["torso"]
+                if sh_top is not None and sheet_row < sh_top + sh_r:
+                    # round the top corner of the shoulder (radius sh_r)
+                    dz = sh_top + sh_r - sheet_row
+                    lim = c["torso"] - sh_r + math.sqrt(max(sh_r * sh_r - dz * dz, 0.0))
+                keep = np.abs(xs) <= lim
                 run, xs = run[keep], xs[keep]
                 if len(run) == 0:
                     continue
@@ -281,13 +314,40 @@ def build_volume(key, c, sheet):
         zc, h = zc_s[n], max(h_s[n] + VOX * 0.5, 1.5)
         if abs(X[j, 0]) > c["wrist"] + c.get("hand_len", 999):
             continue                     # long thin drawn fingers: cut to a hand
-        if abs(X[j, 0]) > c["wrist"]:
-            h = max(h, 7.5)              # a hand with some body to it
+        hand = abs(X[j, 0]) > c["wrist"]
+        pw = 2.0
+        if c.get("palm"):
+            fh = F.bottom - F.top
+            if not hand:
+                h = max(h, c.get("arm_min", 0.017) * fh)     # no spindly forearms
+                dy = h * 0.95
+            else:
+                # A hand: flat (thin across the palm, wide front to back once
+                # it hangs), squarish, rounded off at the finger tips.
+                u = (abs(X[j, 0]) - c["wrist"]) / max(c.get("hand_len", 30), 1)
+                tip = math.sqrt(max(1.0 - max(u - 0.75, 0.0) / 0.25, 0.0) ** 2 * 0.5 + 0.5)
+                h = c.get("palm_t", 0.014) * fh
+                dy = c.get("palm_w", 0.021) * fh * tip
+                pw = 3.0
+        else:
+            if hand:
+                h = max(h, 7.5)              # a hand with some body to it
+            dy = h * (0.85 if hand else 0.95)
         z0, z1 = zc - h, zc + h
-        dy = h * (0.85 if abs(X[j, 0]) > c["wrist"] else 0.95)
+        cap = -1e9
+        if sh_top is not None and abs(X[j, 0]) < c["torso"] + 2 * sh_r:
+            # the arm's inner end stays under the rounded shoulder, so it
+            # leaves no stub standing up beside the neck once the arm hangs
+            u = (abs(X[j, 0]) - (c["torso"] - sh_r)) / sh_r
+            if u <= 1.0:
+                cap = sh_top - F.y0 + sh_r * (1.0 - math.sqrt(max(1.0 - max(u, 0.0) ** 2, 0.0)))
+            else:                         # and climbs back over the deltoid
+                cap = sh_top - F.y0 + sh_r * smoothstep(2.0 - u)
         for k, r in enumerate(rows):
-            if z0 - 2 <= r <= z1 + 2 and (col[r] or abs(X[j, 0]) > c["wrist"]):
-                inside = (((Y[0] - c["arm_y"]) / dy) ** 2 + ((r - zc) / h) ** 2) <= 1.0
+            if r < cap:
+                continue
+            if z0 - 2 <= r <= z1 + 2 and (col[r] or hand or c.get("palm")):
+                inside = ((np.abs(Y[0] - c["arm_y"]) / dy) ** pw + (abs(r - zc) / h) ** pw) <= 1.0
                 V[k, j, :] = np.maximum(V[k, j, :], inside.astype(np.float32))
     VT = None
     if tail is not None:
@@ -361,12 +421,27 @@ def build_volume(key, c, sheet):
             bx[okc] = bmask[brow, bcol[okc]]
             sy_ = smask[srow, sy]
             if bx.any() and sy_.any():
-                VP[k] = np.maximum(VP[k], (bx[:, None] & sy_[None, :]).astype(np.float32))
+                cell = bx[:, None] & sy_[None, :]
+                if part.get("bone") == "head" and c.get("face_clear") and "top_row" in c:
+                    # Hair never covers the face: from the brow down to the
+                    # chin, in front of the ears there is only the face (a
+                    # hair shell there got the face painted on it twice).
+                    brow = c["top_row"] + 0.38 * (c["chin"] - c["top_row"])
+                    if brow <= r + F.y0 <= c["chin"]:
+                        front = Y[0] > c["neck_y"] - 0.1 * c["head_d"]
+                        mid = np.abs(X[:, 0]) < c["head_w"] * c.get("face_clear", 0.8)
+                        cell &= ~(mid[:, None] & front[None, :])
+                VP[k] = np.maximum(VP[k], cell.astype(np.float32))
             # On top of the skull the hair lies on it: no rim standing off.
             for lim, it in part.get("hug", []):
                 if r < lim:
                     VP[k] *= ndimage.binary_dilation(V[k] > 0.5, iterations=it)
                     break
+        lab, nl = ndimage.label(VP > 0.5)
+        if nl > 1:
+            # one piece: crumbs of the same colour elsewhere are dropped
+            sz = ndimage.sum(VP > 0.5, lab, range(1, nl + 1))
+            VP = VP * (lab == (np.argmax(sz) + 1))
         parts.append((part, VP))
     return (V, VT, parts), F, S, Bk, fx, sy, rows, arm_prof, legs
 
@@ -396,7 +471,7 @@ def make_atlas(F, S, Bk, path):
     return offs, (w, h)
 
 
-def mesh_from_volume(key, c, V, F, S, fx, sy, rows, tris=TRIS):
+def mesh_from_volume(key, c, V, F, S, fx, sy, rows, tris=TRIS, smooth=True):
     V = filters.gaussian(np.pad(V, 2), sigma=1.4)
     verts, faces, _, _ = measure.marching_cubes(V, 0.5)
     verts -= 2.0
@@ -417,6 +492,11 @@ def mesh_from_volume(key, c, V, F, S, fx, sy, rows, tris=TRIS):
     bm.from_mesh(me)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for _ in range(c.get("mc_smooth", 0) if smooth else 0):
+        # Iron out the voxel-row terraces (they light up as stripes across
+        # faces and clothes) while keeping the volume.
+        bmesh.ops.smooth_laplacian_vert(bm, verts=bm.verts, lambda_factor=0.6, lambda_border=0.0,
+                                        use_x=True, use_y=True, use_z=True, preserve_volume=True)
     bm.to_mesh(me)
     bm.free()
     n0 = len(me.polygons)
@@ -527,6 +607,16 @@ def bake_texture(ob, c, F, S, Bk, px, arm_prof, path, size=512):
     imgs = view_images(F, S, Bk)
     co = np.array([v.co[:] for v in me.vertices]) / px
     nv = np.array([v.normal[:] for v in me.vertices])
+    sm_n = c.get("smooth_normals", 0)
+    if sm_n:
+        # The voxel rows leave small terraces: their normals flip the
+        # blend between the drawings row by row (stripes across a face).
+        # The blend follows the broad shape of the surface instead.
+        ed = np.array([e.vertices[:] for e in me.edges])
+        for _ in range(sm_n):
+            acc = nv.copy()
+            np.add.at(acc, ed[:, 0], nv[ed[:, 1]]); np.add.at(acc, ed[:, 1], nv[ed[:, 0]])
+            nv = acc / (np.linalg.norm(acc, axis=1, keepdims=True) + 1e-9)
     ax, azc, ah = arm_prof
     order = np.argsort(ax)
     ax, azc, ah = ax[order], azc[order], ah[order]
@@ -573,6 +663,16 @@ def bake_texture(ob, c, F, S, Bk, px, arm_prof, path, size=512):
         wf = (np.clip(-N[:, 1], 0, 1) * fb) ** ex + 1e-6
         wb = np.clip(N[:, 1], 0, 1) ** ex
         ws = (np.abs(N[:, 0]) * gain) ** ex
+        if c.get("side_arm_skip"):
+            # In the shoulder rows the side drawing shows the arm end-on
+            # (the hand pointing at the viewer): the body there takes the
+            # front and back drawings, never a hand printed on the shoulder.
+            srow_ = row + F.y0
+            band = (smoothstep((srow_ - (c["neck"] - 4)) / 8.0)
+                    * smoothstep((c["armpit"] + 24 - srow_) / 12.0))
+            ws = ws * (1.0 - band) + 1e-9
+            wf = wf + band * np.clip(-N[:, 1] + 0.3, 0, 1) ** 2 * 1e-3
+            wb = wb + band * np.clip(N[:, 1] + 0.3, 0, 1) ** 2 * 1e-3
         col = (fr * wf[:, None] + sd * ws[:, None] + bk * wb[:, None]) / (wf + ws + wb)[:, None]
         # Sleeves: unwrapped round the arm (as drawn in the T-pose) so the
         # top and underside take the sleeve, front half from the front.
@@ -668,6 +768,11 @@ def make_warp(c, F, px, legs, arm_prof, keep_deg=3.0):
             if bake > 0:
                 sh = c["shoulder"]
                 piv = np.array([sg * sh * px, (F.bottom - np.interp(sg * sh, ax, azc)) * px])
+                if c.get("bake_pivot") == "armpit":
+                    # Turn about the armpit crease: the underside folds, the
+                    # top of the shoulder stretches round over it (a deltoid),
+                    # instead of the top swinging up into a point.
+                    piv = np.array([sg * c["torso"] * px, arm_z])
                 wa = (smoothstep((np.abs(xz[:, 0]) / px - max(sh - 8, c["torso"] - 6)) / 34.0)     # from the joint out, nothing inside it lifts
                       # under the armpit only the torso side stays put; the
                       # arm itself turns whole, top and underside alike
@@ -681,9 +786,18 @@ def make_warp(c, F, px, legs, arm_prof, keep_deg=3.0):
                       # never the head (only right above the shoulders)
                       * np.where(np.abs(xz[:, 0]) / px < c.get("head_guard", 40),
                                  smoothstep((neck_z + 0.014 - xz[:, 1]) / 0.006), 1.0))
-                ra = rot(xz, piv, -sg * bake)
                 z_before = xz[:, 1].copy()
-                xz = xz * (1 - wa)[:, None] + ra * wa[:, None]
+                if c.get("bend_bake"):
+                    # Each point turns by its own share of the angle: the
+                    # shoulder bends round like a joint instead of cutting a
+                    # straight corner (which left a point on top).
+                    d = xz - piv
+                    an = -sg * bake * wa
+                    ca, sa = np.cos(an), np.sin(an)
+                    xz = piv + np.stack([d[:, 0] * ca - d[:, 1] * sa, d[:, 0] * sa + d[:, 1] * ca], 1)
+                else:
+                    ra = rot(xz, piv, -sg * bake)
+                    xz = xz * (1 - wa)[:, None] + ra * wa[:, None]
                 # Turning the arm down about the joint lifts whatever lies
                 # inside the joint: that is the pointed shoulder corner.
                 # Nothing of the shoulder may rise above where it was drawn.
@@ -1007,6 +1121,37 @@ def tail_weights(rig, ob):
                 vg[t1].add([v.index], f, "REPLACE")
 
 
+def arm_hang(rig, ob, c, F, px):
+    """Degrees below horizontal at which the arms hang clear of the body:
+    86 for a slim figure, less where a belly or coat is wider than the
+    hanging arm would be at that height."""
+    xz = np.array(ob["tpose_xz"]).reshape(-1, 2)
+    co = np.array([v.co[:] for v in ob.data.vertices])
+    arm_z = (F.bottom + F.y0 - c["armpit"]) * px
+    torso = (np.abs(xz[:, 0]) / px < c["torso"] - 6) & (xz[:, 1] < arm_z - 0.03)
+    b = rig.data.bones["upperarm.R"]
+    sx, sz = abs(b.head_local.x), b.head_local.z
+    tip = rig.data.bones["hand.R"].tail_local
+    L = (tip - b.head_local).length
+    r_arm = 0.045
+    best = 86.0
+    for ang in np.arange(86.0, 60.0, -1.0):
+        t = math.radians(ang)
+        ok = True
+        for f in (0.35, 0.5, 0.65, 0.8, 0.95):
+            z = sz - f * L * math.sin(t)
+            x = sx + f * L * math.cos(t)
+            band = torso & (np.abs(co[:, 2] - z) < 0.03)
+            if band.any() and np.abs(co[band, 0]).max() + r_arm > x:
+                ok = False
+                break
+        best = ang
+        if ok:
+            break
+    print("arm hang", best)
+    return float(best)
+
+
 def bind(rig, ob):
     bpy.ops.object.select_all(action="DESELECT")
     ob.select_set(True)
@@ -1052,25 +1197,42 @@ def action(rig, name, keys, loop=True):
     return act
 
 
-def animate(rig, has_tail, bake):
+HZ = float(os.environ.get("HZ", "1"))
+WRIST = float(os.environ.get("WRIST", "1"))
+WARM = tuple(float(v) for v in os.environ.get("WARM", "86,14,-95,-34").split(","))
+
+
+def animate(rig, has_tail, bake, hang=86.0):
     """Small acted loops on the relaxed rest pose. Every turn is a rotation
     about rest-space axes: X pitches forward/back, Y raises/lowers a limb
     held out sideways (sign by side), Z turns about the vertical."""
     bones = rig.data.bones
     leg = (bones["shin.L"].tail_local - bones["thigh.L"].head_local).length
 
+    def hz(down, fwd):
+        return min(max((down - 60.0) / 20.0, 0.0), 1.0) * min(max((25.0 - fwd) / 10.0, 0.0), 1.0) * HZ
+
     def arms(l_down=86.0, r_down=86.0, l_fwd=0.0, r_fwd=0.0, l_el=10.0, r_el=10.0,
              l_twist=0.0, r_twist=0.0, l_hand=12.0, r_hand=12.0, l_hroll=0.0, r_hroll=0.0):
         """Arm angles in plain terms: degrees down from horizontal, forward
         swing, elbow bend (forward), and a turn of the forearm."""
+        # A wide body (belly, coat) keeps the hanging arms a little out,
+        # so the hands never sink into it; raised arms are unchanged.
+        off = 86.0 - hang
+        l_down -= off * min(max((l_down - 40.0) / 40.0, 0.0), 1.0) * min(max((20.0 - l_fwd) / 10.0, 0.0), 1.0)
+        r_down -= off * min(max((r_down - 40.0) / 40.0, 0.0), 1.0) * min(max((20.0 - r_fwd) / 10.0, 0.0), 1.0)
         return {"upperarm.L": [("Y", l_down - bake), ("X", -l_fwd)],
                 "upperarm.R": [("Y", -(r_down - bake)), ("X", -r_fwd)],
-                "forearm.L": [("Z", -l_el), ("X", l_twist)],
-                "forearm.R": [("Z", r_el), ("X", r_twist)],
+                # hanging arms: the elbow hinge is rest-space X (a forward
+                # bend); Z there only swings the forearm into the thigh
+                "forearm.L": [("Z", -l_el * (1 - hz(l_down, l_fwd))), ("X", l_twist - l_el * 0.6 * hz(l_down, l_fwd))],
+                "forearm.R": [("Z", r_el * (1 - hz(r_down, r_fwd))), ("X", r_twist - r_el * 0.6 * hz(r_down, r_fwd))],
                 # wrists: the hand bends at its own joint (not a stiff
                 # extension of the forearm) and rolls a little
-                "hand.L": [("Z", l_hand * 0.5), ("X", l_hroll)],
-                "hand.R": [("Z", -r_hand * 0.5), ("X", r_hroll)]}
+                # (rest-space X is the hinge of a hanging wrist: a small
+                # curl forward; Z would only spin the flat hand edge-on)
+                "hand.L": [("X", -l_hand * 0.5 * WRIST), ("Z", l_hroll * 0.5)] if WRIST else [("Z", l_hand * 0.5), ("X", l_hroll)],
+                "hand.R": [("X", -r_hand * 0.5 * WRIST), ("Z", -r_hroll * 0.5)] if WRIST else [("Z", -r_hand * 0.5), ("X", r_hroll)]}
 
     def pose(*parts):
         p = {}
@@ -1118,7 +1280,14 @@ def animate(rig, has_tail, bake):
     # Warming the hands: bent forward a little, shoulders hunched, the hands
     # rubbing against each other, a shiver every so often.
     def warm(d, sh=0.0):
-        return pose(arms(86, 86, 58, 58, 78 + d, 78 - d, 0, 0, 20 - d, 20 + d, d * 1.5, -d * 1.5),
+        # Hands together in front of the chest: upper arms hang a little
+        # forward and turn in, elbows bent up; a belly pushes them out.
+        bo = 86.0 - hang
+        wd, wf, we, wi = WARM
+        return pose(arms(wd - bo * 0.3, wd - bo * 0.3, wf + bo * 0.8, wf + bo * 0.8, 0, 0,
+                         0, 0, 20 - d, 20 + d, d * 1.5, -d * 1.5),
+                    {"upperarm.L": ("Z", wi), "upperarm.R": ("Z", -wi),
+                     "forearm.L": ("X", we + d), "forearm.R": ("X", we - d)},
                     {"shoulder.L": ("Y", -7), "shoulder.R": ("Y", 7), "spine": ("X", -4),
                      "chest": [("X", -5), ("Z", sh)], "neck": ("X", 4), "head": [("X", 6), ("Z", sh * 0.5)]},
                     tail(0, 8))
@@ -1191,7 +1360,7 @@ for key, c in CHARS.items():
         pieces.append((part["bone"], VP, part.get("tris", 320)))
     for bone_name, VP, tr in pieces:
         try:
-            pob, _ = mesh_from_volume(key + "_" + bone_name, c, VP, F, S, fx, sy, rows, tris=tr)
+            pob, _ = mesh_from_volume(key + "_" + bone_name, c, VP, F, S, fx, sy, rows, tris=tr, smooth=False)
         except ValueError:
             print("piece on", bone_name, "too thin, skipped")
             continue
@@ -1214,5 +1383,5 @@ for key, c in CHARS.items():
     if c.get("torso_weights", True):
         torso_weights(ob, c, F, px)
     part_weights(rig, ob)
-    animate(rig, "tail_front" in c, c.get("arm_bake", 0.0))
+    animate(rig, "tail_front" in c, c.get("arm_bake", 0.0), arm_hang(rig, ob, c, F, px) if c.get("auto_hang") else 86.0)
     export(rig, ob, os.path.join(OUT, "tpose_%s.glb" % key))

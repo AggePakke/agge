@@ -53,7 +53,7 @@ def parts_for(name, c):
                       rows=[neck - 6, c["armpit"] + int(0.12 * H)])],
         "trucker": [dict(name="cap", bone="head", rule="band", rows=[T, T + int(0.045 * H)])],
         "older_man": [hair(rule="color", ref=[175, 172, 165], tol=60, rows=[T, chin - int(0.03 * H)])],
-        "nurse": [hair(rule="dark", lum=95, rows=[T, chin])],
+        "nurse": [hair(rule="dark", lum=95, rows=[T, T + int(0.45 * (chin - T))])],
         "teen": [dict(name="backpack", bone="chest", rule="color", ref=[130, 115, 70], tol=45,
                       rows=[c["armpit"] - int(0.06 * H), c["crotch"] - int(0.02 * H)],
                       side_max=int(c["side_mid"]))],
@@ -192,10 +192,11 @@ def measure(name, sheet, half, height, extra):
         head_w=round(float(head_w), 1), head_d=round(float(hhalf * 2 * 0.95), 1),
         neck_w=round(float(neck_w), 1), neck_d=round(float(max(min(nhalf * 0.8, hhalf * 0.6), 6)), 1),
         jaw=0.5, foot_w=round(float(0.036 * H), 1), arm_bake=66, head_merge=True,
-        hand_len=round(float(0.06 * H), 1), shoulder=round(float(shoulder), 1),
+        hand_len=round(float(0.046 * H), 1), shoulder=round(float(shoulder), 1),
         elbow=round(float(elbow), 1), wrist=round(float(wrist), 1),
         hip_k=0.85, thigh_c=0.85, leg_splay=4.0, hip_in=0.03, round_shoulders=8, leg_k=1.08,
-        face_reach=1.2,
+        straight_back=True, palm=True, bend_bake=True, shoulder_r=0.045, side_arm_skip=True, face_clear=0.8, smooth_normals=4, mc_smooth=3, auto_hang=True,
+        face_reach=1.5,
     )
     c["top_row"] = int(T + y0); c["fig_h"] = int(H); c["side_mid"] = round(float(cmid), 1)
     dc, dn = FIX.get(name, (0, 0))
