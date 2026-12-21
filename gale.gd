@@ -126,6 +126,7 @@ func outcome() -> String:
 	if taped == h.day: held.append("The hatch stays shut.")
 	else:
 		s.jobs.leak = mini(100,s.jobs.leak+40)
+		if s.fever == 0 and h.rng.randf() < 0.4: s.fever = 2
 		var wet: bool = h.blankets > 0
 		if wet: s.give("blankets",-1)
 		s.change_mood(-4)

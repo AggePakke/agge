@@ -24,6 +24,7 @@ func roll() -> String:
 	var forced := OS.get_environment("STILL_HERE_BLOCK")   # review only
 	if forced != "": return forced
 	if h.day < 6 or h.day - int(s.block_day) < 5 or s.game_over: return ""
+	if s.quiet != null and s.quiet.today(): return ""
 	if not s.roll(13): return ""
 	s.block_day = h.day
 	return "tree" if (s.seasons.winter or h.rng.randf() < 0.6) else "wrecks"
@@ -37,10 +38,10 @@ func clear_odds(kind: String) -> Dictionary:
 	var mods := []
 	if kind == "tree":
 		mods = [[s.gear.has("Hand saw"),40,"the saw"],[s.gear.has("Hatchet"),32,"the hatchet"],[s.gear.has("Rope") or s.gear.has("Paracord"),12,"a rope to the bumper"],
-			[s.has_trait("carpenter"),20,"Ruth knows wood"],[s.has_trait("guard"),8,"two backs"],[h.health < 40,-15,"you're weak"]]
+			[s.has_trait("carpenter"),20,"Ruth knows wood"],[s.has_trait("guard"),8,"two backs"],[h.health < 40,-15,"you're weak"]] + s.ankle_mods()
 	else:
 		mods = [[s.gear.has("Crowbar"),34,"the crowbar"],[s.gear.has("Rope") or s.gear.has("Paracord"),30,"a rope to the bumper"],
-			[s.has_trait("mechanic"),22,"Marcus gets one rolling"],[s.has_trait("guard"),10,"two backs"],[h.health < 40,-15,"you're weak"]]
+			[s.has_trait("mechanic"),22,"Marcus gets one rolling"],[s.has_trait("guard"),10,"two backs"],[h.health < 40,-15,"you're weak"]] + s.ankle_mods()
 	return s.chance(15,mods)
 
 func show(kind: String) -> void:
@@ -70,9 +71,10 @@ func show(kind: String) -> void:
 			h.energy = maxi(0,h.energy-1)
 			decided = "detour"
 			var dmg: int = s.ev.hurt(3,7)
+			var ankle: bool = s.maybe_sprain(40)
 			detour_cost()
 			h.update_status()
-			return "It won't move. Your back gives before it does. Health -%d. In the end you take the logging track around it." % dmg})
+			return ("It won't move. Your foot slips off the trunk and the ankle goes over. Health -%d. In the end you take the logging track around it." if ankle else "It won't move. Your back gives before it does. Health -%d. In the end you take the logging track around it.") % dmg})
 	clear.disabled = h.energy <= 0
 	s.add_choice({"label":"Take the logging track on","no_home":true,"risk":"uncertain","win":func():
 		decided = "detour"

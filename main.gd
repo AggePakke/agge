@@ -2510,7 +2510,12 @@ func activate(collider: Object) -> void:
 				if bandages > 0 and (health < 100 or survival.wound > 0): button("Use bandage",use_bandage,choices)
 				if detail_mode.is_empty(): button("Close",clear_choices,choices)
 				else: button("Back [Esc]",close_detail,choices)
-			"Tape": message.text = "Tape: %s. For leaks and bracing the door." % few_word(tape)
+			"Tape":
+				message.text = "Tape: %s. For leaks and bracing the door." % few_word(tape)
+				clear_choices()
+				if survival.sprain > 0 and not survival.strapped and tape > 0: button("Strap the ankle",survival.strap_ankle,choices)
+				if detail_mode.is_empty(): button("Close",clear_choices,choices)
+				else: button("Back [Esc]",close_detail,choices)
 			"Flashlight": use_flashlight()
 			"Batteries":
 				if has_flashlight:

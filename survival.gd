@@ -248,6 +248,12 @@ var wood := 0
 var wound := 0          # nights an untreated wound has festered (0 = none)
 var talk_paid_day := -1
 var sick := 0           # nights of stomach sickness left
+# v75 (Agge): three kinds of hurt, each with its own cure. A cut wants a
+# bandage, a fever wants medicine (and warmth), a sprained ankle wants
+# strapping with tape. None of them is explained; the body says it.
+var fever := 0          # nights of fever left
+var sprain := 0         # days until the ankle holds
+var strapped := false
 var snare_set := false
 var snare_stop := -1
 var charm := false
@@ -372,6 +378,8 @@ func setup(host) -> void:
 	block.setup(self)
 	gale = preload("res://gale.gd").new()
 	gale.setup(self)
+	quiet = preload("res://quiet.gd").new()
+	quiet.setup(self)
 
 # ---------- Item pipeline ----------
 
@@ -488,6 +496,7 @@ func chance(base: int, mods: Array) -> Dictionary:
 	all_mods.append([mood < 25,-10,"bad mood"])
 	all_mods.append([charm,5,"luck"])
 	all_mods.append([sick > 0,-5,"you feel sick"])
+	all_mods.append([fever > 0,-8,"the fever"])
 	for m in all_mods:
 		if m[0]:
 			pct += m[1]
@@ -2040,6 +2049,9 @@ func morning_energy(lines: Array) -> int:
 		morning_notes.append("I slept late. " + " ".join(said))
 	if day_len < 6: lines.append("Winter: the light goes early.")
 	if sick > 0: lines.append("You're sick. Big jobs take longer today.")
+	if fever > 0:
+		late = mini(late+1,day_len-2)
+		lines.append("Fever. Your legs are water and the light hurts.")
 	return day_len - late
 
 var night_notes: Array = []     # v65: what the night meant, for the diary
@@ -2090,6 +2102,8 @@ func overnight() -> String:
 			harm += 8
 			change_mood(-4)
 			lines.append("The wound on your arm is hot and red. Health -8. It needs a clean dressing.")
+			# v75: left long enough, a dirty wound brings a fever with it.
+			if wound >= 4 and fever == 0: fever = 3
 		else:
 			lines.append("The scratch on your arm throbs.")
 	if sick > 0:
@@ -2098,6 +2112,7 @@ func overnight() -> String:
 		hydration = maxi(0,hydration-12)
 		satiety = maxi(0,satiety-8)
 		lines.append("Your stomach cramps all night. Health -4, extra thirst and hunger." if sick > 0 else "The stomach cramps finally ease.")
+	overnight_hurts(lines)
 	if raw_meat > 0 and not has_trait("butcher") and roll(35):
 		give("raw_meat",-1)
 		lines.append("One piece of raw meat has gone bad.")
@@ -2138,6 +2153,7 @@ func overnight() -> String:
 		give("raw_meat",1)
 		lines.append("Walt caught a hare in his snare. Raw meat +1.")
 	tonight = pick_tonight()
+	if quiet != null: tonight = quiet.night(tonight)
 	if stay_nights >= 1 and h.stop_number == last_stop:
 		lines.append("More tracks around the camper than yesterday. Staying here is getting dangerous.")
 	var tier := danger_tier()
@@ -3401,6 +3417,10 @@ var block_poor := false      # v75: the logging track ends somewhere poorer
 var went_back_day := -9      # v75: you turned back toward the horde today
 var block                    # v75: roadblock.gd
 var gale                     # v75: gale.gd, a storm seen coming that cannot be outrun
+var quiet                    # v75: quiet.gd, a quiet day or two
+var quiet_day := -20
+var quiet_count := 0
+var quiet_moment := ""
 const JUNE_AHEAD := {
 	"lake":"Somebody called in from up north. The lake road is clear, they say, and there are boats nobody's using.",
 	"house":"A man called from a farm off the highway. He's leaving. He says the cellar's still full, for whoever wants it.",
@@ -3515,24 +3535,69 @@ func pot_menu() -> void:
 	if h.detail_mode == "kitchen": h.button("Back [Esc]",h.close_detail,h.choices)
 	else: h.button("Close",h.clear_choices,h.choices)
 
+# v75: the fever and the ankle, night by night.
+func overnight_hurts(lines: Array) -> void:
+	# A cold night with no fire can start a fever on its own.
+	if fever == 0 and warmth < 15 and roll(25): fever = 2
+	if fever > 0:
+		var warm: bool = warmth >= 35
+		fever = maxi(0,fever - (2 if warm else 1))
+		h.health = maxi(1,h.health-5)
+		hydration = maxi(0,hydration-10)
+		change_mood(-3)
+		lines.append("You sweat through the blanket and shake at the same time." if fever > 0 else "The fever broke in the night. You're weak, but it broke.")
+		# Someone who cares sits with you.
+		if not passenger.is_empty() and not away() and int(passenger.get("trust",0)) >= 40:
+			h.health = mini(100,h.health+2)
+			lines.append("%s kept a wet cloth on your forehead half the night." % passenger.name)
+	if sprain > 0:
+		sprain = maxi(0,sprain - (2 if strapped else 1))
+		if sprain == 0:
+			strapped = false
+			lines.append("The ankle holds your weight again.")
+		elif not strapped: lines.append("Your ankle is fat and purple. Out there, every step is slow.")
+
+func ankle_mods() -> Array:
+	return [[sprain > 0 and not strapped,-15,"your ankle"],[sprain > 0 and strapped,-5,"your strapped ankle"]]
+
+# A bad blow can turn an ankle. Called where a fall or a struggle hurts you.
+func maybe_sprain(pct: int) -> bool:
+	if sprain > 0 or not roll(pct): return false
+	sprain = 4
+	strapped = false
+	return true
+
+func strap_ankle() -> void:
+	if sprain <= 0 or strapped or h.tape <= 0: return
+	give("tape",-1)
+	strapped = true
+	sfx("tear")
+	h.anims.heal()
+	h.update_status()
+	h.clear_choices()
+	h.message.text = "You wind the tape tight round the ankle and under the heel. It will hold you."
+	h.button("Back [Esc]",h.close_detail,h.choices)
+
 # v66 (Agge): each thing has its job. The bottle of medicine is for
 # sickness (cramps, fever: weak, hungry, thirsty). Bandages are for wounds.
 # A full medkit does both.
 func medicine_menu() -> void:
 	h.clear_choices()
 	h.message.text = "Medicine (%s). For sickness: fever, cramps, a bad stomach." % h.amount_word("Medicine")
+	var had_fever: bool = fever > 0
 	var fix: Button = h.button("Take the medicine",func():
 		give("medicine",-1)
 		sfx("pour")
 		h.anims.heal()
 		sick = 0
+		fever = 0
 		var doris: bool = has_trait("pharmacist") and not away()
 		h.health = mini(100,h.health+(15 if doris else 5))
 		h.update_status()
 		h.clear_choices()
-		h.message.text = "Bitter. An hour later the cramps let go." if not doris else "%s checks the dose twice and gives you something for the stomach too. By noon you feel human." % passenger.name
+		h.message.text = ("Bitter. By noon the fever is down and you can think again." if had_fever else "Bitter. An hour later the cramps let go.") if not doris else "%s checks the dose twice and gives you something for the stomach too. By noon you feel human." % passenger.name
 		h.button("Back [Esc]",h.close_detail,h.choices),h.choices)
-	fix.disabled = medicine <= 0 or sick <= 0
+	fix.disabled = medicine <= 0 or (sick <= 0 and fever <= 0)
 	h.button("Back [Esc]",h.close_detail,h.choices)
 
 func medkit_menu() -> void:
@@ -3544,12 +3609,14 @@ func medkit_menu() -> void:
 		h.anims.heal()
 		wound = 0
 		sick = 0
+		fever = 0
+		if sprain > 0: strapped = true
 		h.health = mini(100,h.health+25)
 		h.update_status()
 		h.clear_choices()
 		h.message.text = "You clean, dress and swallow what you need. You'll mend now."
 		h.button("Back [Esc]",h.close_detail,h.choices),h.choices)
-	fix.disabled = medkits <= 0 or (wound == 0 and sick == 0 and h.health >= 100)
+	fix.disabled = medkits <= 0 or (wound == 0 and sick == 0 and fever == 0 and (sprain == 0 or strapped) and h.health >= 100)
 	h.button("Back [Esc]",h.close_detail,h.choices)
 
 func bandage_heal() -> int:
@@ -3622,7 +3689,9 @@ func morning_event() -> void:
 func road_event() -> bool:
 	# v67 (Agge): a drive is a drive, not a lottery. Now and then the road
 	# itself has something on it.
-	if game_over or h.health <= 0 or not roll(22): return false
+	if game_over or h.health <= 0: return false
+	if quiet != null and quiet.today(): return false
+	if not roll(22): return false
 	result_title = ""
 	morning_active = true
 	h.event_active = true
@@ -3678,6 +3747,8 @@ func death_chain(with_start: bool = true) -> String:
 	if satiety < 25: parts.append("You hadn't eaten properly for days.")
 	if hydration < 25: parts.append("You were badly dehydrated.")
 	if sick > 0: parts.append("You were sick.")
+	if fever > 0: parts.append("You had a fever.")
+	if sprain > 0 and not strapped: parts.append("You could hardly walk.")
 	if wound > 0: parts.append("A wound never healed.")
 	if mood < 20: parts.append("You had stopped hoping.")
 	var recent := []

@@ -70,6 +70,7 @@ func hurt(lo: int, hi: int) -> int:
 	if s.hard(): dmg = int(round(dmg*1.3))
 	h.anims.rattle(0.03 + 0.002*dmg)
 	if h.get("pov") != null: h.pov.flinch()
+	if dmg >= 7: s.maybe_sprain(15)
 	# A tourniquet kit takes the worst out of one big injury.
 	if dmg >= 14 and s.gear.has("Tourniquet"):
 		s.gear.use_up("Tourniquet")
@@ -645,6 +646,8 @@ func morning() -> bool:
 	if s.monsters.morning(): return true
 	if s.seasons.first_snow_card(): return true
 	if s.fortune.morning(): return true
+	if s.quiet != null and s.quiet.card(): return true
+	if s.quiet != null and s.quiet.today(): return false
 	if s.snare_set:
 		s.snare_set = false
 		# v68: a snare left at the last place stays there.

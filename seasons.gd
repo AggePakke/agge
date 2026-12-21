@@ -27,6 +27,7 @@ func morning(lines: Array) -> void:
 		h.survival.note_turn(h.day,"winter came" + (" with no firewood stacked" if int(h.survival.wood) == 0 else ""))
 	roll_weather(lines)
 	if s.get("gale") != null: s.gale.morning(lines)
+	if s.get("quiet") != null: s.quiet.morning(lines)
 	if already: return  # v57: the cold now lives in survival.warmth
 	# v74: the signs come early and in no fixed order of days, so you can
 	# read the season, not count it.
@@ -107,7 +108,7 @@ func roll_weather(lines: Array) -> void:
 func mods() -> Array:
 	return [[winter,-12,"winter: everything is frozen or hiding"],[weather == "fog",6,"the fog hides you"],
 		[weather == "heat",-6,"the heat wears you down"],[weather == "wind",-5,"the wind carries your scent"],[weather == "storm",-12,"the storm"],
-		[s.past == "hunter",10,"you grew up hunting"],[s.past == "nurse",-6,"you never learned the woods"],[s.past == "mechanic",-5,"your knee"]]
+		s.ankle_mods()[0],s.ankle_mods()[1],[s.past == "hunter",10,"you grew up hunting"],[s.past == "nurse",-6,"you never learned the woods"],[s.past == "mechanic",-5,"your knee"]]
 
 func water_scale() -> float:
 	return 0.6 if winter else 1.0

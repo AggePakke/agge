@@ -73,6 +73,8 @@ func lean(kind: String) -> float:
 	return k
 
 func allowed(id: String) -> bool:
+	# v75: a quiet day is quiet.
+	if h.get("survival") != null and h.survival.get("quiet_day") == h.day: return false
 	if not BEATS.has(id): return true
 	var b: Array = BEATS[id]
 	var d: int = h.day
