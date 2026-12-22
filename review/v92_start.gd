@@ -21,6 +21,7 @@ func fail(t: String) -> void:
 	bad.append(t)
 	print("FAIL ",t)
 func until(what: String, test: Callable, limit := 40.0) -> void:
+	print("%6.1f %s" % [Time.get_ticks_msec()/1000.0,what])
 	# The game's own clock, so a slow machine or a recording doesn't run out of time.
 	var spent := 0.0
 	while not test.call():

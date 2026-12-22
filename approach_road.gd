@@ -56,6 +56,7 @@ func build(camp) -> void:
 		var prv: Vector3 = points[maxi(i-1,0)]
 		heads.append((nxt-prv).normalized())
 	heads[heads.size()-1] = f
+	plan_exit()
 	dress(p0,p3)
 	cal_board()
 
@@ -73,7 +74,41 @@ func at(s: float) -> Transform3D:
 	var basis := Basis(up.cross(f),up,f)
 	return Transform3D(basis,c.ORIGIN+pos+Vector3(0,c.STEP_HEIGHT,0))
 
+# v0.93: the way out again. You back off the parking spot (still at()), and
+# then you roll forward down the last of the track and out into your lane.
+var out_points: Array[Vector3] = []
+var out_lengths: Array[float] = []
+const OUT_STEPS := 40
+
+func plan_exit() -> void:
+	# From the middle of the track, nose towards the road.
+	var from: Vector3 = points[52]
+	var away: Vector3 = -heads[52]
+	var lane := Vector3(TURN_X-21.0,0,ROAD_Z-LANE)
+	var p1 := from+away*7.0
+	var p2 := lane+Vector3(9.0,0,0)
+	for i in OUT_STEPS+1:
+		var t := float(i)/OUT_STEPS
+		var u := 1.0-t
+		out_points.append(from*u*u*u+p1*3.0*u*u*t+p2*3.0*u*t*t+lane*t*t*t)
+	out_points.append(lane+Vector3(-30.0,0,0))
+	out_lengths.append(0.0)
+	for i in range(1,out_points.size()): out_lengths.append(out_lengths[i-1]+out_points[i].distance_to(out_points[i-1]))
+
+# Camper transform (global) d metres down the way out.
+func leaving(d: float) -> Transform3D:
+	var i := 1
+	while i < out_lengths.size()-1 and out_lengths[i] < d: i += 1
+	var k := (d-out_lengths[i-1])/maxf(0.001,out_lengths[i]-out_lengths[i-1])
+	var pos: Vector3 = out_points[i-1].lerp(out_points[i],k)
+	var before: Vector3 = (out_points[i]-out_points[i-1]).normalized()
+	var after: Vector3 = (out_points[mini(i+1,out_points.size()-1)]-out_points[i]).normalized() if i < out_points.size()-1 else before
+	var f: Vector3 = before.lerp(after,clampf(k,0,1)*0.5).normalized()
+	return Transform3D(Basis(Vector3.UP.cross(f),Vector3.UP,f),c.ORIGIN+pos+Vector3(0,c.STEP_HEIGHT,0))
+
 func near_track(p: Vector3, margin: float) -> bool:
+	for q in out_points:
+		if Vector2(p.x-q.x,p.z-q.z).length() < margin*0.8: return true
 	for q in points:
 		if Vector2(p.x-q.x,p.z-q.z).length() < margin: return true
 	return false
@@ -165,8 +200,22 @@ func dress(turn: Vector3, end: Vector3) -> void:
 		var back: Vector3 = p - (end - fwd*4.7)
 		var along: float = -back.dot(fwd)
 		var side: float = absf(back.dot(Vector3(fwd.z,0,-fwd.x)))
-		if along > 0.0 and side < along*0.42+2.5: continue
+		# v0.93: a narrow gap. The forest stands close behind you.
+		if along > 0.0 and side < along*0.10+3.1: continue
 		c.plant(types[(i+3) % types.size()],p,r.randf_range(7,12))
+	# v0.93: young spruce along the track, so the rear window looks into woods
+	# and not across a lawn.
+	for i in 90:
+		var k := 24+r.randi_range(0,points.size()-25)
+		var f: Vector3 = heads[k]
+		var side := 1.0 if i%2 else -1.0
+		var p: Vector3 = points[k]+Vector3(f.z,0,-f.x)*side*r.randf_range(4.6,9.5)
+		if p.z < ROAD_Z+6.6 or near_track(p,4.2): continue
+		if Vector2(p.x-end.x,p.z-end.z).length() < 6.4: continue
+		# The door side of the camper is the camp.
+		if (p-end).dot(Vector3(fwd.z,0,-fwd.x)) > -2.0 and (p-end).dot(fwd) > -4.5: continue
+		if i%3 == 0: c.plant(types[i % types.size()],p,r.randf_range(6,10))
+		else: c.plant("forest_tree_spruce_dense" if i%3 == 1 else "forest_fern_low",p,r.randf_range(2.2,4.4) if i%3 == 1 else r.randf_range(0.5,0.9))
 	# A few things at the roadside: a mile marker and a bent reflector post.
 	var post: StandardMaterial3D = c.hp.flat("d8d4c4")
 	flat_box(Vector3(turn.x+1.1,0.55,ROAD_Z+ROAD_W*0.5+1.1),Vector3(0.08,1.1,0.08),post)

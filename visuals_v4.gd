@@ -28,7 +28,8 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 void fragment() {
 	vec2 pix = (floor(SCREEN_UV * vec2(640.0, 360.0)) + 0.5) / vec2(640.0, 360.0);
 	vec2 d = (pix - vec2(0.5)) * vec2(ASPECT, 1.0);
-	vec2 e = d / vec2(0.84, 0.50);
+	// v0.93: a small round hole in a door, not a window. A little off true.
+	vec2 e = d / vec2(0.50, 0.455);
 	float n = length(e);
 	// Barrel: the middle bulges towards you, the rim is squeezed.
 	vec2 sd = d * (0.58 + 0.30 * n * n);
@@ -45,8 +46,14 @@ void fragment() {
 	vec3 col = mix(day, nite, night);
 	col = (col - 0.5) * 1.12 + 0.5;
 	// Soft, wide black falloff instead of a hard ring.
-	float v = 1.0 - smoothstep(0.62, 1.0, n);
+	float v = 1.0 - smoothstep(0.66, 1.0, n + 0.035 * sin(atan(d.y, d.x) * 3.0 + 1.0));
 	col *= v * v;
+	// The brass inside of the tube catches a little of the light.
+	float tube = smoothstep(0.93, 1.0, n) * (1.0 - smoothstep(1.0, 1.13, n));
+	col += tube * vec3(0.10, 0.085, 0.055) * (0.6 - d.y) * (1.0 - night * 0.7);
+	// Dust and a hair on the glass.
+	float dust = step(0.985, hash(floor(pix * vec2(160.0, 90.0)))) * v;
+	col = mix(col, col * 0.72, dust);
 	// v75: rain through the viewer: a darker, greyer world and thin streaks.
 	if (rain > 0.0) {
 		col = mix(col, vec3(dot(col, vec3(0.33))) * 0.78, rain * 0.45);
@@ -308,7 +315,7 @@ func animate(delta: float) -> void:
 		steering_angle=lerpf(steering_angle,highway.steer,1.-exp(-delta*7.))
 		if h.has_meta("trail_wheel"):
 			h.get_meta("trail_wheel").basis=Basis(Vector3.RIGHT,deg_to_rad(63))*Basis(Vector3.UP,-steering_angle)
-			h.get_meta("speed_pointer").rotation.z=1.38-strength*2.35
+			h.get_meta("speed_pointer").rotation.z=1.38-(strength*.8+highway.revs(drive_clock)*.2)*2.35
 		if h.has_meta("trail_pendant"):
 			var step:=minf(.045,delta)
 			charm_rate+=step*(3.8*steering_angle+sin(drive_clock*6.2)*.49*strength-30.*charm_angle-3.1*charm_rate)
@@ -316,6 +323,56 @@ func animate(delta: float) -> void:
 			h.get_meta("trail_pendant").rotation.z=charm_angle
 		h.camera.position.y = 1.72+(sin(drive_clock*7.0)*.006+sin(drive_clock*12.7)*.003)*strength+highway.suspension(drive_clock)
 		h.camera.rotation_degrees.z = sin(drive_clock*1.8)*0.35*strength
+		ride(delta,strength)
+
+# v0.93: the weight of the thing. The nose goes down when you brake and up
+# when you pull away, the body leans out of a bend, a hole in the road comes
+# up through the seat and everything on the shelves answers.
+var pitch := 0.0
+var pitch_rate := 0.0
+var lean := 0.0
+var holes: Array = []
+var gear_was := 0
+
+func ride_start() -> void:
+	pitch = 0.0
+	pitch_rate = 0.0
+	lean = 0.0
+	gear_was = 0
+	holes = highway.bumps()
+
+func ride(delta: float, speed: float) -> void:
+	var step := minf(delta,0.05)
+	var pull: float = (speed-highway.speed_at(maxf(0.0,drive_clock-0.1)))*10.0
+	if highway.depart_u > 0.0 and drive_clock < highway.BACK: pull = -pull
+	var gear := 0 if speed < 0.24 else (1 if speed < 0.62 else 2)
+	if gear > gear_was and pull > 0.0:
+		pitch_rate -= 7.0       # the clutch: a nod
+		if h.sound != null: h.sound.play_fx("handle",-24.0,0.7)
+	gear_was = gear
+	if not holes.is_empty() and drive_clock >= float(holes[0][0]):
+		var hard: float = holes.pop_front()[1]
+		pitch_rate += 11.0*hard
+		charm_rate += 1.6*hard
+		if h.sound != null:
+			h.sound.play_fx("thump",-19.0+5.0*hard,0.75)
+			h.sound.play_fx("creak",-25.0+4.0*hard,1.3)
+		if h.get("anims") != null: h.anims.rattle(0.012*hard)
+	pitch_rate += (pull*260.0-70.0*pitch-7.5*pitch_rate)*step
+	pitch = clampf(pitch+pitch_rate*step,-4.0,3.0)
+	lean = lerpf(lean,-steering_angle*2.6*clampf(speed*1.6,0.0,1.0),1.0-exp(-step*3.5))
+	if not braked: h.camera.rotation_degrees.x = -2.0+pitch
+	h.camera.rotation_degrees.z += lean
+
+# Stopped: the camper rocks back once, the hand brake, the engine off.
+func ride_end() -> void:
+	if h.sound != null:
+		h.sound.play_fx("handle",-15.0,0.8)
+		h.get_tree().create_timer(1.1).timeout.connect(func(): h.sound.play_fx("tick",-24.0,0.8))
+	var t: Tween = h.create_tween().set_trans(Tween.TRANS_SINE)
+	t.tween_property(h.camera,"rotation_degrees",Vector3(-0.9,180,0),0.22).set_ease(Tween.EASE_OUT)
+	t.tween_property(h.camera,"rotation_degrees",Vector3(-2,180,0),0.4).set_ease(Tween.EASE_IN_OUT)
+	await t.finished
 
 func engine_sound() -> void:
 	var bytes = PackedByteArray()
@@ -370,6 +427,7 @@ func drive_now() -> void:
 	drive_clock = 0.0
 	h.message.text = "The engine starts. You follow the road, away from what's behind you ..."
 	highway.start(h,25.0)
+	ride_start()
 	engine_sound()
 	# v75: now and then the road is blocked.
 	block_kind = h.survival.block.roll() if h.survival.block != null else ""
@@ -385,6 +443,7 @@ func drive_now() -> void:
 	highway.clear_block()
 	rest_cab()
 	h.camera.position = Vector3(0.1,1.72,2.72)
+	await ride_end()
 	h.camera.rotation_degrees = Vector3(-2,180,0)
 	h.animation_busy = false
 	h.stop_number += 1
@@ -406,6 +465,8 @@ func opening_drive() -> void:
 	drive_clock = 0.0
 	h.message.text = "North on 71. The house gets small in the mirror, then it's gone."
 	highway.start(h,20.0,true)
+	braked = false
+	ride_start()
 	engine_sound()
 	while drive_clock<highway.duration: await h.get_tree().process_frame
 	h.audio.stop()
@@ -413,6 +474,7 @@ func opening_drive() -> void:
 	highway.stop()
 	rest_cab()
 	h.camera.position = Vector3(0.1,1.72,2.72)
+	await ride_end()
 	h.camera.rotation_degrees = Vector3(-2,180,0)
 	h.animation_busy = false
 	h.survival.place.set_windshield()

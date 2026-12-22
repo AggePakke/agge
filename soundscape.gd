@@ -236,7 +236,7 @@ func _process(delta: float) -> void:
 	loop_to(rain_loop,-15.0 if wet else -80.0,delta)
 	var driving: bool = not away and h.v4 != null and h.v4.driving
 	loop_to(motor,-13.0 if driving else -80.0,delta)
-	if driving: motor.pitch_scale = lerpf(motor.pitch_scale,0.72+0.42*clampf(float(h.v4.highway.speed_at(h.v4.drive_clock)),0.0,1.3),minf(1.0,delta*3.0))
+	if driving: motor.pitch_scale = lerpf(motor.pitch_scale,0.62+0.5*clampf(float(h.v4.highway.revs(h.v4.drive_clock)),0.0,1.3),minf(1.0,delta*6.0))
 	# Heartbeat: in below 35 health, loud below 15.
 	var hp: float = h.health
 	var target := -80.0

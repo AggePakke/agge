@@ -695,6 +695,23 @@ func build_detail_scenes() -> void:
 	outside.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	outside.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	outside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# v0.93: you see whoever stands on the step, and a few metres of ground
+	# behind them. The rest is murk.
+	var murk := ShaderMaterial.new()
+	murk.shader = Shader.new()
+	murk.shader.code = """shader_type canvas_item;
+uniform float night = 0.0;
+uniform vec3 tone = vec3(0.20, 0.235, 0.24);
+void fragment() {
+	vec2 cell = vec2(213.0, 120.0);
+	vec2 at = (floor(UV * cell) + 0.5) / cell;
+	vec3 c = texture(TEXTURE, at).rgb;
+	float far = smoothstep(0.74, 0.40, at.y + 0.02 * sin(at.x * 21.0));
+	vec3 haze = mix(tone * (0.75 + 0.5 * dot(c, vec3(0.33))), c * 0.35, night * 0.6);
+	COLOR = vec4(mix(c * 0.8, haze, far * 0.86), 1.0);
+}
+"""
+	outside.material = murk
 	peephole_picture.add_child(outside)
 	for index in 6:
 		var shadow := Polygon2D.new()
@@ -772,8 +789,9 @@ func set_rear_curtains(open: bool) -> void:
 	var t := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	for panel in get_meta("rear_curtains"):
 		var side := signf(panel.position.x)
-		t.tween_property(panel,"position:x",side*(0.535 if open else 0.44),0.55)
-		t.tween_property(panel,"scale:x",0.42 if open else 1.0,0.55)
+		# v0.93: you hold them apart a little. You don't fling them open.
+		t.tween_property(panel,"position:x",side*(0.50 if open else 0.44),0.55)
+		t.tween_property(panel,"scale:x",0.62 if open else 1.0,0.55)
 
 func open_left_shelf() -> void:
 	if event_active or turning or animation_busy or health <= 0: return
@@ -869,6 +887,7 @@ func show_lens() -> void:
 	peephole_picture.show()
 	detail_overlay.show()
 	detail_overlay.material.set_shader_parameter("night",1.0 if night else 0.0)
+	(peephole_picture.get_node("Background").material as ShaderMaterial).set_shader_parameter("night",1.0 if night else 0.0)
 	# v75: the peephole shows the weather every other window shows.
 	var w: String = survival.seasons.weather
 	var wet: bool = w in ["storm","drizzle"] or (nightfx != null and nightfx.raining) or (night and survival.current_event in ["regn","laek","storm","gale","hagl"])

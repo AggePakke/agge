@@ -482,7 +482,9 @@ func start(h,seconds:float,opening:=false):
 	if not opening and showing_camp and h.outdoor.approach!=null and duration>DEPART+APPROACH+4.0:
 		depart_u=DEPART/duration
 	departing=false
+	turned_out=false
 	approaching=false
+	ahead_plate(target,next_stop)
 	tick(0)
 
 func in_channel(z:float)->bool:
@@ -685,7 +687,8 @@ func roam(n:Node3D):
 # v71 (Agge): the last seconds of a drive happen in the camp's own world: you
 # see the road, slow down, turn onto the track and stop where you then stand.
 const APPROACH:=9.0
-const DEPART:=3.5
+const DEPART:=6.4
+const BACK:=2.0   # v0.93: of those, this long backing off the parking spot
 var approaching:=false
 var departing:=false
 var depart_u:=0.0
@@ -693,6 +696,11 @@ var depart_u:=0.0
 # Cubic Hermite. Match cruise speed on entry and arrive at rest.
 func arrival(p:float)->float:
 	return p*(1.55+p*(-.1-.45*p))
+
+# v0.93: metres down the road at x (0..1) of the open road. Leaves at the
+# speed you pulled out with and reaches the speed the turn-in begins with.
+func along(x:float)->float:
+	return 22.+134.*x*(.72+.28*x)
 
 func switch_u()->float:
 	return 1.0-APPROACH/duration if duration>APPROACH*1.5 else .91
@@ -703,6 +711,38 @@ func bridge(previous:SubViewport,time:float):
 	handover.set_shader_parameter("progress",0.)
 	handover_start=time
 	panel.material_overlay=handover
+
+# The last frame of a view, kept while the same view shows something else.
+var turned_out:=false
+func hold_picture(time:float):
+	if DisplayServer.get_name()=="headless": return
+	var img:Image=window.get_texture().get_image()
+	if img==null or img.is_empty(): return
+	handover.set_shader_parameter("previous",ImageTexture.create_from_image(img))
+	handover.set_shader_parameter("progress",0.)
+	handover_start=time
+	panel.material_overlay=handover
+
+# v0.93: the thing on the horizon where you are going shows over the trees
+# before you get there.
+var ahead_far:Sprite3D
+func ahead_plate(kind:String,stop:int):
+	var s=host.survival
+	var name:String=preload("res://outlook.gd").far_for(stop,int(s.run_salt),int(host.day))
+	if ahead_far==null:
+		ahead_far=Sprite3D.new()
+		ahead_far.pixel_size=.2
+		ahead_far.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		view.add_child(ahead_far)
+	ahead_far.texture=null if name=="none" else preload("res://outlook.gd").paint(name)
+	ahead_far.set_meta("side",(-1. if posmod(hash([int(s.run_salt),stop]),2)==0 else 1.)*2.6)
+
+func place_ahead(x:float):
+	if ahead_far==null or ahead_far.texture==null: return
+	# It stands still while the road bends, and grows a little.
+	ahead_far.position=Vector3(cam.position.x+float(ahead_far.get_meta("side"))+cam.rotation.y*-60.,lerpf(10.5,14.5,x),-104)
+	ahead_far.transparency=1.-smoothstep(.3,.7,x)
+	ahead_far.modulate=distant.modulate*Color(.82,.85,.9)
 
 func tick(time:float):
 	if handover_start>=0.:
@@ -720,11 +760,27 @@ func tick(time:float):
 			side_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 			# v74 (weak PCs): the road isn't on the glass yet while you pull out.
 			view.render_target_update_mode=SubViewport.UPDATE_DISABLED
-		var q:=smoothstep(0.,depart_u,u)
 		var c0=host.outdoor
-		eye.near=lerpf(3.,.3,smoothstep(0,.2,q))
-		place_eye(c0.approach.at(1.0-.245*q))
-		steer=-.32*sin(q*PI)
+		if time<BACK:
+			# Back off the spot, wheel over.
+			var q:=smoothstep(0.,1.,time/BACK)
+			eye.near=lerpf(3.,.3,smoothstep(0,.2,q))
+			place_eye(c0.approach.at(1.0-5.2*q/c0.approach.total))
+			steer=-.5*sin(q*PI)
+			return
+		if not turned_out:
+			# The turn itself is a blink: the old picture dissolves into the new.
+			turned_out=true
+			hold_picture(time)
+		var t:=time-BACK
+		var span:=DEPART-BACK
+		# From standing still to nine metres a second.
+		var d:=.5*(9.4/span)*t*t
+		eye.near=.3
+		place_eye(c0.approach.leaving(d))
+		var a:Vector3=c0.approach.leaving(d+2.).basis.z
+		var b:Vector3=c0.approach.leaving(maxf(0.,d-2.)).basis.z
+		steer=clampf(b.signed_angle_to(a,Vector3.UP)*1.4,-1.,1.)
 		return
 	if u<sw:
 		approaching=false
@@ -733,7 +789,8 @@ func tick(time:float):
 		var x:=(u-depart_u)/(sw-depart_u)
 		# v73: you are already in the lane when the road comes into view, not
 		# parked on the grass in a lay-by.
-		position_road(22.+134.*x*(.46+.54*x))
+		position_road(along(x))
+		place_ahead(x)
 		if not police.is_empty(): run_patrol(time)
 		return
 	if not approaching:
@@ -757,8 +814,10 @@ func speed_at(time:float)->float:
 	if duration<=0: return 0.0
 	var u:=clampf(time/duration,0,1)
 	var sw:=switch_u()
-	if u<depart_u: return .22*sin(PI*u/depart_u)
-	if u<sw: return .48+.52*clampf((u-depart_u)/(sw-depart_u),0,1)
+	if u<depart_u:
+		if time<BACK: return .2*sin(PI*time/BACK)
+		return .58*(time-BACK)/(DEPART-BACK)
+	if u<sw: return .58+.42*clampf((u-depart_u)/(sw-depart_u),0,1)
 	var p:=clampf((u-sw)/(1.0-sw),0,1)
 	return (1.55-.2*p-1.35*p*p)/1.55
 
@@ -1018,6 +1077,10 @@ func apply_views(h):
 			rear_view.size=want
 			rear_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 		panel.material_override.albedo_texture=rear_view.get_texture()
+		if h.stage.rear_dirt!=null:
+			var used:=1.-clampf(float(h.energy)/maxf(1.,float(h.survival.day_len)),0.,1.)
+			h.stage.rear_dirt.set_shader_parameter("dusk",.72 if h.night else smoothstep(.45,1.,used)*.8)
+			h.stage.rear_dirt.set_shader_parameter("rain",1. if h.survival.seasons.weather=="storm" else (.6 if h.survival.seasons.weather=="drizzle" else 0.))
 	var mirror:Sprite3D=h.stage.frost.rear
 	if mirror!=null:
 		if plate_region==Rect2(): plate_region=mirror.region_rect
@@ -1064,6 +1127,11 @@ func weather(s)->void:
 	var t:Color=tints[clampi(part,0,5)]
 	if w in ["fog","storm","drizzle"]: t=t.lerp(Color(.9,.92,.94),.6)
 	e.background_color*=t
+	# v0.93: the same sky over the road as over the camp.
+	if eye!=null and eye.environment!=null and eye.environment.sky!=null:
+		e.sky=eye.environment.sky
+		e.background_mode=Environment.BG_SKY
+		e.background_energy_multiplier=.92
 	asphalt.set_shader_parameter("tint",Vector3(t.r,t.g,t.b))
 	var base:=Color("abb9bf") if season>=3 else Color("b4b8a7")
 	for spr in grove.sprites:
@@ -1112,7 +1180,7 @@ func road_d(time:float)->float:
 	var u:=clampf(time/duration,0,1)
 	var sw:=switch_u()
 	var x:=clampf((u-depart_u)/(sw-depart_u),0,1)
-	return 22.+134.*x*(.46+.54*x)
+	return along(x)
 
 func place_block(h,kind:String,time:float):
 	clear_block()
@@ -1238,6 +1306,27 @@ func clear_block():
 	block=null
 	turn_yaw=0.0
 	turn_shift=0.0
+
+# v0.93: the engine works through three gears. How hard it is turning, for the
+# sound and the needle.
+func revs(time:float)->float:
+	var s:=speed_at(time)
+	var backing:=depart_u>0. and time<BACK
+	if backing: return .35+s*2.2
+	for gear in [[.0,.24],[.24,.62],[.62,1.2]]:
+		if s<gear[1]: return lerpf(.42,1.,(s-gear[0])/(gear[1]-gear[0]))*(.8 if gear[0]<.1 else 1.)
+	return 1.
+
+# A hole in the road now and then: always at the same place in a drive.
+func bumps()->Array:
+	var r:=RandomNumberGenerator.new()
+	r.seed=int(host.survival.run_salt)*7+next_stop*131
+	var out:Array=[]
+	var t:=DEPART+1.2
+	while t<duration-APPROACH+3.:
+		t+=r.randf_range(2.4,5.2)
+		out.append([t,r.randf_range(.5,1.)])
+	return out
 
 func suspension(time:float)->float:
 	var left:=duration-time

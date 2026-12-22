@@ -338,6 +338,48 @@ func exterior_panel(name_value: String, at: Vector3, width: float, angle: float)
 	exterior_panels.append(panel)
 	return panel
 
+# v0.93: nobody has washed the back window. Road dirt in the corners, runs from
+# old rain, and it gets dark out there before it does anywhere else.
+var rear_dirt: ShaderMaterial
+func grime() -> ShaderMaterial:
+	rear_dirt = ShaderMaterial.new()
+	rear_dirt.shader = Shader.new()
+	rear_dirt.shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled, depth_draw_never;
+uniform float dusk = 0.0;
+uniform float rain = 0.0;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float soft(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y);
+}
+void fragment() {
+	vec2 at = floor(UV * vec2(320.0, 200.0));
+	vec2 u = at / vec2(320.0, 200.0);
+	float n = soft(at * 0.05) * 0.6 + soft(at * 0.16) * 0.4;
+	vec2 c = abs(u - vec2(0.5, 0.50)) * vec2(2.9, 2.5);
+	float rim = smoothstep(0.55, 1.25, length(c) + n * 0.45);
+	float runs = step(0.90, hash(vec2(floor(at.x / 2.0), 7.0))) * smoothstep(0.35, 0.75, n) * 0.22;
+	float a = rim * 0.78 + runs + smoothstep(0.62, 0.9, n) * 0.16;
+	vec3 dirt = mix(vec3(0.17, 0.15, 0.12), vec3(0.30, 0.28, 0.23), n);
+	// The trees close over the road: dark from the top.
+	float top = smoothstep(0.62, 0.22, u.y);
+	float shade = clamp(0.20 + 0.34 * top + dusk * 0.42, 0.0, 0.9);
+	vec3 col = mix(vec3(0.035, 0.045, 0.05), dirt * (1.0 - dusk * 0.7), a / max(0.001, a + shade));
+	float all = 1.0 - (1.0 - min(a, 0.92)) * (1.0 - shade);
+	if (rain > 0.0) {
+		float lane = floor(at.x / 3.0);
+		float y = fract(u.y * 0.9 - TIME * (0.12 + 0.2 * hash(vec2(lane, 1.0))) + hash(vec2(lane, 2.0)));
+		float bead = step(1.0 - 0.18 * rain, hash(vec2(lane, 5.0))) * smoothstep(0.86, 1.0, y);
+		col = mix(col, vec3(0.55, 0.62, 0.64), bead * 0.6);
+		all = max(all, bead * 0.45);
+	}
+	ALBEDO = col;
+	ALPHA = all;
+}
+"""
+	return rear_dirt
+
 func build_exterior_panels() -> void:
 	h.v4.highway.build(h)
 	windshield_landscape = exterior_panel("highway",Vector3(0,1.84,5.74),4.54,180.0)
@@ -345,6 +387,7 @@ func build_exterior_panels() -> void:
 	var rear_view := exterior_panel("bagudsigt",Vector3(0,1.85,-6.2),4.6,0.0)
 	if rear_view != null: rear_view.material_override.albedo_color = Color(0.82,0.86,0.86)
 	rear_panel = rear_view
+	if rear_view != null: rear_view.material_overlay = grime()
 	var mirror: Node3D = h.get_meta("rear_view_mirror")
 	var reflection := Sprite3D.new()
 	reflection.texture = load_picture("bagudsigt")

@@ -10,7 +10,12 @@
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
-## In Claude's copy since v0.83 (v0.92, not in `main` yet)
+## In Claude's copy since v0.83 (v0.93, not in `main` yet)
+- v0.93: a drive is one movement (`north_drive.gd`, `visuals_v4.ride`). You back off the parking spot (`BACK`), roll down the track (`approach_road.leaving`), pick up speed on the road (`along`), pass a sign with a name, turn in and stop. Gears (`revs`), nose dive, lean and holes in the road (`bumps`) are all driven by the speed.
+- v0.93: `outlook.gd` gives every stop something on the horizon (`FAR`) and something right behind the camper (`BEHIND`), picked from the run and the stop number, so every window agrees. The thing on the horizon already shows over the road before you arrive. A dead city is the rarest (4 in 100, from day 6).
+- v0.93: the peephole is a small round hole and only shows a few metres (`PEEPHOLE_SHADER`, and the murk shader in `main.gd`). The back window is dirty, half covered by the curtains and dark early (`spatial_stage.grime`).
+- v0.93: fixed: `outdoor_stop.enter()` could show an empty field when the stop was new, because the windows put the camp on their own layer after you had stepped out.
+- Tests: `review/v93_views.gd` (every pane at the same stop), `review/v93_film.gd` (clip).
 - v0.92: the day before (`prologue.gd`). A first run starts on Thursday morning in the camper: every gauge, the stove, the leak, the phone, a neighbour, the book and the wheel are taught by doing them once. Then you drive home, pick three things off the gravel, unlock the door and switch on the television (`house_phase.gd`: phases gravel and walkin). After that the title page offers "Skip to the house" or "From the beginning". What you answered comes along in `prologue.carry`.
 - v0.92: `phone.gd` is a phone that floats up (nobody holds it). Cal's texts and voicemail, and mornings two to four; it is dead on day five. `STILL_HERE_PHONE=1` uses it in tests.
 - v0.92: `signs.gd` holds everything that reminds you of the goal: Cal's marks after a drive, letters (`letter.gd`), radio news. It never says what to do next. The Road map is out of the game, and no route is shown anywhere.

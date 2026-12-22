@@ -188,6 +188,9 @@ func build() -> void:
 		dusk_woods.dress(self,k,r)
 		preload("res://verge.gd").dress(self,k)
 	hp.root = root
+	# v0.93: what this stop has on the horizon and right behind the camper.
+	outlook = preload("res://outlook.gd").new()
+	outlook.build(self)
 	grove.flock(root)
 	fauna.setup(self)
 	build_zombie()
@@ -612,6 +615,7 @@ func build_woods() -> void:
 
 # v67: a wide quad that ignores the fog (the haze is painted in), so the
 # far range stays readable instead of dissolving into grey.
+var outlook
 var ridges: Array[StandardMaterial3D] = []
 var last_light := -1
 
@@ -988,6 +992,7 @@ func pick_camp_variant(stop := -1) -> void:
 	var arrived := stop < 0
 	if stop < 0: stop = int(h.stop_number) if h != null else 0
 	if approach != null: approach.mark(stop,arrived)
+	if outlook != null: outlook.show(kind,stop)
 	camp_variant = posmod(salt*13 + stop*7 + 3, camp_variants.size())
 	var shown := {}
 	for node in camp_variants[camp_variant]: shown[node] = true
@@ -1315,6 +1320,10 @@ func enter(fresh: bool = false) -> void:
 	if not built: build()
 	if active: return
 	h.clear_choices()
+	# v0.93: a new stop repaints the windows, and that puts the camp on the
+	# windows' own layer. First that, then the layer you can stand in. (The
+	# other way round the camp could be an empty field.)
+	h.survival.place.ensure()
 	h.v4.highway.sunlight.visible=false
 	h.v4.highway.snapshot=""
 	camp_layers(1)
@@ -1638,6 +1647,7 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 	for material in ridges:
 		material.albedo_color = ridge_tint.lightened(0.20) if foggy else ridge_tint
 		material.disable_fog = not foggy and not wet
+	if outlook != null: outlook.light(ridge_tint,foggy)
 	# The water shows the sky it is under, and lies still under winter ice.
 	for wm in [water_mat,creek_mat]:
 		if wm == null: continue
