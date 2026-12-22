@@ -352,6 +352,9 @@ func now(place: String) -> void:
 		"curtain":
 			var s: Node3D = waiting
 			waiting = null
+			# Still fading in when you turned your head: be there when you arrive.
+			if coming != null and coming.is_valid(): coming.kill()
+			if s != null and is_instance_valid(s): s.modulate.a = 0.72
 			if s == null or not is_instance_valid(s): s = h.nightfx.stand_shadow("dead",STAND,1.90,0.0)
 			standing.append(s)
 			await wait(rng.randf_range(1.0,3.6))
@@ -371,6 +374,7 @@ func now(place: String) -> void:
 # at the door shuts out the light in the peephole; whoever stands at the wall
 # is a shadow on the cloth that wasn't there before. Nothing points it out.
 var waiting: Node3D
+var coming: Tween
 func be_there(place: String, answer: String) -> void:
 	if answer == "now" and place == "lens": h.nightfall.covered = 60.0
 	if answer == "now" and place == "curtain":
@@ -385,11 +389,13 @@ func be_there(place: String, answer: String) -> void:
 func stand_there(who: String, height: float, dark: float) -> void:
 	h.nightfx.moonlit(45.0)
 	waiting = h.nightfx.stand_shadow(who,STAND,height,0.0)
-	waiting.create_tween().tween_property(waiting,"modulate:a",dark,2.5)
+	coming = waiting.create_tween()
+	coming.tween_property(waiting,"modulate:a",dark,2.5)
 
 func leave() -> void:
 	h.nightfall.covered = minf(h.nightfall.covered,0.0)
 	if waiting == null or not is_instance_valid(waiting): return
+	if coming != null and coming.is_valid(): coming.kill()
 	var t := waiting.create_tween()
 	t.tween_property(waiting,"position:z",-2.6,4.2)
 	t.parallel().tween_property(waiting,"modulate:a",0.0,3.6)
