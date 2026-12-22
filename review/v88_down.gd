@@ -34,6 +34,7 @@ func run() -> void:
 		g.odd.near(from,true)
 		while not is_instance_valid(g.odd.cold): await process_frame
 		await create_timer(0.35).timeout
+		print("AT %s %d" % [id,Engine.get_process_frames()])   # for cutting a film
 		for shot in 2:
 			await create_timer(0.0 if shot == 0 else 1.5).timeout
 			await process_frame
