@@ -1,6 +1,7 @@
 extends SceneTree
 # Still Here v87 review: the fourteen dead wherever the game uses them.
-# ONLY = line,rear,wind,glimpse,door,peep,horde,horde2,man,face,house,camp,drive,ahead,raid (all by default).
+# ONLY = line,rear,wind,glimpse,door,peep,horde,man,face,follow,cross,window,camp,drive,raid (all by default).
+# FILM=1 saves no pictures; use it with --write-movie.
 var g
 var out := ""
 var only: PackedStringArray
@@ -19,6 +20,7 @@ func secs(t: float) -> void:
 	await create_timer(t).timeout
 
 func shot(label: String) -> void:
+	if OS.get_environment("FILM") == "1": return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(out.path_join("u_"+label+".png"))
 
@@ -173,10 +175,37 @@ func run() -> void:
 		o.zombie.play("Walk")
 		await secs(0.8)
 		await shot("camp")
-	if on("ahead"):
+	if on("window"):
+		await fresh()
+		g.start_intro(true)
+		var hs = g.house
+		hs.immortal = true
+		await secs(0.5)
+		if hs.film != null: hs.film.queue_free()
+		hs.start_clock()
+		hs.body.position = Vector3(9.7,0.02,6.6)
+		hs.look_yaw = 180.0
+		hs.look_pitch = 2.0
+		watch("window",0.35,8)
+		await secs(3.2)
+		hs.clock = 0.01
+		watch("breach",0.35,14)
+		await secs(6.0)
+	if on("drive"):
 		await fresh()
 		g.survival.no_cues = true
-		g.v4.highway.horde_ahead(g,0.0)
+		g.survival.place.forks_enabled = false
+		OS.set_environment("STILL_HERE_BLOCK","none")
+		await secs(0.5)
+		for w in g.v4.highway.walkers: w.set_meta("on",true)
+		g.v4.drive_now()
+		while not g.v4.driving: await process_frame
+		for w in g.v4.highway.walkers: w.set_meta("on",true)
+		watch("drive",0.8,16)
+		await secs(6.0)
+		g.v4.caught()
+		watch("caught",0.4,12)
+		await secs(6.0)
 	if on("raid"):
 		await fresh()
 		g.survival.no_cues = true

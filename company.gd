@@ -149,6 +149,18 @@ func gift() -> String:
 		"carpenter":
 			s.give("scrap",1)
 			line = "%s planes the sticking cupboard door with a pocketknife. It closes quietly now." % n
+		"scream":
+			s.noise = 0
+			line = "%s calls once, out of the window. For the rest of the day nothing comes near the camper." % n
+		"faceless":
+			s.give("scrap",1)
+			line = "%s comes back from the trees with something in his hand. Nothing out there looked up." % n
+		"tide":
+			if s.give("water",1) <= 0: return mood_line()
+			line = "%s lets a hand hang over the jug. When you look, it's fuller." % n
+		"sleepless":
+			if s.give("batteries",1) <= 0: return mood_line()
+			line = "%s sells you a battery you didn't know you had. You come out ahead, somehow." % n
 		"painter":
 			s.change_mood(4)
 			line = "%s paints the view on the back of a cereal box and props it up by the sink." % n
@@ -202,6 +214,18 @@ func flaw() -> String:
 		"knees":
 			s.change_mood(-1)
 			line = "%s tries to stand, gives up, and rubs both knees. \"Give me a minute.\"" % n
+		"feeds":
+			if s.give("food",-1) >= 0: return mood_line()
+			line = "%s is throwing your food out of the door, a handful at a time." % n
+		"masked":
+			s.change_mood(-3)
+			line = "%s is looking at you. Or asleep. There's no way to know." % n
+		"damp":
+			if s.give("matches",-1) >= 0: return mood_line()
+			line = "%s has dripped on the matches." % n
+		"pills":
+			if s.give("medicine",-1) >= 0: return mood_line()
+			line = "%s has a hand in the medicine and a smile for you." % n
 		"wanderer":
 			s.trust_change(-1)
 			line = "The seat is empty. Then %s is back, wet to the shins. \"Just walking.\"" % n
@@ -630,6 +654,10 @@ const TRIP_WEAK := {
 	"grief":["%s found a house like theirs. They sat in it for an hour.","mood",-2],
 	"snorer":["%s slept in a barn and woke up to something sniffing at the door.","",0],
 	"impatient":["%s came back the short way, across the open field.","",0],
+	"feeds":["%s fed something on the way home. It followed them for a mile.","food",-1],
+	"masked":["%s came to a house with people in it. They won't be opening the door again for a while.","mood",-3],
+	"damp":["Everything %s carried is wet through.","matches",-1],
+	"pills":["%s tried a few of the pills, to check them.","medicine",-1],
 	"wanderer":["%s went further than they said. They found more, and they worried you.","food",1],
 }
 const TRIP_TRAIT := {
@@ -645,6 +673,10 @@ const TRIP_TRAIT := {
 	"optimist":"%s found a radio that works for ten seconds at a time. They think it's funny.",
 	"scholar":"%s wrote down every road sign they passed.",
 	"painter":"%s drew a map of it on the back of a receipt.",
+	"scream":"%s walked in the front door, opened her mouth, and had the house to herself.",
+	"faceless":"%s stood in a room full of them until they left.",
+	"tide":"%s went in by the flooded cellar. She said it was easier.",
+	"sleepless":"%s went through eleven houses in one night, and sold something in two of them.",
 }
 
 func trip_story(p: Dictionary) -> String:

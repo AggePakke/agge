@@ -69,6 +69,22 @@ const DEEDS := {
 		["There's a tag on your toe. Name, date, time. The time isn't filled in. \"It saves a minute,\" says Joyce.",{"mood":-3}],
 		["You slept eleven hours. You never sleep eleven hours. \"You needed it,\" says Joyce, screwing the cap back on.",{"medicine":-1,"health":4}],
 		["Joyce has sorted the medicine into two piles. One says US. One says ME.",{"mood":-2}]],
+	"winnie":[
+		["There's a trail of crumbs from the fridge to the door, and out, and up to the trees. Something has eaten them, all the way back in.",{"food":-1,"mood":-2}],
+		["Winnie has put bread on your pillow. A little pile, by the ear. \"In case one of you got hungry,\" she says.",{"mood":-3}],
+		["There's a set of teeth in the sink. They aren't Winnie's. \"It coughs things up,\" she says.",{"scrap":1,"mood":-3}]],
+	"smiley":[
+		["Somebody has drawn a smile on every tin in the fridge. And on the cat's bowl. And, when you look in the mirror, on you.",{"mood":-3}],
+		["There's a party hat on the table, and a slice of cake on a plate. It's fresh. There hasn't been a bakery since spring.",{"food":1,"mood":-2}],
+		["The tape is gone. All four corners of your blanket are stuck to the seat. \"You kept moving,\" says Smiley.",{"tape":-1,"mood":-3}]],
+	"marina":[
+		["Your boots are full of water, right to the top. There's a minnow in the left one.",{"mood":-2}],
+		["The windows are wet on the inside, and somebody has written on them with one finger, from top to bottom. DOWN HERE.",{"mood":-3}],
+		["There's a fish on the worktop, still moving. \"It followed me,\" says Marina.",{"raw_meat":1,"mood":-1}]],
+	"vince":[
+		["There's a signed paper on the dashboard. You've sold Vince the camper for one dollar. It's your signature. The dollar is there too.",{"scrap":1,"mood":-3}],
+		["The medicine is lighter than it was. Vince's smile is wider than it was. You wouldn't have thought there was room.",{"medicine":-1,"mood":-1}],
+		["\"Great news!\" says Vince. \"I traded your flashlight batteries for THIS!\" It's a doorknob.",{"batteries":-1,"scrap":1}]],
 }
 
 const DARK := {
@@ -84,6 +100,10 @@ const DARK := {
 	"raven":["\"I told them you don't want me here,\" says Raven. All night, one after the other, the cupboard doors come open.",{"mood":-5}],
 	"tiny":["Your boots are side by side in front of the door, laces tied together. There's a page from the notebook in one of them. It has a number on it. \"That's what you're at,\" says Tiny.",{"mood":-5}],
 	"joyce":["Your mouth is dry and there's a small round mark on your arm. \"I had to know if it still worked,\" says Joyce. \"It does. You're fine.\"",{"health":-5,"mood":-3}],
+	"winnie":["You wake up with crumbs all over you, and the door standing open. Winnie is on the step. \"Come and see, duckling,\" she says to the dark. \"I've put him out for you.\"",{"mood":-6}],
+	"smiley":["You can't open your mouth. It's tape. It goes all the way round. Somebody has drawn on it. \"Now you're happy,\" says Smiley.",{"tape":-1,"mood":-6}],
+	"marina":["You wake up coughing water. Marina has a wet hand flat over your nose and mouth. \"I wanted to see if you'd like it,\" she says.",{"health":-5,"mood":-4}],
+	"vince":["\"So I found you a buyer,\" says Vince. There are boot prints by the door, going both ways. \"He wants to see you awake first.\"",{"mood":-6}],
 }
 
 # In the morning, after they stood there.
@@ -97,6 +117,10 @@ const STANDS := {
 	"raven":"\"That wasn't me,\" says Raven. She looks worried. \"Did it say anything?\"",
 	"tiny":"\"Couldn't sleep,\" says Tiny. That's all he says about it.",
 	"joyce":"\"I was counting,\" says Joyce. \"You do nine a minute. It should be twelve.\"",
+	"winnie":"\"It wanted to look at you,\" says Winnie. \"I only came along to hold it up.\"",
+	"smiley":"\"Smiled at you,\" says Smiley. \"All night. You didn't smile back.\"",
+	"marina":"There's a wet patch on the floor by your seat, two feet, side by side. \"You were so far down,\" says Marina. \"I nearly came in after you.\"",
+	"vince":"\"I was just closing!\" says Vince. \"You nodded! I've got it in writing that you nodded!\"",
 }
 
 # By the kind of night (pov.SCENE).
@@ -294,7 +318,7 @@ func near(from: Vector3, held: bool) -> void:
 	var cast = h.survival.cast
 	# The mask is twice the size of a face.
 	var mask := stood == "billy"
-	var gap := 1.45 if mask else 1.10 if stood in ["tiny","brock"] else 0.92
+	var gap := 1.45 if mask else 1.10 if stood in ["tiny","brock","winnie","smiley"] else 0.92
 	cast.stand(from,Vector3(from.x+0.02,0.0,from.z-gap),false,15.0 if mask else 6.0)
 	cast.face_you(from,0.0,0.22)
 	light(0.25,0.0,0.004)

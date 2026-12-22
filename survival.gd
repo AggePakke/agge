@@ -1636,6 +1636,8 @@ func night_cue(event: String) -> Array:
 	return []
 
 func dog_warning() -> bool:
+	# v87: Vince doesn't sleep. He'll tell you.
+	if has_trait("sleepless"): return true
 	if not h.has_dog or dog_hurt > 0: return false
 	# v67 (Agge): the dog doesn't need feeding to warn you. Food is a bonus.
 	# v69: an old dog hears a little later.
@@ -1645,7 +1647,8 @@ func dog_warning() -> bool:
 func guard_mods(warned: bool) -> Array:
 	return [[warned,10,"the dog warned you"],[has_trait("guard"),10,"Marcus keeps watch"],
 		[watch_night == h.day,14,"someone is on watch"],[reinforced_night == h.day,15,"the door is reinforced"],
-		[has_trait("carpenter"),5,"Gus checked the hinges"]] + up.guard_mods()
+		[has_trait("carpenter"),5,"Gus checked the hinges"],[has_trait("sleepless"),10,"Vince is up anyway"],
+		[has_trait("scream"),14,"Winnie opens her mouth"],[has_trait("faceless"),6,"Smiley goes out and stands with them"]] + up.guard_mods()
 
 func lit_mod() -> Array:
 	var lit: bool = h.stage.lantern_light.visible
@@ -1762,6 +1765,13 @@ func night_walkers(warned: bool) -> void:
 				change_mood(-2)
 				return "You loop the rope around the handle and haul it tight. The door bucks against it all night, but holds. Mood -2.",
 			"lose":func(): return "The knot slips. " + walkers_break_in()})
+	if has_trait("scream"):
+		var howl := chance(86,[[warned,5,"you had time to cover your ears"]])
+		add_choice({"label":"Open the hatch for Winnie","hint":"You'll hear it too","pct":howl.pct,"reasons":howl.reasons,
+			"win":func():
+				change_mood(-6)
+				return "Winnie leans out, and the mouth opens, and goes on opening. The scraping stops. Then you hear feet, a lot of them, running. You didn't know they could run. Mood -6.",
+			"lose":func(): return "The mouth opens. One of them only tilts its head, and opens its own. " + walkers_break_in()})
 	if gear.offer("Flare"):
 		add_choice({"label":"Throw a flare","hint":"Bright and loud. Uses the flare.","pct":93,"reasons":["a last resort"],
 			"win":func():
@@ -2252,6 +2262,7 @@ func overnight_passenger(lines: Array) -> void:
 		give("water",-1)
 		lines.append("%s knocked a cup over in the dark. Water -1." % p.name)
 	if has_trait("painter"): change_mood(2)
+	strange_nights(lines)
 	if p.has("want") and p.want != "":
 		p.want_days -= 1
 		if p.want_days <= 0:
@@ -2266,7 +2277,9 @@ func overnight_passenger(lines: Array) -> void:
 			p.want_days = 3
 	if p.bitten:
 		p.infection = int(p.get("infection",0)) + 1
-		if p.infection == 1: lines.append("%s is sweating and says it's just a cold." % p.name)
+		# v87: there's a mask in the way. The tape is all you get to see.
+		if has_weakness("masked"): lines.append("The tape along %s's mask has come loose again. It's wet underneath." % p.name)
+		elif p.infection == 1: lines.append("%s is sweating and says it's just a cold." % p.name)
 		elif p.infection >= 2: lines.append("%s is gray and shaking. Something is very wrong." % p.name)
 	elif has_weakness("cough"):
 		lines.append("%s was coughing again last night." % p.name)
@@ -2308,6 +2321,37 @@ func overnight_passenger(lines: Array) -> void:
 	if not passenger.is_empty() and h.company != null:
 		h.company.promise_check(lines)
 		h.company.morning(lines,night_event)
+
+# v87: Winnie, Smiley, Marina and Vince. What they give you and what they
+# cost you both happen at night, and both have to be seen to be believed.
+func strange_nights(lines: Array) -> void:
+	var n := str(passenger.name)
+	if has_trait("tide"):
+		var more := give("water",2)
+		if more > 0: lines.append("The jug is fuller than it was. The floor around it is wet. Water +%d." % more)
+	if has_trait("faceless") and roll(40):
+		var id: String = ["food","matches","batteries","scrap","bandages","tape"][h.rng.randi() % 6]
+		var got := give(id,1 if id != "matches" else 3)
+		if got > 0: lines.append(["%s was out among them all night. He's brought you something. %s +%d.","There are bootprints from the trees to the door, and %s sits very still at the end of them. %s +%d.","\"Nobody was using it,\" says %s. %s +%d."][h.rng.randi() % 3] % [n,str(ITEM_NAMES.get(id,id)).capitalize(),got])
+	if has_weakness("feeds") and h.food > 0 and roll(35):
+		give("food",-1)
+		lines.append(["The door was open when you woke. %s was feeding the ducks. Food -1.","\"They were so hungry, duckling,\" says %s. There's an empty tin on the step, licked clean. Food -1."][h.rng.randi() % 2] % n)
+	if has_weakness("masked"): change_mood(-2)
+	if has_weakness("damp") and roll(35):
+		var first: int = h.rng.randi() % 3
+		for step in 3:
+			var id: String = ["matches","batteries","wood"][(first+step) % 3]
+			if amount(id) <= 0: continue
+			var lost := give(id,-2 if id == "matches" else -1)
+			lines.append("%s sat by the shelf last night, dripping. %s %d." % [n,{"matches":"The matches are soaked. Matches","batteries":"A battery has gone green. Batteries","wood":"The firewood is wet through. Wood"}[id],lost])
+			break
+	if has_weakness("pills"):
+		if amount("medicine") > 0 and roll(22):
+			give("medicine",-1)
+			lines.append("%s is very, very cheerful this morning. Medicine -1." % n)
+		elif roll(18):
+			energy_debt += 1
+			lines.append("%s talked until dawn. You bought two things. You don't have either of them." % n)
 
 func remember(what: String, trust: int) -> void:
 	if passenger.is_empty() or away(): return
@@ -2746,7 +2790,11 @@ const TRIP_SKILL := {
 	"scholar":{"page":1.8,"part":1.3,"text":"reads maps, finds what others miss"},
 	"farmer":{"food":1.5,"text":"knows where farms keep their stores"},
 	"optimist":{"mood":1.0,"text":"comes back cheerful, whatever happens"},
-	"painter":{"mood":1.0,"text":"sees things others walk past"}}
+	"painter":{"mood":1.0,"text":"sees things others walk past"},
+	"scream":{"risk":-6,"text":"has a way of making them turn round"},
+	"faceless":{"risk":-12,"scrap":1.4,"text":"walks right past them, and they let him"},
+	"tide":{"water":2.0,"text":"always comes back with water, one way or another"},
+	"sleepless":{"part":1.4,"food":1.2,"text":"doesn't stop to sleep, and talks people out of things"}}
 
 func trip_skill(p: Dictionary, key: String) -> float:
 	return float(TRIP_SKILL.get(str(p.get("trait","")),{}).get(key,1.0 if key != "risk" else 0.0))
@@ -3151,6 +3199,16 @@ func ask_help() -> void:
 				text = "%s spends an hour under the hood with the tool roll. The engine sounds better for it." % passenger.name
 			else:
 				text = "%s finds a half roll of tape behind a loose dash panel. Tape +%d." % [passenger.name,give("tape",1)]
+		"lure":
+			# v87: they walk off after her voice.
+			noise = 0
+			stay_nights = maxi(0,stay_nights-1)
+			if horde.active: horde.dist = mini(horde.dist+1,5)
+			change_mood(-2)
+			text = "Winnie walks out to the road and calls. Nothing you did today will draw anything here now. Mood -2."
+		"visit":
+			if roll(65): text = "Smiley walks off down the road and is back within the hour. In his arms: %s." % ev.random_loot(1)
+			else: text = "Smiley walks off down the road and comes back with nothing. \"Moved,\" he says."
 		"watch":
 			watch_night = h.day
 			text = "Marcus sits by the door with the lights off. \"Sleep. I'll wake you.\" Threats tonight are easier."

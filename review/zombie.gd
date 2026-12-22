@@ -45,6 +45,9 @@ func run() -> void:
 	game.start_intro(true)
 	house = game.house
 	house.immortal = true
+	if house.film != null: house.film.queue_free()
+	house.cuts = false
+	house.start_clock()
 	await create_timer(0.3).timeout
 	house.clock = 0.01
 	await create_timer(0.3).timeout
@@ -92,18 +95,12 @@ func run() -> void:
 	var dir := Vector3(10.8,0,8.3)-origin
 	dir = dir.normalized()
 	var side := Vector3(-dir.z,0,dir.x)
-	var model = preload("res://zombie_model.gd").new(house)
+	var undead = preload("res://undead.gd")
 	for v in 3:
-		var parts: Dictionary = model.build(v)
-		var z3: Node3D = parts.root
+		var z3: Node3D = undead.make(house.rng,undead.LIFE).root
 		house.root.add_child(z3)
-		z3.position = origin + dir*2.3 + side*(float(v)-1.0)*0.62
+		z3.position = origin + dir*2.3 + side*(float(v)-1.0)*0.75
 		z3.rotation.y = atan2(dir.x,dir.z)
-		for k in parts.keys():
-			if k == "root": continue
-			var src: Node3D = house.zparts[k]
-			parts[k].rotation = src.rotation
-			if k == "hips": parts[k].position = src.position
 	house.look_yaw = rad_to_deg(atan2(-dir.x,-dir.z))
 	house.look_pitch = -8.0
 	await create_timer(0.3).timeout

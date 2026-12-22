@@ -233,6 +233,10 @@ const LIAR_TELLS := {
 	"butcher":"They say butcher, but there's no knife on them, not even a small one.",
 	"scholar":"They say they know plants, then call the birch by the road an oak.",
 	"carpenter":"They say carpenter. All ten fingers, no calluses.",
+	"scream":"She says it opens all the way. She keeps a hand in front of it while she says it.",
+	"faceless":"The strap's brand new. The price tag is still on the mask.",
+	"tide":"The hair's wet. The puddle under her smells of tap water.",
+	"sleepless":"He says he never sleeps. There's a pillow crease down one cheek.",
 	"painter":"They say painter. There's no paint on them anywhere, not even the boots."}
 
 func liar_tell(v: Dictionary) -> String:

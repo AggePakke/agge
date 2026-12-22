@@ -28,7 +28,7 @@ func person() -> Dictionary:
 	return s.ROSTER[s.walker_idx]
 
 # The road calls him "he" until you ask his name.
-const NOT_HIM := ["asha","casey","mira","inger","tove","kenzie","crystal","pearl","raven","joyce"]
+const NOT_HIM := ["asha","casey","mira","inger","tove","kenzie","crystal","pearl","raven","joyce","winnie","marina"]
 
 func choose() -> void:
 	if s.walker_idx >= 0: return

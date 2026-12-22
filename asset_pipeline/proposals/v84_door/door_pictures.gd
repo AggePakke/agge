@@ -3,7 +3,7 @@ extends SceneTree
 # at the size of the painted visitors (224 px tall, transparent). Codex
 # replaces them with painted sprites under the same names.
 #   godot --path . --script <this file>   (env OUT = folder for the pictures)
-const NAMES := ["lenny","billy","thin_man","leopard_lady","mechanic","grandma","bodybuilder","hunter","beanie_kid","goth","biker","nurse"]
+const NAMES := ["lenny","billy","thin_man","leopard_lady","mechanic","grandma","bodybuilder","hunter","beanie_kid","goth","biker","nurse","duck","mask","drowned","grin"]
 func _initialize() -> void:
 	call_deferred("run")
 func run() -> void:

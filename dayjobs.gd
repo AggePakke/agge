@@ -170,15 +170,16 @@ func fish_card() -> void:
 	var tired := fished_today*8
 	var line_bonus := [s.gear.has("Paracord"),8,"good line"]
 	var knife_bonus := [s.gear.has("Pocketknife"),4,"a sharp knife for bait"]
+	var tide := [s.has_trait("tide"),14,"%s has asked them to come" % pname_or("someone")]
 	var trapper := [s.has_trait("trapper"),10,"%s reads the water" % pname_or("someone")]
 	var quiet := [s.has_weakness("loud"),-8,"%s won't keep quiet" % pname_or("someone")]
-	var plain: Dictionary = s.chance(42-tired,[line_bonus,knife_bonus,trapper,quiet]+s.seasons.mods())
+	var plain: Dictionary = s.chance(42-tired,[line_bonus,knife_bonus,tide,trapper,quiet]+s.seasons.mods())
 	job({"label":"Fish without bait","pct":plain.pct,"reasons":plain.reasons,"perk":"trapper",
 		"hint":"Patience.",
 		"win":func(_n): return catch(false) + rod_wear() + ice_wear(),"lose":func(_n): return miss() + rod_wear() + ice_wear()})
 	if s.raw_meat > 0 or h.food > 0:
 		var bait_cost := {"raw_meat":1} if s.raw_meat > 0 else {"food":1}
-		var baited: Dictionary = s.chance(70-tired,[line_bonus,knife_bonus,trapper,quiet]+s.seasons.mods())
+		var baited: Dictionary = s.chance(70-tired,[line_bonus,knife_bonus,tide,trapper,quiet]+s.seasons.mods())
 		job({"label":"Fish with bait","cost":bait_cost,"pct":baited.pct,"reasons":baited.reasons,
 			"hint":"Bait brings the bigger ones.",
 			"win":func(_n): return catch(true) + rod_wear() + ice_wear(),"lose":func(_n): return miss() + rod_wear() + ice_wear()})

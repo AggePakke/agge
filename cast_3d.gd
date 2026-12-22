@@ -4,7 +4,8 @@ extends RefCounted
 # and anyone with an open wound, keeps the sprite, since the wound is painted on it.
 const FIGURES := {"asha":"asha","mira":"mira","henning":"older_man","dale":"trucker","kenzie":"teen",
 	"casey":"mechanic","dewey":"beanie_kid","lenny":"lenny","billy":"billy","mortimer":"thin_man","crystal":"leopard_lady",
-	"pearl":"grandma","brock":"bodybuilder","hank":"hunter","raven":"goth","tiny":"biker","joyce":"nurse"}
+	"pearl":"grandma","brock":"bodybuilder","hank":"hunter","raven":"goth","tiny":"biker","joyce":"nurse",
+	"winnie":"duck","smiley":"mask","marina":"drowned","vince":"grin"}
 # On the floor under the front edge of the bench, facing the aisle, down the
 # bench so the jug on the table never hides them from the driver's seat.
 const SOFA_EDGE := Vector3(-0.62,0.0,-1.62)
