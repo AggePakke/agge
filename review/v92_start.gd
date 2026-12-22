@@ -203,7 +203,7 @@ func home(lied: bool) -> void:
 	if hp.phase != "gravel": fail("went in with things on the gravel")
 	for one in hp.FALLEN:
 		for a in hp.pickups:
-			if is_instance_valid(a) and a.get_meta("label","") == one[0] and a.position.z < -0.5:
+			if is_instance_valid(a) and a.get_meta("label","") == one[0] and a.position.distance_to(one[1]) < 0.6:
 				await go(hp,one[1]+Vector3(0,0.02,1.7),0.0,-40.0)
 				if one == hp.FALLEN[0]: await shot("gravel_take",0.7)
 				hp.focus = a
