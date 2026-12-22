@@ -61,16 +61,55 @@ func pixel_look(m: MeshInstance3D) -> void:
 		m.set_surface_override_material(i,c)
 
 # v85: standing in the aisle at night, facing you (odd.gd).
+# away = they have their back to you. lean = bent forward, over you.
 const AISLE := Vector3(0.12,0.0,-1.05)
-func stand(eye: Vector3) -> void:
-	node.position = AISLE - h.companion.position
-	node.rotation_degrees.y = rad_to_deg(atan2(eye.x-AISLE.x,eye.z-AISLE.z))
+func stand(eye: Vector3, at := AISLE, away := false, lean := 0.0) -> void:
+	node.position = at - h.companion.position
+	node.rotation_degrees = Vector3(lean,rad_to_deg(atan2(eye.x-at.x,eye.z-at.z)) + (180.0 if away else 0.0),0)
 	play("Idle")
+
+# v86: only the head moves, and once it has found you it doesn't let go,
+# whatever the rest of the body is doing.
+class Turn extends Node:
+	var bones: Skeleton3D
+	var yaw := 0.0
+	var roll := 0.0
+	var grip := 1.0
+	func _ready() -> void: process_priority = 100
+	func _process(_d: float) -> void:
+		if not is_instance_valid(bones): return
+		for part in ["neck","head"]:
+			var b := bones.find_bone(part)
+			if b < 0: continue
+			var share := 0.35 if part == "neck" else 1.0
+			var want := Basis(Vector3.UP,yaw*share)*Basis(Vector3.BACK,roll*share)*bones.get_bone_global_rest(b).basis.orthonormalized()
+			var above := bones.get_bone_global_pose(bones.get_bone_parent(b)).basis.orthonormalized()
+			var turned := (above.inverse()*want).get_rotation_quaternion()
+			bones.set_bone_pose_rotation(b,bones.get_bone_pose_rotation(b).slerp(turned,grip))
+
+var turn: Turn
+# The head turns to the player's eyes over some seconds; tilt tips it.
+func face_you(eye: Vector3, seconds := 0.0, tilt := 0.0) -> void:
+	if node == null or not is_instance_valid(node): return
+	face_away()
+	turn = Turn.new()
+	turn.bones = node.find_children("*","Skeleton3D",true,false)[0]
+	node.add_child(turn)
+	var to := node.global_transform.affine_inverse()*eye
+	turn.yaw = clampf(atan2(to.x,to.z),-1.25,1.25)
+	turn.roll = tilt
+	if seconds > 0.0:
+		turn.grip = 0.0
+		turn.create_tween().tween_property(turn,"grip",1.0,seconds).set_trans(Tween.TRANS_SINE)
+
+func face_away() -> void:
+	if turn != null and is_instance_valid(turn): turn.queue_free()
+	turn = null
 
 func sit_down() -> void:
 	if node == null or not is_instance_valid(node): return
 	node.position = SOFA_EDGE - h.companion.position
-	node.rotation_degrees.y = 90.0
+	node.rotation_degrees = Vector3(0,90,0)
 	play("Sit")
 
 func play(clip: String) -> void:

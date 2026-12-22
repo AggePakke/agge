@@ -467,6 +467,28 @@ func storm() -> void:
 		k.tween_property(l,"light_energy",0.0,0.25)
 		k.tween_callback(l.queue_free))
 
+# v86: only a shape, darker than the night behind it, with the rim of the moon.
+var outside: Sprite3D
+func window_man() -> void:
+	window_gone()
+	var tex: Texture2D = h.stage.load_picture("passenger_older_man")
+	if tex == null: return
+	h.set_rear_curtains(true)
+	outside = Sprite3D.new()
+	outside.texture = tex
+	outside.pixel_size = 1.72/tex.get_height()
+	outside.modulate = Color(0.045,0.055,0.075)
+	outside.shaded = false
+	outside.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	outside.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	outside.position = Vector3(-0.10,1.22,-4.95)
+	h.world.add_child(outside)
+	overlays.append(outside)
+
+func window_gone() -> void:
+	if outside != null and is_instance_valid(outside): outside.queue_free()
+	outside = null
+
 func close_rear() -> void:
 	if h.detail_mode != "rear": h.set_rear_curtains(false)
 
@@ -784,6 +806,10 @@ func clear() -> void:
 	for shadow in curtain_shadows:
 		if is_instance_valid(shadow): shadow.queue_free()
 	curtain_shadows.clear()
+	if outside != null:
+		window_gone()
+		close_rear()
+	h.survival.cast.face_away()
 	clear_eyes()
 	settle()
 	release()
@@ -886,7 +912,44 @@ func silent(day: int, rng: RandomNumberGenerator) -> void:
 	if day >= 3: pool += ["lights","knock"]
 	if day >= 6: pool += ["walker","stare"]
 	if day >= 12: pool += ["walker","stare","lights"]
-	match pool[rng.randi() % pool.size()]:
+	# v86: things you only see, because of where the light comes from.
+	if day >= 2: pool += ["crosses","lens"]
+	if day >= 4: pool += ["window","window"]
+	if h.get("odd") != null and h.odd.STANDS.has(h.odd.id_of()) and h.survival.cast.visible(): pool += ["turned","turned"]
+	quiet_sight(pool[rng.randi() % pool.size()],rng)
+
+# window   a cloud over the moon, and then somebody is standing at the back
+#          window. Another cloud, and nobody is.
+# crosses  a shadow goes over the whole camper. No steps.
+# lens     the peephole goes dark for a while. Somebody is looking in.
+# turned   the passenger's head has turned round to you. The rest of them sleeps.
+func quiet_sight(what: String, rng: RandomNumberGenerator) -> void:
+	match what:
+		"window":
+			later(1.0,func(): h.nightfall.cloud(h,func(): window_man()))
+			later(2.4,func():
+				if h.detail_mode == "" and not h.looking_forward:
+					focused = true
+					h.peek_frame(FOCUS["rear"]))
+			later(6.2,func(): head_up())
+			later(7.6,func(): h.nightfall.cloud(h,func(): window_gone(),1.6))
+			later(11.5,func():
+				if focused: h.peek_frame(FOCUS["hatch"]))
+		"crosses":
+			h.nightfall.passes(h,2.2,5.5,["passenger_older_man","passenger_beanie"][rng.randi()%2])
+			later(3.6,func(): head_up())
+		"lens":
+			later(1.6,func():
+				if h.detail_mode == "" and not h.looking_forward:
+					focused = true
+					h.peek_frame([Vector3(0.62,1.62,1.35),h.nightfall.spy,30.0]))
+			later(3.8,func(): h.nightfall.covered = 4.2)
+			sound_at(5.0,"breath",-9.0,0.7)
+			later(9.5,func():
+				if focused: h.peek_frame(FOCUS["hatch"]))
+		"turned":
+			later(1.8,func():
+				if h.survival.cast.visible(): h.survival.cast.face_you(h.world.get_viewport().get_camera_3d().global_position,7.0))
 		"steps":
 			sound_at(1.2,"steps",-15.0)
 			sound_at(5.5,"steps",-17.0,0.9)

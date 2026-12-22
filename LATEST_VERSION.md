@@ -10,7 +10,8 @@
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
-## In Claude's copy since v0.83 (v0.85, not in `main` yet)
+## In Claude's copy since v0.83 (v0.86, not in `main` yet)
+- v0.86: the nights. `nightfall.gd` is rewritten: no lamp once you have lain down, moonlight with shadows through the windshield and the back window, branches, black corners, a peephole that is a small blue dot and goes dark when somebody stands there. The lantern casts real shadows and is the only warm light. `night_fx.quiet_sight` holds what you only see (window, crosses, lens, turned). The passenger who stands over you comes in three ways (`odd.gd`, WAYS). Tests: `review/v85_odd.gd` (WAY, ONLY), `review/v86_night.gd` (pictures), `review/v86_film.gd` (clip).
 - v0.85: the twelve were too sweet. Each has one tone now (listed at the top of `characters.gd`): mean, creepy, mysterious, threatening, confusing or odd, and no soft heart underneath. `odd.gd` holds what they do: small deeds in the night with a small cost, worse ones when trust is low, standing in the aisle looking at you on a quiet night, and Raven's hints about the night to come. All of it asks `director.gd`. Test: `review/v85_odd.gd`.
 - Twelve new passengers with a clear, classic personality each: Casey, Dewey, Lenny, Billy, Mortimer, Crystal, Nana Pearl, Brock, Hank, Raven, Tiny, Joyce. Everything they say is in `characters.gd`; a missing line falls back to the plain one.
 - `voices.gd`: everyone mumbles in their own voice when they speak (`Who.VOICES`).

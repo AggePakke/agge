@@ -91,22 +91,23 @@ func run() -> void:
 				found = true
 				break
 		if not found: bad("never stands: "+id)
+		if OS.get_environment("WAY") != "": o.way = (o.WAYS.find(OS.get_environment("WAY"))+o.WAYS.size()-1) % o.WAYS.size()
 		s.start_night()
 		var there := false
-		var pictured := false
-		for k in 60:
-			await create_timer(0.2).timeout
-			if absf(s.cast.node.global_position.x - s.cast.AISLE.x) < 0.05:
-				there = true
-				if not pictured and g.pov.playing and k >= 24:
-					pictured = true
-					await shot("b_"+id)
-			elif there and s.night_phase == "choose" and s.card.visible: break
+		var near := false
+		for k in 80:
+			await create_timer(0.25).timeout
+			var at: Vector3 = s.cast.node.global_position
+			if g.nightfall.hold and at.y > -1.0 and absf(at.x - s.cast.SOFA_EDGE.x) > 0.05: there = true
+			if there and at.z > 1.0: near = true
+			if g.nightfall.hold and k%2 == 0: await shot("%s_%02d" % [id,k])
+			if there and s.night_phase == "choose" and s.card.visible: break
 		await create_timer(1.0).timeout
-		await shot("c_"+id)
-		if not there or not pictured: bad("not standing: %s %s" % [id,s.current_event])
+		await shot(id+"_after")
+		if not there or not near: bad("not standing: %s %s" % [id,s.current_event])
 		if absf(s.cast.node.global_position.x - s.cast.SOFA_EDGE.x) > 0.05: bad("not back: "+id)
-		if g.pov.playing or not o.lamps.is_empty(): bad("the night didn't let go: "+id)
+		if g.pov.playing or g.nightfall.hold: bad("the night didn't let go: "+id)
+		print("V85 way ",o.WAYS[o.way])
 		var lines := []
 		o.overnight(lines)
 		if lines.size() != 1 or not str(s.passenger.name) in str(lines[0]): bad("no morning line: "+id)

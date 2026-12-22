@@ -181,42 +181,143 @@ func stands_tonight(event: String) -> bool:
 	if int(here().get("aboard",0)) < 2: return false
 	return h.director.ok("stand",0.55 if distrusts() else 0.35)
 
-# While the screen is still black.
-func get_up() -> void:
-	stood = id_of()
-	dim(true)
-	h.survival.cast.stand(h.world.get_viewport().get_camera_3d().global_position)
+# v86 (Agge: "ekstra uhyggelig"): it happens in steps, and you never see them
+# move. Between two blinks they are somewhere else.
+#   closer  a shape against the back window. Halfway. In your face.
+#   back    their back is turned. Then it isn't.
+#   empty   the bench is empty. So is the aisle. Then you look up.
+const WAYS := ["closer","back","empty"]
+const FAR := Vector3(0.10,0.0,-3.05)
+const MID := Vector3(0.12,0.0,-0.55)
+const BED := Vector3(-0.72,1.05,-1.62)
+var way := -1
+var cold: OmniLight3D
 
-# The lamps are all but out while they stand there, and back when you look again.
-var lamps := {}
-func dim(on: bool) -> void:
-	if on:
-		for l in [h.lamp,h.stage.cap_lamp,h.stage.lantern_light]:
-			if l == null: continue
-			lamps[l] = l.light_energy
-			l.light_energy *= 0.38
-	else:
-		for l in lamps: l.light_energy = lamps[l]
-		lamps.clear()
+func eye() -> Vector3:
+	return h.world.get_viewport().get_camera_3d().global_position
+
+# While the screen is still black.
+func get_up(which := "") -> void:
+	stood = id_of()
+	if which != "": way = WAYS.find(which)
+	else: way = (way+1) % WAYS.size() if way >= 0 else h.rng.randi() % WAYS.size()
+	h.nightfall.hold = true
+	light(0.0,0.0,0.0)
+	match WAYS[way]:
+		"closer": h.survival.cast.stand(eye(),FAR)
+		"back": h.survival.cast.stand(eye(),MID,true)
+		"empty": h.survival.cast.stand(eye(),Vector3(0.1,-9.0,2.0))
+
+# What little there is to see by: from behind them, from behind you, all round.
+func light(behind: float, front: float, around: float) -> void:
+	var n = h.nightfall
+	if n.rear == null: n.build(h)
+	n.rear.light_energy = behind
+	n.shaft.light_energy = behind*2.0
+	n.moon.light_energy = front
+	n.side.light_energy = 0.0
+	h.env.environment.ambient_light_energy = around
+
+func eyes(shut: bool, seconds: float) -> void:
+	h.nightfx.ensure_screen()
+	var t: Tween = h.create_tween()
+	t.tween_property(h.nightfx.black,"color:a",1.0 if shut else 0.0,seconds)
+	await t.finished
+
+func fx(kind: String, db: float, pitch := 1.0) -> void:
+	if h.sound != null: h.sound.play_fx(kind,db,pitch)
 
 # Your eyes are open. So are theirs.
 func scene() -> void:
-	var fx = h.nightfx
-	if h.sound != null: h.sound.silence(6.0)
-	await h.get_tree().create_timer(1.1).timeout
-	if h.get("pov") != null: await h.pov.peer(h.survival.cast.face_now(),40.0,2.8)
-	else: await h.get_tree().create_timer(3.0).timeout
-	fx.ensure_screen()
-	var t: Tween = h.create_tween()
-	t.tween_property(fx.black,"color:a",1.0,0.18)
-	t.tween_interval(0.5)
-	await t.finished
-	h.survival.cast.sit_down()
-	dim(false)
-	t = h.create_tween()
-	t.tween_property(fx.black,"color:a",0.0,0.6)
-	await t.finished
+	var cast = h.survival.cast
+	var pov = h.pov
+	var here_from := eye()
+	if h.sound != null: h.sound.silence(15.0)
+	# With "Camera shake" off the head stays put; the rest is the same.
+	var held: bool = pov.begin()
+	if held:
+		pov.hold_breath(11.0)
+		pov.tunnel(0.45,1.5)
+	match WAYS[way]:
+		"closer":
+			light(1.5,0.0,0.010)
+			if held: await pov.look(cast.face_now()-Vector3(0,0.25,0),2.6,40.0)
+			await pov.wait(1.5)
+			fx("creak",-9.0,0.8)
+			await pov.wait(0.7)
+			await eyes(true,0.10)
+			cast.stand(here_from,MID)
+			cast.face_you(here_from,0.0,0.16)
+			light(1.0,0.10,0.014)
+			if held: await pov.look(cast.face_now()-Vector3(0,0.2,0),0.05,42.0)
+			await eyes(false,0.16)
+			await pov.wait(1.7)
+		"back":
+			light(0.9,0.55,0.020)
+			if held: await pov.look(cast.face_now()-Vector3(0,0.25,0),2.4,42.0)
+			await pov.wait(2.0)
+			fx("creak",-9.0,0.75)
+			var t: Tween = h.create_tween()
+			t.tween_method(func(v): light(0.9*v,0.55*v,0.020*v),1.0,0.0,0.9)
+			await t.finished
+			await pov.wait(0.6)
+			cast.stand(here_from,MID)
+			cast.face_you(here_from,0.0,-0.30)
+			t = h.create_tween()
+			t.tween_method(func(v): light(0.9*v,0.55*v,0.020*v),0.0,1.0,1.1)
+			await t.finished
+			await pov.wait(1.2)
+		"empty":
+			light(0.5,0.9,0.030)
+			if held: await pov.look(BED,1.8,46.0)
+			await pov.wait(1.3)
+			if held: await pov.look(FAR+Vector3(0,1.2,0),1.7,48.0)
+			await pov.wait(0.8)
+			fx("creak",-10.0,0.7)
+			if held: await pov.look(Vector3(1.9,1.25,1.15),1.5,52.0)
+			await pov.wait(0.9)
+	await eyes(true,0.09)
+	await near(here_from,held)
+	await eyes(true,0.12)
+	# Back on the bench. Their face is still turned this way.
+	if is_instance_valid(cold): cold.queue_free()
+	cast.sit_down()
+	cast.face_you(here_from)
+	h.nightfall.hold = false
+	await pov.wait(1.3)
+	if held: await pov.end(true)
+	await eyes(false,0.9)
 	h.survival.change_mood(-3)
+
+# Over you, breathing. A little cold light from below and nothing behind it.
+func near(from: Vector3, held: bool) -> void:
+	var cast = h.survival.cast
+	# The mask is twice the size of a face.
+	var mask := stood == "billy"
+	var gap := 1.45 if mask else 1.10 if stood in ["tiny","brock"] else 0.92
+	cast.stand(from,Vector3(from.x+0.02,0.0,from.z-gap),false,15.0 if mask else 6.0)
+	cast.face_you(from,0.0,0.22)
+	light(0.25,0.0,0.004)
+	var low := 0.10 if mask else -0.16
+	var face: Vector3 = cast.face_now()+Vector3(0,0.20 if mask else 0.04,0)
+	if held: h.pov.tunnel(0.12,0.05)
+	cold = OmniLight3D.new()
+	cold.light_color = Color("9db8d8")
+	cold.light_energy = 0.85
+	cold.light_specular = 0.0
+	cold.omni_range = 1.5
+	h.world.add_child(cold)
+	cold.global_position = face+Vector3(-0.38,-0.30,0.42)
+	if held:
+		# You are lying down; they are not.
+		await h.pov.look(face,0.05,46.0,from+Vector3(0,low,0.0))
+		h.pov.shake(0.45,0.04)
+	fx("breath",1.0,0.72)
+	if h.sound != null: h.sound.sting(-9.0)
+	await eyes(false,0.07)
+	h.nightfx.later(1.25,func(): fx("breath",0.0,0.66))
+	if held: await h.pov.look(face,2.3,37.0,from+Vector3(0,low,0.0))
+	else: await h.pov.wait(2.3)
 
 # ---------- Raven ----------
 

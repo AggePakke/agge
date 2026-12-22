@@ -2623,6 +2623,7 @@ func set_seat() -> void:
 	if h.get("company") != null: h.company.call_deferred("sync_things")
 	var seat: Sprite3D = h.companion.get_child(0)
 	if cast.h == null: cast.setup(h)
+	cast.face_away()
 	var figure: bool = cast.seat({} if away() else passenger)
 	seat.visible = not figure
 	if seat.has_meta("blink"): seat.remove_meta("blink")

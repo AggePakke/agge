@@ -43,7 +43,7 @@ func _initialize() -> void:
 		while not game.night: await process_frame
 	await shot("wake",1.94 if real else 0.48)
 	assert(game.nightfall.active and not game.lamp.visible)
-	await shot("night",3.65)
+	await shot("night",6.6)
 	assert(game.nightfall.adjust>0.99)
 	var old_shadows: Array = game.nightfx.curtain_shadows.duplicate()
 	s.continue_night()
