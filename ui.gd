@@ -513,6 +513,10 @@ func staged(name: String, fallback: String, at: Vector2, level: float) -> float:
 	hud.draw_texture_rect(tex,Rect2(at,sz),false)
 	return STAGE_PX
 
+# v0.92: on the day before, a gauge shows up the first time it matters.
+func knows(gauge: String) -> bool:
+	return not h.before() or h.prologue.knows(gauge)
+
 func draw_hud() -> void:
 	if h.survival == null: return
 	pulse_diary()
@@ -522,62 +526,71 @@ func draw_hud() -> void:
 	var y := 4.0
 	# v57 (Agge): words, not numbers. The icons show your body; what you
 	# have left lives in the fridge and the tank. A red mark when it's critical.
-	var w := staged("health","heart",Vector2(x,y),h.health/100.0)
-	tip_rects["Health · %s. Rest heals you when fed, watered and warm." % s.health_word()] = Rect2(Vector2(x,y),Vector2(w,w))
-	if h.health < 30: warn(Vector2(x+w-6,y+18))
-	x += w + 6
-	w = staged("hunger","can",Vector2(x,y),s.satiety/100.0)
-	tip_rects["Hunger · %s. %s in the fridge." % [s.need_word(s.satiety,"food"),s.count_word(h.food,"tin")]] = Rect2(Vector2(x,y),Vector2(w,w))
-	if s.satiety < 20: warn(Vector2(x+w-6,y+18))
-	x += w + 6
-	w = staged("water","drop",Vector2(x,y),s.hydration/100.0)
-	tip_rects["Thirst · %s. The tank is %s." % [s.need_word(s.hydration,"water"),s.tank_word()]] = Rect2(Vector2(x,y),Vector2(w,w))
-	if s.hydration < 25: warn(Vector2(x+w-6,y+18))
-	x += w + 6
-	w = staged("warmth","therm",Vector2(x,y),s.warmth/100.0)
-	tip_rects["Warmth · %s. %s" % [s.warmth_word(),s.warmth_hint()]] = Rect2(Vector2(x,y),Vector2(w,w))
-	if s.warmth < 25: warn(Vector2(x+w-6,y+18))
-	x += w + 14
-	# v61 (Agge): daylight. Six parts of the day, Dawn to Dusk. v66: Codex'
-	# arc lights one more part as the day goes; dimmed when the light is gone.
-	var left: int = h.energy
-	var now: int = s.daylight_index(left)
-	var left_word: String = "No daylight left" if left <= 0 else ("One part of the day left" if left == 1 else "%s parts of the day left" % ["","","Two","Three","Four","Five","Six"][mini(left,6)])
-	var day_tex := stage_icon("daylight",(now+1)/6.0)
-	var arc_w := STAGE_PX
-	if suns_on():
-		arc_w = draw_suns(Vector2(x,y),left)
-	elif day_tex != null:
-		var dim := Color(0.45,0.5,0.75) if (h.night or left <= 0) else Color.WHITE
-		hud.draw_texture_rect(day_tex,Rect2(Vector2(x,y)+Vector2(3,3),Vector2(arc_w,arc_w)),false,Color(0,0,0,0.5))
-		hud.draw_texture_rect(day_tex,Rect2(Vector2(x,y),Vector2(arc_w,arc_w)),false,dim)
-	else:
-		arc_w = 236.0
-		draw_daylight(Vector2(x,y),arc_w)
-	tip_rects["Daylight · %s. %s. Most things take a part of the day. Eating and drinking don't." % [s.part_now(),left_word]] = Rect2(Vector2(x,y),Vector2(arc_w,STAGE_PX))
-	# v37: fuel, same reading as the needle on the dashboard.
-	x += arc_w + 14
-	var fuel: int = s.jobs.fuel
-	w = staged("fuel","jerry",Vector2(x,y),fuel/100.0)
-	tip_rects["Fuel · %s %s Siphon from wrecked cars at a stop." % [s.jobs.fuel_word(),s.jobs.drives_word()]] = Rect2(Vector2(x,y),Vector2(w,w))
-	if fuel < 15: warn(Vector2(x+w-6,y+18))
-	# v0.91 (Agge): how whole the camper is, the way the boat is shown in Don't
-	# Sleep with the Fishes. The only number up here.
-	x += w + 10
-	var whole: int = s.jobs.condition()
-	icon("van",Vector2(x,y+4),1.0)
-	var tag_at := Rect2(Vector2(x-2,y+62),Vector2(68,25))
-	if plate_box == null: plate_box = paper(Color("d9c79c"),Color("8a6f48"),0,false)
-	hud.draw_style_box(plate_box,tag_at)
-	var tone := PENCIL if whole >= 50 else (Color("8a4a12") if whole >= 25 else Color("9c1f16"))
-	hud.draw_string(font_bold,tag_at.position+Vector2(0,19),"%d%%" % whole,HORIZONTAL_ALIGNMENT_CENTER,tag_at.size.x,19,tone)
-	tip_rects["The camper · %s" % s.jobs.wear_word()] = Rect2(Vector2(x,y),Vector2(68,88))
-	if whole < 25: warn(Vector2(x+62,y+18))
+	var w := 0.0
+	if knows("health"):
+		w = staged("health","heart",Vector2(x,y),h.health/100.0)
+		tip_rects["Health · %s. Rest heals you when fed, watered and warm." % s.health_word()] = Rect2(Vector2(x,y),Vector2(w,w))
+		if h.health < 30: warn(Vector2(x+w-6,y+18))
+		x += w + 6
+	if knows("hunger"):
+		w = staged("hunger","can",Vector2(x,y),s.satiety/100.0)
+		tip_rects["Hunger · %s. %s in the fridge." % [s.need_word(s.satiety,"food"),s.count_word(h.food,"tin")]] = Rect2(Vector2(x,y),Vector2(w,w))
+		if s.satiety < 20: warn(Vector2(x+w-6,y+18))
+		x += w + 6
+	if knows("water"):
+		w = staged("water","drop",Vector2(x,y),s.hydration/100.0)
+		tip_rects["Thirst · %s. The tank is %s." % [s.need_word(s.hydration,"water"),s.tank_word()]] = Rect2(Vector2(x,y),Vector2(w,w))
+		if s.hydration < 25: warn(Vector2(x+w-6,y+18))
+		x += w + 6
+	if knows("warmth"):
+		w = staged("warmth","therm",Vector2(x,y),s.warmth/100.0)
+		tip_rects["Warmth · %s. %s" % [s.warmth_word(),s.warmth_hint()]] = Rect2(Vector2(x,y),Vector2(w,w))
+		if s.warmth < 25: warn(Vector2(x+w-6,y+18))
+		x += w + 14
+	var arc_w := 0.0
+	if knows("daylight"):
+		# v61 (Agge): daylight. Six parts of the day, Dawn to Dusk. v66: Codex'
+		# arc lights one more part as the day goes; dimmed when the light is gone.
+		var left: int = h.energy
+		var now: int = s.daylight_index(left)
+		var left_word: String = "No daylight left" if left <= 0 else ("One part of the day left" if left == 1 else "%s parts of the day left" % ["","","Two","Three","Four","Five","Six"][mini(left,6)])
+		var day_tex := stage_icon("daylight",(now+1)/6.0)
+		arc_w = STAGE_PX
+		if suns_on():
+			arc_w = draw_suns(Vector2(x,y),left)
+		elif day_tex != null:
+			var dim := Color(0.45,0.5,0.75) if (h.night or left <= 0) else Color.WHITE
+			hud.draw_texture_rect(day_tex,Rect2(Vector2(x,y)+Vector2(3,3),Vector2(arc_w,arc_w)),false,Color(0,0,0,0.5))
+			hud.draw_texture_rect(day_tex,Rect2(Vector2(x,y),Vector2(arc_w,arc_w)),false,dim)
+		else:
+			arc_w = 236.0
+			draw_daylight(Vector2(x,y),arc_w)
+		tip_rects["Daylight · %s. %s. Most things take a part of the day. Eating and drinking don't." % [s.part_now(),left_word]] = Rect2(Vector2(x,y),Vector2(arc_w,STAGE_PX))
+	if knows("fuel"):
+		# v37: fuel, same reading as the needle on the dashboard.
+		x += arc_w + 14
+		var fuel: int = s.jobs.fuel
+		w = staged("fuel","jerry",Vector2(x,y),fuel/100.0)
+		tip_rects["Fuel · %s %s Siphon from wrecked cars at a stop." % [s.jobs.fuel_word(),s.jobs.drives_word()]] = Rect2(Vector2(x,y),Vector2(w,w))
+		if fuel < 15: warn(Vector2(x+w-6,y+18))
+	if knows("camper"):
+		# v0.91 (Agge): how whole the camper is, the way the boat is shown in Don't
+		# Sleep with the Fishes. The only number up here.
+		x += w + 10
+		var whole: int = s.jobs.condition()
+		icon("van",Vector2(x,y+4),1.0)
+		var tag_at := Rect2(Vector2(x-2,y+62),Vector2(68,25))
+		if plate_box == null: plate_box = paper(Color("d9c79c"),Color("8a6f48"),0,false)
+		hud.draw_style_box(plate_box,tag_at)
+		var tone := PENCIL if whole >= 50 else (Color("8a4a12") if whole >= 25 else Color("9c1f16"))
+		hud.draw_string(font_bold,tag_at.position+Vector2(0,19),"%d%%" % whole,HORIZONTAL_ALIGNMENT_CENTER,tag_at.size.x,19,tone)
+		tip_rects["The camper · %s" % s.jobs.wear_word()] = Rect2(Vector2(x,y),Vector2(68,88))
+		if whole < 25: warn(Vector2(x+62,y+18))
 	# Day plaque, top right
 	var plaque := Rect2(Vector2(1144,14),Vector2(122,52))
 	if plaque_box == null: plaque_box = stepped_box(Color(0.09,0.07,0.05,0.82),Color("4b3624"))
 	hud.draw_style_box(plaque_box,plaque)
-	var label := "DAY %d" % h.day
+	var label := "DAY %d" % h.day if not h.before() else "THU"
 	hud.draw_string_outline(font_bold,plaque.position+Vector2(0,35),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,26,4,Color(0,0,0,0.8))
 	hud.draw_string(font_bold,plaque.position+Vector2(0,35),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,26,INK)
 
@@ -750,21 +763,22 @@ func build_diary_button() -> void:
 	diary_button.size = Vector2(56,56)
 	diary_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	diary_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	diary_button.tooltip_text = "Diary (J)"
+	diary_button.tooltip_text = "The road book (J)"
 	diary_button.pressed.connect(func(): open_diary())
 	h.add_child(diary_button)
 
 func open_diary() -> void:
 	if h.intro_active or h.survival == null: return
 	if h.has_node("Diary"): return
-	var d = preload("res://diary.gd").new()
+	if h.before() and h.prologue.step != "book": return
+	var d = preload("res://book.gd").new()
 	d.name = "Diary"
 	d.open(h)
 
 func pulse_diary() -> void:
 	if diary_button == null or h.survival == null: return
-	diary_button.visible = not h.intro_active
-	if h.survival.diary_unread:
+	diary_button.visible = not h.has_node("Diary") and not h.intro_active and (not h.before() or h.prologue.step in ["book","leave","seat"])
+	if h.survival.diary_unread or (h.before() and h.prologue.step == "book"):
 		var w := 0.5 + 0.5*sin(Time.get_ticks_msec()/260.0)
 		diary_button.modulate = Color(1.0,1.0,1.0).lerp(Color(1.6,1.45,0.9),w)
 	else: diary_button.modulate = Color(0.85,0.85,0.85)
@@ -831,7 +845,7 @@ func show_hud(visible: bool) -> void:
 	visible = visible and not (h.nightfx != null and h.nightfx.focused)
 	hud.visible = visible
 	var free: bool = h.detail_mode.is_empty() and not h.event_active and not h.animation_busy
-	sign.visible = visible and free
+	sign.visible = visible and free and not h.before()
 	if visible and sign.visible: sign.queue_redraw()
 
 # v57: the morning, at a glance: what the night gave and took, as icons.

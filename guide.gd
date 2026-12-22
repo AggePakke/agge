@@ -142,7 +142,7 @@ func _process(delta: float) -> void:
 	if not checked:
 		checked = true
 		enabled = wanted(h)
-	if not enabled or h.survival == null: return
+	if not enabled or h.survival == null or h.before(): return
 	live.clear()
 	watch()
 	if showing != "":

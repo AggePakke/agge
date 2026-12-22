@@ -9,7 +9,7 @@ var uses := {"Disposable camera":4,"Splint":1,"Tourniquet":1,"Water test strips"
 
 # v67 (Agge): fewer things, each with a clear use. These are gone from the
 # game: not in the house, not in the camper, never asked for by an event.
-const REMOVED := ["Pocket watch","Cassette player","Bird charm","Compass","Whistle","Map case","Notebook",
+const REMOVED := ["Road map","Pocket watch","Cassette player","Bird charm","Compass","Whistle","Map case","Notebook",
 	"Disposable camera","Camera","Soap","Headlight bulb","Pressure gauge","Fuse box","Inhaler","Solar charger",
 	"Walkie-talkie","Lightsticks","Paracord","Sewing kit","Tinder","Fire steel","Water test strips","Antiseptic",
 	"Closure strips","Compression bandage","Splint","Tourniquet","First aid pouch","Rehydration salts",
@@ -279,13 +279,6 @@ func click(label: String) -> bool:
 		"Binoculars":
 			var b: Button = h.button("Scan the area",func(): scan(),h.choices)
 			b.disabled = s.scout_day == h.day
-		"Road map":
-			var b: Button = h.button("Plan the route",func():
-				s.map_day = h.day
-				var gain := 1 if s.roll(70) else 0
-				s.stop_bonus = maxi(s.stop_bonus,gain)
-				done("You trace a route past three villages and a rest stop that might not be picked clean." if gain > 0 else "Every road on the map is crossed out in pencil. You find nothing new."),h.choices)
-			b.disabled = s.map_day == h.day
 		# v68 (continuity): firewood comes from the place you're at, outside,
 		# and the cutting costs daylight there. The tool just lives here.
 		"Hand saw", "Hatchet", "Pocketknife":

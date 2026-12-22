@@ -15,7 +15,7 @@ const ACTIONS := [
 	["drive","Drive off (house)",KEY_F],
 	["kitchen","Kitchen",KEY_K],
 	["light","Flashlight",KEY_L],
-	["diary","Diary",KEY_J],
+	["diary","Road book",KEY_J],
 	["turn","Turn the seat",KEY_SPACE],
 ]
 

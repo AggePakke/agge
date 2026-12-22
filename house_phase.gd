@@ -433,9 +433,9 @@ func build_house() -> void:
 	window(Vector3(6.0,1.8,8.94),Vector3(0,0,-1),0.7)
 	# v34: the utility window is a real one now (house_scare.build_window).
 	# The front door stands open into the hall.
-	bx(Vector3(5.50,1.1,0.55),Vector3(0.05,2.2,1.0),mats.outside_c)
-	bx(Vector3(5.53,1.6,0.55),Vector3(0.02,0.5,0.6),mats.glass)
-	bx(Vector3(5.54,1.0,0.92),Vector3(0.05,0.05,0.14),mats.metal)
+	front_leaf = [bx(Vector3(5.50,1.1,0.55),Vector3(0.05,2.2,1.0),mats.outside_c),
+		bx(Vector3(5.53,1.6,0.55),Vector3(0.02,0.5,0.6),mats.glass),
+		bx(Vector3(5.54,1.0,0.92),Vector3(0.05,0.05,0.14),mats.metal)]
 	# Interior doors stand open against the wall.
 	door_leaf(Vector3(1.62,0,5.05),Vector3(0,0,1))
 	door_leaf(Vector3(5.52,0,5.05),Vector3(0,0,1))
@@ -1821,7 +1821,7 @@ func build_items() -> void:
 	put("Whistle","hall_chest",0,-0.35); put("Compass","hall_chest",0,0.35); put("Headlamp","hall_bench",0,-0.3)
 	put("Wool socks","hall_shoes",0,0.25)
 	put("Enamel bowl","plate_shelf",0.25); put("Water tablets","plate_shelf_top",-0.1); put("Storm lighter","counter_mid",0,-0.25)
-	put("Enamel mug","kitchen_table",0.2,0.25); put("Road map","kitchen_table",-0.2,0.3); put("Cutting board","counter_south",0,0.38)
+	put("Enamel mug","kitchen_table",0.2,0.25); put("Cutting board","counter_south",0,0.38)
 	put("Soap","sink_edge",0,-0.25); put("Sewing kit","basket",0,0); put("Rehydration salts","mirror_cabinet",0,0.35); put("Closure strips","mirror_cabinet",0,-0.35)
 	put("Pocket watch","nightstand_e",0,0); put("Lightsticks","drawers",0,-0.25)
 	put("Rope","ushelf_4",0,0.1); put("Paracord","ushelf_2",0,-0.3); put("Water filter","ushelf_3",0,0.3)
@@ -2128,6 +2128,15 @@ func build_overlay() -> void:
 
 var film
 var cuts := false
+# v0.92 (Agge): you come home from the campsite the evening before. A few
+# things fell out on the gravel: pick them up and load them, the way it works
+# in the house later. Then the key, the hall, the sofa and the television.
+static var arriving := false
+const FALLEN := [["Canned food",Vector3(7.3,0,-5.6)],["Matches",Vector3(4.3,0,-4.6)],["Water bottle",Vector3(7.7,0,-4.0)]]
+const YARD := Rect2(2.0,-8.3,8.6,7.6)
+var front_leaf: Array = []
+var shut_door: Node3D
+
 var shot_time := 0.0
 var return_view: Transform3D
 
@@ -2158,13 +2167,108 @@ func begin() -> void:
 	look_yaw = 180.0
 	look_pitch = -4.0
 	cuts = "--skip-intro" not in OS.get_cmdline_user_args() or "--test-film" in OS.get_cmdline_user_args()
-	if cuts:
-		phase = "broadcast"
-		film = preload("res://bulletin.gd").new()
-		film.start(self)
+	if cuts and arriving: start_gravel()
+	elif cuts: start_film()
 	else: start_clock()
+	arriving = false
+
+func start_film() -> void:
+	phase = "broadcast"
+	film = preload("res://bulletin.gd").new()
+	film.start(self)
+
+func start_gravel() -> void:
+	phase = "gravel"
+	for leaf in front_leaf: leaf.hide()
+	# The dog and the cat were with you; they come in when you do.
+	for a in pickups:
+		if a.get_meta("label","") in ["Dog","Cat"]: a.hide()
+	shut_door = Node3D.new()
+	shut_door.position = Vector3(5.46,0,0.0)
+	root.add_child(shut_door)
+	bx(Vector3(0.54,1.1,0),Vector3(1.08,2.2,0.05),mats.outside_c,shut_door)
+	for side in [-0.03,0.03]:
+		bx(Vector3(0.54,1.62,side),Vector3(0.6,0.5,0.02),mats.glass,shut_door)
+		bx(Vector3(0.95,1.0,side*1.5),Vector3(0.14,0.05,0.05),mats.metal,shut_door)
+	for one in FALLEN:
+		add_pickup(one[0],one[1])
+		# The lamp in the camper door reaches them, just.
+		var spill := OmniLight3D.new()
+		spill.light_color = Color("ffd9a0")
+		spill.light_energy = 0.9
+		spill.omni_range = 1.3
+		spill.position = Vector3(0,0.7,0)
+		pickups.back().add_child(spill)
+	body.position = Vector3(7.2,0.02,-7.4)
+	look_yaw = 150.0
+	look_pitch = -14.0
+	fade.color.a = 1.0
+	title_label.text = "Home. The back locker came open on the last bend."
+	h.sound.play_fx("engine",-16.0,0.7)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	create_tween().tween_property(fade,"color:a",0.0,1.4)
+	get_tree().create_timer(4.0).timeout.connect(func():
+		if phase == "gravel" and stowed.is_empty() and held.is_empty(): title_label.text = "Pick your things up off the gravel.")
+
+# How many of the fallen things are not in the camper yet.
+func on_gravel() -> int:
+	var n := 0
+	for one in FALLEN:
+		if not one[0] in stowed: n += 1
+	return n
+
+func at_front_door() -> bool:
+	return phase == "gravel" and body.position.z > -2.4 and absf(body.position.x-6.0) < 1.3
+
+# The key, the hall, the living room, the sofa. Nobody's hands in the picture.
+func walk_in() -> void:
+	phase = "walkin"
+	focus = null
+	for control in layer.get_children():
+		if control is CanvasItem and control != fade: control.hide()
+	zone_material.albedo_color.a = 0.0
+	var base := root.global_position
+	var look_from := func(from: Vector3, to: Vector3) -> Transform3D:
+		return Transform3D(Basis(),base+from).looking_at(base+to,Vector3.UP)
+	var go := func(from: Vector3, to: Vector3, time: float) -> void:
+		var t := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		t.tween_property(camera,"global_transform",look_from.call(from,to),time)
+		t.tween_property(camera,"fov",62.0,time)
+		await t.finished
+	var step := func(n: int) -> void:
+		for i in n: get_tree().create_timer(i*0.46).timeout.connect(func(): h.sound.yours("step",-13.0,randf_range(0.9,1.05)))
+	step.call(2)
+	await go.call(Vector3(6.05,1.62,-0.95),Vector3(6.4,1.02,0.0),0.9)
+	h.sound.yours("lock",-5.0)
+	await get_tree().create_timer(0.9).timeout
+	h.sound.yours("creak",-9.0)
+	var swing := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	swing.tween_property(shut_door,"rotation_degrees:y",-94.0,1.1)
+	await go.call(Vector3(6.05,1.66,-0.85),Vector3(6.0,1.5,3.0),0.8)
+	step.call(5)
+	await go.call(Vector3(6.0,1.66,1.5),Vector3(5.4,1.5,3.2),1.4)
+	await go.call(Vector3(5.3,1.66,2.1),Vector3(2.0,1.3,2.3),0.9)
+	for leaf in front_leaf: leaf.show()
+	shut_door.hide()
+	h.sound.yours("door",-16.0,0.8)
+	step.call(5)
+	await go.call(Vector3(3.3,1.64,1.75),Vector3(0.9,1.0,1.9),1.2)
+	await go.call(Vector3(1.25,1.60,1.40),Vector3(1.0,0.8,3.2),1.1)
+	h.sound.yours("thump",-18.0,0.8)
+	await go.call(Vector3(0.75,1.14,2.48),Vector3(3.4,0.59,3.26),0.9)
+	await get_tree().create_timer(0.5).timeout
+	h.sound.yours("shutter",-13.0,0.8)
+	body.position = Vector3(6.0,0.02,1.2)
+	look_yaw = 180.0
+	look_pitch = -4.0
+	title_label.text = ""
+	for control in layer.get_children():
+		if control is CanvasItem: control.show()
+	start_film()
 
 func start_clock():
+	for a in pickups:
+		if is_instance_valid(a) and a.get_meta("label","") in ["Dog","Cat"]: a.show()
 	layer.visible = true
 	camera.fov = 72.0
 	camera.global_position = body.global_position+Vector3.UP*EYE
@@ -2211,6 +2315,17 @@ func _process(delta: float) -> void:
 			get_tree().create_timer(3.5).timeout.connect(clear_title.bind("The back door"))
 		return
 	if phase=="leaving" and cuts: return
+	if phase=="walkin": return
+	if phase=="gravel":
+		move(delta)
+		body.position.x = clampf(body.position.x,YARD.position.x,YARD.end.x)
+		body.position.z = clampf(body.position.z,YARD.position.y,YARD.end.y)
+		animate_figures(delta)
+		update_focus()
+		pulse_items()
+		update_hud()
+		zone_material.albedo_color.a = (0.30+0.18*sin(Time.get_ticks_msec()*0.005)) if not held.is_empty() else 0.06
+		return
 	if phase == "off" or phase == "done" or phase == "dead": return
 	if phase in ["look","pack"]:
 		clock -= delta
@@ -2428,6 +2543,10 @@ func update_hud() -> void:
 	if phase == "pack" and in_zone():
 		if held.size() > 0: prompt = "[%s] Put it in the camper" % preload("res://keys.gd").name_of("use")
 		else: prompt = "[%s] Drive away now" % preload("res://keys.gd").name_of("drive")
+	elif phase == "gravel" and in_zone() and not held.is_empty():
+		prompt = "[%s] Put it in the camper" % preload("res://keys.gd").name_of("use")
+	elif at_front_door() and focus == null:
+		prompt = "[%s] Unlock the front door" % preload("res://keys.gd").name_of("use") if on_gravel() == 0 and held.is_empty() else "The camper first"
 	elif focus != null:
 		var name_value: String = focus.get_meta("label")
 		if name_value == "Survivor": prompt = survivor_person.name if phase == "look" else "[%s] \"Come with me.\"" % preload("res://keys.gd").name_of("use")
@@ -2452,7 +2571,7 @@ func update_hud() -> void:
 
 # Mouse look is read in _input so nothing in the UI can swallow it.
 func _input(event: InputEvent) -> void:
-	if phase in ["off","done","leaving","dead","broadcast","breach"]: return
+	if phase in ["off","done","leaving","dead","broadcast","breach","walkin"]: return
 	if event is InputEventMouseMotion:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		var sens: float = 0.16*(h.pause_menu.sensitivity if h.pause_menu != null else 1.0)
@@ -2491,6 +2610,10 @@ func interact() -> void:
 	if phase == "look":
 		title_label.text = "Not yet. Look first, then grab."
 		return
+	if at_front_door() and focus == null:
+		if on_gravel() == 0 and held.is_empty(): walk_in()
+		else: warn("YOUR THINGS ARE STILL OUT HERE")
+		return
 	if in_zone() and not held.is_empty():
 		var names: Array = []
 		for item in held:
@@ -2498,6 +2621,7 @@ func interact() -> void:
 			names.append(item[0])
 		title_label.text = "Loaded: " + ", ".join(names)
 		held.clear()
+		if phase == "gravel": title_label.text = "That's all of it. The key is in your pocket." if on_gravel() == 0 else "In the camper. There's more on the ground."
 		get_tree().create_timer(2.0).timeout.connect(clear_title.bind("Loaded"))
 		return
 	if focus == null: return
@@ -2510,6 +2634,7 @@ func interact() -> void:
 		warn("NO MORE SPACE" if slots_used() >= HANDS else "NOT ENOUGH SPACE  (needs %d slots)" % slots)
 		return
 	held.append([name_value,slots,focus.get_meta("texture")])
+	if phase == "gravel": title_label.text = "You can carry three things. The marked spot by the camper takes them." if held.size() == 1 else title_label.text
 	make_noise(5.0)
 	pickups.erase(focus)
 	focus.queue_free()
@@ -2536,7 +2661,7 @@ func warn(text_value: String) -> void:
 # Put the last thing you picked up back down in front of you.
 func drop() -> void:
 	make_noise(5.0)
-	if held.is_empty() or phase != "pack": return
+	if held.is_empty() or not phase in ["pack","gravel"]: return
 	var item: Array = held.pop_back()
 	var forward := -Basis(Vector3.UP,deg_to_rad(look_yaw)).z
 	var spot := body.position+forward*0.7

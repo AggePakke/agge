@@ -182,9 +182,30 @@ func continue_run() -> void:
 
 func new_run(mode: String = "normal") -> void:
 	preload("res://runs.gd").pending_mode = mode
+	# v0.92 (Agge): the day before comes first. Once you know it you may skip it.
+	if preload("res://prologue.gd").played(): pick_start()
+	else: leave_for(true)
+
+func leave_for(day_before: bool) -> void:
 	preload("res://save_game.gd").delete()
+	preload("res://prologue.gd").carry = {}
 	close()
-	h.start_intro(true)
+	if day_before: h.start_prologue()
+	else: h.start_intro(true)
+
+func pick_start() -> void:
+	clear_page()
+	box.add_child(label("Where does it start?",26,Color("cfa75a")))
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0,10)
+	box.add_child(gap)
+	var first := button("Skip to the house",leave_for.bind(false))
+	row(first)
+	box.add_child(label("The evening it started.",16,Color("8a7a60")))
+	row(button("From the beginning",leave_for.bind(true)))
+	box.add_child(label("The day before, by the lake.",16,Color("8a7a60")))
+	back_button()
+	first.grab_focus.call_deferred()
 
 # v69 (E): a page in place of the main buttons.
 func clear_page() -> void:

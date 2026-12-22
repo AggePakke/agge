@@ -546,6 +546,7 @@ func curve(z:float)->float:
 
 func position_road(d:float):
 	var travel:=slot*LENGTH+d
+	travelled=travel
 	cam.position.x=curve(travel)+1.15
 	var steering:=atan((curve(travel+3)-curve(travel-3))/6.)
 	cam.rotation.y=-steering+turn_yaw
@@ -609,6 +610,48 @@ func position_road(d:float):
 			figure.position.x=.055*sin(t*1.35)
 			figure.position.y=.9+.011*absf(sin(t*1.35))
 			figure.flip_h=n.position.x<cam.position.x
+
+# v0.92: two police cars go past on the way home, lights on, towards the town.
+var travelled:=0.0
+var police:=[]
+var police_at:=-1.0
+func patrol(when:float):
+	police_at=when
+	if not police.is_empty(): return
+	for i in 2:
+		var c:=car("d8dcdc",false)
+		cube(c,Vector3(0,.80,0),Vector3(1.86,.16,2.6),"23385e")
+		for side in [-1,1]:
+			var lens:=cube(c,Vector3(side*.32,1.55,0),Vector3(.5,.14,.24),"3050ff" if side<0 else "ff3020")
+			var glow:=StandardMaterial3D.new()
+			glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+			lens.material_override=glow
+			var l:=OmniLight3D.new()
+			l.light_color=Color("4066ff") if side<0 else Color("ff4030")
+			l.omni_range=9.0
+			l.position=Vector3(side*.5,1.9,0)
+			c.add_child(l)
+			c.set_meta("lens_l" if side<0 else "lens_r",glow)
+			c.set_meta("lamp_l" if side<0 else "lamp_r",l)
+		view.add_child(c)
+		police.append(c)
+
+func run_patrol(time:float):
+	for i in police.size():
+		var c:Node3D=police[i]
+		var t:=time-police_at-i*.9
+		c.visible=police_at>=0.0 and t>0.0 and t<6.0
+		if not c.visible: continue
+		var gap:=-9.0+9.0*t+3.2*t*t
+		var z:=travelled+gap
+		c.position=Vector3(curve(z)-1.75+1.9*smoothstep(2.2,4.0,t),hill(z)-hill(travelled),-gap)
+		c.rotation.y=-atan((curve(z+3)-curve(z-3))/6.)
+		var beat:=int(time*7.0+i)%2==0
+		for side in [-1,1]:
+			var on:bool=beat==(side<0)
+			var tone:=Color("5c7dff") if side<0 else Color("ff5a44")
+			(c.get_meta("lens_l" if side<0 else "lens_r") as StandardMaterial3D).albedo_color=tone if on else tone.darkened(.75)
+			(c.get_meta("lamp_l" if side<0 else "lamp_r") as OmniLight3D).light_energy=3.2 if on else 0.0
 
 # The crows lift off the asphalt, the fox runs for the trees, the moose only looks.
 var roamers:=[]
@@ -691,6 +734,7 @@ func tick(time:float):
 		# v73: you are already in the lane when the road comes into view, not
 		# parked on the grass in a lay-by.
 		position_road(22.+134.*x*(.46+.54*x))
+		if not police.is_empty(): run_patrol(time)
 		return
 	if not approaching:
 		approaching=true

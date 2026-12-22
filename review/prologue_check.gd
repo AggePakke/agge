@@ -68,28 +68,13 @@ func run():
 	await create_timer(4.0).timeout
 	assert(not g.intro_active)
 	await shot("cal")
-	var d=preload("res://diary.gd").new()
-	d.open(g)
-	for button in d.find_children("*","Button",true,false):
-		if button.text=="Field notes": button.pressed.emit()
-	assert(d.reading_notes)
-	var book=d.get_child(-1)
-	assert(book.visible)
-	for i in 8:
-		book.show_page(i)
-		await create_timer(0.29).timeout
-		await shot("book"+str(i))
-	var event=InputEventKey.new()
-	event.keycode=KEY_ESCAPE
-	event.pressed=true
-	root.push_input(event)
-	await process_frame
-	assert(d.visible and not d.reading_notes)
+	g.ui.open_diary()
+	await create_timer(0.4).timeout
+	var d=g.get_node("Diary")
+	for i in 5:
+		d.go(i)
+		await create_timer(0.35).timeout
+		await shot("book%d"%i)
 	d.close()
-	var state=weakref(g.survival)
-	g.queue_free()
-	await process_frame
-	await process_frame
-	assert(state.get_ref()==null)
 	print("PROLOGUE_OK")
 	quit()

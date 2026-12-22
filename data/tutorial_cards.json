@@ -44,13 +44,13 @@
   {
     "id": "drive",
     "title": "Driving on",
-    "text": "DRIVE ON takes you somewhere\nnew, and you can't come back.\nYour route decides where you go.",
+    "text": "DRIVE ON takes you somewhere\nnew, and you can't come back.\nNobody knows what's up the road.",
     "trigger": "first_forward_view"
   },
   {
     "id": "diary",
-    "title": "Your diary",
-    "text": "Your diary records what happened.\nClick it whenever you want\nto look back.",
+    "title": "This book",
+    "text": "Everything you see and hear ends\nup in here. Turn it by the corners,\nthe arrow keys or the wheel.",
     "trigger": "first_diary_pulse"
   },
   {
@@ -130,5 +130,29 @@
     "title": "On your own",
     "text": "That's all I know. If somebody\nrides with you, they can go out\nfor you. The rest is yours.",
     "trigger": "pace"
+  },
+  {
+    "id": "bucket",
+    "title": "The hatch",
+    "text": "When it rains the hatch drips.\nA bucket under it, and the drip\nis water you didn't carry.",
+    "trigger": "book"
+  },
+  {
+    "id": "fire",
+    "title": "The stove",
+    "text": "Sticks lie along the trees outside.\nOne armful and a match keep the\ncold out for a night.",
+    "trigger": "book"
+  },
+  {
+    "id": "phone",
+    "title": "The phone",
+    "text": "It lights up when it has something\nto say. The charger died with the\npower, so it won't last.",
+    "trigger": "book"
+  },
+  {
+    "id": "chance",
+    "title": "Taking a chance",
+    "text": "Some choices can go wrong. The\nright thing in your hand helps\nmore than luck. Things wear out.",
+    "trigger": "book"
   }
 ]

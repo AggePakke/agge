@@ -10,7 +10,15 @@
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
-## In Claude's copy since v0.83 (v0.91, not in `main` yet)
+## In Claude's copy since v0.83 (v0.92, not in `main` yet)
+- v0.92: the day before (`prologue.gd`). A first run starts on Thursday morning in the camper: every gauge, the stove, the leak, the phone, a neighbour, the book and the wheel are taught by doing them once. Then you drive home, pick three things off the gravel, unlock the door and switch on the television (`house_phase.gd`: phases gravel and walkin). After that the title page offers "Skip to the house" or "From the beginning". What you answered comes along in `prologue.carry`.
+- v0.92: `phone.gd` is a phone that floats up (nobody holds it). Cal's texts and voicemail, and mornings two to four; it is dead on day five. `STILL_HERE_PHONE=1` uses it in tests.
+- v0.92: `signs.gd` holds everything that reminds you of the goal: Cal's marks after a drive, letters (`letter.gd`), radio news. It never says what to do next. The Road map is out of the game, and no route is shown anywhere.
+- v0.92: `book.gd` replaces the diary viewer: Today, Journal, People, How to, Clippings. Click a page corner, use the arrow keys, the wheel or 1 to 5. `diary.gd` only writes the text now.
+- v0.92: Earl, the neighbour from the day before, comes back after day four and remembers what you answered (`survival.neighbour_again`).
+- v0.92: the digit 5 in `fonts/PixelifySans.ttf` is redrawn; it read as an S.
+- Codex could paint: a phone body, letter paper, polaroid frames and book tabs. All of it is drawn in code now and works without pictures.
+- Tests: `review/v92_start.gd` (title to first drive; `QUICK=1`, `ANSWER=lied`, `FROM=gravel`), `review/v92_book.gd` (book, letters, phone mornings, Earl, saving).
 - v0.91: fewer, clearer jobs. A day has six suns; a job costs 1, 2, 3 or 4 and the price is in its label ("· 2 daylight", which makes the suns blink). Labels never say what you could win or lose. Talking, eating, drinking and boiling are free.
 - v0.91: `pace.gd` decides what comes when: `NIGHT_FROM` (first night per event), `WINTER_ONLY` (frost and hail), `JOB_FROM` (what a first-time player gets on days 2 to 6; nothing is held back after day 6 or for somebody who has lived six days before). The first two nights can't kill.
 - v0.91: the camper's condition in percent (`dayjobs.condition()`), the only number on the screen. Three sizes of repair in `REPAIRS`.

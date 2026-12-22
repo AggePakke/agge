@@ -104,6 +104,9 @@ var outdoor
 var nightfall := preload("res://nightfall.gd").new()
 var hollow := preload("res://hollow.gd").new()
 var dusk := preload("res://dusk.gd").new()
+var prologue   # v0.92: the day before, while it lasts
+
+func before() -> bool: return prologue != null and prologue.active
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2386,6 +2389,28 @@ func autosave() -> void:
 	saver.save()
 	save_day = day
 
+var phone
+func phone_up():
+	if phone == null:
+		phone = preload("res://phone.gd").new()
+		phone.setup(self)
+	return phone
+
+# When nothing else wants the player: a letter to read, or the phone.
+func small_things() -> void:
+	if before() or survival == null or not survival.story.real_phone(): return
+	if event_active or animation_busy or turning or detail_mode != "" or night or health <= 0 or survival.morning_active or survival.card.visible or v4.driving: return
+	if get_node_or_null("Diary") != null or (phone != null and phone.open): return
+	if not survival.story.letter.is_empty(): survival.story.show_letter()
+	elif survival.story.phone_day != day and day >= 2 and day <= 5: survival.story.morning_phone()
+
+# v0.92: the day before, in the camper. It ends at the house.
+func start_prologue() -> void:
+	survival.begin_run(preload("res://runs.gd").pending_mode)
+	prologue = preload("res://prologue.gd").new()
+	prologue.setup(self)
+	prologue.begin()
+
 func start_intro(force: bool = false) -> void:
 	if not force:
 		if get_tree().current_scene != self: return
@@ -2401,9 +2426,10 @@ func start_intro(force: bool = false) -> void:
 func _process(delta: float) -> void:
 	if ui != null and survival != null: ui.pulse_diary()
 	if intro_active: return
-	autosave()
+	if not before(): autosave()
+	small_things()
 	# v61 (Agge): when the daylight is used up, the evening comes by itself.
-	if survival != null and energy <= 0 and not night and auto_evening_day != day and detail_mode == "" \
+	if survival != null and not before() and energy <= 0 and not night and auto_evening_day != day and detail_mode == "" \
 		and not event_active and not animation_busy and not turning and not survival.morning_active and survival.evening.wanted():
 		auto_evening_day = day
 		message.text = "The light is going."
@@ -2566,6 +2592,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		var dir := 1.0 if (event.keycode == KEY_LEFT or keys.is_key(event,"left")) else -1.0
 		if event.pressed: head_key = dir
 		elif head_key == dir: head_key = 0.0
+	if before() and event is InputEventKey and event.pressed:
+		# One thing at a time: only the keys that have been met.
+		var ok: bool = event.keycode == KEY_ESCAPE or (keys.is_key(event,"turn") and prologue.step == "seat") or (keys.is_key(event,"diary") and prologue.step == "book")
+		if not ok or (event.keycode == KEY_ESCAPE and detail_mode == "peephole"): return
+	if before() and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and detail_mode == "peephole": return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode <= KEY_8 and detail_mode == "" and not looking_forward:
 		if event_active and not survival.prepared.is_empty(): peek(event.keycode)
 		else: open_view_key(event.keycode)
@@ -2601,6 +2632,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func activate(collider: Object) -> void:
 		if vigil != null and vigil.active:
 			vigil.click(str(collider.get_meta("label","")))
+			return
+		if before():
+			prologue.click(collider)
 			return
 		if survival.prepared.has(collider):
 			survival.pick_prepared(collider)

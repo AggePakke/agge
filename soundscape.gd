@@ -422,7 +422,7 @@ func make(kind: String) -> AudioStreamWAV:
 	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2,"steps":3.0,"scrape":2.2,"chop":1.8,"splash":1.6,"pour":1.4,"strike":0.9,"tear":0.7,
 		"knock":1.5,"growl":2.0,"howl":2.6,"thunder":3.0,"whistle":1.2,"hiss":2.2,"shutter":0.35,"glass":1.0,
 		"engine":3.4,"shot":1.4,"snore":2.4,"squeak":1.2,"yawn":2.0,"drip":1.6,"thump":0.6,"bell":2.0,"rain":6.0,"motor":4.0,
-		"frogs":6.0,"creek":6.0,"branch":0.8,"loose_door":1.4,"owl":2.2,"car_far":5.0,"loon":3.0,"tick":1.0,"powder":0.86,"lake_ice":1.7,"skid":1.5,"saw":2.4,"caw":0.5}[kind]
+		"buzz":0.42,"siren":6.0,"frogs":6.0,"creek":6.0,"branch":0.8,"loose_door":1.4,"owl":2.2,"car_far":5.0,"loon":3.0,"tick":1.0,"powder":0.86,"lake_ice":1.7,"skid":1.5,"saw":2.4,"caw":0.5}[kind]
 	var n := int(RATE*length)
 	var data := PackedByteArray()
 	data.resize(n*2)
@@ -438,6 +438,17 @@ func make(kind: String) -> AudioStreamWAV:
 		var t := float(i)/RATE
 		var v := 0.0
 		match kind:
+			"buzz":
+				# A phone on a seat: the motor, and the plastic answering.
+				var on := clampf(t/0.02,0,1)*clampf((length-t)/0.03,0,1)
+				v = on*(0.34*signf(sin(TAU*158.0*t))*0.5+0.22*sin(TAU*316.0*t)+0.05*r.randf_range(-1,1))
+			"siren":
+				# Comes from behind, goes past, and falls as it leaves.
+				var near := exp(-pow((t-1.7)/1.5,2.0))
+				var f := (900.0+420.0*sin(TAU*t*2.6))*(1.06 if t < 1.7 else 0.94)
+				ph[0] = fmod(ph[0]+f/RATE,1.0)
+				lp += ((ph[0]*2.0-1.0)-lp)*0.35
+				v = lp*0.30*near
 			"rain":
 				# Many small hits on a metal roof over a soft hiss.
 				lp += (r.randf_range(-1,1)-lp)*0.35

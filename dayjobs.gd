@@ -584,7 +584,7 @@ func forest_lose(spent: int, dog: bool = false, pack: Array = []) -> String:
 
 # Gives a piece of gear the camper doesn't have yet. Returns its label, or "".
 func find_gear() -> String:
-	var pool := ["Rope","Flare","Water filter","Binoculars","Pocketknife","Snare","Hand saw","Hatchet","Fishing rod","Wool socks","Water bladder","Road map","Jumper cables","Patch kit","Bucket","Pot"]
+	var pool := ["Rope","Flare","Water filter","Binoculars","Pocketknife","Snare","Hand saw","Hatchet","Fishing rod","Wool socks","Water bladder","Jumper cables","Patch kit","Bucket","Pot"]
 	pool.shuffle()
 	for label in pool:
 		if s.gear.has(label): continue

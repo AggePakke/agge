@@ -1,8 +1,8 @@
-extends CanvasLayer
+extends Node
 # Still Here v49: the diary, in the spirit of Don't Sleep With The Fishes.
 # Every morning a short page, written as if by you, about the night, with
-# small icons for what you gained or lost. compose() writes a page; the
-# CanvasLayer shows the newest page and lets you leaf back.
+# small icons for what you gained or lost. compose() writes a page; book.gd
+# shows it.
 
 const OPEN := {
 	"fred":["Nothing happened last night. I kept waiting for something to.","A whole night of nothing. I didn't trust it."],
@@ -112,122 +112,9 @@ static func compose(s, event: String, choice: Dictionary, before: Dictionary, no
 		if d0 == 2 and s.h.has_dog: lines.append("If the dog hears something, believe the dog.")
 	return {"day":int(before.get("day",s.h.day)),"title":str(s.EVENT_TITLES.get(event,"The night")),"text":" ".join(lines),"delta":delta,"lost":lost,"found":found}
 
-# ---------- The page ----------
+# ---------- Little icons for what a night gave and took (book.gd, ui.gd) ----------
 
 var h
-var index := -1
-var reading_notes := false
-
-func open(host) -> void:
-	h = host
-	layer = 65
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	h.add_child(self)
-	h.survival.diary_unread = false
-	index = h.survival.diary.size()-1
-	build()
-
-func ink() -> Color: return Color("2c2118")
-
-func build() -> void:
-	for c in get_children(): c.queue_free()
-	var diary: Array = h.survival.diary
-	var dim := ColorRect.new()
-	dim.color = Color(0,0,0,0.6)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	dim.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT: close())
-	add_child(dim)
-	var paper := PanelContainer.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color("d8c9a3")
-	st.border_color = Color("7a6342")
-	st.set_border_width_all(4)
-	st.set_content_margin_all(34)
-	st.shadow_color = Color(0,0,0,0.5)
-	st.shadow_size = 10
-	paper.add_theme_stylebox_override("panel",st)
-	# v66: Codex' stained, lined page, stretched at the edges only.
-	if ResourceLoader.exists("res://art/diary_paper.png"):
-		var tex_box := StyleBoxTexture.new()
-		tex_box.texture = load("res://art/diary_paper.png")
-		tex_box.texture_margin_left = 24
-		tex_box.texture_margin_right = 24
-		tex_box.texture_margin_top = 24
-		tex_box.texture_margin_bottom = 24
-		tex_box.set_content_margin_all(40)
-		paper.add_theme_stylebox_override("panel",tex_box)
-	paper.custom_minimum_size = Vector2(700,0)
-	paper.theme = h.ui.base_theme
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dim.add_child(center)
-	center.add_child(paper)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation",14)
-	paper.add_child(col)
-	var font: Font = h.ui.font
-	var mk := func(t: String, size: int, color: Color, center := false) -> Label:
-		var l := Label.new()
-		l.text = t
-		l.add_theme_font_override("font",font)
-		l.add_theme_font_size_override("font_size",size)
-		l.add_theme_color_override("font_color",color)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(572,0)
-		if center: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		col.add_child(l)
-		return l
-	if diary.is_empty():
-		mk.call("DIARY",20,Color("7a6342"),true)
-		mk.call("Nothing written yet. Get through a night first.",24,ink())
-	else:
-		index = clampi(index,0,diary.size()-1)
-		var page: Dictionary = diary[index]
-		mk.call("DAY %d" % int(page.get("day",0)),18,Color("7a6342"),true)
-		mk.call(str(page.title).to_upper(),20,Color("7a3a2a"),true)
-		mk.call(str(page.text),25,ink())
-		var row := HFlowContainer.new()
-		row.add_theme_constant_override("h_separation",18)
-		row.add_theme_constant_override("v_separation",8)
-		col.add_child(row)
-		for k in page.delta:
-			row.add_child(chip(k,int(page.delta[k]),font))
-		for g in page.found: row.add_child(chip_item(g,1,font))
-		for g in page.lost: row.add_child(chip_item(g,-1,font))
-	var nav := HBoxContainer.new()
-	nav.alignment = BoxContainer.ALIGNMENT_CENTER
-	nav.add_theme_constant_override("separation",14)
-	col.add_child(nav)
-	var prev := Button.new()
-	prev.text = "< Earlier"
-	prev.disabled = index <= 0
-	prev.pressed.connect(func(): index -= 1; build())
-	nav.add_child(prev)
-	var notes := Button.new()
-	notes.text = "Field notes"
-	notes.pressed.connect(func():
-		if reading_notes: return
-		reading_notes = true
-		visible = false
-		var book = preload("res://field_notes.gd").new()
-		book.setup(self,false,func():
-			reading_notes = false
-			visible = true
-			notes.grab_focus()))
-	nav.add_child(notes)
-	var close_b := Button.new()
-	close_b.text = "Close"
-	close_b.pressed.connect(close)
-	nav.add_child(close_b)
-	var nxt := Button.new()
-	nxt.text = "Later >"
-	nxt.disabled = index >= diary.size()-1
-	nxt.pressed.connect(func(): index += 1; build())
-	nav.add_child(nxt)
-	for b in [prev,notes,close_b,nxt]: b.custom_minimum_size = Vector2(133,44)
-	close_b.grab_focus.call_deferred()
 
 func icon_for(k: String) -> Texture2D:
 	var ui = h.ui
@@ -270,12 +157,3 @@ func make_chip(t: Texture2D, sign_text: String, word: String, good: bool, font: 
 	l.add_theme_color_override("font_color",Color("2f6b2a") if good else Color("9a2e22"))
 	box.add_child(l)
 	return box
-
-func close() -> void:
-	queue_free()
-
-func _input(event: InputEvent) -> void:
-	if reading_notes: return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE,KEY_J]:
-		close()
-		get_viewport().set_input_as_handled()

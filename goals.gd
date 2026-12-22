@@ -105,6 +105,7 @@ func on_drive() -> bool:
 		arrival_card()
 		return true
 	if s.story.on_drive(): return true
+	if s.jobs.pending_note == "": s.jobs.pending_note = preload("res://signs.gd").on_drive(s.story)
 	if not convoy_seen and h.day >= 14 and s.roll(14):
 		convoy_card()
 		return true

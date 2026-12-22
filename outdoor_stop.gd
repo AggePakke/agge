@@ -1791,7 +1791,7 @@ func cut_wood(area: Node3D, tool: String, helped := false) -> void:
 	area.visible = false
 	h.interaction_visuals.hover(null)
 	# v70c: the tool goes to the dead wood itself and works there.
-	if not helped and h.anims != null:
+	if not helped and h.anims != null and camera != null:
 		var to_cam: Vector3 = (camera.global_position-area.global_position).normalized()
 		h.anims.held_use(tool,2,area.global_position+to_cam*0.45+Vector3(0,0.35,0),true)
 	else: h.survival.sfx("chop")

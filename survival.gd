@@ -2506,6 +2506,8 @@ var run_stats := {"met":0,"rode":[],"lost":0,"bad_nights":0,"quiet_nights":0}
 func new_visitor() -> Dictionary:
 	run_stats.met = int(run_stats.met) + 1
 	if walker != null: walker.choose()
+	var old: Dictionary = neighbour_again()
+	if not old.is_empty(): return old
 	var pool := []
 	for i in ROSTER.size():
 		if i not in seen and roster_ok(i): pool.append(i)
@@ -2516,6 +2518,25 @@ func new_visitor() -> Dictionary:
 	var index: int = pool[h.rng.randi_range(0,pool.size()-1)]
 	seen.append(index)
 	return person(index)
+
+# v0.92 (Agge): what you told Earl about the tape comes back to the door.
+func neighbour_again() -> Dictionary:
+	if story.neighbour == "" or story.neighbour_met or h.day < 4 or not roll(60): return {}
+	for i in ROSTER.size():
+		if str(ROSTER[i].id) != "henning": continue
+		if i == walker_idx or i in seen or not has_picture(i): return {}
+		story.neighbour_met = true
+		seen.append(i)
+		var v := person(i)
+		v.bitten = false
+		if story.neighbour == "gave":
+			v.intro = "I know that camper. The lake, in the rain. You gave me your tape."
+			v.owes = true
+		else:
+			v.intro = "I know that camper. The lake, in the rain. No tape, you said."
+			v.grudge = true
+		return v
+	return {}
 
 # v57: a person can only come to the door once there's a picture of them.
 func roster_ok(i: int) -> bool:
@@ -2662,6 +2683,14 @@ func door_buttons() -> void:
 func ask_who() -> void:
 	visitor.asked_who = true
 	var said: String = visitor.story
+	story.meet(visitor)
+	if visitor.get("owes",false):
+		visitor.owes = false
+		give("tape",1)
+		give("food",2)
+		said = "The hose held for three hundred miles. Here's your tape back, and something for the kindness."
+		story.meet(visitor,"He brought my tape back, and two tins.")
+	elif visitor.get("grudge",false): said = "The hose went outside Bemidji. I walked the rest. I'm not here to talk about tape."
 	if is_lift(visitor): said += " I just need a ride to %s. It's not far. I'll make it worth it." % visitor.lift_to
 	h.stage.show_visitor_dialogue(visitor.name,said)
 	h.message.text = "%s · %s" % [visitor.name,visitor.trait_text]
@@ -2729,6 +2758,7 @@ func invite() -> void:
 		run_stats.rode.append(str(passenger.name))
 		if run_stats.rode.size() == 1 and h.music != null: h.music.play("company")
 	passenger.trust = 50 if not visitor.clue else 40
+	if str(visitor.id) == "henning" and story.neighbour != "": passenger.trust += 25 if story.neighbour == "gave" else -20
 	passenger.infection = 0
 	visitor = {}
 	set_seat()
@@ -2737,6 +2767,7 @@ func invite() -> void:
 	# v89: the dog and the cat want to know who that is.
 	if h.get("pets") != null: h.pets.greet(h.pets.PLACES["door"])
 	note_turn(h.day,"you let %s in" % name)
+	story.meet(passenger,"Came aboard.")
 	var text := "You open the door and let %s in. %s Mood +6. Click them to talk." % [name,passenger.trait_text]
 	text += " " + boarding_gift()
 	finish_door(text)
@@ -2770,7 +2801,9 @@ func refuse() -> void:
 		remember("how you saw the bite on %s before they did" % name.replace("The stranger","the stranger"),2)
 	elif visitor.asked_who:
 		remember("%s, the one you turned away at the door" % name,-3)
-	if visitor.asked_who: note_turn(h.day,"you turned %s away" % name)
+	if visitor.asked_who:
+		note_turn(h.day,"you turned %s away" % name)
+		story.meet(visitor,"I didn't open.")
 	else:
 		change_mood(-3)
 		text += " You feel guilty. Mood -3."
@@ -3074,6 +3107,7 @@ func remove_passenger(reason: String = "") -> void:
 	if not passenger.is_empty(): note_turn(h.day,"%s was gone" % str(passenger.name))
 	# v69: everyone who rode with you leaves a polaroid above the door.
 	if keep != null: keep.remember(passenger,reason)
+	story.meet(passenger,"Gone.")
 	passenger = {}
 	set_seat()
 
@@ -3646,6 +3680,7 @@ func find_lore(where: String, kind: String = "note") -> String:
 	if lore.seen().size() >= lore.FRAGMENTS.size(): ach("whole_story")
 	var line := "%s: \"%s\"" % [where,frag[1]]
 	lore_notes.append(line)
+	story.clip("on the radio" if kind == "voice" else "a note",str(frag[0]),str(frag[1]))
 	return line
 
 func listen_radio() -> void:
@@ -3663,6 +3698,8 @@ func listen_radio() -> void:
 		return
 	change_mood(3)
 	var goal_line: String = goals.radio_line()
+	# v0.92: some evenings the news instead. It isn't always right.
+	var news_line: String = preload("res://signs.gd").radio(story) if goal_line == "" and h.day < JUNE_LAST+6 and roll(30) else ""
 	# v69: the stations go quiet one by one.
 	var gone_note: String = keep.radio_note() if keep != null else ""
 	if goal_line == "" and keep != null and keep.stations() == 0:
@@ -3680,6 +3717,8 @@ func listen_radio() -> void:
 		var k: String = ["lake","house","woods","mountains"][h.rng.randi() % 4]
 		next_kind = k
 		h.message.text = "Radio, June: \"%s\" Mood +3." % JUNE_AHEAD[k]
+	elif news_line != "":
+		h.message.text = "Radio: \"%s\" Mood +3." % news_line
 	elif roll(65) and RADIO_HINTS.has(tonight):
 		h.message.text = radio_forecast()
 	elif roll(35):
