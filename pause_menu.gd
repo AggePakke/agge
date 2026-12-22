@@ -22,6 +22,7 @@ var music_volume := 0.6    # v69: 0..1, the sparse music
 var sensitivity := 1.0     # multiplies mouse look in the house
 var brightness := 1.0      # 0.8..1.3 on the 3D image
 var fullscreen := false
+var short_scenes := false  # v0.94: jobs you have seen before run faster
 var shake := true          # camera rattles during events
 var flashes := true        # v69: red and white screen flashes, lightning
 var gentle := false       # v0.90: fewer sudden scares: seen, but no bangs
@@ -149,6 +150,7 @@ func build() -> void:
 	toggle_row(two,"Camera shake",shake,func(on): shake = on; save_settings())
 	toggle_row(two,"Screen flashes",flashes,func(on): flashes = on; save_settings())
 	toggle_row(two,"Fewer sudden scares",gentle,func(on): gentle = on; save_settings())
+	toggle_row(two,"Shorter scenes",short_scenes,func(on): short_scenes = on; save_settings())
 	toggle_row(two,"Larger text",big_text,func(on): big_text = on; apply_text(); save_settings())
 	toggle_row(two,"Daylight as six suns",suns,func(on): suns = on; h.ui.update(); save_settings())
 	toggle_row(two,"Low detail (weak PCs)",low_detail,func(on):
@@ -384,6 +386,9 @@ func load_settings() -> void:
 	brightness = cfg.get_value("video","brightness",brightness)
 	fullscreen = cfg.get_value("video","fullscreen",fullscreen)
 	shake = cfg.get_value("video","shake",shake)
+	short_scenes = bool(cfg.get_value("game","short_scenes",short_scenes))
+	if h.chores != null:
+		for k in cfg.get_value("game","scenes_seen",[]): h.chores.known[str(k)] = true
 	flashes = cfg.get_value("video","flashes",flashes)
 	suns = cfg.get_value("video","suns",suns)
 	big_text = cfg.get_value("video","big_text",big_text)
@@ -395,6 +400,13 @@ func load_settings() -> void:
 	window_size = cfg.get_value("video","window_size",window_size)
 	music_volume = cfg.get_value("audio","music",music_volume)
 
+# Which jobs have been watched to the end.
+func remember_scenes(known: Dictionary) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(PATH)
+	cfg.set_value("game","scenes_seen",known.keys())
+	cfg.save(PATH)
+
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(PATH)   # keeps the [keys] section
@@ -403,6 +415,7 @@ func save_settings() -> void:
 	cfg.set_value("video","brightness",brightness)
 	cfg.set_value("video","fullscreen",fullscreen)
 	cfg.set_value("video","shake",shake)
+	cfg.set_value("game","short_scenes",short_scenes)
 	cfg.set_value("video","flashes",flashes)
 	cfg.set_value("video","suns",suns)
 	cfg.set_value("video","big_text",big_text)

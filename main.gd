@@ -100,6 +100,7 @@ var sound
 var voices             # v84: how people mumble when they talk
 var music
 var outdoor
+var chores   # v0.94: the jobs, as scenes
 
 var nightfall := preload("res://nightfall.gd").new()
 var hollow := preload("res://hollow.gd").new()
@@ -144,6 +145,9 @@ func _ready() -> void:
 	outdoor = preload("res://outdoor_stop.gd").new()
 	add_child(outdoor)
 	outdoor.setup(self)
+	chores = preload("res://chores.gd").new()
+	add_child(chores)
+	chores.setup(self)
 	interaction_visuals = preload("res://interaction_visuals.gd").new()
 	interaction_visuals.setup(self)
 	stage = preload("res://spatial_stage.gd").new()
@@ -2112,8 +2116,7 @@ func use_bandage() -> void:
 	if bandages <= 0 or (health == 100 and survival.wound == 0):
 		return
 	bandages -= 1
-	anims.held_use("Bandages")
-	anims.heal()
+	await chores.use("Bandages",1,true)
 	var heal: int = survival.bandage_heal()
 	health = mini(100,health + heal)
 	update_status()
@@ -2523,7 +2526,7 @@ func amount_word(label: String) -> String:
 	elif n*10 >= cap*6: word = "plenty"
 	elif n*10 >= cap*3: word = "some left"
 	elif n > 0: word = "almost empty"
-	if label == "Wood stove": return "no firewood" if n == 0 else ("firewood: " + word)
+	if label == "Wood stove": return ("sticks, no firewood" if survival.sticks > 0 else "nothing to burn") if n == 0 else ("firewood: " + word)
 	if label == "Dog": return "no dog food" if n == 0 else ("dog food: " + word)
 	return word
 

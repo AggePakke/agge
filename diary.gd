@@ -127,7 +127,7 @@ func icon_for(k: String) -> Texture2D:
 		"bottle": return h.stage.load_picture("water_bottle_full")
 		"empty_bottle": return h.stage.load_picture("water_bottle_empty")
 	var art := {"batteries":"Batteries","tape":"Tape","bandages":"Bandages","medkit":"First aid","medicine":"Medicine","matches":"Matches",
-		"raw_meat":"","dog_food":"Dog food","blankets":"Emergency blanket","wood":""}
+		"raw_meat":"","dog_food":"Dog food","blankets":"Emergency blanket","wood":"","sticks":""}
 	var label: String = art.get(k,"")
 	if label != "" and h.stage.art.has(label): return h.stage.art[label]
 	return null

@@ -110,6 +110,7 @@ func begin() -> void:
 	h.water = 8
 	h.tape = 1
 	s.wood = 0
+	s.sticks = 0
 	s.matches = maxi(s.matches,3)
 	s.satiety = 46
 	s.hydration = 34
@@ -118,6 +119,7 @@ func begin() -> void:
 	h.outdoor.force_kind = "lake"
 	s.place.arrive()
 	s.place.stock.wood = maxi(int(s.place.stock.get("wood",0)),4)
+	s.place.stock.sticks = 2
 	h.outdoor.force_kind = ""
 	s.place.set_windshield()
 	rain(true)
@@ -349,8 +351,8 @@ func sticks() -> void:
 	say("Cold, now that you're awake. The stove is in the back.")
 	nudge = "The little wood stove, in the back."
 	await want("Wood stove")
-	say("Matches, yes. Wood, no. There's always some lying along the trees outside.")
-	nudge = "The side door. There's wood outside."
+	say("Matches, yes. Sticks, no. There are always some lying along the trees outside.")
+	nudge = "The side door. There are sticks outside."
 	await want("Door")
 	h.clear_choices()
 	say("The side door.")
@@ -363,11 +365,11 @@ func sticks() -> void:
 	learn("daylight")
 	h.clear_choices()
 	say("Wet air and pines. The suns up top are your day. Work costs some of it. Click the dry branches.")
-	while h.survival.wood <= 0:
+	while h.survival.sticks <= 0:
 		hit = ""
 		await until(func(): return hit == "Dry branches" or not h.outdoor.active)
 		if not h.outdoor.active:
-			say("Still no wood. The door.")
+			say("Still no sticks. The door.")
 			await want("Door")
 			h.outdoor.step_outside()
 			await until(func(): return h.outdoor.active and not h.outdoor.walking)
@@ -379,15 +381,15 @@ func sticks() -> void:
 		h.button("Gather sticks · 1 daylight",func(): took[0] = true,h.choices)
 		await until(func(): return took[0] or not h.outdoor.active)
 		if took[0]:
-			h.outdoor.gather_sticks(hit_area)
-			if h.survival.wood <= 0: h.survival.give("wood",1)
+			await h.outdoor.gather_sticks(hit_area)
+			if h.survival.sticks <= 0: h.survival.give("sticks",1)
 			say("An armful of sticks, and one sun gone. Six a day. That's all anybody gets.")
 	await until(func(): return not h.outdoor.active and h.detail_mode == "")
 
 func stove() -> void:
 	step = "stove"
 	say("Back in the dry.")
-	nudge = "The stove. You have wood now."
+	nudge = "The stove. You have sticks now."
 	await want("Wood stove")
 	h.look_view("stove",Vector3(0.84,1.74,-2.94),Vector3(1.46,1.10,-3.85),52)
 	say("Dry sticks, and a match.")
@@ -395,7 +397,7 @@ func stove() -> void:
 	h.button("Light the stove",func(): lit[0] = true,h.choices)
 	await until(func(): return lit[0])
 	h.clear_choices()
-	h.survival.light_stove()
+	await h.survival.light_stove()
 	h.clear_choices()
 	h.survival.warmth = 82
 	h.update_status()

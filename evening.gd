@@ -167,7 +167,7 @@ func show() -> void:
 			return null})
 	if s.reinforced_night != h.day and h.tape > 0:
 		var b: Button = s.add_choice({"label":"Brace the door · 1 daylight","win":func():
-			s.jobs.reinforce()
+			await s.jobs.reinforce()
 			show()
 			return null})
 		b.disabled = h.energy <= 0

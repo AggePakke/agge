@@ -67,22 +67,35 @@ static func place(c,foot:Vector3,height:float,radius:float)->Vector3:
 		if c.kind=="mountains" and absf(at.y-10.2)<1.9+radius: continue
 		if c.kind=="house": at.y=minf(at.y,9.5)
 		if c.kind=="roadside": at.y=minf(at.y,8.0)
-		if at.y<5.2 or absf(at.x)>minf(8.,at.y*.93-radius): continue
+		# v0.94: seen from where you stand now, a few steps out from the door.
+		var seen:=from_eye(c,at)
+		if at.y<5.2 or absf(seen.x)>minf(8.,seen.y*.60-radius): continue
 		if c.camp_variant==1 and at.distance_to(Vector2(3.6,6.7))<1.28+radius: continue
 		# A fox can have clear feet and still be hidden by foreground logs.
 		if height<.9:
-			var ratio:=at.x/at.y
-			if absf(ratio)<.16 or absf(ratio+.39)<.12 or absf(ratio-.64)<.16: continue
-		if height<2. and sight_blocked(at,height,taken): continue
+			var hidden:=false
+			for low in [Vector3(0,5.95,.72),Vector3(-1.5,4.1,.62),Vector3(2.5,3.8,.34),Vector3(0,4.4,.62)]:
+				var near:=from_eye(c,Vector2(low.x,low.y))
+				if near.y<seen.y and absf(seen.x*near.y/seen.y-near.x)<low.z+.12 and 1.62*(1.-near.y/seen.y)<.5: hidden=true
+			if hidden: continue
+		if height<2. and sight_blocked(c,at,height,taken): continue
 		if not G.clear(c,c.kind,at,radius,taken): continue
 		return Vector3(at.x,G.surface(c,c.kind,at.x,at.y),at.y)
 	return Vector3.INF
 
-static func sight_blocked(at:Vector2,height:float,items:Array)->bool:
+# To the side of, and out along, the line you look when you come out.
+static func from_eye(c,at:Vector2)->Vector2:
+	var eye:=Vector2(c.CAMP_EYE.x,c.CAMP_EYE.z)
+	var out:=(Vector2(c.CAMP_LOOK.x,c.CAMP_LOOK.z)-eye).normalized()
+	return Vector2((at-eye).dot(Vector2(out.y,-out.x)),(at-eye).dot(out))
+
+static func sight_blocked(c,at:Vector2,height:float,items:Array)->bool:
+	var seen:=from_eye(c,at)
 	for item in items:
-		if item.y<2.8 or item.y>at.y: continue
-		var factor:float=item.y/at.y
-		var x:float=at.x*factor
-		if absf(item.x-x)<item.z+.18 and 1.62*(1.-factor)+height*.65*factor<1.:
+		var it:=from_eye(c,Vector2(item.x,item.y))
+		if it.y<2.0 or it.y>seen.y: continue
+		var factor:float=it.y/seen.y
+		var x:float=seen.x*factor
+		if absf(it.x-x)<item.z+.18 and 1.62*(1.-factor)+height*.65*factor<1.:
 			return true
 	return false

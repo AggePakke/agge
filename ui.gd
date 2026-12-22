@@ -503,7 +503,18 @@ func stage_icon(name: String, level: float) -> Texture2D:
 		stage_tex[key] = load(path) if ResourceLoader.exists(path) else null
 	return stage_tex[key]
 
+# v0.94: what is mended shows here, never on a body: the gauge swells a little
+# while a wound is being dressed.
+var gauge_shown := ""
+var gauge_until := 0
+func show_gauge(name: String) -> void:
+	gauge_shown = name
+	gauge_until = Time.get_ticks_msec()+3200
+
 func staged(name: String, fallback: String, at: Vector2, level: float) -> float:
+	if gauge_shown == name and Time.get_ticks_msec() < gauge_until:
+		var beat := absf(sin(Time.get_ticks_msec()*0.006))
+		hud.draw_circle(at+Vector2(STAGE_PX,STAGE_PX)*0.5,STAGE_PX*(0.44+0.10*beat),Color(0.86,0.30,0.22,0.30))
 	var tex := stage_icon(name,level)
 	if tex == null:
 		icon(fallback,at,level)
@@ -823,6 +834,9 @@ func update() -> void:
 
 func process_hover() -> void:
 	fit_message()
+	if gauge_shown != "":
+		if Time.get_ticks_msec() >= gauge_until: gauge_shown = ""
+		hud.queue_redraw()
 	watch_price()
 	var tag: Label = h.hover_label
 	var mouse: Vector2 = h.get_global_mouse_position()

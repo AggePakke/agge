@@ -965,7 +965,7 @@ func motion(item: String, m: Node3D, base: Vector3) -> void:
 			t.tween_property(stick,"position",Vector3(0.05,0.09,0.03),0.22).set_trans(Tween.TRANS_SINE)
 			t.parallel().tween_property(stick,"rotation_degrees:z",0.0,0.22)
 			t.tween_interval(0.95)
-			t.tween_callback(func(): stick.visible = false)
+			t.tween_callback(func(): if is_instance_valid(stick): stick.visible = false)
 		"Storm lighter", "Lighter":
 			var lid: Node3D = part(m,"lid")
 			t.tween_property(m,"rotation_degrees",base+Vector3(0,25,0),0.15)

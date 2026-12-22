@@ -330,9 +330,8 @@ func cook_meat() -> void:
 		done("The fire steel only throws sparks. Try again.")
 		return
 	s.give("water",-1)
-	h.anims.strike_flame(last_fire,"pot")
-	h.anims.pot_steam()
 	var n: int = s.raw_meat
+	await h.chores.cook(last_fire,n)
 	s.give("raw_meat",-n)
 	var per := 2
 	var notes := []

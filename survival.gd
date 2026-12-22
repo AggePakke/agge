@@ -248,6 +248,10 @@ var result_title := ""
 var morning_active := false
 var raw_meat := 0
 var wood := 0
+# v0.94 (Agge): sticks light a fire, firewood keeps it going. Anybody can pick
+# up sticks, so there is always a way to get started.
+var sticks := 2
+const STICK_CAP := 4
 var wound := 0          # nights an untreated wound has festered (0 = none)
 var talk_paid_day := -1
 var sick := 0           # nights of stomach sickness left
@@ -406,6 +410,7 @@ func amount(id: String) -> int:
 		"flashlight": return h.flashlight_uses if h.has_flashlight else 0
 		"raw_meat": return raw_meat
 		"wood": return wood
+		"sticks": return sticks
 		"scrap": return scrap
 		"bottle": return bottles_full
 		"empty_bottle": return bottles_empty
@@ -422,7 +427,7 @@ func bottle_cap() -> int:
 
 func give(id: String, n: int) -> int:
 	var before := amount(id)
-	var cap: int = {"water":h.WATER_CAPACITY,"tape":3,"bandages":3,"batteries":3,"dog_food":3,"blankets":2,"medicine":3,"medkit":2,"matches":4,"flashlight":3,"raw_meat":4,"wood":6,"bottle":bottle_cap()-bottles_empty,"empty_bottle":bottle_cap()-bottles_full,"scrap":10,"food":food_cap()}.get(id,99)
+	var cap: int = {"water":h.WATER_CAPACITY,"tape":3,"bandages":3,"batteries":3,"dog_food":3,"blankets":2,"medicine":3,"medkit":2,"matches":4,"flashlight":3,"raw_meat":4,"wood":6,"sticks":STICK_CAP,"bottle":bottle_cap()-bottles_empty,"empty_bottle":bottle_cap()-bottles_full,"scrap":10,"food":food_cap()}.get(id,99)
 	var after := clampi(before + n,0,cap)
 	if id == "raw_meat" and after < before and monsters != null: monsters.meat_removed(before-after)
 	match id:
@@ -438,6 +443,7 @@ func give(id: String, n: int) -> int:
 		"matches": matches = after
 		"flashlight": h.flashlight_uses = after
 		"raw_meat": raw_meat = after
+		"sticks": sticks = after
 		"wood":
 			wood = after
 			if after > before and seasons != null and seasons.winter: wet_wood += after - before
@@ -451,7 +457,7 @@ func give(id: String, n: int) -> int:
 const ITEM_NAMES := {
 	"food":"food","water":"liters of water","tape":"tape","bandages":"bandage","batteries":"batteries",
 	"dog_food":"dog food","blankets":"emergency blanket","medicine":"medicine","medkit":"medkit","matches":"matches","flashlight":"flashlight",
-	"raw_meat":"raw meat","wood":"firewood","bottle":"bottles of water","empty_bottle":"empty bottle","scrap":"scrap"
+	"raw_meat":"raw meat","wood":"firewood","sticks":"sticks","bottle":"bottles of water","empty_bottle":"empty bottle","scrap":"scrap"
 }
 
 func cost_text(cost: Dictionary) -> String:
@@ -1884,7 +1890,7 @@ func night_walkers(warned: bool) -> void:
 	add_choice({"label":"Barricade","cost":{"tape":1},"pct":bar.pct,"reasons":bar.reasons,
 		"win":func():
 			change_mood(-2)
-			h.anims.tape_door()
+			await h.chores.boards(true)
 			return "You tape the latch and shove the crate against the door. It shudders, but holds. Mood -2.",
 		"lose":func(): return walkers_break_in()})
 	if gear.offer_any(["Rope", "Paracord"]):
@@ -3781,8 +3787,7 @@ func cook_meal() -> void:
 		if h.detail_mode == "kitchen": h.button("Back [Esc]",h.close_detail,h.choices)
 		return
 	pay(cost)
-	h.anims.strike_flame(gear.last_fire,"pot")
-	h.anims.pot_steam()
+	await h.chores.cook(gear.last_fire)
 	meal_day = h.day
 	change_mood(12)
 	h.health = mini(100,h.health+5)
@@ -3802,8 +3807,8 @@ func stove_menu() -> void:
 	if stove_day == h.day:
 		h.message.text = "The little stove ticks as it heats. It will keep the cold out tonight."
 	else:
-		h.message.text = "A small wood stove." + (" Firewood stacked beside it. It would burn all night." if wood > 0 else " No firewood. Kindling alone won't last the night.") + ("" if gear.can_light() else " Nothing to light it with.")
-	h.button("Light the stove",func(): light_stove(),h.choices).disabled = stove_day == h.day or not gear.can_light()
+		h.message.text = "A small wood stove." + (" Firewood stacked beside it. It would burn all night." if wood > 0 else (" Only sticks beside it. They won't last the night." if sticks > 0 else " Nothing beside it to burn.")) + ("" if gear.can_light() else " Nothing to light it with.")
+	h.button("Light the stove",func(): light_stove(),h.choices).disabled = stove_day == h.day or not gear.can_light() or not kindling()
 	# v56: in winter, snow on the stove is water.
 	if seasons.winter and seasons.melt_day != h.day and h.owns("Pot"):
 		var melt: Button = h.button("Melt snow in the pot",func():
@@ -3820,7 +3825,10 @@ func stove_menu() -> void:
 func sfx(kind: String, volume := -4.0) -> void:
 	if h.sound != null and h.sound.has_method("sfx"): h.sound.sfx(kind,volume)
 
+func kindling() -> bool: return sticks > 0 or wood > 0
+
 func light_stove() -> void:
+	if not kindling(): return
 	if not gear.light_fire():
 		h.clear_choices()
 		h.message.text = "The fire steel throws sparks, but the kindling won't catch. Try again."
@@ -3828,8 +3836,11 @@ func light_stove() -> void:
 		if h.detail_mode == "stove": h.button("Back [Esc]",h.close_detail,h.choices)
 		return
 	stove_day = h.day
-	sfx("strike")
-	h.anims.strike_flame(gear.last_fire,"stove")
+	# A log can be shaved down when the sticks are gone.
+	if sticks > 0: give("sticks",-1)
+	else: give("wood",-1)
+	if h.chores.on(): await h.chores.light_stove(gear.last_fire,mini(wood,2 if seasons.winter else 1))
+	else: sfx("strike")
 	var gain := 8
 	var wet_note := ""
 	if wood > 0:
@@ -3849,7 +3860,7 @@ func light_stove() -> void:
 	h.set_stove(true)
 	h.update_status()
 	h.clear_choices()
-	h.message.text = "The kindling catches. Orange light flickers across the floor. Mood +%d.%s" % [gain,wet_note]
+	h.message.text = "The sticks catch. Orange light flickers across the floor. Mood +%d.%s" % [gain,wet_note]
 	if h.detail_mode == "stove": h.button("Back [Esc]",h.close_detail,h.choices)
 
 func pot_menu() -> void:
@@ -3897,8 +3908,7 @@ func strap_ankle() -> void:
 	if sprain <= 0 or strapped or h.tape <= 0: return
 	give("tape",-1)
 	strapped = true
-	h.anims.held_use("Tape")
-	h.anims.heal()
+	await h.chores.use("Tape",1,true)
 	h.update_status()
 	h.clear_choices()
 	h.message.text = "You wind the tape tight round the ankle and under the heel. It will hold you."
@@ -3913,8 +3923,7 @@ func medicine_menu() -> void:
 	var had_fever: bool = fever > 0
 	var fix: Button = h.button("Take the medicine",func():
 		give("medicine",-1)
-		h.anims.held_use("Medicine")
-		h.anims.heal()
+		await h.chores.use("Medicine",1,true)
 		sick = 0
 		fever = 0
 		var doris: bool = has_trait("pharmacist") and not away()
@@ -3931,8 +3940,7 @@ func medkit_menu() -> void:
 	h.message.text = "The medkit (%s). Dressings, pills, a needle. For anything." % h.amount_word("First aid")
 	var fix: Button = h.button("Open the medkit",func():
 		give("medkit",-1)
-		h.anims.held_use("First aid")
-		h.anims.heal()
+		await h.chores.use("First aid",1,true)
 		wound = 0
 		sick = 0
 		fever = 0
@@ -3954,7 +3962,7 @@ func bandage_heal() -> int:
 
 # ---------- Stop search (loot tables) ----------
 
-const SNAP_IDS := ["food","water","bottle","empty_bottle","scrap","batteries","tape","bandages","medicine","medkit","matches","raw_meat","dog_food","blankets","wood"]
+const SNAP_IDS := ["food","water","bottle","empty_bottle","scrap","batteries","tape","bandages","medicine","medkit","matches","raw_meat","dog_food","blankets","wood","sticks"]
 
 func snapshot() -> Dictionary:
 	var snap := {"day":h.day,"health":h.health,"mood":mood,"fuel":jobs.fuel,"passenger":str(passenger.get("name","")),"dog":h.has_dog}

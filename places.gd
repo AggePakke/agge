@@ -144,7 +144,7 @@ func arrive() -> void:
 		s.next_kind = ""
 	if s.ev != null and s.ev.side != null: s.ev.side.arrive_mapped()
 	var winter: bool = s.seasons != null and s.seasons.winter
-	stock = {"wood":n(3,6),"fish":0,"game":0,"forage":0,"rooms":[],"barrel":0,"wreck":0,"tents":0}
+	stock = {"wood":n(3,6),"sticks":n(2,3),"fish":0,"game":0,"forage":0,"rooms":[],"barrel":0,"wreck":0,"tents":0}
 	match kind:
 		"lake":
 			stock.fish = n(3,6)
@@ -181,7 +181,7 @@ func arrive() -> void:
 
 # v68: the rival got here first. Half of everything is gone.
 func plunder() -> void:
-	for k in ["wood","fish","game","forage","barrel","wreck","tents"]:
+	for k in ["wood","sticks","fish","game","forage","barrel","wreck","tents"]:
 		stock[k] = int(stock.get(k,0))/2
 	var rooms: Array = stock.get("rooms",[])
 	if rooms.size() > 1: rooms.resize(1)

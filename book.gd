@@ -303,7 +303,7 @@ func today() -> Array:
 	body.append(upper("%s, %s and %s." % [eats,drinks,s.warmth_word().to_lower()]))
 	if h.health < 75: body.append("%s. I can feel it when I climb the step." % s.health_word())
 	body.append("%s in the fridge. The jug is %s." % [s.count_word(h.food,"tin"),s.tank_word()])
-	body.append("No firewood." if s.wood <= 0 else ("Firewood by the stove, not much." if s.wood <= 2 else "Firewood stacked by the stove."))
+	body.append(("Sticks to light the stove, nothing to keep it going." if s.sticks > 0 else "Nothing to burn.") if s.wood <= 0 else ("Firewood by the stove, not much." if s.wood <= 2 else "Firewood stacked by the stove."))
 	var with := []
 	if not s.passenger.is_empty(): with.append(str(s.passenger.name)+(" is out there somewhere." if s.away() else " is on the bench."))
 	if h.has_dog and h.has_cat: with.append("The dog has the floor. The cat has everything else.")

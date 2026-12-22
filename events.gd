@@ -185,12 +185,13 @@ func cold() -> void:
 		card("The cold comes in","Frost on the outside of the windows. The insulated walls hold some of the warmth, but not all of it. It's still going to be a cold night.")
 	else:
 		card("The cold comes in","Frost creeps across the inside of the windows. Your breath clouds. It's going to be a long, cold night.")
-	if s.gear.can_light():
+	if s.gear.can_light() and s.kindling():
 		var with_wood: bool = s.wood > 0
 		choice({"label":"Light the stove" + (" with firewood" if with_wood else ""),"hint":"Uses a match (or the lighter, or the fire steel)",
 			"win":func():
 				if not s.gear.light_fire(): return "Your fingers are too cold. The spark won't take. You shiver till morning. Health -%d." % hurt(5,5)
 				s.stove_day = h.day
+				if s.sticks > 0: s.give("sticks",-1)
 				h.set_stove(true)
 				if with_wood:
 					s.give("wood",-1)

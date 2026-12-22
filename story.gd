@@ -173,9 +173,9 @@ func on_drive() -> bool:
 	if h.day < int(b[1]) and not s.roll(55): return false
 	match str(b[2]):
 		"mark":
-			s.jobs.pending_note = "On the stop sign by the pumps, sprayed in orange: a C, and an arrow pointing north. The paint has run a little. Cal was here."
-			add_page("A mark","A C and an arrow on a stop sign. Orange paint. He made it this far.")
-			trace("The first one: a C and an arrow, orange paint, on a stop sign.")
+			s.jobs.pending_note = "On the back of a road sign, sprayed in orange: a C, and an arrow pointing north. The paint has run a little. Cal was here."
+			add_page("A mark","A C and an arrow on the back of a road sign. Orange paint. He made it this far.")
+			trace("The first one: a C and an arrow, orange paint, on the back of a road sign.")
 			s.change_mood(6)
 		"jacket":
 			s.jobs.pending_note = "Hanging on a fence post by the road: Cal's green work jacket, the one with the burn on the sleeve. A note in the pocket: \"Low on gas. Walking to the marina at Nestor Falls. Boats there. -C\""

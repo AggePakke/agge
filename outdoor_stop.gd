@@ -87,6 +87,9 @@ var rod: Node3D
 var line: MeshInstance3D
 var bobber: Node3D
 var fishing := false
+var casting := false       # the line is in the air, or a catch is being shown
+var float_y := WATER_Y
+const ROD_TIP := Vector3(0,0,-1.85)
 var returning := false
 
 # No hover or clicks on camp spots while fishing or walking back.
@@ -694,7 +697,7 @@ var berry_bare: Array = []
 func berries() -> void:
 	var key := "forest_bush_blueberry" if art("forest_bush_blueberry") != null else "fern"
 	for off in [Vector3(0,0,0),Vector3(0.7,0,0.4),Vector3(-0.6,0,0.5)]:
-		berry_full.append(plant(key,Vector3(-3.0,0,7.6)+off,0.55 + off.x*0.05))
+		berry_full.append(plant(key,Vector3(-3.0,0,7.6)+off,0.72 + off.x*0.08))
 		var bare: Sprite3D = plant("pine_boughs" if art("pine_boughs") != null else "fern",Vector3(-3.0,0,7.6)+off,0.45,Color(0.62,0.55,0.45))
 		if bare != null:
 			bare.visible = false
@@ -1376,12 +1379,13 @@ func enter(fresh: bool = false) -> void:
 	place.ensure()
 	if place.stop != last_stock_stop:
 		last_stock_stop = place.stop
+		h.chores.clear_pile()
 		for area in branch_areas: area.set_meta("taken",false)
 	var wood_left: int = place.left("wood")
 	var shown := 0
 	for area in branch_areas:
 		if area.get_meta("kind") != kind: continue
-		var show: bool = not area.get_meta("taken",false) and shown*2 < wood_left
+		var show: bool = not area.get_meta("taken",false) and shown < maxi((wood_left+1)/2,place.left("sticks"))
 		area.visible = show
 		if show: shown += 1
 	update_fire_visual()
@@ -1904,14 +1908,15 @@ func take_branch(area: Node3D) -> void:
 	if not h.survival.pace.job_open("wood"):
 		h.message.text = "Dead branches, gray and dry. " + h.survival.pace.NOT_YET
 		return
-	if h.survival.wood >= 6:
-		h.message.text = "Dry branches. You already have all the firewood you can store."
+	if h.survival.wood >= 6 and h.survival.sticks >= h.survival.STICK_CAP:
+		h.message.text = "Dry branches. You already have all the wood you can store."
 		return
 	h.message.text = "Dead branches, gray and dry. The thin ones snap by hand. The thick ones don't."
 	# v0.91 (Agge): anybody can gather sticks. Chopping is the bigger job.
+	# v0.94: sticks light a fire, firewood keeps it. Two things, two jobs.
 	var st: Button = h.button("Gather sticks · 1 daylight",func(): gather_sticks(area),h.choices)
-	st.disabled = h.energy <= 0
-	if tool == "": return
+	st.disabled = h.energy <= 0 or h.survival.sticks >= h.survival.STICK_CAP
+	if tool == "" or h.survival.wood >= 6 or h.survival.place.left("wood") <= 0: return
 	var b: Button = h.button("Chop firewood with the %s · 2 daylight" % tool.to_lower(),func(): cut_wood(area,tool),h.choices)
 	b.disabled = h.energy < 2
 	# v69 (Agge): Earl farmed for forty years; he cuts it for you.
@@ -1920,12 +1925,15 @@ func take_branch(area: Node3D) -> void:
 
 func gather_sticks(area: Node3D) -> void:
 	if not h.spend_energy(): return
-	var got: int = h.survival.give("wood",h.survival.place.take("wood",1))
+	h.survival.place.take("sticks")
+	var got: int = h.survival.give("sticks",2)
+	if h.chores.on(): await h.chores.gather_sticks(area,got)
+	else: h.survival.sfx("branch")
+	if not active: return
 	noise(0.2)
-	h.survival.sfx("branch")
-	h.message.text = "You walk the edge of the trees and come back with an armful of sticks. One fire's worth, if it's a small one." if got > 0 else "Wet, rotten, or already taken. Somebody has walked this edge before you."
+	h.message.text = "An armful of dry sticks. They catch fast and they're gone fast."
 	report.append("Gathered sticks.")
-	if h.survival.place.left("wood") <= 0:
+	if h.survival.place.left("wood") <= 0 and h.survival.place.left("sticks") <= 0:
 		area.set_meta("taken",true)
 		area.visible = false
 		h.interaction_visuals.hover(null)
@@ -1941,11 +1949,12 @@ func cut_wood(area: Node3D, tool: String, helped := false) -> void:
 	area.set_meta("taken",true)
 	area.visible = false
 	h.interaction_visuals.hover(null)
-	# v70c: the tool goes to the dead wood itself and works there.
-	if not helped and h.anims != null and camera != null:
-		var to_cam: Vector3 = (camera.global_position-area.global_position).normalized()
-		h.anims.held_use(tool,2,area.global_position+to_cam*0.45+Vector3(0,0.35,0),true)
-	else: h.survival.sfx("chop")
+	# v0.94 (Agge): on the block, with the axe, and the pile stays.
+	if not helped and h.chores.on(): await h.chores.chop(got,tool)
+	else:
+		h.survival.sfx("chop")
+		h.chores.add_to_pile(got)
+	if not active: return
 	noise(0.4)
 	var text := ("%s cuts and stacks it by the door. " % h.survival.passenger.name if helped else "You cut and stack it by the door. ") + "%s" % ("Plenty for tonight." if got >= 3 else ("Enough for the stove." if got >= 2 else "Not much, but it'll burn."))
 	var worn: String = h.survival.gear.wear(tool)
@@ -1964,6 +1973,8 @@ func forage_menu() -> void:
 	h.message.text = "Low bushes heavy with dark berries. Some of them you know. Some of them you don't."
 	var b: Button = h.button("Pick berries · 1 daylight",func():
 		if not h.spend_energy(): return
+		await h.chores.berries()
+		if not active: return
 		place.take("forage")
 		sync_berries()
 		var s = h.survival
@@ -1981,8 +1992,8 @@ func fire_menu() -> void:
 	var g = h.survival.gear
 	camp_buttons()
 	if not fire_lit:
-		h.message.text = "A ring of blackened stones. A fire takes firewood and something to light it. Smoke carries a long way."
-		if h.survival.wood < 2 or not g.can_light(): return
+		h.message.text = "A ring of blackened stones. Sticks to catch, firewood to last. Smoke carries a long way."
+		if not enough_to_burn() or not g.can_light(): return
 		var b: Button = h.button("Build and light a fire · 1 daylight",light_fire,h.choices)
 		b.visible = h.survival.pace.job_open("fire")
 		b.disabled = h.energy <= 0
@@ -1994,20 +2005,27 @@ func fire_menu() -> void:
 	sit.disabled = sat_day == h.day
 	if sit.disabled: sit.tooltip_text = "You've already rested by the fire today."
 
+# Sticks and a log, or two armfuls of sticks: that burns, but not for long.
+func enough_to_burn() -> bool:
+	var s = h.survival
+	return s.sticks >= 2 or (s.sticks >= 1 and s.wood >= 1) or s.wood >= 2
+
 func light_fire() -> void:
 	var g = h.survival.gear
-	if h.survival.wood < 2 or not g.can_light() or h.energy <= 0: return
+	if not enough_to_burn() or not g.can_light() or h.energy <= 0: return
 	if not g.light_fire():
 		h.spend_energy()
 		h.message.text = "The fire steel only throws sparks into the damp wood. Try again."
 		return
-	h.survival.give("wood",-2)
+	var s = h.survival
+	var lasting: bool = s.wood >= 1
+	if s.sticks >= 1:
+		s.give("sticks",-1 if lasting else -2)
+		if lasting: s.give("wood",-1)
+	else: s.give("wood",-2)
 	h.spend_energy()
-	var tool: String = h.anims.fire_item(g.last_fire) if h.anims != null else ""
-	if tool != "":
-		var to_cam: Vector3 = (camera.global_position-fire_node.global_position).normalized()
-		h.anims.held_use(tool,1,fire_node.global_position+to_cam*0.35+Vector3(0,0.3,0),true)
-		await get_tree().create_timer(1.8).timeout
+	await h.chores.light_fire(g.last_fire)
+	if not active: return
 	fire_lit = true
 	fire_day = h.day
 	h.survival.noise += 1
@@ -2018,8 +2036,8 @@ func light_fire() -> void:
 	# v67: a fire that matters. Animals keep away from it tonight, you go to
 	# bed warm, and meat cooks on it without the pot. Things that walk on
 	# two legs see the smoke, though.
-	h.survival.camp_fire_day = h.day
-	h.message.text = "The branches catch. A real fire. The smoke will carry, though."
+	if lasting: h.survival.camp_fire_day = h.day
+	h.message.text = "The sticks catch, and the log after them. A real fire. The smoke will carry, though." if lasting else "The sticks catch. It won't last the evening, but it's a fire."
 	report.append("You lit a fire.")
 	fire_menu.call_deferred()
 
@@ -2027,6 +2045,8 @@ func roast() -> void:
 	var n: int = h.survival.raw_meat
 	if n <= 0: return
 	h.survival.give("raw_meat",-n)
+	await h.chores.roast(n)
+	if not active: return
 	var per := 2 + (1 if h.survival.gear.has("Pocketknife") else 0)
 	var got: int = h.survival.give("food",n*per)
 	h.survival.change_mood(4)
@@ -2081,8 +2101,8 @@ func fill(label: String, v: Array) -> void:
 	if j.water_day == h.day or not h.spend_energy(): return
 	j.water_day = h.day
 	if label in ["Rain barrel","Water pump"]: h.survival.place.take("barrel")
-	splash.play()
-	ripple(Vector3(-1.6 if label != "Creek" else 1.2,0,(SHORE_Z if label != "Creek" else 10.2)+0.8),1.4)
+	await h.chores.fetch(label,str(v[0]))
+	if not active: return
 	noise(0.5)
 	var n: int = j.carry_all()
 	camp_buttons()
@@ -2245,6 +2265,8 @@ func wreck_menu() -> void:
 		return
 	h.message.text = "The doors stand open and the keys are gone. The tank isn't dry."
 	var w: Button = h.button("Siphon the tank · 1 daylight",func():
+		await h.chores.siphon()
+		if not active: return
 		s.jobs.siphon()
 		noise(0.4)
 		report.append("Siphoned a wreck.")
@@ -2252,6 +2274,8 @@ func wreck_menu() -> void:
 	w.disabled = h.energy <= 0
 	if s.pace.job_open("strip"):
 		var strip: Button = h.button("Take the car apart · 3 daylight",func():
+			await h.chores.strip()
+			if not active: return
 			s.jobs.strip_wreck()
 			noise(1.4)
 			report.append("Took a wreck apart.")
@@ -2281,7 +2305,8 @@ func snare_menu() -> void:
 	var b: Button = h.button("Set the snare · 1 daylight",func():
 		if not h.spend_energy(): return
 		snare_set_day = h.day
-		if h.anims != null: h.anims.held_use("Snare")
+		await h.chores.snare()
+		if not active: return
 		h.message.text = "You set the snare across the trail and cover it with needles. Camp here again tomorrow to check it."
 		var worn: String = h.survival.gear.wear("Snare")
 		if worn != "": h.message.text += " " + worn
@@ -2345,12 +2370,36 @@ func start_fishing() -> void:
 	t.tween_property(camera,"global_position",ORIGIN+Vector3(3.15,DOCK_Y+1.6,DOCK_END-0.6),0.9)
 	t.parallel().tween_property(camera,"rotation_degrees",Vector3(-12,180,0),0.9)
 	rod.reparent(camera,false)
-	rod.visible = true
+	if h.survival.seasons.winter: rod.visible = false
+	else: rod.visible = true
 	await t.finished
+	if not fishing: return
+	var lands := Vector3(3.15+rng.randf_range(-0.8,0.8),WATER_Y,DOCK_END+5.0)
+	if h.survival.seasons.winter:
+		# v0.94: the hole first, a rod's length out, then the line goes down it.
+		lands = Vector3(3.15,WATER_Y+0.02,DOCK_END+1.15)
+		await h.chores.ice(ORIGIN+lands)
+		if not fishing: return
+		rod.visible = true
+	# Back over the shoulder and out; the float sails, and lands where it lands.
+	casting = true
+	var rest := rod.rotation_degrees.x
+	var throw_it := create_tween()
+	throw_it.tween_property(rod,"rotation_degrees:x",rest+46.0,0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN_OUT)
+	throw_it.tween_callback(func(): h.anims.fx("swing",-12.0,1.5))
+	throw_it.tween_property(rod,"rotation_degrees:x",rest-24.0,0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await throw_it.finished
 	if not fishing: return
 	line.visible = true
 	bobber.visible = true
-	bobber.position = Vector3(3.15+rng.randf_range(-0.8,0.8),WATER_Y,DOCK_END+5.0)
+	var tip: Vector3 = root.to_local(rod.global_transform*ROD_TIP)
+	var sail := create_tween()
+	sail.tween_method(func(k: float): bobber.position = h.anims.bezier(tip,tip.lerp(lands,0.55)+Vector3(0,1.5,0),lands,k),0.0,1.0,0.75 if not h.survival.seasons.winter else 0.45)
+	sail.parallel().tween_property(rod,"rotation_degrees:x",rest,0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await sail.finished
+	casting = false
+	if not fishing: return
+	float_y = lands.y
 	splash.pitch_scale = 1.3
 	splash.play()
 	ripple(bobber.position,0.9)
@@ -2362,21 +2411,24 @@ func start_fishing() -> void:
 	bites_left = 2 if s.roll(odds.pct) and s.place.left("fish") > 0 else 0
 	bite_at = rng.randf_range(3.0,6.0) if bites_left > 0 else -1.0
 	bite_window = 0.0
-	h.message.text = "You cast out past the reeds. Watch the bobber. Click when it goes under."
+	h.message.text = "You cast out past the reeds. Watch the bobber. Click when it goes under." if not h.survival.seasons.winter else "The line goes down into the black. Watch the bobber. Click when it goes under."
 	h.button("Reel in",func(): finish_fishing("You reel in before anything bites."),h.choices)
 
 func update_fishing(delta: float) -> void:
 	if not line.visible: return
 	fish_clock += delta
-	var tip: Vector3 = rod.global_transform*Vector3(0,0,-1.85)
+	var tip: Vector3 = rod.global_transform*ROD_TIP
 	var line_end := root.global_transform*(bobber.position+Vector3(0,0.09,0))
 	line.global_position = (tip+line_end)*0.5
 	line.look_at(line_end,Vector3.UP)
 	line.scale = Vector3(1,1,tip.distance_to(line_end))
-	var rest_y := WATER_Y+0.01*sin(fish_clock*2.2)
+	if casting: return
+	var rest_y := float_y+0.01*sin(fish_clock*2.2)
 	if bite_window > 0.0:
 		bite_window -= delta
-		bobber.position.y = WATER_Y-0.09+0.02*sin(fish_clock*30.0)
+		bobber.position.y = float_y-0.09+0.02*sin(fish_clock*30.0)
+		# The tip of the rod nods with it.
+		rod.rotation_degrees.x = 24.0-5.0*absf(sin(fish_clock*17.0))
 		if bite_window <= 0.0:
 			bite_label.visible = false
 			bobber.position.y = rest_y
@@ -2402,14 +2454,16 @@ func update_fishing(delta: float) -> void:
 
 # Any click while fishing pulls.
 func pull() -> bool:
-	if not fishing or not line.visible: return false
+	if not fishing or not line.visible or casting: return false
 	if bite_window > 0.0:
 		bite_window = 0.0
 		bite_label.visible = false
 		var text_value: String = h.survival.jobs.catch(true)
 		h.message.text = text_value
 		h.clear_choices()
+		casting = true
 		await show_catch(text_value)
+		casting = false
 		finish_fishing(text_value)
 	elif fish_clock > 0.6:
 		h.message.text = "Too early. Wait for the bobber to go under."
@@ -2418,6 +2472,18 @@ func pull() -> bool:
 # The catch: it comes up on the line, swinging, then you land it on the dock
 # boards and look down at it. Uses Agge's fish sprites.
 func show_catch(text_value: String) -> void:
+	# The rod bends, holds, and comes up.
+	h.anims.fx("squeak",-14.0,1.5)
+	var heave := create_tween()
+	for k in 3:
+		heave.tween_property(rod,"rotation_degrees:x",10.0,0.14).set_trans(Tween.TRANS_SINE)
+		heave.tween_property(rod,"rotation_degrees:x",22.0,0.14).set_trans(Tween.TRANS_SINE)
+	heave.tween_property(rod,"rotation_degrees:x",52.0,0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await heave.finished
+	if not active: return
+	if "backpack" in text_value:
+		await show_pack()
+		return
 	var key := "fish_perch"
 	if "pike" in text_value: key = "fish_pike"
 	elif "trout" in text_value: key = "fish_trout"
@@ -2461,6 +2527,25 @@ func show_catch(text_value: String) -> void:
 	await look.finished
 	fish.queue_free()
 
+# v0.94: when the line brings up a bag, a bag is what you see.
+func show_pack() -> void:
+	var fwd := -camera.global_transform.basis.z
+	fwd.y = 0
+	fwd = fwd.normalized()
+	var pack: Node3D = h.chores.stand_in("Wet pack")
+	root.add_child(pack)
+	pack.global_position = camera.global_position+fwd*1.3+Vector3(0.12,-0.62,0)
+	pack.global_rotation.y = camera.global_rotation.y
+	var swing := create_tween()
+	for i in 4: swing.tween_property(pack,"rotation_degrees:z",7.0 if i%2 else -7.0,0.24).set_trans(Tween.TRANS_SINE)
+	swing.tween_callback(func(): line.visible = false; bobber.visible = false; rod.visible = false)
+	swing.tween_property(pack,"global_position",camera.global_position+fwd*0.36+Vector3(0,-1.58,0),0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	swing.parallel().tween_property(camera,"rotation_degrees:x",-72.0,0.4).set_trans(Tween.TRANS_SINE)
+	swing.tween_callback(func(): h.anims.thud(); splash.pitch_scale = 1.6; splash.play())
+	swing.tween_interval(1.3)
+	await swing.finished
+	pack.queue_free()
+
 func finish_fishing(text_value: String) -> void:
 	var worn: String = h.survival.gear.wear("Fishing rod")
 	if worn != "": text_value += " " + worn
@@ -2480,6 +2565,7 @@ func finish_fishing(text_value: String) -> void:
 
 func end_fishing() -> void:
 	fishing = false
+	casting = false
 	bite_window = 0.0
 	if bite_label != null: bite_label.visible = false
 	if rod != null:
@@ -2549,24 +2635,54 @@ func release_zombie() -> void:
 	# v0.94: from the trees at the side, never out of the water or the ditch.
 	who.position = Vector3(side*rng.randf_range(8.5,10.5),0,rng.randf_range(6.0,8.2))
 	who.position.y = terrain.stand(kind,who.position.x,who.position.z)
-	ztarget = Vector3(side*1.6,0,6.6)
-	# The wolf comes round the fire, right up to you, clear of chair and stump.
-	if beast_kind == "wolf": ztarget = Vector3(1.75,0,3.5) if side > 0.0 else Vector3(-2.5,0,3.3)
+	# v0.94: it comes for you, wherever you stand: round the fire and the logs,
+	# and stops a few steps away.
+	var me := Vector2(camera.global_position.x-ORIGIN.x,camera.global_position.z-ORIGIN.z)
+	var there := Vector2(who.position.x,who.position.z)
+	var near := me+(there-me).normalized()*(2.0 if beast_kind == "wolf" else 2.8)
+	for pass_no in 6:
+		for o in in_the_way():
+			var off: Vector2 = near-o[0]
+			if off.length() < o[1]: near = o[0]+off.normalized()*o[1]
+	if terrain.wet(kind,near.x,near.y): near = near.lerp(there,0.4)
+	zpath = Array(way(there,near)).slice(1)
+	ztarget = Vector3(near.x,0,near.y)
 	who.visible = true
 	zstate = "coming"
 	zclock = 0.0
 	zgroan.play()
 	h.survival.threat_card(self)
 
+var zpath: Array = []
+# The next step on its way round the logs, and then the last one.
+func next_step(at: Vector3) -> Vector3:
+	while not zpath.is_empty() and Vector2(at.x,at.z).distance_to(zpath[0]) < 0.3: zpath.pop_front()
+	return ztarget if zpath.is_empty() else Vector3(zpath[0].x,0,zpath[0].y)
+
+# You turn towards what comes out of the trees, and keep your eyes on it.
+func face_it(delta: float) -> void:
+	if walking or fishing or returning or station == "" or h.animation_busy: return
+	var goal := base_rot
+	if zstate == "coming":
+		var tall: float = 1.35 if beast_kind == "" else 0.7
+		var to := actor().global_position+Vector3(0,tall,0)-camera.global_position
+		goal = Basis.looking_at(to,Vector3.UP).get_euler()*180.0/PI
+	else: goal = station_transform(station).basis.get_euler()*180.0/PI
+	var k := minf(1.0,delta*3.2)
+	base_rot.x = lerpf(base_rot.x,clampf(goal.x,-24.0,8.0) if zstate == "coming" else goal.x,k)
+	base_rot.y = rad_to_deg(lerp_angle(deg_to_rad(base_rot.y),deg_to_rad(goal.y),k))
+	look_yaw = lerpf(look_yaw,0.0,k)
+
 func update_zombie(delta: float) -> void:
 	if zstate == "hidden": return
+	face_it(delta)
 	if beast_kind != "":
 		update_beast(delta)
 		return
-	var goal := ztarget if zstate == "coming" else zombie.position+(zombie.position-ztarget).normalized()*3.0
+	var goal := next_step(zombie.position) if zstate == "coming" else zombie.position+(zombie.position-ztarget).normalized()*3.0
 	var dir := Vector2(goal.x-zombie.position.x,goal.z-zombie.position.z)
 	var dist := dir.length()
-	hp.zreach = move_toward(hp.zreach,1.0 if zstate == "coming" and dist < 2.0 else 0.0,delta*2.0)
+	hp.zreach = move_toward(hp.zreach,1.0 if zstate == "coming" and zpath.size() < 5 else 0.0,delta*2.0)
 	hp.zlook = 0.0
 	var moving := dist > 0.1
 	if moving:
@@ -2590,7 +2706,7 @@ func update_beast(delta: float) -> void:
 	var living := grove.palette(sin(PI*h.energy/maxi(2,h.survival.day_len)),false,light_weather,light_winter,light_night).lerp(Color.WHITE,0.13)
 	if beast == wolf: wolf.shade(living*1.35,true)
 	else: painted_bear.modulate = living
-	var goal := ztarget if zstate == "coming" else beast.position+(beast.position-ztarget).normalized()*3.0
+	var goal := next_step(beast.position) if zstate == "coming" else beast.position+(beast.position-ztarget).normalized()*3.0
 	var dir := Vector2(goal.x-beast.position.x,goal.z-beast.position.z)
 	var dist := dir.length()
 	if dist > 0.1:
@@ -2650,7 +2766,7 @@ func steam_puff() -> void:
 
 var ripple_mat: StandardMaterial3D
 
-func ripple(at: Vector3, size: float) -> void:
+func ripple(at: Vector3, size: float, high := WATER_Y+0.02) -> void:
 	var sheet := art("water_ripples_sheet")
 	if sheet != null:
 		var r := Sprite3D.new()
@@ -2662,7 +2778,7 @@ func ripple(at: Vector3, size: float) -> void:
 		r.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		r.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 		r.transparent = true
-		r.position = Vector3(at.x,WATER_Y+0.02,at.z)
+		r.position = Vector3(at.x,high,at.z)
 		root.add_child(r)
 		var tw := create_tween()
 		for i in 4: tw.tween_callback(func(): r.frame = i).set_delay(0.0 if i == 0 else 0.3)
@@ -2687,7 +2803,7 @@ func ripple(at: Vector3, size: float) -> void:
 	q.mesh = pm
 	var m: StandardMaterial3D = ripple_mat.duplicate()
 	q.material_override = m
-	q.position = Vector3(at.x,WATER_Y+0.02,at.z)
+	q.position = Vector3(at.x,high,at.z)
 	q.scale = Vector3.ONE*0.2
 	root.add_child(q)
 	var t := create_tween()

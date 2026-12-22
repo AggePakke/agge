@@ -93,10 +93,10 @@ func job(d: Dictionary) -> void:
 			p.hint = "%s knows this work. It costs you nothing but the asking." % who
 			p.win = func():
 				s.use_helper()
-				return w0.call(0)
+				return await w0.call(0)
 			p.lose = func():
 				s.use_helper()
-				return l0.call(0)
+				return await l0.call(0)
 			s.add_choice(p)
 	var need: int = d.get("energy",1)
 	var all_of_it := need < 0
@@ -107,10 +107,10 @@ func job(d: Dictionary) -> void:
 	var lose: Callable = d.get("lose",d.win)
 	d.win = func():
 		var spent := spend(-1 if all_of_it else need)
-		return win.call(spent)
+		return await win.call(spent)
 	d.lose = func():
 		var spent := spend(-1 if all_of_it else need)
-		return lose.call(spent)
+		return await lose.call(spent)
 	var cost_word := "all daylight" if all_of_it else ("%d daylight" % need)
 	if not str(d.label).contains("energy"): d.label = "%s · %s" % [d.label,cost_word]
 	var b: Button = s.add_choice(d)
@@ -417,7 +417,6 @@ func strip_wreck() -> void:
 		if part != "": found.append("something for a boat")
 	var text := "You take the car apart, bolt by bolt. The tank first, then %s. %s" % [", ".join(found) if not found.is_empty() else "nothing else worth having",fuel_word()]
 	s.noise += 2
-	if h.anims != null: h.anims.held_use("Tool roll",3)
 	if s.roll(24):
 		text += " Something was still belted in on the back seat. You notice too late. Health -%d." % s.ev.hurt(6,14)
 		if s.roll(30): s.wound = maxi(s.wound,1)
@@ -664,13 +663,13 @@ func repair_card() -> void:
 	var fix: Dictionary = s.chance(80,[[s.has_trait("mechanic"),15,"%s knows engines" % pname_or("someone")],[s.gear.has("Fuse box"),6,"spare fuses"],[s.gear.has("Headlight bulb"),3,"a spare bulb"],[h.health < 40,-10,"your hands shake"]])
 	for r in REPAIRS:
 		var d := {"label":r[0],"energy":r[1],"pct":mini(95,int(fix.pct)+(0 if r[1] > 1 else 10)),"reasons":fix.reasons,"no_home":true,
-			"win":func(_n): return repaired(r,true),"lose":func(_n): return repaired(r,false)}
+			"win":func(_n): return await repaired(r,true),"lose":func(_n): return await repaired(r,false)}
 		if r[1] == 2: d["perk"] = "mechanic"
 		job(d)
 	back_choice("Later")
 
 func repaired(r: Array, well: bool) -> String:
-	h.anims.held_use("Tool roll",mini(3,int(r[1])+1))
+	await h.chores.repair(int(r[1]),well)
 	var share := 1.0 if well else 0.35
 	wear = maxi(0,wear - int((int(r[2]) + (10 if s.has_trait("mechanic") else 0))*share))
 	tyre = maxi(0,tyre - int(int(r[3])*share))
@@ -690,7 +689,7 @@ func reinforce() -> void:
 	if not h.spend_energy(): return
 	s.give("tape",-1)
 	s.reinforced_night = h.day
-	h.anims.tape_door()
+	await h.chores.boards()
 	h.message.text = "You brace the door frame with a board from under the bench and tape over the gaps. The door holds better tonight."
 
 # Called after every drive: the road wears the camper down.
@@ -842,12 +841,12 @@ func patch_tyre() -> void:
 	if not h.spend_energy(): return
 	if s.gear.has("Patch kit"):
 		tyre = 0
-		h.anims.held_use("Patch kit")
+		await h.chores.use("Patch kit")
 		h.message.text = "You jack it up, find the nail and plug the hole. %s" % s.gear.wear("Patch kit")
 	else:
 		s.give("tape",-1)
 		tyre = maxi(0,tyre-40)
-		h.anims.held_use("Tape")
+		await h.chores.use("Tape")
 		h.message.text = "Tape won't hold for long, but it holds for now. Tape -1."
 	if h.sound != null: h.sound.play_fx("hiss",-10.0)
 	h.update_status()
@@ -857,7 +856,7 @@ func seal_hatch() -> void:
 	if not h.spend_energy(): return
 	s.give("tape",-1)
 	leak = 0
-	h.anims.held_use("Tape")
+	await h.chores.use("Tape")
 	h.message.text = "You climb up and tape the seal all the way round. The brown ring stays, but the drip stops. Tape -1."
 	h.update_status()
 
