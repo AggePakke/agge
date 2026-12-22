@@ -11,6 +11,7 @@ const SITES := {"woods":["fox","moose","crow","crow"],"lake":["moose","crow","fo
 	"mountains":["fox","crow","fox"],"house":["crow","crow","fox"]}
 const SIZE := {"fox":1.12,"moose":1.0,"crow":1.25,"wolf":1.05}
 const CHANCE := 0.55
+const PILE := 0.55        # half a heap of dry branches
 
 var c                     # outdoor_stop.gd
 var made := {}            # kind -> the figures built so far
@@ -64,7 +65,7 @@ func show(kind: String) -> bool:
 		foot.z = minf(foot.z,c.SHORE_Z-2.0)
 		if foot.x > c.DOCK_X.x-1.0 and foot.x < c.DOCK_X.y+1.0: foot.x = c.DOCK_X.y+1.5
 	var body: float = {"moose":[2.05,1.1],"wolf":[0.92,0.5],"fox":[0.46,0.3],"crow":[0.30,0.5]}[kind][0]
-	var wide: float = {"moose":1.1,"wolf":0.5,"fox":0.32,"crow":0.5}[kind]
+	var wide: float = {"moose":1.1,"wolf":0.5,"fox":0.62,"crow":0.5}[kind]
 	var spot: Vector3 = Verge.place(c,foot,body,wide)
 	if spot == Vector3.INF: return false
 	for i in (rng.randi_range(2,4) if kind == "crow" else 1):
@@ -111,6 +112,19 @@ func blocked(from: Vector3, to: Vector3, wide := 0.25) -> int:
 		var p := Vector2(item.position.x,item.position.z)
 		var near := Geometry2D.get_closest_point_to_segment(p,Vector2(from.x,from.z),Vector2(to.x,to.z))
 		if near.distance_to(p) < Ground.radius(item)+wide: hits += 1
+	# The firewood, the chair, the log and the dock are not plants.
+	for area in c.branch_areas:
+		if area.get_meta("kind") != c.kind or not area.visible: continue
+		var at: Vector3 = area.global_position-c.ORIGIN
+		var p := Vector2(at.x,at.z)
+		var near := Geometry2D.get_closest_point_to_segment(p,Vector2(from.x,from.z),Vector2(to.x,to.z))
+		if near.distance_to(p) < PILE+wide: hits += 1
+	var steps := int(from.distance_to(to)/0.3)
+	for i in steps:
+		var on: Vector3 = from.lerp(to,(i+1.0)/steps)
+		if not Ground.clear(c,c.kind,Vector2(on.x,on.z),wide*0.5,[]):
+			hits += 1
+			break
 	return hits
 
 # Out of sight by the clearest way there is.

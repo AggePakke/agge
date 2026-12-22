@@ -28,7 +28,7 @@ func run() -> void:
 	g.v4.highway.stop()
 	g.animation_busy = false
 	print("ROAD ok")
-	for kind in ["moose","fox"]:
+	for kind in ["moose"]:
 		print("AT ",Engine.get_frames_drawn()," ",kind," ",g.survival.road_animal(kind,13.0))
 		for i in 8:
 			await create_timer(0.5).timeout

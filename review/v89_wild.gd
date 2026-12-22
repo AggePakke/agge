@@ -8,6 +8,7 @@ var only := OS.get_environment("ONLY").split(",",false)
 var bad := 0
 func _initialize() -> void: call_deferred("run")
 func shot(name: String) -> void:
+	if DisplayServer.get_name() == "headless": return
 	await RenderingServer.frame_post_draw
 	if dir != "": root.get_texture().get_image().save_png(dir.path_join(name+".png"))
 func say(ok: bool, text: String) -> void:
@@ -16,6 +17,15 @@ func say(ok: bool, text: String) -> void:
 	print("WILD ","ok  " if ok else "FAIL ",text)
 func want(what: String) -> bool: return only.is_empty() or what in only
 func wait(s: float) -> void: await create_timer(s).timeout
+# Is any bone inside a heap of dry branches?
+func through(one: Node3D, _kind: String) -> bool:
+	var b: Skeleton3D = one.bones
+	for area in o.branch_areas:
+		if area.get_meta("kind") != o.kind or not area.visible: continue
+		for i in b.get_bone_count():
+			var p: Vector3 = b.global_transform*b.get_bone_global_pose(i).origin
+			if absf(p.x-area.global_position.x) < 0.42 and absf(p.z-area.global_position.z) < 0.12 and p.y < area.global_position.y+0.2: return true
+	return false
 func run() -> void:
 	g = load("res://main.tscn").instantiate()
 	root.add_child(g)
@@ -32,6 +42,7 @@ func run() -> void:
 		await wait(1.6)
 		o.fauna.hide_all()
 		var there := false
+		var inside := 0
 		for i in 6:
 			there = o.fauna.show(kind)
 			if there: break
@@ -44,6 +55,7 @@ func run() -> void:
 			for k in 20:
 				await process_frame
 				o.fauna.tick(root.get_process_delta_time())
+				if through(one,kind): inside += 1
 				o.camera.look_at(one.global_position+Vector3(0,0.5,0))
 				o.camera.fov = 26.0 if kind in ["fox","crow"] else 40.0
 			await shot("%s_%d" % [kind,i])
@@ -59,6 +71,7 @@ func run() -> void:
 			o.fauna.tick(root.get_process_delta_time()*3.0)
 			if o.fauna.out.is_empty(): break
 		say(o.fauna.out.is_empty(),"%s is gone after a noise" % kind)
+		say(inside == 0,"%s kept out of the firewood (%d frames inside)" % [kind,inside])
 		o.set_process(true)
 		g.close_detail(true)
 		await wait(0.6)
