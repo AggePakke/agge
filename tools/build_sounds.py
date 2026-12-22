@@ -133,6 +133,7 @@ def sounds():
     S["birds"] = [hp(bed(["4-182795-A-14", "4-223127-A-14"], 27.0, (3.0, 4.8), 0.6), 1200)]
     S["frogs"] = [hp(bed(["5-187201-A-4"], 17.0, (2.5, 4.5), 0.6), 300)]
     S["creek"] = [lp(bed(["5-205589-A-17"], 18.0, (0.8, 1.6), 0.4, 1.6, 5.0), 3800)+0.3*lp(bed(["2-117625-A-10"], 18.0), 900)]
+    S["fire"] = [hp(bed(["3-158476-A-12", "4-182368-A-12"], 18.0, (1.5, 3.0), 0.4)+0.4*bed(["4-181563-A-12"], 18.0, (1.5, 3.0), 0.4), 60)]
     # -- the camper
     S["creak"] = [cabin(clip("5-191497-A-33", 0.0, 0.85)), cabin(clip("5-191497-A-33", 1.65, 2.25)), cabin(clip("5-191497-A-33", 2.95, 4.1)),
         cabin(clip("2-91912-A-33", 3.35, 4.2)), cabin(pitch(clip("1-51805-A-33", 0.7, 2.0), 0.72)), cabin(pitch(clip("1-51805-C-33", 0.0, 1.5), 0.7))]
@@ -216,9 +217,9 @@ def sounds():
 
 # ---------- loudness ----------
 
-LIKE = {"birds": "crickets", "caw": "knock", "door": "creak", "pat": "thump", "lock": "knock", "swing": "tear", "hit": "thump", "drag": "scrape", "groan": "growl", "bark": "knock", "meow": "snore",
+LIKE = {"fire": "motor", "birds": "crickets", "caw": "knock", "door": "creak", "pat": "thump", "lock": "knock", "swing": "tear", "hit": "thump", "drag": "scrape", "groan": "growl", "bark": "knock", "meow": "snore",
     "m_growl": "growl", "m_wail": "howl", "m_howl": "howl", "m_scratch": "scrape", "m_cry": "howl", "m_crack": "branch"}
-LOOPS = ["wind", "rain", "motor", "crickets", "birds", "frogs", "creek"]
+LOOPS = ["wind", "rain", "motor", "crickets", "birds", "frogs", "creek", "fire"]
 
 def loudness(x, rate):
     """The loudest quarter second, with the ear's dislike of deep bass."""

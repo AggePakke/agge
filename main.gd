@@ -2243,6 +2243,11 @@ func verify_v3() -> void:
 func play_rain() -> void:
 	# v69 merge: the soundscape's rain loop already covers a rainy night.
 	if nightfx != null and nightfx.raining and sound != null and sound.rain_loop.playing: return
+	if sound != null and sound.recorded("rain") != null:
+		audio.stream = sound.get_sound("rain").duplicate()
+		audio.stream.set("loop",false)
+		audio.play()
+		return
 	var sample_rate := 22050
 	var bytes := PackedByteArray()
 	bytes.resize(sample_rate*2*3)

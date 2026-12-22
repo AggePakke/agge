@@ -1146,6 +1146,8 @@ func build_sounds() -> void:
 		if not pops.has(k): pops[k] = r.randf() < 0.18
 		var pop := 2.6 if pops[k] and fmod(t*40,1.0) < 0.12 else 0.0
 		return Vector2(0.55+pop,0.12+0.5*float(pop > 0)),true)
+	# v89: recordings when they are there.
+	if h.sound != null and h.sound.recorded("fire") != null: crackle.stream = h.sound.get_sound("fire")
 	crackle.unit_size = 3.0
 	crackle.max_distance = 18.0
 	crackle.position = Vector3(0,0.4,0)
@@ -1160,6 +1162,7 @@ func build_sounds() -> void:
 	splash = AudioStreamPlayer.new()
 	splash.stream = noise_stream(0.7,12,func(t: float, _r: RandomNumberGenerator) -> Vector2:
 		return Vector2(2.2*exp(-t*7.0),0.35))
+	splash.stream = hp.recorded_or("splash",splash.stream)
 	splash.volume_db = -6.0
 	add_child(splash)
 

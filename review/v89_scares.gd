@@ -36,6 +36,7 @@ func check() -> void:
 		if lo < -4.52 and hi > -4.50 and solid == "": solid = "%s stands in the back wall, z %.2f to %.2f" % [name_now,lo,hi]
 func begin(what: String) -> void:
 	name_now = what
+	print("AT ",what," ",Engine.get_frames_drawn())
 	count = 0
 	clock = 0.0
 	solid = ""

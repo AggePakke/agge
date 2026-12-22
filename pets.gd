@@ -154,6 +154,7 @@ func home_now() -> void:
 
 # ---------- what is done to them ----------
 
+var meal := 0.0      # turning to the bowl first; then it eats
 func feed(who: String) -> void:
 	if not here(who): return
 	var figure: Node3D = dog if who == "dog" else cat
@@ -163,7 +164,9 @@ func feed(who: String) -> void:
 	if who == "dog": home_now()
 	figure.look_away()
 	figure.rise("Eat")
-	if who == "dog": want_yaw = 25.0
+	if who == "dog":
+		want_yaw = 25.0
+		meal = 5.0
 
 func pet_cat() -> void:
 	if not here("cat"): return
@@ -279,6 +282,8 @@ func walk(delta: float) -> void:
 		dog_yaw += signf(left)*minf(absf(left),(230.0 if guarding else 110.0)*delta)
 		dog.rotation_degrees.y = dog_yaw
 	if speed > 0.03 or turning: dog.drive(maxf(speed,0.45 if turning else 0.0))
+	elif meal > 0.0 and dog.clip in ["Walk","Run","Idle"]: dog.play("Eat",0.25)
 	elif dog.clip in ["Walk","Run"]: dog.play("Alert" if guarding else "Idle",0.25)
+	meal = maxf(0.0,meal-delta)
 	var area = h.survival.gear.area_for("Dog")
 	if area != null: area.position = holder.position+Vector3(0,0.42,0)

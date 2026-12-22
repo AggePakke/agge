@@ -10,9 +10,14 @@
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
-## In Claude's copy since v0.83 (v0.88, not in `main` yet)
+## In Claude's copy since v0.83 (v0.89, not in `main` yet)
+- v0.89: every 3D model is in the game and the sprites it replaces are out of it. `person.gd` (passengers anywhere), `creatures.gd` (dog, cat, fox, wolf, moose, crow), `live.gd` (a figure as a living picture, for the peephole, shadows and reflections), `door_guest.gd` (whoever stands at the door breathes, looks around, looks at their own wound), `pets.gd` (dog and cat react to every sound, to food, to a stranger, and the dog looks longer at someone who is bitten), `fauna.gd` (animals at camp that hear you and run; just before the dead come, they leave) and roaming animals along the road.
+- v0.89: the old jumpscares at the rear window, in the peephole and in the blackout could never happen, because they waited for a click the night does not allow. `jumpscares.night()` now takes you there on a quiet night, when `director.gd` says so. New ways: hanging from the roof, hands with nobody behind them, someone behind you in the reflection, an eye at the lens, something inside while the lantern is out, your passenger in the aisle and on the bench at once. `odd.gd` has two new WAYS (glass, match) and a second look. Shadows on the curtain have moonlight behind them.
+- v0.89: figures stop at the glass. `undead.press_reach` measures the whole clip; `review/v89_scares.gd` fails if a bone goes through the rear wall.
+- v0.89: sound. `sounds/` holds real recordings (all CC0, `sounds/CREDITS.md`) in several takes, built by `tools/build_sounds.py`; `soundscape.get_sound` never plays the same take twice in a row. Still synthesised: passenger voices, music, heartbeat and a few small ones (`sounds/README.txt`).
+- Still painted, because there is no model: the passengers karsten, viggo, bent, jun, inger, ejnar, preben, tove and tom; the bear, the sick deer, the antlered one, the pale woman and the pointer; the crowd in the far horde.
+- Tests: `review/v89_pets.gd`, `v89_wild.gd`, `v89_door.gd`, `v89_scares.gd` (one scare at a time, pictures), `v89_night.gd` (a whole night), `v89_house.gd`, `v89_road.gd`. `allevents.gd` takes seconds with `--headless --fixed-fps 20`.
 - v0.88: whoever stands over you at night looks down at you. `cast_3d.gd` Turn follows your eye up and down as well as sideways, every frame, and `odd.gd` `near` puts your eye the same distance below every face. Test with pictures: `review/v88_down.gd`. `review/allevents.gd` can run in parts (`PART=1/3`).
-- Six animals in 3D (dog, cat, fox, wolf, moose, crow) wait for Agge's yes in `asset_pipeline/proposals/v88_animals`. Not in the game.
 - v0.87: the dead in 3D. Agge's fourteen painted undead are rigged figures (`models/undead`, `undead.gd`) with eight clips, and stand in for every zombie the game shows up close: the house, raids, camp, the road, the horde behind you, the windows, the door and the peephole. Only the far crowd is still painted. Source: `asset_pipeline/proposals/v87_undead`.
 - v0.87: four new passengers from the same sheets: Winnie, Smiley, Marina and Vince (`characters.gd`, `odd.gd`, `cast_3d.gd`). Each has a gift and a cost that shows overnight (`survival.strange_nights`). Tests: `review/v87_undead.gd`, `review/v87_four.gd`, `review/v84_cast.gd`.
 - Codex: `art/passenger_{duck,mask,drowned,grin}.png` are photographs of the figures too. Paint over them under the same names.
@@ -32,7 +37,7 @@ Changed to fit together: road blocks sit on Codex' road (`north_drive.road_d` mu
 
 New in v0.83: Tess and her test model are gone (`review/v83_people.gd` checks it; an old saved run goes on with Dale). 
 
-New in v0.82: Asha, Mira, Earl, Dale and Kenzie sit on the bench as 3D figures (`cast_3d.gd`, `models/cast`). A wounded passenger is still the sprite, because the wound is painted on it.
+New in v0.82: Asha, Mira, Earl, Dale and Kenzie sit on the bench as 3D figures (`cast_3d.gd`, `models/cast`). (Since v0.89 a wounded passenger is a figure too, with the wound on it.)
 
 ## Tests
 `review/v81_use.gd` and `v70b.gd` (held items), `v82.gd` (who sits on the bench), `trail.gd`, `rain_run.gd`, `facets.gd`, `timber_places.gd`, `signs.gd` (Codex' road and camps), `v74*.gd` to `v76*.gd` (Claude's events). Set `STILL_HERE_BLOCK=none` for tests that time the drive.

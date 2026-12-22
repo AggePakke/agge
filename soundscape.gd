@@ -95,6 +95,7 @@ func _process(delta: float) -> void:
 	loop_to(rain_loop,-15.0 if wet else -80.0,delta)
 	var driving: bool = not away and h.v4 != null and h.v4.driving
 	loop_to(motor,-13.0 if driving else -80.0,delta)
+	if driving: motor.pitch_scale = lerpf(motor.pitch_scale,0.72+0.42*clampf(float(h.v4.highway.speed_at(h.v4.drive_clock)),0.0,1.3),minf(1.0,delta*3.0))
 	# Heartbeat: in below 35 health, loud below 15.
 	var hp: float = h.health
 	var target := -80.0
@@ -216,7 +217,7 @@ func scare_ready(chance: float) -> bool:
 # v57: a real recording wins. Drop sounds/<kind>.ogg (or .wav/.mp3) into the
 # project and it replaces the made-up one, no code needed. The list of names
 # is in sounds/README.txt.
-const LOOPS := ["wind","crickets","birds","heart","rain","motor","frogs","creek"]
+const LOOPS := ["wind","crickets","birds","heart","rain","motor","frogs","creek","fire"]
 
 # v69 (G): sounds that have their own name, so a recording can replace
 # them, but borrow a synthesised one until it exists.

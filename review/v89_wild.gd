@@ -11,6 +11,7 @@ func shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	if dir != "": root.get_texture().get_image().save_png(dir.path_join(name+".png"))
 func say(ok: bool, text: String) -> void:
+	print("AT ",Engine.get_frames_drawn()," ",text)
 	if not ok: bad += 1
 	print("WILD ","ok  " if ok else "FAIL ",text)
 func want(what: String) -> bool: return only.is_empty() or what in only

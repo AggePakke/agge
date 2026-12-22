@@ -325,16 +325,19 @@ func engine_sound() -> void:
 	var phase:=0.0
 	var gravel:=RandomNumberGenerator.new()
 	gravel.seed=514
+	# v89: the motor itself is a recording now (soundscape.motor, which follows
+	# the speed); only the gravel under the wheels is made here.
+	var tone := 0.0 if h.sound != null and h.sound.recorded("motor") != null else 1.0
 	var rumble:=0.
 	for i in samples:
 		var t = float(i)/rate
 		var amplitude = minf(t*2.0,1.0)*minf((highway.duration-t)*2,1.0)
 		var speed:float=highway.speed_at(t)
 		phase+=TAU*(43+33*speed+1.6*sin(t*4))/rate
-		var value = (sin(phase)+0.4*sin(phase*2.02)+0.15*sin(phase*4.5))*(740+360*speed)*amplitude
+		var value = (sin(phase)+0.4*sin(phase*2.02)+0.15*sin(phase*4.5))*(740+360*speed)*amplitude*tone
 		rumble=lerpf(rumble,gravel.randf_range(-1.,1.),.09)
 		var track:=smoothstep(highway.duration-4.1,highway.duration-3.6,t)
-		value+=(rumble*(300.+track*1250.)*speed+sin(phase*.5)*180.)*amplitude
+		value+=(rumble*(300.+track*1250.)*speed+sin(phase*.5)*180.*tone)*amplitude
 		bytes.encode_s16(i*2,int(value))
 	var wav = AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
