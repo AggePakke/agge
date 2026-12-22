@@ -363,6 +363,18 @@ func build_props(h):
 		var board:=warning_board()
 		prop_at(board,4.65,78.+156.*i,-.41)
 		barriers.append(board)
+		# v87: they walk along the verge as figures; the paintings are the fallback.
+		var undead=preload("res://undead.gd")
+		if undead.available():
+			var side:=1 if i%2==0 else -1
+			var w:Node3D=undead.make(rng,.86).root
+			var ground:=Node3D.new()
+			ground.add_child(w)
+			prop_at(ground,side*rng.randf_range(4.2,5.2),100.0+i*150.0)
+			w.unlit(Color(.75,.78,.8))
+			w.play("Walk",0.0,.7)
+			walkers.append(ground)
+			continue
 		var tex:Texture2D=h.stage.load_picture(["zombie_camp_hunched","zombie_camp_alt","zombie_camp"][i])
 		if tex==null: break
 		var s:=Sprite3D.new()
@@ -584,6 +596,12 @@ func position_road(d:float):
 		n.visible=n.position.z > -150 and n.get_meta("on",true) and not in_channel(rz)
 		if n.visible and n in walkers:
 			var t:=Time.get_ticks_msec()*.001+rz
+			if n.get_child(0).has_method("unlit"):
+				# It hears the engine: turned towards the road, a step at a time.
+				var from:float=signf(float(n.get_meta("offset_x")))
+				n.get_child(0).rotation.y=lerpf(from*1.2,from*2.4,smoothstep(-40.0,-4.0,n.position.z))
+				n.position.x-=from*.9*smoothstep(-60.0,-3.0,n.position.z)
+				continue
 			var figure:Sprite3D=n.get_child(0)
 			figure.position.x=.055*sin(t*1.35)
 			figure.position.y=.9+.011*absf(sin(t*1.35))
@@ -976,7 +994,8 @@ func weather(s)->void:
 		if spr.get_parent()==view: spr.modulate=base*t
 	roadside_tint=base*t
 	for walker in walkers:
-		walker.get_child(0).modulate=t*Color("a7aaaa")
+		if walker.get_child(0).has_method("unlit"): walker.get_child(0).unlit(t*Color("a7aaaa"))
+		else: walker.get_child(0).modulate=t*Color("a7aaaa")
 	if distant!=null: distant.modulate=t.lerp(Color.WHITE,.3)
 	if rain_fx==null:
 		rain_fx=CPUParticles3D.new()
@@ -1091,6 +1110,22 @@ func clear_track():
 func horde_ahead(h,time:float)->Array:
 	var out:=[]
 	var rz0:=slot*LENGTH+road_d(time)
+	# v87: the near ones are figures coming at you, the far ones stay painted.
+	var undead=preload("res://undead.gd")
+	if undead.available():
+		var rng:=RandomNumberGenerator.new()
+		rng.randomize()
+		for i in 12:
+			var z:Node3D=undead.make(rng,rng.randf_range(.82,.92)).root
+			var far:=9.0+i*1.9+rng.randf_range(0,1.2)
+			var n:=Node3D.new()
+			n.add_child(z)
+			prop_at(n,1.1+rng.randf_range(-3.8,3.8),rz0+far)
+			z.rotation.y=PI+rng.randf_range(-.25,.25)
+			z.unlit(Color(.7,.72,.74).darkened(clampf((far-9.0)/70.0,0,.6)))
+			z.play("Walk" if i%3 else "Chase",0.0,rng.randf_range(.7,1.1))
+			out.append(n)
+			track.append(n)
 	for pic in ["zombie_camp_hunched","zombie_camp","zombie_camp_alt"]:
 		var tex:Texture2D=h.stage.load_picture(pic)
 		if tex==null: continue
@@ -1103,7 +1138,7 @@ func horde_ahead(h,time:float)->Array:
 			sp.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			sp.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
 			sp.flip_h=randf()<.5
-			var far:=randf_range(9.0,60.0)
+			var far:=randf_range(32.0 if out.size()>=12 else 9.0,60.0)
 			sp.modulate=Color(.7,.72,.74).darkened(clampf((far-9.0)/70.0,0,.6))
 			var n:=Node3D.new()
 			n.add_child(sp)

@@ -30,6 +30,7 @@ import rig_anim
 
 CAST = json.load(open(os.path.join(HERE, "..", "v78_cast", "cast.json")))
 ATLAS = 1024
+UNDEAD = []          # figures that get the clips of the undead (../v87_undead)
 # The camper is built about a fifth larger than life (worktop 1.15 m, side door
 # 2.42 m, sofa 0.80 m), so the figures are too: life-size heights looked small.
 SCALE = 1.22
@@ -214,6 +215,8 @@ class Fig:
         self.trow = rows.astype(float)
         self.tlo = ndimage.gaussian_filter1d(np.array(lo, float), 0.008 * H)
         self.thi = ndimage.gaussian_filter1d(np.array(hi, float), 0.008 * H)
+        if "front" in d:         # a hanging belt end is not part of the body
+            self.thi = np.minimum(self.thi, np.interp(self.trow, [q[0] for q in d["front"]], [q[1] for q in d["front"]]))
         # Straight back: one easy curve from the nape to the shoulder blades.
         N, nb, nf = d["neck"]
         br, bx = BACK.get(self.key, (self.armpit + 0.05 * H, None))
@@ -268,7 +271,7 @@ class Fig:
         def dome(edge):
             t = np.clip((edge - r) / max(edge - crown, 1), 0, 1)
             return (1 - t ** p) ** (1 / p)
-        w *= dome(max(wr[0], crown + 0.45 * (eye - crown)))
+        w *= dome(d.get("dome", max(wr[0], crown + 0.45 * (eye - crown))))
         if r < pr[0][0]:
             f = mid + (f - mid) * dome(pr[0][0])
         b = mid + (b - mid) * dome(crown + 0.75 * (eye - crown))
@@ -305,7 +308,7 @@ class Fig:
                 w, bk, f, nose = self.skull(rr)
                 wj = self.skull(r)[0]
                 w = wj + (w - wj) * ss((deg - 25) / 60.0)
-                w = w + (max(w, N * 1.06) - w) * ss((deg - 55) / 45.0)
+                w = w + (max(w, N * 1.06) - w) * ss((deg - 55) / 45.0) * ss((r - eye) / (0.4 * (chin - eye)))   # a thick neck, not a wide crown
                 fr = self.skull(r)[2]
                 sx, cy = se(phi, d.get("boxy", 2.35))
                 yc = cen
@@ -785,11 +788,13 @@ class Fig:
         P = np.zeros((n, len(cols), 3)); xf = np.zeros((n, len(cols))); ph = np.zeros((n, len(cols)))
         for c, (sg, t) in enumerate(cols):
             deg = math.degrees(t)
-            lo = np.interp(deg, [0, 90, 180], [lowf, lows, lowb]); to = np.interp(deg, [0, 90, 180], [topf, tops, topb])
+            lo = np.interp(deg, [0, 90, 180], [lowf, lows, lowb]) + s.get("rag", 0) * math.sin(c * 2.4) * (0.4 + 0.6 * math.sin(c * 1.1) ** 2); to = np.interp(deg, [0, 90, 180], [topf, tops, topb])
             for i in range(n):
                 r = to + (lo - to) * v[i]
                 W, B, Ff = (np.interp(r, rr, a) for a in (hw, hb, hf))
-                if r >= o[0, 0]:
+                if s.get("half") and sg < 0:      # one side hangs down over the face
+                    fw, sx_ = 0.0, Ff
+                elif r >= o[0, 0]:
                     fw, sx_ = np.interp(r, o[:, 0], o[:, 1]), np.interp(r, o[:, 0], o[:, 2])
                 else:
                     fw, sx_ = 0.0, Ff
@@ -812,6 +817,8 @@ class Fig:
                     x, y = x * lim / k, cen + (y - cen) * lim / k
                 if i == 0 and s.get("bald"):       # the fringe grows out of a bald head
                     k_ = 0.985 / max(k, 1e-6); x, y = x * k_, cen + (y - cen) * k_
+                if "rag" in s and i >= n - 2:      # loose ends fall in towards the neck
+                    k_ = 0.95 if i == n - 2 else 0.86; x, y = x * k_, cen + (y - cen) * (1 - (1 - k_) * .7)
                 P[i, c] = (sg * x, y, r); xf[i, c] = sg * (x + (0.8 if fw else 0)); ph[i, c] = deg
         tint = np.ones((n, len(cols)))
         rf, ys = P[..., 2].copy(), P[..., 1].copy()
@@ -823,6 +830,8 @@ class Fig:
                 return e[:, None]
             P = np.concatenate([fold(P, 0, 1), P, fold(P, 0, 1) * np.array([-1, 1, 1])], 1)
             P2 = P[:, 1:2].copy(); P2[..., 0] *= -1
+            if s.get("half"):
+                P2 = P[:, -2:-1].copy(); P[:, -1:] = P2 - np.array([1.0, 0.012 * H, 0])
             P = np.concatenate([P[:, :-1], P2, P[:, -1:]], 1)
             ex = lambda a: np.concatenate([a[:, :1], a, a[:, :1], a[:, :1]], 1)
             sgn = np.ones(P.shape[1]); sgn[-2:] = -1
@@ -890,6 +899,7 @@ class Fig:
             rim, src_x, src_r = [], [], []
             for t in a:
                 ex, er = cx + 0.5 * (x1 - x0) * math.cos(t), cr - 0.5 * (r1 - r0) * math.sin(t)
+                if self.d.get("pointed") and abs(t - math.radians(135)) < .01: ex, er = x0 + 1, r0 + 1
                 rim.append(at(ex, er, 1.0)); src_x.append(ex); src_r.append(float(self.to_front(er)))
             mid = [at(cx + 1, cr, 0.62)] * 9
             fr = float(self.to_front(cr))
@@ -1120,6 +1130,39 @@ class Fig:
         n = len(P)
         self.grid(P, lambda r, c: {"tail": 1.0}, dict(xf=xs, rf=rs, ys=0, phi=0), (120, 90), closed=True, pole=n - 1, mode="patch", patch=("T", 0, 112, 0, 200), flip=False)
 
+    def tails(self, t):
+        """The skirts of an open tailcoat: a cloth that hangs from the waist
+        round the back and both sides, open in front, with a torn hem."""
+        H = self.H
+        r0, r1 = t["rows"]; g = t["open"]
+        a = np.radians(np.linspace(g, 360 - g, 21))
+        deg = np.abs((np.degrees(a) + 180) % 360 - 180)
+        tear = np.array([0, 5, 14, 3, 11, 0, 9, 2, 12, 5, -10, 6, 13, 1, 10, 0, 12, 4, 15, 5, 0], float)
+        P, xf, rf, ys = [], [], [], []
+        n = 8
+        for i, f in enumerate(np.linspace(0, 1, n)):
+            line = []
+            r = r0 + (r1 - r0) * f
+            q = min(r, self.end - 2)
+            w = np.interp(q, *self.tw); lo, hi, s = self.lohi(q)
+            w = max(w, self.d["hip"]) if f > .3 else w
+            k = 1.03 + (t["flare"] - 1.0) * f
+            sx, cy = se(a, 2.3)
+            mid, dep = 0.5 * (lo + hi), 0.5 * (hi - lo)
+            drop = (r1 - 0.20 * (r1 - r0) * (1 - ss((deg - 60) / 60.0)) - r0) * f     # shorter towards the front
+            rr = r0 + drop + (tear * -0.8 if i == n - 1 else 0)
+            x, y = w * k * sx, mid + dep * (1.05 + 0.32 * f) * cy
+            P.append(np.stack([x, y - 0.5, rr], -1))
+            xf.append(np.clip(x, -1e3, 1e3) * .97); rf.append(np.minimum(rr, r1 - 6)); ys.append(y - s)
+        P = np.array(P); ph = np.tile(np.maximum(deg, 92), (n, 1))
+        def W(r, c):
+            f = r / (n - 1.0); sd = P[r, c][0] / (abs(P[..., 0]).max())
+            k = 0.62 * float(ss(f * 1.3)); l = float(ss(0.5 + sd * 1.2))
+            return {"hips": 1 - k, "thigh.L": k * l, "thigh.R": k * (1 - l)} if r else {"hips": .6, "spine": .4}
+        self.grid(P, W, dict(xf=xf, rf=rf, ys=ys, phi=ph), (170, 100), mode="shell", flip=True)
+        Q = P.copy(); m = P.mean(1, keepdims=True); Q[..., :2] = m[..., :2] + (P[..., :2] - m[..., :2]) * 0.97
+        self.grid(Q, W, dict(xf=xf, rf=rf, ys=ys, phi=ph), (40, 24), mode="shell", tint=np.full((n, 21), .4), flip=False)
+
     # ------------------------------------------------------------ all of it
     def build(self):
         d, H = self.d, self.H
@@ -1157,7 +1200,7 @@ class Fig:
                 r = r0 + (r1 - r0) * t
                 w = np.interp(t, [0, .45, 1], ws)
                 u = np.linspace(-1, 1, 9)
-                y = np.array([min(self.chest_at(w * q * .85, max(r, self.rows[1]), True) - 0.012 * H * (1.25 - abs(q)) - 1, 717 if t < .3 else 999) for q in u])
+                y = np.array([min(self.chest_at(w * q * .85, max(r, self.rows[1]), True) - 0.012 * H * (1.25 - abs(q)) - 1, d["drape"].get("lim", 717) if t < .3 else 999) for q in u])
                 k_ = 1 - float(ss(t / 0.32))     # starts inside the hair, then lies on the back
                 y = y - 2.5 * (1 - u ** 2)
                 y = y + (np.minimum(y, self.hairback + 12 + 26 * np.abs(u) ** 2.5) - y) * k_
@@ -1169,18 +1212,19 @@ class Fig:
             Q = P.copy(); Q[..., 1] += 9.0
             self.grid(Q, bw, dict(xf=xf, rf=rf, ys=0, phi=180), (20, 20), mode="shell", tint=np.full((n, 9), .4), flip=True)
         for x, r0, r1, w in d.get("locks", []):
-            self.ribbon([(x * .92, r0 - 6, w * .8), (x, r0 + 14, w), (x * 1.02, .5 * (r0 + r1), w * .9), (x, r1 - 14, w * .6), (x * .97, r1, w * .25)], "front", 3.0, top_y=740)
+            self.ribbon([(x * .92, r0 - 6, w * .8), (x, r0 + 14, w), (x * 1.02, .5 * (r0 + r1), w * .9), (x, r1 - 14, w * .6), (x * .97, r1, w * .25)], "front", 3.0, top_y=d.get("lock_y", 740))
+        if "tails" in d: self.tails(d["tails"])
         for x, r0, r1, w in d.get("strap", []):
             self.ribbon([(x, r0, w * .8), (x, r0 + 18, w), (x, .5 * (r0 + r1), w), (x + 1, r1 - 6, w), (x + 1, r1, w * .98)], "front", 3.2)
         if d.get("braids"):
-            for view, x0, x1, r0, r1 in (("back", 2, 2, 590, 672), ("front", -30, -38, 606, 684)):
+            for view, x0, x1, r0, r1 in (d["braids"] if isinstance(d["braids"], list) else (("back", 2, 2, 590, 672), ("front", -30, -38, 606, 684))):
                 pts = []
                 for i, t in enumerate(np.linspace(0, 1, 9)):
                     wd = 10.5 * (1.0 if i % 2 else .80) * (1 - .25 * t)
                     if i == 7: wd = 4.5
                     if i == 8: wd = 5.5
                     pts.append((x0 + (x1 - x0) * t, r0 + (r1 - r0) * t, wd))
-                self.ribbon(pts, view, 5.5, size=(26, 80), top_y=748)
+                self.ribbon(pts, view, 5.5, size=(26, 80), top_y=d.get("braid_y", 748))
         for b in d.get("boxes", []):
             x0, x1, r0, r1 = b["front"]
             hw = float(np.interp(r0, *self.tw)); lo, hi, s = self.lohi(r0)
@@ -1391,7 +1435,7 @@ def main():
         chest = f.r2 + 0.085 * f.H
         front = max(f.lohi(r)[1] for r in np.linspace(chest - 0.03 * f.H, chest + 0.09 * f.H, 8))
         meet = Vector(f.world((0, front + 0.045 * f.H, chest)))
-        rig_anim.animate(rig, f.hang, meet, hasattr(f, "tailj"))
+        rig_anim.animate(rig, f.hang, meet, hasattr(f, "tailj"), key in UNDEAD)
         rig_anim.export(rig, ob, os.path.join(out, "%s.glb" % key))
         tip = f.joints[".L"][3][2]
         print("%-13s tris %d tex %.2f arm x%.2f hang %.0f body forward %.1f px, fingertips at %.2f, crotch %.2f of height" % (

@@ -1058,8 +1058,11 @@ func particles(at: Vector3, amount: int, life: float, size: float, gravity: Vect
 	return p
 
 func build_zombie() -> void:
-	var model = preload("res://zombie_model.gd").new(hp)
-	var parts: Dictionary = model.build(rng.randi_range(0,2))
+	# v87: a real figure out here too (undead.gd). The painted camp zombie and
+	# the angular model stay as the fallbacks.
+	var undead = preload("res://undead.gd")
+	var real: bool = undead.available()
+	var parts: Dictionary = undead.make(rng,0.9) if real else preload("res://zombie_model.gd").new(hp).build(rng.randi_range(0,2))
 	zombie = parts.root
 	parts.erase("root")
 	zombie.visible = false
@@ -1069,7 +1072,7 @@ func build_zombie() -> void:
 	# v62: Codex' painted camp zombie, standing in for the 3D body.
 	var keys := ["zombie_camp","zombie_camp_hunched","zombie_camp_alt"]
 	var key: String = keys[rng.randi_range(0,2)]
-	if ResourceLoader.exists("res://art/%s.png" % key):
+	if not real and ResourceLoader.exists("res://art/%s.png" % key):
 		for c in zombie.get_children():
 			if c is Node3D: (c as Node3D).visible = false
 		var tex: Texture2D = load("res://art/%s.png" % key)
@@ -1624,6 +1627,7 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 	light_night = h.night
 	grove.expose(daylight,dawn,light_weather,winter,light_night)
 	var living:=grove.palette(daylight,dawn,light_weather,winter,light_night)
+	if zombie.has_method("unlit"): zombie.unlit(living)
 	for child in zombie.get_children():
 		if child is Sprite3D:
 			child.shaded=false

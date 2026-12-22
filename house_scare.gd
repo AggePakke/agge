@@ -7,6 +7,8 @@ extends RefCounted
 #   flicker, and the closer the zombie gets, the more the whole house stutters.
 
 var hp
+var stand_off := -1.0     # from its feet to its palms on the glass
+var struck := false
 var window_center := Vector3(10.0,1.5,8.97)
 var pane: MeshInstance3D
 var smears: Array = []
@@ -216,6 +218,14 @@ func update_window(delta: float, clock: float) -> void:
 	var sway := sin(Time.get_ticks_msec()*0.0021)
 	z.position = Vector3(9.86+0.03*sway,0,9.74+0.14*back)
 	var p: Dictionary = hp.zparts
+	if p.has("body"):
+		# v87: both fists on the pane; it winds up again until the next blow.
+		if stand_off < 0.0: stand_off = p.body.press_reach()
+		z.position = Vector3(window_center.x+0.03*sway,0,window_center.z+0.05+stand_off)
+		if back > 0.0 and not struck: p.body.bang()
+		struck = back > 0.0
+		p.body.player.speed_scale = clampf(0.42/maxf(next_bang+bang_anim,0.2),0.15,1.2)
+		return
 	(p.hips as Node3D).position.y = 0.92
 	(p.hips as Node3D).rotation_degrees = Vector3(0,0,2*sway)
 	(p.torso as Node3D).rotation_degrees = Vector3(-12-10*back,0,-3)

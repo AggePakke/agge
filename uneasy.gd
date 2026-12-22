@@ -16,7 +16,7 @@ var h
 var clock := 0.0
 var next_at := 50.0
 var staring := false
-var figure: Sprite3D
+var figure: Node3D
 
 func setup(host) -> void:
 	h = host
@@ -85,6 +85,19 @@ func show_figure() -> void:
 	var side := -1.0 if randf() < 0.5 else 1.0
 	var at: Vector3 = pose * Vector3(side*6.5,0,-27.0) - c.ORIGIN
 	at.y = 0.0
+	# v87: one of the dead, standing quite still between the trunks.
+	var undead = preload("res://undead.gd")
+	if undead.available():
+		if figure != null and is_instance_valid(figure): figure.queue_free()
+		figure = undead.make(h.rng,0.9).root
+		c.root.add_child(figure)
+		figure.unlit(Color(0.22,0.23,0.26))
+		figure.position = at
+		var back: Vector3 = pose.origin - c.ORIGIN - at
+		figure.rotation.y = atan2(-back.x,-back.z)
+		for m in figure.find_children("*","MeshInstance3D",true,false): m.layers = 8
+		h.v4.highway.rear_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		return
 	var tex: Texture2D = h.stage.load_picture(["passenger_older_man","passenger_beanie","zombie_camp_hunched"][randi()%3])
 	if tex == null: return
 	if figure == null or not is_instance_valid(figure):

@@ -517,13 +517,14 @@ func spawn_zombies() -> void:
 	n = mini(n,3)
 	var far: Array = rooms.keys().filter(func(c): return c != entry)
 	far.sort_custom(func(a,b): return (a-entry).length() > (b-entry).length())
-	var model = preload("res://zombie_model.gd").new(self)
+	# v87: the fourteen dead from undead.gd, never the same one twice in a house.
+	var undead = preload("res://undead.gd")
 	for i in n:
 		var cell: Vector2i = far[mini(i,far.size()-1)] if i < far.size() else far[0]
 		# Not behind the locked door; nothing in there has moved for weeks.
 		if locked != "" and locked.contains("%d,%d" % [cell.x,cell.y]) and rooms[cell] == "pantry":
 			cell = far[(i+1) % far.size()]
-		var parts: Dictionary = model.build(rng.randi_range(0,2))
+		var parts: Dictionary = undead.make(rng,undead.LIFE) if undead.available() else preload("res://zombie_model.gd").new(self).build(rng.randi_range(0,2))
 		var node: Node3D = parts.root
 		parts.erase("root")
 		var spot := cell_origin(cell)+Vector3(rng.randf_range(1.4,2.8),0,rng.randf_range(1.4,2.8))
@@ -558,6 +559,14 @@ func update_zombies(delta: float) -> void:
 		var moving := false
 		if z.stun > 0.0:
 			z.stun -= delta
+			if z.parts.has("body"):
+				var it = z.parts.body
+				if z.down and not it.down: it.fall()
+				elif z.down and z.stun <= 0.0:
+					z.down = false
+					z.stun = it.get_up()
+				else: it.drive(delta,0.0)
+				continue
 			if z.down:
 				node.rotation_degrees.x = lerpf(node.rotation_degrees.x,-82.0,minf(1.0,delta*10.0))
 				if z.stun <= 0.0: z.down = false
@@ -616,6 +625,10 @@ func animate(z: Dictionary, delta: float, moving: bool) -> void:
 	var c := cos(z.step)
 	var w := 1.0 if moving else 0.0
 	var p: Dictionary = z.parts
+	if p.has("body"):
+		if z.lunge > 0.0: p.body.lunge()
+		p.body.drive(delta,(Z_WALK if z.recover <= 0.0 else 0.4) if moving else 0.0,z.reach)
+		return
 	(p.hips as Node3D).position.y = 0.92-absf(s)*0.03*w
 	(p.torso as Node3D).rotation_degrees = Vector3(-20-3*absf(s)*w,-6*s*w,-6)
 	(p.head as Node3D).rotation_degrees = Vector3(16+4*sin(z.step*0.6),8*sin(z.step*0.31),-14+6*s)
@@ -635,6 +648,7 @@ func animate(z: Dictionary, delta: float, moving: bool) -> void:
 func grabbed(z: Dictionary) -> void:
 	z.stun = 1.4
 	z.down = false
+	if z.parts.has("body"): z.parts.body.stagger()
 	z.lunge = 0.0
 	var back := (z.node.position as Vector3)-body.position
 	back.y = 0
@@ -725,6 +739,11 @@ func strike() -> void:
 	best.stun = float(info.knock)
 	best.down = bool(info.down)
 	best.lunge = 0.0
+	if best.parts.has("body"):
+		if best.down:
+			best.parts.body.down = false
+			best.parts.body.fall()
+		else: best.parts.body.stagger()
 	var back := (best.node.position as Vector3)-body.position
 	back.y = 0
 	if back.length() > 0.01: best.node.position += back.normalized()*(0.7 if info.down else 0.45)

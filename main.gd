@@ -921,7 +921,7 @@ func jump_peephole() -> void:
 	await RenderingServer.frame_post_draw
 	# v63: half the time it is Codex' painted face instead of the 3D head.
 	var painted: Texture2D = null
-	if ResourceLoader.exists("res://art/scare_face_peephole.png") and rng.randf() < 0.5:
+	if ResourceLoader.exists("res://art/scare_face_peephole.png") and rng.randf() < 0.25:
 		painted = load("res://art/scare_face_peephole.png")
 	var layer := CanvasLayer.new()
 	layer.layer = 30

@@ -7,7 +7,7 @@ var quiet := 12.0
 var current := ""
 var elapsed := 0.0
 var step := 0
-var image: Sprite3D
+var image: Node3D
 var audio: AudioStreamPlayer3D
 var room_tone: AudioStreamPlayer3D
 var next_sound := 7.0
@@ -216,6 +216,20 @@ func reveal(h,key: String,at: Vector3,height: float,tone: Color,angle := 0.0) ->
 	image.rotation_degrees.y = angle
 	image.visible = true
 
+# v87: the same moment with one of the fourteen dead, eyes at the given height.
+func reveal_dead(h,at: Vector3,eye_y: float,size: float,tone: Color,angle: float,clip: String) -> bool:
+	var undead = preload("res://undead.gd")
+	if not undead.available(): return false
+	var z = undead.make(rng,size).root
+	h.world.add_child(z)
+	z.play(clip,0.0)
+	z.player.advance(0.4)
+	z.unlit(tone)
+	z.position = Vector3(at.x,eye_y-z.eye().y,at.z)
+	z.rotation_degrees.y = angle
+	image = z
+	return true
+
 func begin(h,key: String) -> void:
 	cancel(h)
 	current = key
@@ -224,7 +238,7 @@ func begin(h,key: String) -> void:
 	step = 0
 	if key=="knock": delayed_knock = false
 	if key=="following":
-		reveal(h,"zombie_camp_hunched",Vector3(0.04,1.52,-4.50),1.37,Color("67727a"))
+		if not reveal_dead(h,Vector3(0.04,0,-5.0),1.86,0.92,Color("67727a"),180,"Reach"): reveal(h,"zombie_camp_hunched",Vector3(0.04,1.52,-4.50),1.37,Color("67727a"))
 	if key=="echo":
 		play(h,"knock",Vector3(3,0,-1),-13)
 		caption.text = str(history.voice)+" is at the door again."
@@ -317,7 +331,9 @@ func act(h,delta: float) -> void:
 		if t>=delay and step==0:
 			step = 1
 			match current:
-				"cross","rush": reveal(h,"zombie_camp_hunched",Vector3(2,1.23,5.51),2.15,Color("635f60"),180)
+				"cross","rush":
+					if not reveal_dead(h,Vector3(2,0,5.75),1.75,1.0,Color("635f60"),0,"Chase"):
+						reveal(h,"zombie_camp_hunched",Vector3(2,1.23,5.51),2.15,Color("635f60"),180)
 				"roof":
 					reveal(h,"scare_face_glass",Vector3(0.1,2.76,-0.47),0.66,Color("b1bac1"))
 					image.rotation.x = PI/2

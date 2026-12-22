@@ -40,7 +40,7 @@ def action(rig, name, keys, loop=True):
     return act
 
 
-def animate(rig, rest, meet, has_tail=False):
+def animate(rig, rest, meet, has_tail=False, undead=False):
     """Small acted loops on the relaxed rest pose. Every turn is a rotation
     about rest-space axes: X pitches forward/back, Y raises/lowers a limb
     held out sideways (sign by side), Z turns about the vertical."""
@@ -88,6 +88,10 @@ def animate(rig, rest, meet, has_tail=False):
 
     def tail(deg, lift=0.0):
         return {"tail": [("Z", deg), ("X", lift)]} if has_tail else {}
+
+    if undead:
+        import undead_anim
+        return undead_anim.clips(rig, action, arms, pose)
 
     # Idle: breathing, the weight settling onto one leg, a look round and a
     # glance down, the arms hanging and swinging a little after the body.

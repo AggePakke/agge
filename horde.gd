@@ -90,6 +90,10 @@ func show_figures() -> void:
 	clear_figures()
 	if not active or dist <= 0: return
 	var look: Array = LOOK[clampi(dist,1,4)]
+	# v87: once you can tell them apart they are figures, each one moving.
+	if dist <= 2 and preload("res://undead.gd").available():
+		horde_close()
+		return
 	if horde_sprite(): return
 	var kit = h.scares()
 	for i in int(look[0]):
@@ -135,6 +139,30 @@ func horde_sprite() -> bool:
 		s.change_mood(-3)
 		if h.sound != null: h.sound.sting()
 	return true
+
+# Rows of them behind the painted road's end, the nearest row lowest.
+func horde_close() -> void:
+	var undead = preload("res://undead.gd")
+	var near := dist == 1
+	var count := 11 if near else 12
+	for i in count:
+		var row := i % 3
+		var tall: float = (0.86 if near else 0.36)*(1.0-0.16*row)*h.rng.randf_range(0.94,1.06)
+		var z = undead.make(h.rng,tall/2.05).root
+		h.world.add_child(z)
+		var wide := 1.0 if near else 0.5
+		z.position = Vector3(-wide+2.0*wide*(float(i)+0.5)/count+h.rng.randf_range(-0.04,0.04),
+			(0.86 if near else 1.38)+(0.07 if near else 0.045)*row,-6.1-0.06*row)
+		z.rotation_degrees.y = 180.0+h.rng.randf_range(-22,22)
+		var tone := (Color(0.8,0.8,0.84) if near else Color(0.68,0.68,0.73)).darkened(0.12*row)
+		z.unlit(tone*Color("93a8c0") if h.night else tone)
+		z.play("Walk" if row > 0 or i % 2 == 0 else "Reach",0.0,h.rng.randf_range(0.6,1.0))
+		z.player.seek(h.rng.randf()*2.0,true)
+		figures.append(z)
+	if not seen_today:
+		seen_today = true
+		s.change_mood(-3)
+		if h.sound != null: h.sound.sting()
 
 func clear_figures() -> void:
 	for f in figures:

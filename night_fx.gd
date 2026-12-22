@@ -297,10 +297,35 @@ func shadows_pass(count: int, sprite: String, height: float, speed: float = 0.7)
 
 # ---------- A face at the rear window ----------
 
+var rng_dead := RandomNumberGenerator.new()
 func rear_face() -> void:
 	var tex: Texture2D = h.stage.load_picture("besoegende")
 	if tex == null: tex = h.stage.load_picture("passenger_older_woman")
 	if tex == null: return
+	# v87: one of the dead rises behind the pane and lays its hands on it.
+	var undead = preload("res://undead.gd")
+	if undead.available():
+		var z = undead.make(rng_dead,1.0).root
+		h.world.add_child(z)
+		z.rotation_degrees.y = 180
+		z.unlit(Color(0.56,0.63,0.6))
+		var off: float = z.press_reach()
+		z.play("Reach",0.0)
+		var top: float = 1.93-(z.eye().y-z.position.y)
+		z.position = Vector3(0.1,top-1.3,-4.6-off)
+		h.set_rear_curtains(true)
+		var up := tw()
+		up.tween_interval(0.8)
+		up.tween_property(z,"position:y",top,1.6).set_trans(Tween.TRANS_SINE)
+		up.tween_interval(0.25)
+		up.tween_callback(func():
+			z.press()
+			h.anims.rattle(0.02))
+		up.tween_interval(2.4)
+		up.tween_property(z,"position:y",top-1.4,1.2).set_trans(Tween.TRANS_SINE)
+		up.tween_callback(z.queue_free)
+		up.tween_callback(close_rear)
+		return
 	var s := Sprite3D.new()
 	s.texture = tex
 	s.pixel_size = 1.9/tex.get_height()
@@ -468,9 +493,21 @@ func storm() -> void:
 		k.tween_callback(l.queue_free))
 
 # v86: only a shape, darker than the night behind it, with the rim of the moon.
-var outside: Sprite3D
+var outside: Node3D
 func window_man() -> void:
 	window_gone()
+	# v87: not a cut-out any more. It breathes.
+	var undead = preload("res://undead.gd")
+	if undead.available():
+		var z = undead.make(rng_dead,0.95).root
+		h.set_rear_curtains(true)
+		h.world.add_child(z)
+		z.rotation_degrees.y = 180
+		z.unlit(Color(0.075,0.09,0.12))
+		z.position = Vector3(-0.10,1.84-(z.eye().y-z.position.y),-5.05)
+		outside = z
+		overlays.append(z)
+		return
 	var tex: Texture2D = h.stage.load_picture("passenger_older_man")
 	if tex == null: return
 	h.set_rear_curtains(true)

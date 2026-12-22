@@ -4,6 +4,8 @@ extends Node
 # sprites. A cold flash lights them for a moment, the hands slam the glass,
 # the jaw drops, the head twitches. The peephole renders the head in its own
 # little world and shows it through the fisheye.
+# v87: the figures are the fourteen dead from undead.gd; the angular model is
+# only the fallback when their files are missing.
 
 var h
 var rng := RandomNumberGenerator.new()
@@ -48,6 +50,12 @@ func flat(hex: String) -> StandardMaterial3D:
 func figure(parent: Node) -> Dictionary:
 	holder = Node3D.new()
 	parent.add_child(holder)
+	if preload("res://undead.gd").available():
+		var made: Dictionary = preload("res://undead.gd").make(rng)
+		holder.add_child(made.root)
+		made["holder"] = holder
+		made.body.shade(Color(0.5,0.51,0.54))
+		return made
 	var model = preload("res://zombie_model.gd").new(self)
 	var parts: Dictionary = model.build(rng.randi_range(0,2))
 	holder.add_child(parts.root)
@@ -58,6 +66,10 @@ func figure(parent: Node) -> Dictionary:
 # Out there it is night: the figure should be a dim shape until the flash.
 func darken(node: Node, k: float) -> void:
 	for c in node.get_children():
+		if c.has_method("shade"):
+			c.shade(Color(k,k*1.02,k*1.08))
+			return
+	for c in node.get_children():
 		if c is MeshInstance3D and c.material_override is StandardMaterial3D:
 			var m: StandardMaterial3D = c.material_override.duplicate()
 			if m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
@@ -67,12 +79,28 @@ func darken(node: Node, k: float) -> void:
 
 # Hands flat on the glass either side of the face, jaw open, head cocked.
 func pose_at_glass(p: Dictionary, reach: float) -> void:
+	if p.has("body"):
+		if reach >= 60: p.body.press()
+		elif reach >= 30: p.body.play("Reach",0.0)
+		else: p.body.play("Idle",0.0)
+		p.head.rotation_degrees.z = rng.randf_range(-14,14)
+		return
 	p.arm_l.rotation_degrees = Vector3(reach*0.62,0,-28)
 	p.arm_r.rotation_degrees = Vector3(reach*0.66,0,26)
 	p.fore_l.rotation_degrees = Vector3(reach*0.7,0,10)
 	p.fore_r.rotation_degrees = Vector3(reach*0.64,0,-10)
 	p.jaw.rotation_degrees.x = 24
 	p.head.rotation_degrees = Vector3(-6,0,rng.randf_range(-14,14))
+
+# Where a figure stands so that its palms meet a pane and its face fills it,
+# however tall it was. toward = the way it looks, +1 or -1 along z.
+func at_pane(p: Dictionary, spot: Vector3, eye_y: float, pane_z: float, toward: float) -> Vector3:
+	if not p.has("body"): return spot
+	var size: float = p.holder.scale.y
+	var far: float = p.body.press_reach()*p.holder.scale.z
+	var eye: Vector3 = p.holder.global_transform.affine_inverse()*p.body.eye()
+	# Facing +z it is turned around, so its own left is ours.
+	return Vector3(spot.x+eye.x*p.holder.scale.x*toward,eye_y-eye.y*size,pane_z-toward*far)
 
 func flash(parent: Node3D, at: Vector3, color: Color) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -202,15 +230,15 @@ func glass_strike() -> void:
 func rear() -> void:
 	await lead_in()
 	if h.detail_mode != "rear": return
-	if rng.randf() < 0.38 and h.dusk.face != null:
+	if rng.randf() < 0.2 and h.dusk.face != null:
 		await glass_strike()
 		return
 	var p := figure(h.world)
 	var root: Node3D = p.holder
 	root.rotation_degrees.y = 180
 	root.scale = Vector3.ONE*1.1
-	var rest := Vector3(0.12,0.08,-4.66)
-	var light := flash(h.world,Vector3(-0.25,1.75,-4.42),Color("a8bccc"))
+	var rest := at_pane(p,Vector3(0.0,0.08,-4.66),1.99,-4.56,1.0) if p.has("body") else Vector3(0.12,0.08,-4.66)
+	var light := flash(h.world,Vector3(-0.2,2.1,-3.95) if p.has("body") else Vector3(-0.25,1.75,-4.42),Color("a8bccc"))
 	var style := rng.randi_range(0,2)
 	var t: Tween = h.create_tween()
 	if style == 1:
@@ -264,11 +292,13 @@ func windshield() -> void:
 	await lead_in()
 	var p := figure(h.world)
 	var root: Node3D = p.holder
-	root.scale = Vector3.ONE*1.2
-	var rest := Vector3(0.12,0.0,5.5)
+	# The painted view stands close behind the windshield: flattened a little,
+	# the whole body fits in between.
+	root.scale = Vector3(1.2,1.2,0.62) if p.has("body") else Vector3.ONE*1.2
+	var rest := at_pane(p,Vector3(0.05,0.0,5.5),2.02,5.38,-1.0) if p.has("body") else Vector3(0.12,0.0,5.5)
 	root.position = rest + Vector3(0,-1.4,0)
 	pose_at_glass(p,36)
-	var light := flash(h.world,Vector3(0.3,1.7,5.3),Color("a8bccc"))
+	var light := flash(h.world,Vector3(0.2,2.15,4.75) if p.has("body") else Vector3(0.3,1.7,5.3),Color("a8bccc"))
 	var t: Tween = h.create_tween()
 	t.tween_property(root,"position",rest,0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.parallel().tween_property(light,"light_energy",1.6,0.05)
@@ -342,24 +372,31 @@ func door_lunge() -> void:
 	root.scale = Vector3.ONE*1.08
 	root.position = Vector3(2.75,-0.25,1.08)
 	pose_at_glass(p,70)
+	if p.has("body"):
+		# Behind the door it stands and waits; no hand comes through the wood.
+		p.body.play("Idle",0.0)
+		root.position.x = 3.15
 	var light := flash(h.world,Vector3(1.6,1.8,1.0),Color("a8bccc"))
 	var door: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	door.tween_property(hinge,"rotation_degrees:y",40.0,0.35)
 	await door.finished
 	await h.get_tree().create_timer(0.25).timeout
 	var go: Tween = h.create_tween()
+	if p.has("body"): go.tween_callback(func(): p.body.play("Reach",0.04,2.0))
 	go.tween_property(root,"position",Vector3(2.3,0.0,1.08),0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	go.parallel().tween_property(light,"light_energy",1.8,0.05)
 	go.tween_callback(func():
-		pose_at_glass(p,110)
+		if not p.has("body"): pose_at_glass(p,110)
 		hit(1.3))
 	for i in 6:
 		go.tween_callback(func():
 			p.head.rotation_degrees.z = rng.randf_range(-26,26)
 			p.jaw.rotation_degrees.x = rng.randf_range(16,36))
 		go.tween_interval(0.08)
+	if p.has("body"): go.tween_property(root,"position:x",3.3,0.08)
 	go.tween_property(hinge,"rotation_degrees:y",0.0,0.12)
-	go.parallel().tween_property(root,"position",Vector3(2.9,-0.2,1.08),0.15)
+	if p.has("body"): go.tween_callback(root.hide)
+	else: go.parallel().tween_property(root,"position",Vector3(2.9,-0.2,1.08),0.15)
 	go.tween_callback(func():
 		h.sound.slam(3.0)
 		h.anims.rattle(0.08))
@@ -394,7 +431,7 @@ func blackout() -> void:
 	var p := figure(h.world)
 	var root: Node3D = p.holder
 	root.rotation_degrees.y = 180
-	root.position = Vector3(rng.randf_range(-0.15,0.2),0.1,-4.66)
+	root.position = at_pane(p,Vector3(rng.randf_range(-0.15,0.2),0.1,-4.66),1.86,-4.56,1.0)
 	pose_at_glass(p,20)
 	p.head.rotation_degrees.z = 18
 	# The rear curtains are open. You closed them. Your eyes go to the window.
@@ -465,10 +502,20 @@ func peephole_texture() -> Array:
 	cam.position = Vector3(0.12,1.72,-0.95)
 	cam.rotation_degrees = Vector3(4,180,0)
 	vp.add_child(cam)
+	if p.has("body"):
+		# The lens sits right in front of whoever came, at their own height.
+		p.body.press()
+		p.body.player.advance(0.0)
+		cam.position = p.body.eye()+p.body.facing()*0.52+Vector3(0.04,-0.03,0)
+		cam.look_at(p.body.eye()+Vector3(0,-0.03,0),Vector3(0.18,1,0))
+		cam.fov = 58
 	var key := OmniLight3D.new()
 	key.position = Vector3(-0.6,1.5,-0.45)
 	key.light_energy = 1.4
 	key.omni_range = 2.0
 	key.light_color = Color("d8e4e0")
+	if p.has("body"):
+		key.position = cam.position+Vector3(-0.22,0.2,0)
+		key.light_energy = 1.7
 	vp.add_child(key)
 	return [vp,p]

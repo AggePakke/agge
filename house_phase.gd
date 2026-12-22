@@ -1280,8 +1280,9 @@ func build_zombie() -> void:
 	# Three kinds of dead: a farm worker, a hospital patient and a hiker.
 	# v33: the model itself lives in zombie_model.gd.
 	zvariant = rng.randi_range(0,2)
-	var model = preload("res://zombie_model.gd").new(self)
-	var parts: Dictionary = model.build(zvariant)
+	# v87: one of the fourteen dead (undead.gd), life size like the house.
+	var undead = preload("res://undead.gd")
+	var parts: Dictionary = undead.make(rng,undead.LIFE) if undead.available() else preload("res://zombie_model.gd").new(self).build(zvariant)
 	zombie = parts.root
 	parts.erase("root")
 	zombie.position = Vector3(11.2,0,10.2)
@@ -1335,6 +1336,8 @@ var ztwitch_dir := 1.0
 var znext_twitch := 3.0
 var zlast_s := 0.0
 var zscrape: AudioStreamPlayer3D
+var zwas := Vector3.ZERO    # where it stood last frame
+var zpace := 0.0            # metres a second, evened out
 
 # A foot dragged over floorboards: a soft thud, then a long dry scrape.
 func scrape_stream() -> AudioStreamWAV:
@@ -1375,6 +1378,14 @@ func animate_zombie(delta: float, moving: bool) -> void:
 		zscrape.pitch_scale = rng.randf_range(0.85,1.1)
 		zscrape.play()
 	zlast_s = s
+	if zparts.has("body"):
+		var it: Node3D = zparts.body
+		var went := Vector2(it.position.x-zwas.x,it.position.z-zwas.z).length()
+		zwas = it.position
+		zpace = lerpf(zpace,minf(went/maxf(delta,0.001),4.0) if moving else 0.0,minf(1.0,delta*8.0))
+		if zlunge > 0.0: it.lunge()
+		it.drive(delta,zpace,zreach,clampf(zlook,-50.0,50.0))
+		return
 	znext_twitch -= delta
 	if znext_twitch <= 0.0:
 		ztwitch = 0.18
@@ -1652,6 +1663,9 @@ func die() -> void:
 		zgroan.play()
 	# Snap the view to its face before everything goes red.
 	var face := zombie.global_position + Vector3(0,1.4,0)
+	if zparts.has("body"):
+		face = zparts.body.eye()
+		zparts.body.lunge()
 	var look := camera.global_transform.looking_at(face,Vector3.UP)
 	var t := create_tween()
 	t.tween_property(camera,"global_transform",look,0.18)
