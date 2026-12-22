@@ -4,6 +4,7 @@ extends SceneTree
 # lacks, picks the best-looking choice in events) and reports how runs end.
 # Run: godot --headless --path . --script res://review/sim.gd -- runs=40 days=70
 var runs := 40
+var first := 0
 var max_days := 70
 var policy := "careful"
 var mode := "normal"   # mode=hard: the long dark
@@ -16,6 +17,7 @@ func _initialize() -> void:
 		if kv.size() == 2:
 			match kv[0]:
 				"runs": runs = int(kv[1])
+				"first": first = int(kv[1])
 				"days": max_days = int(kv[1])
 				"policy": policy = kv[1]
 				"mixed": mixed = kv[1] == "1"
@@ -75,10 +77,13 @@ func play_run(i: int) -> Dictionary:
 	root.add_child(g)
 	await process_frame
 	await process_frame
-	g.rng.seed = 1000 + i
-	seed(2000 + i)
+	g.rng.seed = 1000 + first + i
+	seed(2000 + first + i)
 	var s = g.survival
 	s.mode = mode
+	g.nightfx.set("mute",true)
+	# STORY=1: the nights that come back (haunt.gd) and the awake ones too.
+	if OS.has_environment("STORY") and g.get("haunt") != null: g.haunt.sim = true
 	if mode == "hard": s.seasons.setup(s)
 	if mixed:
 		var owned := {}

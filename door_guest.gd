@@ -90,11 +90,34 @@ func edge() -> bool:
 	next = rng.randf_range(2.6,4.5)
 	return true
 
+# v0.90: somebody (or something) out there who does nothing at all.
+func distant(one: Node3D, away: float) -> void:
+	clear()
+	if one == null: return
+	mode = "still"
+	live = Live.new()
+	h.add_child(live)
+	who = one
+	live.stage(who,Vector2i(140,170))
+	live.night(true)
+	live.env.ambient_light_energy = 0.34
+	live.key.light_energy = 0.22
+	live.lens(1.35,away,46.0,2.0)
+	if who.has_method("watch") and who.has_method("reach_forward"): who.watch(lens_at(),0.01)
+	var rect := picture()
+	rect.offset_left = -190
+	rect.offset_right = 230
+	rect.offset_top = -250
+	rect.offset_bottom = 260
+	rect.texture = live.get_texture()
+	rect.modulate = Color(0.55,0.62,0.75)
+
 func _process(delta: float) -> void:
-	if mode == "": return
+	if mode == "" : return
 	if h.detail_mode != "peephole" or not is_instance_valid(who):
 		clear()
 		return
+	if mode == "still": return
 	clock += delta
 	next -= delta
 	if mode == "edge":

@@ -144,35 +144,59 @@ func punch(strength: float = 1.0) -> void:
 	h.anims.rattle(0.12*strength)
 	if h.get("pov") != null: h.pov.flinch()
 
-func hit(strength: float = 1.0) -> void:
-	h.sound.sting(0.0)
-	h.sound.slam()
-	if rng.randf() < 0.7: h.sound.shriek()
-	screen_flash(Color(0.86,0.92,0.95,0.55*strength))
-	punch(strength)
+# v0.90 (Agge: "for predictable"): they all used to end in the same white flash,
+# the same slam and the same scream, so after two of them you were waiting for
+# it. Now each has only the sound it would make itself.
+#   glass   weight against a pane       metal  weight against the door
+#   breath  no blow at all, only air, much too near
+#   none    nothing. The picture is enough.
+func hit(strength: float = 1.0, what := "glass", where := "rear") -> void:
+	h.sound.pulse = 1.0
+	# "Fewer sudden scares": you still see it, but nothing goes off in your ear.
+	if h.pause_menu != null and h.pause_menu.gentle:
+		h.sound.put("creak",where,-8.0,0.7)
+		return
+	match what:
+		"glass":
+			h.sound.put("slam",where,2.0,1.15)
+			h.sound.put("glass",where,-7.0,0.8)
+			if rng.randf() < 0.3: screen_flash(Color(0.86,0.92,0.95,0.30*strength))
+		"metal":
+			h.sound.put("slam","door",3.0,0.8)
+		"wall":
+			h.sound.put("slam",where,2.0,0.7)
+			h.sound.put("scrape",where,-6.0,0.6)
+		"scream":
+			h.sound.slam()
+			h.sound.shriek()
+		"breath":
+			h.sound.put("breath",h.camera.global_position+Vector3(0.35,0,-0.1),5.0,0.75,"Close")
+	if what in ["breath","none"]:
+		if h.get("pov") != null: h.pov.shake(0.35*strength,0.03)
+	else: punch(strength)
 
-# v89: it takes its time. The animals know first; the night goes quiet; your
-# eyes creep closer without you. Now and then the crickets come back, as if it
-# was nothing, and that is when it happens.
+# v0.90: no recipe. Sometimes there is no warning at all, sometimes a long
+# quiet, sometimes a sound from quite another place. Nothing ever tells you
+# that it is about to happen, because the same things happen when it isn't.
+var last_lead := ""
 func lead_in(place := "rear") -> void:
-	var wait := rng.randf_range(2.6,5.5)
-	h.sound.silence(wait + 1.5)
-	if h.get("pets") != null:
-		h.pets.notice(h.pets.PLACES[place],2,place)
-		if h.pets.here("dog") and rng.randf() < 0.6: h.sound.yours("growl",-20.0,0.85)
-	if rng.randf() < 0.75: h.sound.breathe()
-	var cam: Camera3D = h.camera
-	var wide: float = cam.fov
-	var creep: Tween = h.create_tween()
-	creep.tween_property(cam,"fov",wide-7.0,wait).set_trans(Tween.TRANS_SINE)
-	var mode: String = h.detail_mode
-	await h.get_tree().create_timer(wait).timeout
-	if rng.randf() < 0.35:
-		# False alarm. Breathe out.
-		h.sound.silence(0.0)
-		await h.get_tree().create_timer(rng.randf_range(0.9,1.6)).timeout
-	creep.kill()
-	if h.detail_mode == mode: cam.fov = wide
+	var ways := ["bare","long","wrong place","still","small"].filter(func(w): return w != last_lead)
+	last_lead = ways[rng.randi()%ways.size()]
+	match last_lead:
+		"bare": await wait(rng.randf_range(0.5,1.4))
+		"long": await wait(rng.randf_range(5.0,9.5))
+		"wrong place":
+			await wait(rng.randf_range(0.8,2.0))
+			h.sound.put("creak",["roof","floor","bench"][rng.randi()%3],-9.0,0.8)
+			await wait(rng.randf_range(1.0,3.6))
+		"still":
+			h.sound.home(0.0)
+			await wait(rng.randf_range(2.5,6.0))
+			h.sound.home(1.0)
+		"small":
+			await wait(rng.randf_range(1.2,2.8))
+			if h.get("pets") != null: h.pets.notice(h.pets.PLACES[place],1,place)
+			await wait(rng.randf_range(0.6,2.4))
 
 # Hands on the glass, one after another, and nobody there.
 func patter(spots: Array, facing: float) -> void:
@@ -464,7 +488,7 @@ func rear() -> void:
 	t.parallel().tween_property(light,"light_energy",1.6,0.05)
 	t.tween_callback(func():
 		pose_at_glass(p,104)
-		hit()
+		hit(1.0,"glass","rear")
 		mark(Vector3(-0.3,1.9,-4.49),0,false)
 		mark(Vector3(0.3,1.84,-4.49),0,true))
 	for i in 8:
@@ -516,7 +540,7 @@ func windshield() -> void:
 	t.parallel().tween_property(h.camera,"rotation_degrees",Vector3(-4,180,0),0.1)
 	t.tween_callback(func():
 		pose_at_glass(p,108)
-		hit(1.2)
+		hit(1.2,"glass","front")
 		mark(Vector3(-0.34,1.72,5.36),180,false)
 		mark(Vector3(0.52,1.68,5.36),180,true))
 	for i in 9:
@@ -618,7 +642,7 @@ func door_lunge() -> void:
 	go.parallel().tween_property(light,"light_energy",1.8,0.05)
 	go.tween_callback(func():
 		if not p.has("body"): pose_at_glass(p,110)
-		hit(1.3))
+		hit(1.3,"scream"))
 	for i in 6:
 		go.tween_callback(func():
 			p.head.rotation_degrees.z = rng.randf_range(-26,26)
@@ -693,7 +717,7 @@ func blackout() -> void:
 	await h.get_tree().create_timer(0.1).timeout
 	light.light_energy = 0.0
 	await h.get_tree().create_timer(rng.randf_range(0.9,1.8)).timeout
-	hit(1.3)
+	hit(1.3,"metal")
 	h.play_door_rattle()
 	var back: Tween = h.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
 	back.tween_property(cam,"rotation_degrees",saved_rot,0.25)
@@ -749,7 +773,7 @@ func inside() -> void:
 	light.global_position = eye+Vector3(0.25,0.25,-0.1)
 	light.light_energy = 1.8
 	root.visible = true
-	hit(1.4)
+	hit(1.4,"breath")
 	await h.get_tree().create_timer(0.34).timeout
 	light.light_energy = 0.0
 	root.visible = false

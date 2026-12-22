@@ -172,6 +172,7 @@ const EVENT_TITLES := {
 	"f_roadkill":"Something hit on the road","f_cat":"The cat brought something","f_barrel":"A full rain barrel",
 	"f_farm":"A light in a farmhouse","r_door":"Someone you know at the door","r_final":"They came back",
 	"p_mother":"A mother and a boy","p_hoard":"Tins in a bag","p_fever":"A fever","p_arc":"Something they want to ask","p_own":"Their night",
+	"t_count":"Knocking","t_vigil":"Awake",
 	"l_ice":"Lights on the ice","l_herd":"They walk past","l_drift":"Under the snow"
 }
 const RADIO_HINTS := {
@@ -1381,7 +1382,7 @@ func continue_night() -> void:
 func danger_tier() -> int:
 	return clampi((h.day-1)/5,0,3)
 
-const CALM_EVENTS := ["fred","stille","stjerner","hjort","ugle","hare","regn","taage","soevnloes","radiostemme","betro"]
+const CALM_EVENTS := ["fred","stille","stjerner","hjort","ugle","hare","regn","taage","soevnloes","radiostemme","betro","t_count","t_vigil"]
 # v60 (Agge): monsters and things you half-see cost you sleep and maybe a
 # little blood. The dead are different: you can fight them off and get
 # scratched, and now and then one bites. A bite ends the run.
@@ -1524,6 +1525,8 @@ func pick_tonight() -> String:
 		elif k in HOSTILE_EVENTS: weights[k] = int(weights[k]*(1.0+0.4*tier))
 	for k in last_events:
 		if weights.has(k): weights[k] = maxi(1,weights[k]/3)
+	# v0.90: never the same night twice running.
+	if not night_history.is_empty() and night_history[0] != "fred" and weights.size() > 6: weights.erase(night_history[0])
 	streak_brake(weights)
 	freshen(weights)
 	var total := 0
@@ -1551,9 +1554,11 @@ func streak_brake(weights: Dictionary) -> void:
 		else: break
 	for k in weights.keys():
 		var hostile: bool = k in HOSTILE_EVENTS or str(k).begins_with("m_")
-		if hostile_run >= 3 and hostile: weights[k] = maxi(1,int(weights[k]*0.55))
-		elif calm_run >= 3:
-			if hostile: weights[k] = int(weights[k]*(1.0 + 0.25*(calm_run-2)))
+		# v0.90: a bad night needs a better one after it, or it stops meaning
+		# anything. And the better ones are paid for a little later.
+		if hostile_run >= 1 and hostile: weights[k] = maxi(1,int(weights[k]*[1.0,0.65,0.4,0.2][mini(hostile_run,3)]))
+		elif calm_run >= 2:
+			if hostile: weights[k] = int(weights[k]*(1.15 + 0.3*(calm_run-1)))
 			elif k in CALM_EVENTS or k == "fred": weights[k] = maxi(1,int(weights[k]*0.6))
 		# v69: the long dark has more of the nights that come for you.
 		if hard() and hostile: weights[k] = int(weights[k]*1.8)
@@ -1571,6 +1576,19 @@ func freshen(weights: Dictionary) -> void:
 		if k in ["fred","banken"] or weights[k] <= 0: continue
 		var c: int = int(past_counts.get(k,0))
 		weights[k] = maxi(1,int(round(weights[k]*clampf(1.2 - 0.35*c/avg,0.75,1.2))))
+
+# v0.90: a story that has been waiting for a quiet night, or a night where you
+# lie awake and have to find out for yourself what it was. Otherwise: as it was.
+func lie_awake(event: String) -> String:
+	if h.get("haunt") == null or event.begins_with("t_"): return event
+	var story_night: String = h.haunt.tonight(event)
+	if story_night != "": return story_night
+	if (no_cues and not h.haunt.sim) or h.day < 2 or event in h.haunt.KEEPS: return event
+	if horde.active and horde.dist <= 0: return event
+	var quiet_one: bool = event in CALM_EVENTS
+	if event in ["stille","fred"] and h.odd.can_stand(): return event
+	if h.director.ok("vigil",0.6 if quiet_one else 0.2): return "t_vigil"
+	return event
 
 func start_night() -> void:
 	# v37: staying at the same stop night after night draws them in.
@@ -1593,6 +1611,7 @@ func start_night() -> void:
 	# v67 (Agge): ALWAYS rain on the first night. Without a bucket or a pot,
 	# you are not prepared, and you lie there listening to clean water run off.
 	if h.day == 1 and night_history.is_empty() and tonight == "regn": event = "regn"
+	if not drawn: event = lie_awake(event)
 	current_event = event
 	night_event = event
 	night_choice = {}
@@ -1625,6 +1644,12 @@ func start_night() -> void:
 	if stands: h.odd.get_up()
 	if not no_cues and h.nightfx != null: h.nightfx.wake()
 	h.companion.set_meta("worried",true)
+	if event.begins_with("t_"):
+		night_phase = "awake"
+		if event == "t_count": await h.haunt.play()
+		elif no_cues: h.vigil.skip()
+		else: await h.vigil.run(h.vigil.random_night)
+		return
 	var warn := dog_warning()
 	# v56: you hear it before you see it.
 	var cue: Array = night_cue(event)
@@ -1664,7 +1689,9 @@ func start_night() -> void:
 	if scene and h.pov.playing: await h.pov.finished
 	# v67: the head goes back so the camper (and what you could use) is in view.
 	h.nightfx.release()
-	if (event in HOSTILE_EVENTS or event in ["forvandling","m_horde","m_woman2","m_stag2","m_stag3"]) and h.sound != null: h.sound.drone()
+	# v0.90: the low note used to play on bad nights only, so it told you which
+	# kind it was. Now it is only the weather in your own head.
+	if h.sound != null and not no_cues and h.rng.randf() < 0.25: h.sound.drone()
 	if event == "m_horde" and h.get("pov") != null: h.pov.rumble(0.35,9.0)
 	if monsters.handles(event):
 		monsters.start(event,warn)
@@ -2237,6 +2264,7 @@ func overnight() -> String:
 		hydration = maxi(0,hydration-12)
 		satiety = maxi(0,satiety-8)
 		lines.append("Your stomach cramps all night. Health -4, extra thirst and hunger." if sick > 0 else "The stomach cramps finally ease.")
+	if h.get("haunt") != null: h.haunt.morning(lines)
 	overnight_hurts(lines)
 	if raw_meat > 0 and not has_trait("butcher") and roll(35):
 		give("raw_meat",-1)
@@ -3400,6 +3428,7 @@ const RUNS := preload("res://runs.gd")
 func begin_run(m: String) -> void:
 	mode = m
 	if h.get("director") != null: h.director.reset()
+	if h.get("haunt") != null: h.haunt.reset()
 	if gale != null: gale.reset()
 	if walker != null: walker.reset()
 	h.rng.seed = RUNS.seed_for(m)

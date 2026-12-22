@@ -88,6 +88,8 @@ var guide
 var company
 var guest    # v89: whoever stands outside the door (door_guest.gd)
 var pets     # v89: the dog and the cat (pets.gd)
+var vigil    # v0.90: lying awake (vigil.gd)
+var haunt    # v0.90: the things that come back (haunt.gd)
 var odd      # v85: what the strange passengers do (odd.gd)
 var uneasy   # v74: small wrong things (uneasy.gd)
 var director = preload("res://director.gd").new()   # v74: when things happen
@@ -118,6 +120,7 @@ func _ready() -> void:
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(container)
 	viewport = SubViewport.new()
+	viewport.audio_listener_enable_3d = true   # v0.90: sounds have a place in here
 	viewport.size = Vector2i(640, 360)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	container.add_child(viewport)
@@ -179,10 +182,14 @@ func _ready() -> void:
 	uneasy.setup(self)
 	odd = preload("res://odd.gd").new()
 	odd.setup(self)
+	haunt = preload("res://haunt.gd").new()
+	haunt.setup(self)
 	guest = preload("res://door_guest.gd").new()
 	guest.setup(self)
 	pets = preload("res://pets.gd").new()
 	pets.setup(self)
+	vigil = preload("res://vigil.gd").new()
+	vigil.setup(self)
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
 		visual.layers = FRIDGE_LAYER
 	for light in world.find_children("*","Light3D",true,false):
@@ -974,6 +981,16 @@ func jump_peephole() -> void:
 		t.tween_interval(rng.randf_range(0.8,1.3))
 		t.tween_property(r,"modulate:a",0.0,0.05)
 		t.tween_interval(rng.randf_range(0.6,1.4))
+	# v0.90: sometimes that was all of it. Nobody slams anything. It just had
+	# its eye there, and now it hasn't.
+	if how != "slam" and (kit.rng.randf() < 0.55 or pause_menu.gentle):
+		t.tween_property(r,"modulate:a",0.0,0.05)
+		t.tween_callback(func(): sound.walk("door","woods_right",5,0.7,-11.0))
+		await t.finished
+		get_tree().process_frame.disconnect(follow)
+		layer.queue_free()
+		vp.queue_free()
+		return
 	t.tween_callback(func():
 		body.press()
 		made[1].head.rotation_degrees.z = -24
@@ -981,7 +998,7 @@ func jump_peephole() -> void:
 	t.tween_property(r,"modulate:a",1.0,0.04)
 	t.parallel().tween_property(r,"scale",Vector2(1.35,1.35),0.06)
 	t.tween_callback(func():
-		kit.hit(1.2)
+		kit.hit(1.2,"metal")
 		play_door_rattle())
 	for i in 6:
 		t.tween_property(r,"position",Vector2(rng.randf_range(-30,30),-40+rng.randf_range(-24,24)),0.06)
@@ -1174,7 +1191,7 @@ func build_side_door() -> void:
 	box(Vector3(-0.11,-0.83,0),Vector3(0.025,0.55,0.93),"trim",door)
 	for y in [-0.55,0.79]: box(Vector3(-0.117,y,0),Vector3(0.019,0.063,0.91),"wall",door)
 	box(Vector3(-0.15,-0.29,0.33),Vector3(0.06,0.14,0.14),"trim",door)
-	box(Vector3(-0.20,-0.28,0.24),Vector3(0.08,0.055,0.24),"metal",door)
+	set_meta("door_handle",box(Vector3(-0.20,-0.28,0.24),Vector3(0.08,0.055,0.24),"metal",door))
 	var peephole := cylinder(Vector3(-0.112,0.48,0),0.034,0.012,"oak_edge",door)
 	peephole.rotation_degrees.z = 90
 	var lens := cylinder(Vector3(-0.118,0.48,0),0.017,0.006,"black",door)
@@ -2022,6 +2039,7 @@ func door_menu() -> void:
 	message.text = "The side door. Look first, or go out."
 	button("Look through the peephole",open_peephole,choices)
 	outdoor.door_buttons()
+	if haunt.can_wash(): button("Wash the marks off the door",haunt.wash,choices)
 	button("Close",clear_choices,choices)
 
 func open_door() -> void:
@@ -2167,6 +2185,7 @@ func next_day() -> void:
 		# v56: one last look around before you sleep.
 		if survival.evening.wanted():
 			if detail_mode != "": close_detail(true)
+			await survival.evening.ritual()
 			survival.evening.show()
 			return
 		sleep_after_event = true
@@ -2284,7 +2303,7 @@ func target_at_viewport_point(mouse: Vector2) -> Dictionary:
 		var correct_view: bool = area.get_meta("view","cabin") == scene_name or area.get_meta("alternate_view","") == scene_name or (survival != null and survival.prepared.has(area))
 		if scene_name == "cabin" and area.get_meta("forward",false) != looking_forward:
 			correct_view = false
-		var usable: bool = not event_active or (survival.current_event == "regn" and area.get_meta("label","") in ["Bucket","Pot"]) or survival.prepared.has(area)
+		var usable: bool = not event_active or (survival.current_event == "regn" and area.get_meta("label","") in ["Bucket","Pot"]) or survival.prepared.has(area) or (vigil != null and vigil.usable(area))
 		if not correct_view or not usable or not area.is_visible_in_tree():
 			exclusions.append(area.get_rid())
 	query.exclude = exclusions
@@ -2397,7 +2416,7 @@ func _process(delta: float) -> void:
 	if v4 != null: v4.animate(delta)
 	update_head(delta)
 	var show_hud: bool = stage == null or not stage.cinematic
-	if ui != null: ui.show_hud(show_hud and detail_mode != "peephole")
+	if ui != null: ui.show_hud(show_hud and detail_mode != "peephole" and not (vigil != null and vigil.active))
 	var hit := target_under_mouse()
 	hover_label.text = hover_text(hit.collider) if hit else ""
 	if ui != null: ui.process_hover()
@@ -2534,6 +2553,7 @@ func open_view_key(key: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if intro_active: return
 	if event is InputEventMouseMotion: mouse_seen = true
+	if vigil != null and vigil.input(event): return
 	var keys = preload("res://keys.gd")
 	if event is InputEventKey and not event.echo and (event.keycode in [KEY_LEFT,KEY_RIGHT] or keys.is_key(event,"left") or keys.is_key(event,"right")):
 		var dir := 1.0 if (event.keycode == KEY_LEFT or keys.is_key(event,"left")) else -1.0
@@ -2572,6 +2592,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # v69 (H): what a click on a thing does, callable by the review monkey too.
 func activate(collider: Object) -> void:
+		if vigil != null and vigil.active:
+			vigil.click(str(collider.get_meta("label","")))
+			return
 		if survival.prepared.has(collider):
 			survival.pick_prepared(collider)
 			return

@@ -23,6 +23,8 @@ const BEATS := {
 	"jump":       ["big",   2, 99, 3],   # sound.scare_ready (rear, peephole, blackout)
 	"hollow_big": ["big",   3, 99, 11],  # Codex' hollow: the hard ones
 	"glimpse":    ["psych", 4, 99, 3],   # low mood: you start seeing things
+	"vigil":      ["psych", 2, 99, 2],   # lying awake (vigil.gd)
+	"ritual":     ["psych", 30, 1, 7],   # the lock clicks before you touch it
 	"silent":     ["psych", 1, 99, 1],   # quiet nights that aren't
 	"edge":       ["psych", 3, 99, 4],   # someone at the edge of the peephole
 	"hollow":     ["psych", 2, 99, 4],   # Codex' hollow: the soft ones

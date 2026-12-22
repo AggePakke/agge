@@ -26,6 +26,67 @@ func close_card(text: String) -> void:
 	h.update_status()
 	if text != "": h.message.text = text
 
+# v0.90: closing up. The same small sounds every night, in the same order, so
+# that you know them. That is what makes it home, and what makes it matter the
+# one evening they come in the wrong order. A click skips it.
+var closed := 0            # evenings this run
+var broken := false        # the evening the lock was first
+var crew := -1             # how many there were last time
+var skip := false
+func ritual() -> void:
+	if h.v4.driving or h.looking_forward: return
+	h.animation_busy = true
+	h.clear_choices()
+	h.message.text = ""
+	skip = false
+	closed += 1
+	var n: int = h.haunt.aboard().size()
+	var fewer: bool = crew >= 0 and n < crew
+	var wrong: bool = not broken and h.day >= 7 and h.director.ok("ritual",0.25)
+	var door := Vector3(1.9,1.25,1.15)
+	if wrong:
+		# You hear it lock. You haven't got up yet.
+		broken = true
+		h.sound.put("lock","door",-4.0,0.9)
+		await pause(1.9)
+		h.pets.notice(door,1,"door")
+	await gaze(door,46.0,0.8)
+	h.sound.put("door",Vector3(1.9,1.2,1.1),-9.0,0.95)
+	h.sound.muffle(1.0)
+	await pause(0.7)
+	if not wrong:
+		h.sound.put("lock",Vector3(1.9,1.1,1.1),-5.0)
+		await pause(0.6)
+	# The long look round belongs to the first evenings, and to the ones when
+	# somebody is new, or isn't there.
+	if closed <= 2 or n != crew:
+		if h.has_dog and h.pets.dog != null: await gaze(h.pets.dog.global_position+Vector3(0,0.3,0),40.0,0.9)
+		if h.has_cat and h.pets.cat != null: await gaze(h.pets.cat.global_position+Vector3(0,0.1,0),40.0,0.9)
+		if n > 1 or fewer:
+			await gaze(Vector3(-1.1,1.15,-1.6),44.0,1.0)
+			# The empty place gets a little longer.
+			if fewer: await pause(1.8)
+	crew = n
+	h.end_peek()
+	await pause(0.3)
+	h.animation_busy = false
+	var line: String = h.haunt.evening_echo()
+	if line != "":
+		h.message.text = line
+		await h.get_tree().create_timer(3.2).timeout
+
+func gaze(at: Vector3, fov: float, hold: float) -> void:
+	if skip: return
+	h.peek_frame([h.peek_home.origin if h.peeking else h.camera.position,at,fov])
+	await pause(0.45+hold)
+
+func pause(seconds: float) -> void:
+	var left := seconds
+	while left > 0.0 and not skip:
+		await h.get_tree().process_frame
+		left -= h.get_process_delta_time()
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and closed > 1: skip = true
+
 var offer_day := -1
 var offer := false
 # Decided once a day. Trust has to be there; time spent together today makes

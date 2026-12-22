@@ -119,6 +119,27 @@ def slow(seconds, depth):
 def blows(hit, times, volumes=None):
     return mix(*[(pitch(hit, rng.uniform(0.94, 1.06)), t, (volumes or [1]*len(times))[i]) for i, t in enumerate(times)])
 
+def singles(names, want, seconds):
+    """Single blows out of recordings with several; the clearest ones first."""
+    found = []
+    for name in names:
+        x = clip(name); n = int(0.012*SR)
+        e = np.sqrt(np.convolve(x**2, np.ones(n)/n, "same")); last = -SR
+        for i in range(n, len(e)-int(0.1*SR)):
+            if i-last < int(0.16*SR): continue
+            if e[i] > 0.22*e.max() and e[i] > 3.0*e[max(0, i-int(0.03*SR))]:
+                k = x[max(0, i-int(0.012*SR)):i+int(seconds*SR)].copy()
+                # Stop before the next one begins.
+                for j in range(int(0.13*SR), len(k)-n):
+                    if e[min(len(e)-1, i+j)] > 0.22*e.max() and e[min(len(e)-1, i+j)] > 3.0*e[i+j-int(0.03*SR)]: k = k[:j-int(0.02*SR)]; break
+                found.append((len(k), name, fade(edge(k/np.abs(k).max(), 0.002), 0.001, 0.08))); last = i
+    out = []
+    while len(out) < want and found:      # one from each recording in turn
+        for name in names:
+            mine = sorted([f for f in found if f[1] == name], key=lambda f: -f[0])
+            if mine and len(out) < want: out.append(mine[0][2]); found = [f for f in found if f is not mine[0]]
+    return out
+
 # ---------- the sounds ----------
 
 def sounds():
@@ -137,6 +158,13 @@ def sounds():
     # -- the camper
     S["creak"] = [cabin(clip("5-191497-A-33", 0.0, 0.85)), cabin(clip("5-191497-A-33", 1.65, 2.25)), cabin(clip("5-191497-A-33", 2.95, 4.1)),
         cabin(clip("2-91912-A-33", 3.35, 4.2)), cabin(pitch(clip("1-51805-A-33", 0.7, 2.0), 0.72)), cabin(pitch(clip("1-51805-C-33", 0.0, 1.5), 0.7))]
+    # v0.90: one knuckle, once, so a scene can count with it. Eight of them.
+    S["rap"] = [cabin(wall(k, 2900)) for k in singles(["5-256512-A-30", "3-151089-A-30", "4-261068-A-30", "2-133889-A-30"], 8, 0.34)]
+    # One foot at a time, so somebody can walk from the door to the window.
+    S["step"] = [wall(k, 2400) for k in singles(["4-218304-A-25", "3-94344-A-25", "4-117627-A-25", "4-117630-A-25"], 8, 0.42)]
+    S["handle"] = [cabin(mix((pitch(clip("5-191497-A-33", 1.65, 2.25), 0.62), 0.0, 0.55), (pitch(onset(clip("5-256512-A-30", 3.2, 4.4)), 1.7)[:int(0.12*SR)], 0.78, 0.35)))]
+    t = np.arange(int(12*SR))/SR   # the fridge: a small motor behind a door
+    S["hum"] = [lp(sum(np.sin(2*np.pi*60*k*t+k*k)/k**1.4 for k in range(1, 9)).astype(np.float32)+0.25*rng.standard_normal(len(t)).astype(np.float32), 420)*(1+0.10*np.sin(2*np.pi*t/3)+0.05*np.sin(2*np.pi*t*2)).astype(np.float32)]
     S["door"] = [cabin(clip("1-51805-A-33", 2.8, 4.95)), cabin(clip("3-94355-A-33", 0.25, 2.9))]
     S["loose_door"] = [forest(mix((pitch(clip("1-51805-A-33", 0.7, 2.0), 0.85), 0, 0.7), (lp(clip("5-256512-A-30", 3.3, 3.7), 1500), 1.35, 1.0)), 0.2)]
     S["drip"] = [cabin(clip("3-166324-A-15", 0.35, 1.7), 0.4), cabin(clip("3-166324-A-15", 2.15, 3.6), 0.4), cabin(clip("3-156907-A-15", 1.3, 2.05), 0.4)]
@@ -218,8 +246,8 @@ def sounds():
 # ---------- loudness ----------
 
 LIKE = {"fire": "motor", "birds": "crickets", "caw": "knock", "door": "creak", "pat": "thump", "lock": "knock", "swing": "tear", "hit": "thump", "drag": "scrape", "groan": "growl", "bark": "knock", "meow": "snore",
-    "m_growl": "growl", "m_wail": "howl", "m_howl": "howl", "m_scratch": "scrape", "m_cry": "howl", "m_crack": "branch"}
-LOOPS = ["wind", "rain", "motor", "crickets", "birds", "frogs", "creek", "fire"]
+    "m_growl": "growl", "m_wail": "howl", "m_howl": "howl", "m_scratch": "scrape", "m_cry": "howl", "m_crack": "branch", "rap": "knock", "step": "knock", "handle": "creak", "hum": "motor"}
+LOOPS = ["wind", "rain", "motor", "crickets", "birds", "frogs", "creek", "fire", "hum"]
 
 def loudness(x, rate):
     """The loudest quarter second, with the ear's dislike of deep bass."""

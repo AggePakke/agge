@@ -43,7 +43,9 @@ func release() -> void:
 	focused = false
 	h.end_peek()
 
+var mute := false        # the balance simulator has no eyes
 func play(event: String) -> void:
+	if mute: return
 	var snd = h.sound
 	focus(event)
 	match event:
@@ -376,6 +378,29 @@ func shadows_pass(count: int, who: String, height: float, speed: float = 0.7, st
 			t.tween_property(s,"position:z",3.6,dur*0.57)
 		else: t.tween_property(s,"position:z",3.6,dur).from(-4.0)
 		t.tween_callback(s.queue_free)
+
+# v0.90: somebody who isn't going anywhere. The cloth moves; they don't.
+func stand_shadow(who: String, z: float, height: float, alpha: float) -> Sprite3D:
+	var walker := walker_for(who)
+	var live: SubViewport = Live.new()
+	h.add_child(live)
+	live.stage(walker,Vector2i(99,110))
+	live.profile(180.0 if who == "dead" else 0.0,2.02)
+	if who == "dead": walker.play("Reach",0.0)
+	var s := Sprite3D.new()
+	s.texture = live.get_texture()
+	s.region_enabled = true
+	s.region_rect = Rect2(0,0,99,80)
+	s.pixel_size = height/0.86/110.0
+	s.modulate = Color(0.02,0.0,0.0,alpha)
+	s.shaded = false
+	s.transparent = true
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	s.rotation_degrees.y = 90
+	s.position = Vector3(-1.905,1.27+(66-40)*s.pixel_size,z)
+	h.world.add_child(s)
+	s.tree_exiting.connect(func(): if is_instance_valid(live): live.queue_free())
+	return s
 
 func painted_shadow(key: String, height: float, speed: float) -> void:
 	moonlit(7.5/speed)
@@ -937,7 +962,7 @@ func clear() -> void:
 	raining = false
 	for o in overlays:
 		if is_instance_valid(o):
-			if o is CPUParticles3D or o is Light3D or o is MeshInstance3D: o.queue_free()
+			if o is Node3D: o.queue_free()
 			else:
 				var t := tw()
 				t.tween_property(o,"modulate:a",0.0,0.8)
@@ -963,7 +988,18 @@ func lamp_dip() -> void:
 	t.tween_property(lamp,"light_energy",base*0.8,0.9).set_trans(Tween.TRANS_SINE)
 
 func alert(hostile: bool) -> void:
-	if hostile: lamp_dip()
+	# v0.90: the lamp used to dip exactly when it was bad. Now it dips when it
+	# likes: most bad nights, some good ones. And once a run the dog is wrong,
+	# and once it doesn't say a thing.
+	if randf() < (0.5 if hostile else 0.2): lamp_dip()
+	var ear = h.get("haunt")
+	if ear != null and not h.survival.no_cues:
+		if hostile and not ear.dog_silent and h.day >= 5 and randf() < 0.2:
+			ear.dog_silent = true
+			return
+		if not hostile and h.day >= ear.dog_wrong:
+			ear.dog_wrong = 999
+			hostile = true
 	if hostile:
 		h.pets.notice(h.pets.PLACES[watch_place()],2,"door" if watch_place() == "door" else "")
 		if h.pets.here("dog") and h.sound != null: h.sound.play_fx("growl",-12.0,1.35)

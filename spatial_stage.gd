@@ -973,7 +973,7 @@ func build_visitor_dialogue() -> void:
 func show_visitor_dialogue(speaker: String, line: String) -> void:
 	dialogue_text.text = line if speaker == "Stranger" else "%s: %s" % [speaker,line]
 	dialogue.show()
-	if h.get("voices") != null: h.voices.speak(str(h.survival.visitor.get("id","")),line)
+	if h.get("voices") != null: h.voices.speak(str(h.survival.visitor.get("id","")),line,"","door")
 	# Typewriter reveal, and the visitor leans toward the door while talking.
 	dialogue_text.visible_ratio = 0.0
 	var chars := float(dialogue_text.text.length())

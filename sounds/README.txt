@@ -61,4 +61,12 @@ lock      - a locked door rattled, under 1 s
 bag       - an item stuffed into a bag, under 0.6 s
 toast     - a soft chime for an achievement, under 1 s
 
+Awake nights (v0.90): real recordings, one of eight each time, and each placed
+where it comes from (soundscape.gd, SPOTS):
+rap       - one knuckle, one knock, under 0.7 s (rap, rap_2 .. rap_8)
+step      - one footstep outside, under 0.6 s (step, step_2 .. step_8)
+handle    - a door handle pressed down slowly, about 1 s
+hum       - the fridge, a loop
+
+The recorded voices live in voices/ (see voices/CREDITS.md).
 Music lives in music/ (see music/README.txt).

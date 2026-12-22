@@ -199,6 +199,11 @@ func apply(cost: Dictionary) -> String:
 
 # ---------- standing there ----------
 
+# Is there somebody aboard who could be standing there tonight? Then the
+# quiet night is theirs to have, now and then.
+func can_stand() -> bool:
+	return STANDS.has(id_of()) and h.survival.cast.visible() and int(here().get("aboard",0)) >= 2 and h.director.allowed("stand") and h.rng.randf() < 0.35
+
 func stands_tonight(event: String) -> bool:
 	if not event in ["stille","fred"]: return false
 	if not STANDS.has(id_of()) or not h.survival.cast.visible(): return false

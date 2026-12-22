@@ -117,6 +117,7 @@ func save() -> void:
 		"hollow":h.hollow.history.duplicate(true),
 		"last_scare":h.sound.last_scare_day,
 		"director":h.director.save_data() if h.get("director") != null else {},
+		"haunt":h.haunt.save_data() if h.get("haunt") != null else {},
 		"survival":grab(s,SKIP.survival),
 		"jobs":grab(s.jobs,SKIP.jobs),
 		"monsters":grab(s.monsters,SKIP.monsters),
@@ -160,6 +161,7 @@ func load_run() -> bool:
 	h.hollow.history.merge(data.get("hollow",{}),true)
 	h.sound.last_scare_day = int(data.get("last_scare",-10))
 	if h.get("director") != null: h.director.load_data(data.get("director",{}))
+	if h.get("haunt") != null: h.haunt.load_data(data.get("haunt",{}))
 	put(s,data.survival)
 	put(s.jobs,data.jobs)
 	if s.get("gale") != null: s.gale.load_data(data.get("gale",{}))

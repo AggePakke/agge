@@ -28,6 +28,7 @@ var hush := 0.0                 # v54: seconds of near-silence before a scare
 var cache := {}
 var next_creak := 12.0
 var night_state := -1
+var pulse := 0.0          # v0.90: your own heart, after something, never before it
 var last_scare_day := -10
 var rng := RandomNumberGenerator.new()
 
@@ -43,6 +44,14 @@ func setup(host) -> void:
 	bang = player(0.0)
 	breath = player(-12.0)
 	for i in 5: fx.append(player(-6.0))
+	build_buses()
+	for i in 10: spots.append(spot())
+	hum = spot()
+	hum.stream = get_sound("hum")
+	hum.position = FRIDGE
+	hum.volume_db = -80.0
+	sleeper = spot()
+	sleeper.position = BENCH
 	rain_loop = player(-80.0)
 	motor = player(-80.0)
 	rain_loop.stream = get_sound("rain")
@@ -51,6 +60,133 @@ func setup(host) -> void:
 	heart.stream = get_sound("heart")
 	wind.play()
 	heart.play()
+	hum.play()
+
+# ---------- v0.90: where a sound is ----------
+# Everything used to come from straight ahead, equally near. Now a sound has a
+# place in the camper: you can point at it with your eyes shut. What is outside
+# comes through a wall; what is under the floor has no edges at all.
+
+const SPOTS := {"door":Vector3(2.05,1.35,1.10),"peephole":Vector3(2.05,1.72,1.10),"curtain":Vector3(-2.05,1.55,1.3),"curtain_back":Vector3(-2.05,1.5,-2.4),
+	"rear":Vector3(0.0,1.85,-4.7),"roof":Vector3(0.1,2.9,0.6),"roof_back":Vector3(0.0,2.9,-3.4),"floor":Vector3(-0.2,-0.4,0.6),
+	"front":Vector3(0.1,1.8,6.0),"woods":Vector3(-9.0,1.5,-11.0),"woods_right":Vector3(13.0,1.5,-5.0),"bench":Vector3(-1.2,1.2,-1.6)}
+const FRIDGE := Vector3(-1.5,0.5,0.0)
+const BENCH := Vector3(-1.2,1.1,-1.6)
+# Which wall it comes through, if any.
+const THROUGH := {"door":"Wall","peephole":"Wall","curtain":"Wall","curtain_back":"Wall","rear":"Glass","roof":"Wall","roof_back":"Wall","floor":"Under","front":"Glass","woods":"Far","woods_right":"Far","bench":"Master"}
+# A sound that says where it is by what it is, unless somebody knows better.
+const AT := {"knock":"door","rap":"door","handle":"door","glass":"rear","pat":"rear","scrape":"curtain","steps":"curtain","step":"curtain",
+	"m_scratch":"curtain","howl":"woods","m_howl":"woods","m_wail":"woods","m_cry":"woods_right","branch":"woods_right","shot":"woods"}
+var spots: Array = []
+var hum: AudioStreamPlayer3D
+var sleeper: AudioStreamPlayer3D
+var sleep_in := 5.0
+var home_level := 1.0     # 0: even the camper has stopped
+var home_want := 1.0
+var pause_in := 40.0      # the crickets stop now and then, for no reason
+var pause_left := 0.0
+var shut := 0.0           # 0 open eyes, 1 shut: you hear more
+
+func build_buses() -> void:
+	# Nothing is ever louder than the speakers can say.
+	if AudioServer.get_bus_effect_count(0) == 0:
+		var top := AudioEffectHardLimiter.new()
+		top.ceiling_db = -1.0
+		AudioServer.add_bus_effect(0,top)
+	for b in [["Glass",4200.0,-1.0],["Wall",2300.0,0.0],["Far",1500.0,-2.0],["Under",420.0,4.0],["Close",9000.0,1.0],["Phone",3200.0,-2.0]]:
+		if AudioServer.get_bus_index(b[0]) >= 0: continue
+		var i := AudioServer.bus_count
+		AudioServer.add_bus(i)
+		AudioServer.set_bus_name(i,b[0])
+		AudioServer.set_bus_send(i,"Master")
+		AudioServer.set_bus_volume_db(i,b[2])
+		var low := AudioEffectLowPassFilter.new()
+		low.cutoff_hz = b[1]
+		AudioServer.add_bus_effect(i,low)
+		if b[0] == "Phone":
+			var high := AudioEffectHighPassFilter.new()
+			high.cutoff_hz = 420.0
+			AudioServer.add_bus_effect(i,high)
+		if b[0] == "Far":
+			var wood := AudioEffectReverb.new()
+			wood.room_size = 0.85
+			wood.damping = 0.75
+			wood.wet = 0.35
+			wood.dry = 0.8
+			AudioServer.add_bus_effect(i,wood)
+
+func spot() -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.unit_size = 4.0
+	p.max_db = 4.0
+	p.panning_strength = 1.5
+	p.attenuation_filter_cutoff_hz = 20500.0
+	h.world.add_child(p)
+	return p
+
+# where: a name from SPOTS or a place in the camper.
+func put(kind: String, where, volume := -6.0, pitch := 1.0, bus := "") -> AudioStreamPlayer3D:
+	var p: AudioStreamPlayer3D = spots[0]
+	for q in spots:
+		if not q.playing:
+			p = q
+			break
+	p.stream = get_sound(kind)
+	p.position = SPOTS[where] if where is String else where
+	p.bus = bus if bus != "" else (THROUGH.get(where,"Master") if where is String else "Master")
+	p.pitch_scale = pitch*rng.randf_range(0.97,1.03)
+	p.volume_db = volume
+	p.play()
+	log_heard.append([Time.get_ticks_msec(),kind,where,volume])
+	if log_heard.size() > 60: log_heard.pop_front()
+	return p
+var log_heard: Array = []
+
+# The door shuts, and the outside goes to the other side of it.
+func muffle(_level: float) -> void:
+	for p in [wind,life]:
+		var t := create_tween()
+		t.tween_property(p,"volume_db",p.volume_db-7.0,0.25)
+
+# Only in the camper do these places mean anything.
+func at_home() -> bool:
+	if h.intro_active or h.get("v4") == null or h.v4.driving: return false
+	if h.get("outdoor") != null and h.outdoor != null and h.outdoor.active: return false
+	return h.camera != null and h.camera.is_inside_tree()
+
+# Somebody walks from one place to another. Returns how long it takes.
+func walk(from, to, steps: int, gap := 0.62, volume := -12.0, pitch := 1.0) -> float:
+	var a: Vector3 = SPOTS[from] if from is String else from
+	var b: Vector3 = SPOTS[to] if to is String else to
+	var t := create_tween()
+	for i in steps:
+		var at := a.lerp(b,float(i)/maxf(1.0,steps-1.0))
+		at.y = 0.1
+		t.tween_callback(func(): put("step",at,volume+rng.randf_range(-1.5,1.5),pitch,"Wall"))
+		t.tween_interval(gap*rng.randf_range(0.92,1.10))
+	return steps*gap
+
+# The three silences: 1 the camper as it always is, 0 even that has stopped.
+func home(level: float) -> void:
+	home_want = level
+
+func home_sounds(delta: float, away: bool) -> void:
+	home_level = move_toward(home_level,home_want,delta*(2.5 if home_want < home_level else 0.35))
+	var indoors: bool = not away and at_home()
+	var base := (-23.0 if h.night else -30.0) + 3.0*shut
+	hum.volume_db = -80.0 if not indoors else lerpf(-70.0,base,home_level)
+	# Whoever is asleep on the bench. When it stops, somebody is awake.
+	sleep_in -= delta
+	if sleep_in > 0.0: return
+	sleep_in = rng.randf_range(3.8,5.2)
+	if not indoors or not h.night or not h.event_active or home_level < 0.5 or h.survival == null: return
+	var p: Dictionary = h.survival.passenger
+	if p.is_empty() or h.survival.away() or h.survival.has_trait("sleepless") or awake: return
+	sleeper.stream = get_sound("snore" if h.survival.has_weakness("snorer") else "breath")
+	sleeper.pitch_scale = rng.randf_range(0.72,0.80)
+	sleeper.volume_db = (-19.0 if h.survival.has_weakness("snorer") else -25.0) + 4.0*shut
+	sleeper.play()
+var awake := false        # the one on the bench is lying there listening too
 
 func player(db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
@@ -79,12 +215,17 @@ func _process(delta: float) -> void:
 		life.stream = get_sound("crickets" if h.night else "birds")
 		life.volume_db = -26.0 if h.night else -30.0
 		life.play()
-	# v75 (Agge): clearer nights without words. While something hostile is out
-	# there and you choose, the crickets stop and your heart is in your ears.
-	var sv = h.survival
-	var threat: bool = not away and sv != null and h.night and sv.night_phase == "choose" and (sv.current_event in sv.HOSTILE_EVENTS or str(sv.current_event).begins_with("m_") or sv.current_event in sv.ZOMBIE_EVENTS)
+	# v0.90: the crickets used to stop, and your heart to pound, exactly when
+	# something hostile was out there. That gave the answer away before you had
+	# looked. They stop when they like now, and they may well sing on.
+	home_sounds(delta,away)
+	pause_in -= delta
+	if pause_in <= 0.0:
+		pause_in = rng.randf_range(35.0,140.0)
+		pause_left = rng.randf_range(4.0,17.0)
+	pause_left -= delta
 	if away or (h.survival!=null and h.survival.seasons!=null and h.survival.seasons.winter): life.volume_db = -80.0
-	elif threat: life.volume_db = move_toward(life.volume_db,-70.0,delta*40.0)
+	elif h.night and pause_left > 0.0: life.volume_db = move_toward(life.volume_db,-70.0,delta*40.0)
 	elif not h.night and h.ambience != null and not h.ambience.birds_ok(): life.volume_db = -80.0
 	elif hush > 0.0: life.volume_db = -60.0
 	elif h.stage!=null and h.stage.frost.step in [1,2]: life.volume_db = -35.0 if h.stage.frost.step==1 else -39.0
@@ -102,7 +243,8 @@ func _process(delta: float) -> void:
 	if not away and hp < 35 and hp > 0: target = lerpf(-22.0,-6.0,clampf((35.0-hp)/25.0,0.0,1.0))
 	# v69: your own heart, loud in your ears, while a stranger stands at the door.
 	if not away and h.detail_mode == "peephole" and h.survival != null and not h.survival.visitor.is_empty(): target = maxf(target,-15.0)
-	if threat: target = maxf(target,-19.0)
+	if pulse > 0.0: target = maxf(target,lerpf(-30.0,-11.0,pulse))
+	pulse = maxf(0.0,pulse-delta*0.09)
 	heart.volume_db = move_toward(heart.volume_db,target,delta*30.0)
 	next_creak -= delta
 	if next_creak <= 0.0:
@@ -110,10 +252,19 @@ func _process(delta: float) -> void:
 		if not away:
 			# v56: at night the creaks are sometimes not the camper.
 			var odd: bool = h.night and rng.randf() < 0.3
-			one.stream = get_sound(("scrape" if rng.randf() < 0.5 else "steps") if odd else "creak")
-			one.pitch_scale = rng.randf_range(0.8,1.15)
-			one.volume_db = -20.0 if odd else -14.0
-			one.play()
+			# v0.90: on an awake night every sound means something, or means
+			# nothing on purpose. The camper itself keeps quiet.
+			if h.get("vigil") != null and h.vigil.active and (odd or home_level < 0.9 or h.survival.current_event == "t_count"): return
+			var kind: String = ("scrape" if rng.randf() < 0.5 else "steps") if odd else "creak"
+			if at_home():
+				# Tin and wood give anywhere; what isn't the camper is outside it.
+				var place = ["curtain_back","roof_back","woods","woods_right","floor"][rng.randi()%5] if odd else Vector3(rng.randf_range(-1.7,1.7),rng.randf_range(0.1,2.5),rng.randf_range(-4.2,2.2))
+				put(kind,place,-15.0 if odd else -12.0,rng.randf_range(0.8,1.15))
+			else:
+				one.stream = get_sound(kind)
+				one.pitch_scale = rng.randf_range(0.8,1.15)
+				one.volume_db = -20.0 if odd else -14.0
+				one.play()
 
 func loop_to(p: AudioStreamPlayer, target: float, delta: float) -> void:
 	if target > -79.0 and not p.playing: p.play()
@@ -169,7 +320,9 @@ func sfx(kind: String, volume := -4.0) -> void:
 # (knocking while the dog growls, a whistle over the rain).
 func play_fx(kind: String, volume := -6.0, pitch := 1.0) -> void:
 	told(kind,volume)
-	yours(kind,volume,pitch)
+	# v0.90: a knock comes from the door, claws from the wall.
+	if AT.has(kind) and at_home(): put(kind,AT[kind],volume+3.0,pitch)
+	else: yours(kind,volume,pitch)
 
 # Something you do yourself: nobody's ears go up.
 func yours(kind: String, volume := -6.0, pitch := 1.0) -> void:
@@ -185,6 +338,9 @@ func yours(kind: String, volume := -6.0, pitch := 1.0) -> void:
 
 func cue(kind: String) -> void:
 	told(kind,-6.0)
+	if AT.has(kind) and at_home():
+		put(kind,AT[kind],-3.0,rng.randf_range(0.9,1.1))
+		return
 	one.stream = get_sound(kind)
 	one.pitch_scale = rng.randf_range(0.9,1.1)
 	one.volume_db = -6.0
@@ -217,11 +373,11 @@ func scare_ready(chance: float) -> bool:
 # v57: a real recording wins. Drop sounds/<kind>.ogg (or .wav/.mp3) into the
 # project and it replaces the made-up one, no code needed. The list of names
 # is in sounds/README.txt.
-const LOOPS := ["wind","crickets","birds","heart","rain","motor","frogs","creek","fire"]
+const LOOPS := ["wind","crickets","birds","heart","rain","motor","frogs","creek","fire","hum"]
 
 # v69 (G): sounds that have their own name, so a recording can replace
 # them, but borrow a synthesised one until it exists.
-const STAND_INS := {"pat":"thump","swing":"whistle","hit":"thump","door":"creak","pickup":"tear","lock":"knock","bag":"tear","toast":"bell"}
+const STAND_INS := {"pat":"thump","swing":"whistle","hit":"thump","door":"creak","pickup":"tear","lock":"knock","bag":"tear","toast":"bell","rap":"knock","step":"steps","handle":"creak","hum":"motor"}
 
 func get_sound(kind: String) -> AudioStream:
 	if not cache.has(kind):

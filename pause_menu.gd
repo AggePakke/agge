@@ -24,6 +24,7 @@ var brightness := 1.0      # 0.8..1.3 on the 3D image
 var fullscreen := false
 var shake := true          # camera rattles during events
 var flashes := true        # v69: red and white screen flashes, lightning
+var gentle := false       # v0.90: fewer sudden scares: seen, but no bangs
 var guidance := true       # v71: road-book pages the first time things happen
 var big_text := false      # v69: larger card, message and button text
 var colour_vision := 0     # v74: 0 normal, 1 red-green, 2 blue-yellow
@@ -35,7 +36,10 @@ var waiting_action := ""   # v69: the key being changed
 var key_buttons := {}
 var size_button: Button
 
-const CREDITS := "STILL HERE\n\nDesign and direction\nAgge\n\nArt\nAgge and Codex\n\nCode, systems and writing\nAgge, with Claude\n\nMade with Godot Engine\ngodotengine.org/license\n\nFonts: Pixelify Sans and VT323 (SIL Open Font License)\n\nThank you for playing."
+const CREDITS := "STILL HERE\n\nDesign and direction\nAgge\n\nArt\nAgge and Codex\n\nCode, systems and writing\nAgge, with Claude\n\nMade with Godot Engine\ngodotengine.org/license\n\nVoices: LibriSpeech dev-clean, Panayotov et al.,
+from LibriVox readings (CC BY 4.0), cut up and changed
+
+Fonts: Pixelify Sans and VT323 (SIL Open Font License)\n\nThank you for playing."
 
 func setup(host) -> void:
 	h = host
@@ -92,12 +96,13 @@ func slider(parent: VBoxContainer, text_value: String, lo: float, hi: float, val
 	row.add_child(s)
 	parent.add_child(row)
 
-func toggle_row(parent: VBoxContainer, text_value: String, value: bool, on_change: Callable) -> void:
+func toggle_row(parent: Control, text_value: String, value: bool, on_change: Callable) -> void:
 	var c := CheckButton.new()
 	c.text = text_value
 	c.button_pressed = value
 	c.add_theme_font_size_override("font_size",20)
 	c.toggled.connect(on_change)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(c)
 
 func build() -> void:
@@ -120,6 +125,7 @@ func build() -> void:
 	m.add_child(button("Settings",show_page.bind("settings")))
 	m.add_child(button("Controls",show_page.bind("controls")))
 	m.add_child(button("Credits",show_page.bind("credits")))
+	if OS.is_debug_build(): m.add_child(button("Test nights",show_page.bind("nights")))
 	m.add_child(button("Restart run",ask.bind("restart")))
 	m.add_child(button("Quit game",ask.bind("quit")))
 	# Settings.
@@ -132,15 +138,22 @@ func build() -> void:
 		save_settings())
 	slider(s,"Mouse speed",0.4,2.0,sensitivity,func(v): sensitivity = v; save_settings())
 	slider(s,"Brightness",0.8,1.3,brightness,func(v): brightness = v; apply(); save_settings())
-	toggle_row(s,"Fullscreen",fullscreen,func(on): fullscreen = on; apply(); save_settings())
-	toggle_row(s,"Camera shake",shake,func(on): shake = on; save_settings())
-	toggle_row(s,"Screen flashes",flashes,func(on): flashes = on; save_settings())
-	toggle_row(s,"Larger text",big_text,func(on): big_text = on; apply_text(); save_settings())
-	toggle_row(s,"Low detail (weak PCs)",low_detail,func(on):
+	# v0.90: two columns; one had grown taller than the screen.
+	var two := GridContainer.new()
+	two.columns = 2
+	two.add_theme_constant_override("h_separation",12)
+	two.add_theme_constant_override("v_separation",8)
+	s.add_child(two)
+	toggle_row(two,"Fullscreen",fullscreen,func(on): fullscreen = on; apply(); save_settings())
+	toggle_row(two,"Camera shake",shake,func(on): shake = on; save_settings())
+	toggle_row(two,"Screen flashes",flashes,func(on): flashes = on; save_settings())
+	toggle_row(two,"Fewer sudden scares",gentle,func(on): gentle = on; save_settings())
+	toggle_row(two,"Larger text",big_text,func(on): big_text = on; apply_text(); save_settings())
+	toggle_row(two,"Low detail (weak PCs)",low_detail,func(on):
 		low_detail = on
 		if h.access != null: h.access.apply()
 		save_settings())
-	toggle_row(s,"Clear highlight",clear_hover,func(on):
+	toggle_row(two,"Clear highlight",clear_hover,func(on):
 		clear_hover = on
 		if h.access != null: h.access.apply()
 		save_settings())
@@ -151,8 +164,8 @@ func build() -> void:
 		cv.text = "Colour vision: " + str(preload("res://access.gd").MODES[colour_vision])
 		if h.access != null: h.access.apply()
 		save_settings())
-	s.add_child(cv)
-	toggle_row(s,"Road book tips",guidance,func(on):
+	two.add_child(cv)
+	toggle_row(two,"Road book tips",guidance,func(on):
 		guidance = on
 		if h != null and h.guide != null: h.guide.enabled = on; h.guide.dismiss()
 		save_settings())
@@ -162,10 +175,10 @@ func build() -> void:
 		save_settings()
 		size_button.text = size_text())
 	size_button.text = size_text()
-	s.add_child(size_button)
+	two.add_child(size_button)
 	var logs := button("Saves and error log",func(): OS.shell_open(ProjectSettings.globalize_path("user://")))
 	logs.tooltip_text = "Opens the folder with saves, settings and the logs folder. If something goes wrong, send us the newest file in logs."
-	s.add_child(logs)
+	two.add_child(logs)
 	s.add_child(button("Back",show_page.bind("main")))
 	# Controls (v69: the keys can be changed).
 	var c := page("controls")
@@ -195,6 +208,17 @@ func build() -> void:
 		refresh_keys()))
 	c.add_child(button("Back",show_page.bind("main")))
 	refresh_keys()
+	# v0.90: straight to a night, to try it. Not in a release build.
+	var nights := page("nights")
+	nights.add_child(label("TEST NIGHTS",34,Color("ead28f")))
+	nights.add_child(label("The one that counts",18,Color("9b8b70")))
+	for i in 5:
+		var names := ["1. One knock","2. One for each","3. By the curtain","4. One too many","5. The last night (it went well)"]
+		nights.add_child(button(names[i],func(): try_night(i,0)))
+	nights.add_child(button("5. The last night (it went badly)",func(): try_night(4,3)))
+	nights.add_child(button("A night awake, drawn at random",func(): try_night(-1,0)))
+	nights.add_child(button("The voices",func(): voice_test()))
+	nights.add_child(button("Back",show_page.bind("main")))
 	# Credits.
 	var cr := page("credits")
 	cr.add_child(label(CREDITS,18,Color("e8dcc0")))
@@ -208,6 +232,24 @@ func build() -> void:
 	q.add_child(button("Yes",do_confirm))
 	q.add_child(button("No",show_page.bind("main")))
 	dim.visible = false
+
+func try_night(which: int, heat: int) -> void:
+	if h.night or h.event_active or h.animation_busy or h.turning or h.detail_mode != "" or h.intro_active: return
+	close()
+	if which >= 0:
+		h.haunt.heat = heat
+		h.haunt.forced_stage = which
+		h.survival.tonight = "stille"
+	else: h.survival.tonight = "t_vigil"
+	h.survival.last_stop = -1
+	h.survival.noise = 0
+	h.survival.evening.done_day = h.day
+	if h.looking_forward: await h.turn_seat()
+	h.next_day()
+
+func voice_test() -> void:
+	close()
+	h.voices.audition()
 
 func layout() -> void:
 	var vp := dim.get_viewport_rect().size
@@ -344,6 +386,7 @@ func load_settings() -> void:
 	big_text = cfg.get_value("video","big_text",big_text)
 	colour_vision = int(cfg.get_value("video","colour_vision",colour_vision))
 	clear_hover = bool(cfg.get_value("video","clear_hover",clear_hover))
+	gentle = bool(cfg.get_value("video","gentle",gentle))
 	low_detail = bool(cfg.get_value("video","low_detail",low_detail))
 	guidance = cfg.get_value("game","guidance",guidance)
 	window_size = cfg.get_value("video","window_size",window_size)
@@ -361,6 +404,7 @@ func save_settings() -> void:
 	cfg.set_value("video","big_text",big_text)
 	cfg.set_value("video","colour_vision",colour_vision)
 	cfg.set_value("video","clear_hover",clear_hover)
+	cfg.set_value("video","gentle",gentle)
 	cfg.set_value("video","low_detail",low_detail)
 	cfg.set_value("game","guidance",guidance)
 	cfg.set_value("video","window_size",window_size)

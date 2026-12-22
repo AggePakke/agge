@@ -7,6 +7,8 @@ extends CanvasLayer
 const OPEN := {
 	"fred":["Nothing happened last night. I kept waiting for something to.","A whole night of nothing. I didn't trust it."],
 	"stille":["A quiet night. The cat slept on my feet.","Quiet. I could almost forget."],
+	"t_count":["I was awake in the night."],
+	"t_vigil":["Something woke me."],
 	"regn":["Rain all night, hammering on the roof.","It rained. Water is water."],
 	"laek":["The roof hatch leaked. Drip, drip, all night."],
 	"vandrere":["They came to the door last night. More than one.","Footsteps around the camper. Dragging feet."],
