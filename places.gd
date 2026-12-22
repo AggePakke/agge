@@ -15,9 +15,9 @@ var stock := {}
 var arrived_day := 0
 var boost := 0.0
 
-const KIND_NAMES := {"lake":"a lake","mountains":"a creek under the mountains","house":"an empty farm","woods":"a logging road in the woods"}
+const KIND_NAMES := {"lake":"a lake","mountains":"a creek under the mountains","house":"an empty farm","woods":"a logging road in the woods","roadside":"a lay-by on the old highway","campground":"an old campground"}
 # What you see from the driver's seat when you pull in.
-const PLATES := ["woods","lake","mountains","house"]
+const PLATES := ["woods","lake","mountains","house","roadside","campground"]
 
 func setup(survival) -> void:
 	s = survival
@@ -44,10 +44,12 @@ func roll_kind(ahead:=0) -> String:
 	var gen := RandomNumberGenerator.new()
 	gen.seed = int(s.run_salt) * 7919 + (h.stop_number+ahead) * 104729 + 17
 	var r: int = gen.randi_range(0,99)
-	if r < 25: return "lake"
-	if r < 45: return "mountains"
-	if r < 72: return "house"
-	return "woods"
+	if r < 23: return "lake"
+	if r < 42: return "mountains"
+	if r < 62: return "house"
+	if r < 80: return "woods"
+	if r < 90: return "campground"
+	return "roadside"
 
 # v69 (C, Agge 14:32): sometimes the road splits. You never know what's at
 # the end of either road; you get a sign, a few roofs, birds, and guess.
@@ -59,6 +61,8 @@ const CLUES := {
 	"mountains":["a sign for a scenic overlook","the road starting to climb","rocks fallen on the shoulder"],
 	"house":["power lines running along it","a mailbox, the name half gone","fences, and a gate left open"],
 	"woods":["a logging company sign","sawdust on the asphalt","the trees growing close and dark"],
+	"roadside":["old asphalt, cracked and pale","a guardrail with a hole in it","a rest area sign with a board over it"],
+	"campground":["a sign with a tent on it","numbered posts between the trees","a folding chair on its side by the road"],
 }
 const TRUE_CLUE := 65
 
@@ -72,7 +76,7 @@ func fork_here() -> bool:
 
 func fork_kinds() -> Array:
 	var gen := fork_gen(5)
-	var kinds := ["lake","mountains","house","woods"]
+	var kinds := ["lake","mountains","house","woods","roadside","campground"]
 	var a: String = roll_kind()
 	var rest := kinds.filter(func(k): return k != a)
 	var b: String = rest[gen.randi_range(0,rest.size()-1)]
@@ -140,7 +144,7 @@ func arrive() -> void:
 		s.next_kind = ""
 	if s.ev != null and s.ev.side != null: s.ev.side.arrive_mapped()
 	var winter: bool = s.seasons != null and s.seasons.winter
-	stock = {"wood":n(3,6),"fish":0,"game":0,"forage":0,"rooms":[],"barrel":0,"wreck":0}
+	stock = {"wood":n(3,6),"fish":0,"game":0,"forage":0,"rooms":[],"barrel":0,"wreck":0,"tents":0}
 	match kind:
 		"lake":
 			stock.fish = n(3,6)
@@ -158,16 +162,26 @@ func arrive() -> void:
 			stock.wood = n(5,8)
 			stock.game = n(2,4)
 			stock.forage = 0 if winter else n(1,3)
+		"roadside":
+			# Little of anything, but there is always a car.
+			stock.wood = n(2,3)
+			stock.wreck = n(20,36)
+		"campground":
+			stock.wood = n(3,5)
+			stock.tents = 2
+			stock.barrel = 0 if winter else 2
+			stock.forage = 0
 	if told == "house":
 		# The tip was right: the barrel is there, and the cellar is too.
 		stock.barrel = 2
 		if not "cellar" in stock.rooms: stock.rooms.append("cellar")
-	if h.rng.randf() < 0.5: stock.wreck = n(14,30)
+	if h.rng.randf() < 0.42 and kind != "roadside": stock.wreck = n(14,30)
+	stock.car = int(stock.wreck) > 0
 	set_windshield()
 
 # v68: the rival got here first. Half of everything is gone.
 func plunder() -> void:
-	for k in ["wood","fish","game","forage","barrel","wreck"]:
+	for k in ["wood","fish","game","forage","barrel","wreck","tents"]:
 		stock[k] = int(stock.get(k,0))/2
 	var rooms: Array = stock.get("rooms",[])
 	if rooms.size() > 1: rooms.resize(1)
@@ -198,13 +212,17 @@ func describe() -> String:
 			else: bits.append("The farm you've already been through.")
 		"woods":
 			bits.append("A logging road into the spruce. Dead wood everywhere." if left("wood") > 2 else "A logging road into the spruce.")
+		"roadside":
+			bits.append("A lay-by on the old highway. Nobody has driven it for a while.")
+		"campground":
+			bits.append("A campground, closed for the season. Two tents are still up." if left("tents") > 0 else "A campground, closed for the season.")
 	if kind != "woods" and left("wood") <= 0: bits.append("You've burned all the dry wood here.")
-	if left("wreck") > 0: bits.append("A car sits in the ditch with its doors open.")
+	if left("wreck") > 0: bits.append("A car sits in the ditch with its doors open." if kind == "roadside" else "Somebody left a car here.")
 	return " ".join(bits)
 
 # How picked-over it feels, for the morning: tells you when to move on.
 func worn_line() -> String:
-	var total := left("wood") + left("fish") + left("game") + left("forage") + left("rooms")*2 + left("barrel")
+	var total := left("wood") + left("fish") + left("game") + left("forage") + left("rooms")*2 + left("barrel") + left("tents")
 	if total <= 1: return "There's nothing left for you here."
 	if total <= 4: return "This place is running thin."
 	return ""

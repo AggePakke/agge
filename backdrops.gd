@@ -26,6 +26,10 @@ static func make(kind: String, seed_value: int) -> ImageTexture:
 			hills(img,seed_value,0.42,0.14,Color("74807a"),fog,0.6)
 			forest_line(img,seed_value+5,0.60,0.10,Color("3e4b43"),fog,0.35)
 			forest_line(img,seed_value+11,0.76,0.06,Color("2c3830"),fog,0.05)
+		"roadside":
+			peaks(img,seed_value,0.34,0.24,Color("7d8a92"),Color("ccd4d8"),fog,0.75,0.06)
+			hills(img,seed_value+2,0.50,0.12,Color("66746c"),fog,0.55)
+			forest_line(img,seed_value+7,0.70,0.09,Color("33413a"),fog,0.18)
 		_:
 			forest_line(img,seed_value,0.30,0.16,Color("51605c"),fog,0.55)
 			forest_line(img,seed_value+4,0.48,0.14,Color("3c4a44"),fog,0.35)

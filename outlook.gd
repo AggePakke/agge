@@ -13,7 +13,9 @@ const PLACES := {
 	"lake":["LAKE ROAD","SAND BAY","LAKE 2 MI","BOAT RAMP"],
 	"house":["HALVORSEN","OLD MILL RD","R. NELSON","CO RD 8"],
 	"woods":["TIMBER RD","CAMP 4","SPUR 71","NO WINTER USE"],
-	"mountains":["RIDGE RD","LOOKOUT","CREEK TRAIL","STONE PASS"]}
+	"mountains":["RIDGE RD","LOOKOUT","CREEK TRAIL","STONE PASS"],
+	"roadside":["OLD 71","REST AREA","NO SERVICES","OLD RIVER RD"],
+	"campground":["PINE CAMP","CAMPING 1 MI","SITES 1-24","CAMP LOOP"]}
 
 var c
 var root: Node3D

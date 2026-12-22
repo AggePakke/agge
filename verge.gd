@@ -6,15 +6,19 @@ const PATCHES={
 	"lake":[[-7.6,9.3],[-2.2,9.4],[.55,9.15],[5.3,9.4],[8.1,9.25]],
 	"mountains":[[-8.,8.7],[-5.3,8.5],[-.85,8.7],[4.2,8.55],[6.8,8.65]],
 	"woods":[[-6.,5.],[-3.3,7.8],[-1.45,10.4],[3.4,9.2],[5.5,6.35],[7.,5.1]],
+	"roadside":[[-8.6,7.4],[-5.8,8.2],[-1.4,8.2],[1.6,8.0],[6.4,7.8],[9.2,8.2]],
+	"campground":[[-8.6,8.9],[-2.2,12.6],[1.6,8.2],[3.0,12.8],[7.6,11.6],[9.6,8.4]],
 	"house":[[-8.8,10.8],[-6.3,10.8],[-1.9,10.8],[3.7,10.8],[6.3,10.8],[9.1,10.8]]
 }
 const PLANTS={
 	"lake":["shore_reeds_tall_alt","forest_cattails_clump","shore_reeds_tall","forest_rocks_round"],
 	"mountains":["creek_rocks_alt","forest_grass_tall","mossy_rock","forest_fern_low"],
 	"woods":["forest_tree_balsam_sapling","forest_fern_low","forest_deadfall_branches","fern"],
+	"roadside":["forest_grass_tall","dry_grass","forest_fern_low","forest_grass_tall"],
+	"campground":["forest_fern_low","forest_tree_balsam_sapling","fern","forest_grass_tall"],
 	"house":["forest_grass_tall","dry_grass","forest_bush_blueberry","forest_rocks_round"]
 }
-const HEIGHTS={"lake":[1.35,.96,1.12,.31],"mountains":[.53,.71,.36,.46],"woods":[1.85,.56,.27,.39],"house":[.95,.58,.75,.32]}
+const HEIGHTS={"lake":[1.35,.96,1.12,.31],"mountains":[.53,.71,.36,.46],"woods":[1.85,.56,.27,.39],"house":[.95,.58,.75,.32],"roadside":[.95,.55,.5,.8],"campground":[.5,1.3,.4,.7]}
 
 static func dress(c,k:String):
 	var r:=RandomNumberGenerator.new()
@@ -62,6 +66,7 @@ static func place(c,foot:Vector3,height:float,radius:float)->Vector3:
 		if c.kind=="lake": at.y=minf(at.y,9.3-radius)
 		if c.kind=="mountains" and absf(at.y-10.2)<1.9+radius: continue
 		if c.kind=="house": at.y=minf(at.y,9.5)
+		if c.kind=="roadside": at.y=minf(at.y,8.0)
 		if at.y<5.2 or absf(at.x)>minf(8.,at.y*.93-radius): continue
 		if c.camp_variant==1 and at.distance_to(Vector2(3.6,6.7))<1.28+radius: continue
 		# A fox can have clear feet and still be hidden by foreground logs.

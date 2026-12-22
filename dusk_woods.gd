@@ -48,31 +48,6 @@ func dress(c,k: String,parent: Node3D) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 192+k.hash()
 	# The camp's gameplay random stream is never used for scenery.
-	var moss := Image.create(128,128,false,Image.FORMAT_RGBA8)
-	moss.fill(Color.TRANSPARENT)
-	for i in 145:
-		var p := Vector2i(r.randi_range(10,116),r.randi_range(10,116))
-		if p.distance_to(Vector2i(64,64))>51: continue
-		var shade := Color(["43331f","52412c","656332","3e5024","303b1d"][i%5])
-		for j in 6:
-			moss.fill_rect(Rect2i(p.x+r.randi_range(-6,6),p.y+r.randi_range(-5,5),r.randi_range(1,4),r.randi_range(1,3)),shade)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = ImageTexture.create_from_image(moss)
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	mat.roughness = 1.0
-	for i in 16:
-		var patch := MeshInstance3D.new()
-		var plane := PlaneMesh.new()
-		plane.size = Vector2(2.6,2.1)
-		patch.mesh = plane
-		patch.material_override = mat
-		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		patch.position = Vector3(r.randf_range(-6.5,6.5),0.002+i*0.00015,r.randf_range(1.6,8.1))
-		if absf(patch.position.x)<1.9: patch.position.x += 2.8*signf(patch.position.x)
-		patch.rotation.y = r.randf_range(0,TAU)
-		parent.add_child(patch)
-		c.summer_cover.append(patch)
 	# A second staggered tree line, lower saplings and roots in front.
 	if k != "lake":
 		for i in 17:

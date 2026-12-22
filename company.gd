@@ -422,6 +422,8 @@ func morning(lines: Array, event: String) -> void:
 
 const PLACE := {
 	"lake":["%s goes down to the water and just looks at it for a while.","%s skips a flat stone. It goes a long way. Nobody claps.","%s washes their face in the lake and comes back looking younger."],
+	"roadside":["%s walks along the white line, one foot in front of the other.","%s stands in the middle of the road with both arms out. Nothing comes.","%s reads the closed sign out loud, and laughs at it."],
+	"campground":["%s counts the pitches. \"We had number nine. Every summer.\"","%s zips the empty tent shut again. It seemed wrong to leave it open.","%s finds a kid's bucket by the pump and turns it the right way up."],
 	"mountains":["%s cups their hands at the creek and drinks like it's the first time.","%s says the mountains make them feel small, and that it helps.","%s listens to the creek. \"Sounds like traffic. Remember traffic?\""],
 	"house":["%s looks at the house a long time. \"Somebody grew up in there.\"","%s won't go near the house until you do.","%s counts the windows on the house. Twice."],
 	"woods":["%s doesn't like the woods here. Too close. Too quiet.","%s finds a deer trail and follows it with their eyes into the dark.","%s stands at the tree line and listens, then comes back and doesn't say."],

@@ -2095,12 +2095,6 @@ func open_stop() -> void:
 	clear_choices()
 	message.text = (p.describe() + " " + p.worn_line()).strip_edges()
 	outdoor.door_buttons()
-	if p.left("wreck") > 0:
-		var w := button("Siphon the wreck · 1 daylight",func(): survival.jobs.siphon(),choices)
-		w.disabled = energy <= 0
-		if survival.pace.job_open("strip"):
-			var strip := button("Take the wreck apart · 3 daylight",func(): survival.jobs.strip_wreck(),choices)
-			strip.disabled = energy < 3
 	var forest := button("Go out yourself · 4 daylight",func(): survival.jobs.forest_card(),choices)
 	forest.visible = survival.pace.job_open("away")
 	forest.disabled = energy < 4 or survival.jobs.forest_day == day

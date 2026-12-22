@@ -255,10 +255,10 @@ func place_sounds(delta: float) -> void:
 		"mountains":
 			loop = "creek"
 			loud = -28.0
-		"woods", "grove":
+		"woods", "grove", "campground", "roadside":
 			loop = "wind"     # v74: the trees, above the wind against the walls
 			loud = -31.0
-	if h.survival.seasons.winter: loop = "wind" if kind in ["woods","grove","mountains"] else ""
+	if h.survival.seasons.winter: loop = "wind" if kind in ["woods","grove","mountains","campground","roadside"] else ""
 	if loop != "":
 		var stream: AudioStream = h.sound.get_sound(loop)
 		if place_loop.stream != stream:
@@ -276,6 +276,8 @@ func place_sounds(delta: float) -> void:
 		"lake": pick = ["loon","loon","splash",""][rng.randi() % 4]
 		"woods", "grove": pick = ["branch","branch","creak"][rng.randi() % 3]
 		"mountains": pick = ["whistle","branch",""][rng.randi() % 3]
+		"campground": pick = ["branch","creak","owl"][rng.randi() % 3]
+		"roadside": pick = ["whistle","loose_door",""][rng.randi() % 3]
 		"farm", "house": pick = ["loose_door","shutter","creak"][rng.randi() % 3]
 	if h.night and pick == "" and rng.randf() < 0.4: pick = "owl"
 	if h.survival.seasons.winter and kind in ["lake","mountains"]: pick = "lake_ice" if h.outdoor.active else ""

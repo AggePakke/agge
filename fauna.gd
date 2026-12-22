@@ -8,7 +8,8 @@ const Creature := preload("res://creatures.gd")
 const Ground := preload("res://footing.gd")
 const Verge := preload("res://verge.gd")
 const SITES := {"woods":["fox","moose","crow","crow"],"lake":["moose","crow","fox","moose"],
-	"mountains":["fox","crow","fox"],"house":["crow","crow","fox"]}
+	"mountains":["fox","crow","fox"],"house":["crow","crow","fox"],
+	"roadside":["crow","crow","fox"],"campground":["fox","crow","fox"]}
 const SIZE := {"fox":1.12,"moose":1.0,"crow":1.25,"wolf":1.05}
 const CHANCE := 0.55
 const PILE := 0.55        # half a heap of dry branches
@@ -56,10 +57,16 @@ func arrive() -> void:
 	var kind: String = SITES[c.kind][rng.randi() % SITES[c.kind].size()]
 	if s.seasons.winter and kind == "crow" and rng.randf() < 0.5: kind = "fox"
 	if late and rng.randf() < 0.45: kind = "wolf"
+	# The moose is big enough to be an event. Not in the first week, and
+	# never down by the water, where there is no room between you and it.
+	if kind == "moose" and (c.h.day < 8 or c.kind == "lake"): kind = "crow"
 	show(kind)
 
 func show(kind: String) -> bool:
-	var far: float = {"moose":14.5,"wolf":12.5}.get(kind,5.9)
+	# v0.94 (Agge): the first days nothing comes near you. They get used to
+	# the camper, or they get hungry.
+	var day: int = c.h.day
+	var far: float = {"moose":14.5,"wolf":12.5}.get(kind,5.9 if day >= 7 else (7.6 if day >= 4 else 9.2))
 	var foot := Vector3(rng.randf_range(-7,7),0,far+rng.randf_range(-1.0,1.2))
 	if c.kind == "lake":
 		foot.z = minf(foot.z,c.SHORE_Z-2.0)

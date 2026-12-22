@@ -20,6 +20,9 @@ const TRACES := [
 	["woods","A log somebody sat on. Next to it, whittled down to nothing, a stick, and a C in the bark."],
 	["mountains","On the rock wall by the lookout, as high as a tall man can reach: a C and an arrow."],
 	["mountains","A pile of stones with a tin on top. In the tin, a C and an arrow on a page from a road atlas."],
+	["campground","The number on site 14 has been painted over in orange: a C, and an arrow."],
+	["campground","Three tin plates under the table, washed and stacked. A C scratched in the top one. He always did the dishes."],
+	["roadside","Orange paint on the old asphalt, long as a car: a C, and an arrow that points up the road."],
 	["house","A C in the dust on the kitchen window, drawn from the inside. An arrow. A smile."],
 	["house","On the door frame, under the marks for how tall the children were: a C, and an arrow."],
 ]

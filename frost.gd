@@ -211,7 +211,6 @@ void fragment(){
 	float d=length(p-vec2(0,4.4));
 	float path=(1.0-smoothstep(0.1,0.65,abs(p.x+sin(p.y*2.0)*0.1)))*step(p.y,4.3);
 	float mask=cover+n-0.92;
-	if(kind==0.0 && pos.y<0.0 && p.y<10.36){discard;}
 	if(kind==0.0){mask-=0.34*path+0.59*(1.0-smoothstep(0.27,1.40,d+(n-0.5)*1.4));}
 	if(kind==1.0){mask+=0.12;}
 	if(kind==2.0){mask-=max(0.0,p.y-11.0)*0.28+0.15;}
@@ -233,16 +232,8 @@ func coat(c):
 		mat.set_shader_parameter("origin",c.ORIGIN)
 		mat.set_shader_parameter("kind",float(i))
 		caps.append(mat)
-	# One continuous snow surface covers overlapping ground patches without seams.
-	var cover := MeshInstance3D.new()
-	cover.name = "SnowSurface"
-	var ground := PlaneMesh.new()
-	ground.size = Vector2(90,20.36)
-	cover.mesh = ground
-	cover.material_override = caps[0]
-	cover.position = Vector3(0,0.008,0.2)
-	cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	c.root.add_child(cover)
+	# v0.94: the snow lies on the ground itself.
+	c.terrain.ground_material().next_pass = caps[0]
 	# v71: the ground on the road side too, but not the road itself.
 	if c.approach != null:
 		for spec in [[Vector2(220,10.0),Vector3(0,0.008,-15.0)],[Vector2(220,52.0),Vector3(0,0.008,-54.0)],
@@ -295,6 +286,7 @@ func camp_light(c,e,sky,sun):
 			var original: Texture2D = m.get_meta("ridge")
 			m.albedo_texture = hills(original,level)
 		if c.grove.reflection: c.grove.reflection.set_shader_parameter("hills",c.ridges[0].albedo_texture)
+	c.terrain.season(level,c.light_weather in ["drizzle","storm"])
 	c.lapping.volume_db = -25.0 if level>=3 else -14.0
 	if level>=3:
 		if c.light_weather=="storm": e.fog_density = 0.024

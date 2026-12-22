@@ -17,7 +17,7 @@ func setup(events) -> void:
 # v68 (continuity): some of these only happen on the road (you drive past
 # them), and some only fit certain places when you wake up in camp.
 const ROAD_ONLY := ["mailbox","power_lines","rain_barrel","trapped"]
-const CAMP_KINDS := {"garden":["house"],"bees":["house","mountains"],"cache":["house","woods","mountains"]}
+const CAMP_KINDS := {"garden":["house"],"bees":["house","mountains"],"cache":["house","woods","mountains","campground"]}
 
 func pick(where: String = "road") -> String:
 	var pool: Array = IDS.duplicate()

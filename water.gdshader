@@ -87,7 +87,9 @@ void fragment() {
 		col = mix(col, foam_color.rgb, foam * 0.4);
 	}
 	// Lake: a thin line of foam that comes and goes with the lap of the water.
-	float d = wpos.z - shore_z;
+	// v0.94: the same bend as terrain.shoreline().
+	float lx = wpos.x + 300.0;
+	float d = wpos.z - shore_z - (sin(lx * 0.45) * 0.75 + sin(lx * 1.13 + 1.0) * 0.28) * smoothstep(3.0, 6.5, abs(lx - 0.8));
 	if (d > -0.5 && d < 1.6) {
 		float lap = 0.35 + 0.25 * sin(t * 1.3 + p.x * 0.6);
 		float line = (1.0-smoothstep(lap, lap + 0.25, d)) * smoothstep(0.0, 0.08, d + 0.05);

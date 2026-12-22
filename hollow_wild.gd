@@ -48,7 +48,7 @@ func build(h,c,e=null,sky=null,sun=null) -> void:
 			tree_bases.append(s.position)
 		if height<0.24 or foot.z>14 or absf(foot.x)>13: continue
 		var size := clampf(height*0.46,0.24,2.4)
-		var patch: MeshInstance3D = ink.plane(s.get_parent(),Vector2(size,size*0.67),Vector3(foot.x,0.014,foot.z),true)
+		var patch: MeshInstance3D = ink.plane(s.get_parent(),Vector2(size,size*0.67),Vector3(foot.x,foot.y+0.03,foot.z),true)
 		patch.material_override = dark
 		roots.append(patch)
 	for k in c.kind_roots:
@@ -64,23 +64,9 @@ func build(h,c,e=null,sky=null,sun=null) -> void:
 				var s: Sprite3D = c.hp.sprite_at(c.art(key),pos,float([0.38,0.59,0.76,1.65,4.65][j]),parent)
 				c.grove.register(s,key)
 				s.flip_h = side>0
-				var hill := MeshInstance3D.new()
-				var mesh := SphereMesh.new()
-				mesh.radial_segments = 8
-				mesh.rings = 4
-				hill.mesh = mesh
-				hill.scale = Vector3(2.5,0.42+j*0.08,1.8)
-				hill.position = pos+Vector3(0,-hill.scale.y*0.36,0.6)
-				hill.material_override = c.grass_mat
-				parent.add_child(hill)
-				c.mounds.append(hill)
-		if k=="woods":
-			for i in 12:
-				var path: MeshInstance3D = ink.plane(parent,Vector2(1.7,2.0),Vector3(0.55+sin(i*0.49)*0.81,0.016,6.6+i*0.85),true)
-				path.material_override = ink.ink(soft,Color(0.8,0.71,0.54,0.55))
 		if k in ["lake","mountains"]:
 			for i in 15:
-				var stripe: MeshInstance3D = ink.plane(parent,Vector2(0.12+r.randf()*0.43,0.044),Vector3(r.randf_range(-10,10),0.028 if k=="mountains" else -0.095,10.15+r.randf_range(-0.7,0.7) if k=="mountains" else 11.6+r.randf()*3.2),true)
+				var stripe: MeshInstance3D = ink.plane(parent,Vector2(0.12+r.randf()*0.43,0.044),Vector3(r.randf_range(-10,10),c.terrain.CREEK_Y+0.02 if k=="mountains" else -0.095,10.15+r.randf_range(-0.7,0.7) if k=="mountains" else 11.6+r.randf()*3.2),true)
 				stripe.material_override = ink.ink(null,Color(0.62,0.72,0.72,0.15))
 				water.append(stripe)
 	var cloud := Image.create(128,28,false,Image.FORMAT_RGBA8)
