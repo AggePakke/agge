@@ -26,7 +26,7 @@ static var OWN := {
 	"casey":["The bridge","Casey is timing something in the dark, lips moving. \"Two days on foot. If I'd slept less it's a day and a half. If I'd checked the oil it's an hour.\"",
 		["Ask who was waiting","Six names. Casey says each one slowly, then puts the watch away and sleeps."],
 		["Say it wouldn't have mattered","\"You don't know that.\" The watch keeps ticking until morning."]],
-	"karsten":["The warehouse","Marcus sits by the door with a flashlight off in his hand. \"Thunder Bay. They paid me to guard boxes. I let people in, at the end. I shouldn't have. Or I should've let more.\"",
+	"karsten":["The warehouse","Marcus sits by the door with a flashlight off in his hand. \"Thunder Bay. They paid me to guard boxes. I let people in, at the end. I should've let in more.\"",
 		["Tell him he did right","He nods slowly. \"Maybe.\" He sleeps sitting up, by the door, like always."],
 		["Tell him it doesn't matter now","\"No. I guess not.\" He doesn't sleep at all."]],
 	"jun":["Quiet","Jun is breathing too fast. A cough, held down, then another. \"Scouts. We taught the kids to be quiet. I can't stop coughing.\"",
@@ -355,7 +355,7 @@ func mother() -> void:
 	s.add_choice({"label":"Give the boy your medicine","cost":{"medicine":1},"hint":"It might be enough. It might be your last.","win":func():
 		s.change_mood(8)
 		s.remember("the boy at the door, and the pills you gave him",6)
-		return "You pass the pills through the gap. She holds your hand through it longer than she needs to. In the morning they're gone, and the road is empty both ways. Mood +8."})
+		return "You pass the pills through the gap. She holds your hand a little too long. By morning they're gone. Mood +8."})
 	s.add_choice({"label":"Give them food and water","cost":{"food":2,"water":2},"hint":"Not what she asked for.","win":func():
 		s.change_mood(3)
 		return "She takes it without a word. She'd hoped for more. So had you. Mood +3."})
@@ -396,7 +396,7 @@ func hoard() -> void:
 func fever() -> void:
 	var p: Dictionary = s.passenger
 	p.fevered = true
-	card(TITLES.p_fever,"%s is shaking under two blankets and too hot to touch. It's not a bite; you've checked, and checked again. It's just a fever, the kind that used to need a doctor." % p.name)
+	card(TITLES.p_fever,"%s is shaking under two blankets. It's not a bite. You checked twice. Just a fever, the kind that used to need a doctor." % p.name)
 	s.add_choice({"label":"Give them your medicine","cost":{"medicine":1},"hint":"It will probably work.","win":func():
 		s.trust_change(15)
 		s.remember("the night you gave them your medicine",5)
@@ -419,7 +419,7 @@ func fever() -> void:
 # always a goodbye of some kind, or a promise not to.
 const ARC_ASK := ["There's a turn up ahead, north. My people had a cabin up there. I think I have to go and see. Alone.",
 	"I keep thinking that if I stay, I'm the reason you run out. I want to go on by myself while I still can.",
-	"I found a note on the last stop with a name on it. Someone I knew. They went west. I want to follow it."]
+	"I found a note with a name I know. They went west. I want to follow."]
 
 func own() -> void:
 	var p: Dictionary = s.passenger
@@ -449,7 +449,7 @@ func arc() -> void:
 		s.remove_passenger()
 		s.change_mood(6)
 		s.give("scrap",2)
-		return "In the morning you pack a bag for %s. They leave you what's left of their tools and walk off up the side road without looking back, which is how you know it was hard. Mood +6. Scrap +2." % name})
+		return "%s leaves you the tools and walks off up the side road without looking back. Mood +6. Scrap +2." % name})
 	var stay = s.chance(50,[[p.trust >= 75,20,"they trust you"],[h.food >= 6,10,"the fridge isn't empty"],[s.mood < 35,-15,"you look like you're breaking"]])
 	s.add_choice({"label":"Ask them to stay","pct":stay.pct,"reasons":stay.reasons,"hint":"You need them. Maybe they need you.","win":func():
 		s.trust_change(15)

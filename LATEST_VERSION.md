@@ -10,7 +10,13 @@
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
-## In Claude's copy since v0.83 (v0.90, not in `main` yet)
+## In Claude's copy since v0.83 (v0.91, not in `main` yet)
+- v0.91: fewer, clearer jobs. A day has six suns; a job costs 1, 2, 3 or 4 and the price is in its label ("· 2 daylight", which makes the suns blink). Labels never say what you could win or lose. Talking, eating, drinking and boiling are free.
+- v0.91: `pace.gd` decides what comes when: `NIGHT_FROM` (first night per event), `WINTER_ONLY` (frost and hail), `JOB_FROM` (what a first-time player gets on days 2 to 6; nothing is held back after day 6 or for somebody who has lived six days before). The first two nights can't kill.
+- v0.91: the camper's condition in percent (`dayjobs.condition()`), the only number on the screen. Three sizes of repair in `REPAIRS`.
+- v0.91: text is on paper, choices on cardboard, night titles on tape (`ui.paper()`, `ui.tape_style()`). Six suns or the old arc: Settings, "Daylight as six suns".
+- v0.91: water tablets, the storm lighter and the canteen are out (`gear.REMOVED`). A passenger's menu is split into Talk, Time together and Decide.
+- Tests: `review/v91_pace.gd` (order, prices, unlocks), `v91_screens.gd` (at most four choices and about 25 words), `v91_ui.gd` (pictures), `v91_film.gd` (clip).
 - v0.90: sounds have a place. `soundscape.put(kind, where, db)` plays at a name from `SPOTS` (door, curtain, rear, roof, floor, woods ...) through the bus for what is in between; `walk(from, to, steps)` walks. The 3D view needs `audio_listener_enable_3d`, or every placed sound is silent. `review/v90_sound.gd` + `--write-movie` measures it.
 - v0.90: awake nights (`vigil.gd`). Look (curtain, peephole, back window), shut your eyes (Space), strike a match (M), lie still. The answer is drawn before the first sound and has nothing to do with it. `survival.lie_awake()` decides which nights; `review/v90_guess.gd` checks that nobody can learn the answers.
 - v0.90: stories over several nights (`haunt.gd`). The first one counts everybody aboard: five nights, `heat` decides the ending. Saved with the run. Esc, Test nights (debug builds) starts any of them.

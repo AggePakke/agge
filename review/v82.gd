@@ -47,14 +47,14 @@ func run() -> void:
 			if a.get_meta("label","") == "Passenger": g.interaction_visuals.hover(a)
 		if id == "henning": await shot("hover_"+id)
 		g.interaction_visuals.hover(null)
-	# A wound is painted on the sprite, so a wounded Mira is the sprite.
+	# Since v0.89 a wounded passenger is the figure too, not the old painting.
 	for i in s.ROSTER.size():
 		if s.ROSTER[i].id == "mira":
 			s.passenger = s.person(i)
 			s.passenger.trust = 50
 	s.passenger.wound = "arm"
 	s.set_seat()
-	if s.cast.visible() or not g.companion.get_child(0).visible: print("V82 wound hidden"); ok = false
+	if not s.cast.visible(): print("V82 a wounded Mira is not there"); ok = false
 	s.passenger = {}
 	s.set_seat()
 	if g.companion.visible or s.cast.visible(): print("V82 empty bench shows someone"); ok = false

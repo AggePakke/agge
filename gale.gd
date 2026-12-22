@@ -122,7 +122,7 @@ func outcome() -> String:
 		var dmg: int = h.rng.randi_range(4,8)
 		h.health = maxi(1,h.health-dmg)
 		s.change_mood(-4)
-		lost.append("The door tears off its latch and bangs all night until you hold it shut yourself. Health -%d." % dmg)
+		lost.append("The door tears loose and you hold it shut all night. Health -%d." % dmg)
 	if taped == h.day: held.append("The hatch stays shut.")
 	else:
 		s.jobs.leak = mini(100,s.jobs.leak+40)
@@ -130,12 +130,12 @@ func outcome() -> String:
 		var wet: bool = h.blankets > 0
 		if wet: s.give("blankets",-1)
 		s.change_mood(-4)
-		lost.append("The hatch lifts in the gusts and water pours in." + (" A blanket is soaked through and no good now." if wet else ""))
+		lost.append("Water pours in through the hatch." + (" A blanket is ruined." if wet else ""))
 	if tied == h.day: held.append("Nothing inside moves.")
 	else:
 		var w: int = s.give("water",-3)
 		s.jobs.wear = mini(100,s.jobs.wear+10)
-		lost.append("The camper rocks so hard the jug goes over and something under the hood bangs loose. Water %d." % w)
+		lost.append("The jug goes over. Something under the hood bangs loose. Water %d." % w)
 	var kind: String = s.place.kind if s.place != null else ""
 	if kind == "woods":
 		s.jobs.wear = mini(100,s.jobs.wear+12)

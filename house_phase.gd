@@ -35,7 +35,7 @@ const SUPPLIES := {
 	"Matches": ["matches","matches",1,1,0.07],
 	"Dog food": ["hundefoder","dog_food",1,2,0.40],
 	"Flashlight": ["Flashlight","flashlight",3,1,0.10],
-	"Canteen": ["canteen","water",2,1,0.24],
+	"Water bottle": ["water_bottle_full","water",2,1,0.22],
 	"First aid pouch": ["first_aid_pouch","bandages",2,1,0.18],
 	"Medkit": ["First aid","medkit",1,1,0.2],
 	"Antiseptic": ["antiseptic_bottle","medicine",1,1,0.14],
@@ -1810,11 +1810,11 @@ func build_items() -> void:
 	put("Field ration","bin",0,0)
 	put("Canned food","crate",0,0); add_pickup("Water can",Vector3(1.3,0,9.7))
 	# A few more useful things.
-	put("Jam","pantry_top",0,0.2); put("Canteen","hall_bench",0,0.3)
+	put("Jam","pantry_top",0,0.2); put("Water bottle","hall_bench",0,0.3)
 	put("First aid pouch","tub_rim",0,-0.2); put("Medkit","cistern",0,-0.25); put("Antiseptic","cistern",0,0.1)
 	put("Matches","nightstand_w",0,0); put("Emergency blanket","wardrobe_top",0,-0.2)
 	put("Batteries","gshelf_2",-0.2); put("Tape","gshelf_1",0.3)
-	put("Peaches","garden_table",-0.2,0); put("Canteen","garden_table",0.25,0.1)
+	put("Peaches","garden_table",-0.2,0); put("Water bottle","garden_table",0.25,0.1)
 	# Garage: the tool roll.
 	# v31: tools that each have a real use in the camper (see gear.gd).
 	put("Cassette player","tv_unit",0,0.1); put("Binoculars","bookshelf_mid",-0.3); put("Notebook","bookshelf_mid",0.25)

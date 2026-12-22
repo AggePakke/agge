@@ -19,6 +19,7 @@ const PAL := {
 	"e":Color("d8a93f"),"E":Color("f4dc86"),"k":Color("98712a"),
 	"f":Color("caa264"),"F":Color("e3c38a"),"g":Color("8f6e3e"),
 	"w":Color("7a5233"),"v":Color("9b6b40"),"V":Color("b98a55"),"n":Color("3a2716"),"t":Color("f3dfb0"),
+	"O":Color("f0932f"),"Q":Color("ffb43a"),
 }
 
 const THERM := [
@@ -112,6 +113,48 @@ const BOLT := [
 	"................",
 ]
 
+# v0.91: the camper itself, seen from the side.
+# The sun off Codex' daylight arc, on its own.
+const SUN := [
+	"........QQ........",
+	"........QQ........",
+	"..Q.....QQ.....Q..",
+	"...Q..........Q...",
+	"....Q.oooooo.Q....",
+	".....ootttEoo.....",
+	"....ootttEEEoo....",
+	"....otttEEEEEo....",
+	"QQQ.ottEEEEEOo.QQQ",
+	"QQQ.otEEEEEOOo.QQQ",
+	"....oEEEEEOOOo....",
+	"....ooEEEOOOoo....",
+	".....ooEOOOoo.....",
+	"....Q.oooooo.Q....",
+	"...Q..........Q...",
+	"..Q.....QQ.....Q..",
+	"........QQ........",
+	"........QQ........",
+]
+
+const VAN := [
+	"................",
+	"................",
+	"..oooooooooooo..",
+	".oFFFFFFFFFFFFo.",
+	".ottttttttttttoo",
+	".otoooootoooowBo",
+	".otoBWbotoBboWBo",
+	".otoBbbotoBbowbo",
+	".otoooootoootwoo",
+	".orrrrrrrrrrrrro",
+	".orRrrrrrRrrrrro",
+	".ottoootttoootto",
+	".oooSsSoooSsSooo",
+	"...osSso.osSso..",
+	"....ooo...ooo...",
+	"................",
+]
+
 const JERRY := [
 	"................",
 	"...oooooo.......",
@@ -158,7 +201,7 @@ func setup(host) -> void:
 	font_bold.base_font = font
 	font_bold.variation_opentype = {"wght":650}
 	mono = load("res://fonts/VT323.ttf")
-	for pair in [["heart",HEART],["can",CAN],["drop",DROP],["bolt",BOLT],["jerry",JERRY],["therm",THERM]]:
+	for pair in [["heart",HEART],["can",CAN],["drop",DROP],["bolt",BOLT],["jerry",JERRY],["therm",THERM],["van",VAN]]:
 		var img := icon_image(pair[1])
 		# v63 (Agge): finer 32x32 icons from art/hud_<name>.png when present
 		# (Codex can replace those files with the same names).
@@ -197,7 +240,12 @@ func setup(host) -> void:
 	m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	m.add_theme_font_size_override("font_size",20)
-	outline(m,6)
+	m.add_theme_font_override("font",font)
+	m.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	note_box = paper(Color("d9c79c"),Color("8a6f48"),4)
+	m.add_theme_stylebox_override("normal",note_box)
+	m.add_theme_color_override("font_color",PENCIL)
+	m.add_theme_color_override("font_shadow_color",Color(0,0,0,0))
 	h.choices.position = Vector2(0,596)
 	h.choices.size = Vector2(1280,40)
 	h.choices.custom_minimum_size = Vector2(1280,0)
@@ -208,7 +256,10 @@ func setup(host) -> void:
 	var tag: Label = h.hover_label
 	tag.add_theme_font_size_override("font_size",20)
 	tag.add_theme_color_override("font_color",Color("ffe6a8"))
-	outline(tag,6)
+	tag.add_theme_font_override("font",font)
+	tag.add_theme_color_override("font_color",PENCIL)
+	tag.add_theme_color_override("font_shadow_color",Color(0,0,0,0))
+	tag.add_theme_stylebox_override("normal",paper(Color("e6d6ad"),Color("8a6f48"),2))
 	var bubble: PanelContainer = h.stage.dialogue
 	bubble.add_theme_stylebox_override("panel",speech_box())
 	h.stage.dialogue_text.add_theme_font_override("font",mono)
@@ -220,7 +271,7 @@ var face_cache := {}
 var plaque_box: StyleBoxTexture
 
 func icon_image(rows: Array) -> Image:
-	var img := Image.create(16,16,false,Image.FORMAT_RGBA8)
+	var img := Image.create(rows[0].length(),rows.size(),false,Image.FORMAT_RGBA8)
 	for y in rows.size():
 		var row: String = rows[y]
 		for x in row.length():
@@ -297,6 +348,71 @@ func stepped_box(fill: Color, border: Color) -> StyleBoxTexture:
 	s.content_margin_bottom = 9
 	return s
 
+# ---------- Paper and cardboard (v0.91) ----------
+# Agge: the text was ugly, hard to read and in the way. Nothing is written
+# straight on the picture any more. What the game says is on paper, what you
+# can do is on cardboard, and what the night says is on black tape.
+
+const PENCIL := Color("2c2018")
+const FADED := Color("8c7a5c")
+var note_box: StyleBoxTexture
+var tape_box: StyleBoxTexture
+
+func paper(fill: Color, edge: Color, margin := 4, torn := true) -> StyleBoxTexture:
+	var w := 48
+	var tall := 24
+	var img := Image.create(w,tall,false,Image.FORMAT_RGBA8)
+	var gen := RandomNumberGenerator.new()
+	gen.seed = 91
+	for y in tall:
+		for x in w:
+			var bite := 0
+			if torn: bite = 1 if (x*7+x/3) % 5 < 2 else 0
+			if y < bite or y >= tall-bite or ((x == 0 or x == w-1) and (y*5) % 7 < 2): continue
+			var c := fill
+			if gen.randf() < 0.10: c = fill.darkened(0.045)
+			elif gen.randf() < 0.05: c = fill.lightened(0.10)
+			if y >= tall-2-bite: c = edge
+			elif y == bite: c = fill.lightened(0.16)
+			elif x <= 0 or x >= w-1: c = fill.darkened(0.12)
+			img.set_pixel(x,y,c)
+	var s := StyleBoxTexture.new()
+	s.texture = ImageTexture.create_from_image(img)
+	s.set_texture_margin_all(4)
+	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	s.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	s.content_margin_left = 16
+	s.content_margin_right = 16
+	s.content_margin_top = 3+margin
+	s.content_margin_bottom = 5+margin
+	return s
+
+# Black tape with a torn end, for what the night says.
+func tape_style() -> StyleBoxTexture:
+	if tape_box == null: tape_box = paper(Color("1a1714"),Color("0c0a09"),4)
+	return tape_box
+
+# The note at the bottom is only as wide as what is written on it.
+var fitted := ""
+func fit_message() -> void:
+	var m: Label = h.message
+	m.visible = m.text.strip_edges() != ""
+	if not m.visible:
+		fitted = ""
+		return
+	var size_now: int = m.get_theme_font_size("font_size")
+	var key := "%d|%s" % [size_now,m.text]
+	if key == fitted: return
+	fitted = key
+	var f: Font = m.get_theme_font("font")
+	var widest := 0.0
+	for line in m.text.split("\n"): widest = maxf(widest,f.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,size_now).x)
+	var wide := clampf(widest+40.0,120.0,820.0)
+	m.custom_minimum_size.x = wide
+	m.size = Vector2(wide,0)
+	m.position.x = 640.0-wide*0.5
+	if m.position.x+wide > 1050.0: m.position.x = 1050.0-wide
+
 # ---------- Themes ----------
 
 func outline(l: Label, size: int) -> void:
@@ -311,16 +427,18 @@ func make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = font
 	t.default_font_size = 18
-	t.set_stylebox("normal","Button",stepped_box(Color(0.09,0.07,0.05,0.88),Color("4b3624")))
-	t.set_stylebox("hover","Button",stepped_box(Color(0.16,0.11,0.07,0.95),Color("c99a55")))
-	t.set_stylebox("pressed","Button",stepped_box(Color(0.22,0.15,0.08,0.95),Color("e9c46a")))
-	t.set_stylebox("disabled","Button",stepped_box(Color(0.07,0.06,0.05,0.55),Color("2e241a")))
+	t.set_stylebox("normal","Button",paper(Color("b98f5e"),Color("6f4f30"),4,false))
+	t.set_stylebox("hover","Button",paper(Color("dcb67c"),Color("a8433a"),4,false))
+	t.set_stylebox("pressed","Button",paper(Color("e8c88e"),Color("a8433a"),4,false))
+	t.set_stylebox("disabled","Button",paper(Color("6d5a44"),Color("46382a"),4,false))
 	t.set_stylebox("focus","Button",StyleBoxEmpty.new())
-	t.set_color("font_color","Button",INK)
-	t.set_color("font_hover_color","Button",GOLD)
-	t.set_color("font_pressed_color","Button",GOLD)
-	t.set_color("font_disabled_color","Button",Color(0.5,0.46,0.4,0.75))
-	t.set_font_size("font_size","Button",18)
+	for k in ["font_color","font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]: t.set_color(k,"Button",PENCIL)
+	t.set_color("font_disabled_color","Button",Color("a8967a"))
+	t.set_font_size("font_size","Button",19)
+	# Switches and check boxes stay on the dark menu.
+	for k in ["normal","hover","pressed","disabled","hover_pressed"]: t.set_stylebox(k,"CheckButton",stepped_box(Color(0.09,0.07,0.05,0.6) if k != "hover" else Color(0.16,0.11,0.07,0.9),Color("4b3624")))
+	for k in ["font_color","font_pressed_color","font_focus_color"]: t.set_color(k,"CheckButton",INK)
+	for k in ["font_hover_color","font_hover_pressed_color"]: t.set_color(k,"CheckButton",GOLD)
 	t.set_stylebox("panel","TooltipPanel",stepped_box(Color(0.06,0.05,0.04,0.95),Color("4b3624")))
 	t.set_color("font_color","TooltipLabel",INK)
 	t.set_color("font_color","Label",INK)
@@ -333,7 +451,7 @@ func make_peephole_theme() -> Theme:
 	t.set_stylebox("hover","Button",stepped_box(Color(0,0.05,0.045,0.95),TEAL))
 	t.set_stylebox("pressed","Button",stepped_box(Color(0,0.08,0.07,0.95),TEAL))
 	t.set_stylebox("disabled","Button",stepped_box(Color(0,0.02,0.02,0.45),Color(TEAL,0.15)))
-	t.set_color("font_color","Button",TEAL)
+	for k in ["font_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]: t.set_color(k,"Button",TEAL)
 	t.set_color("font_hover_color","Button",Color("c9fff3"))
 	t.set_color("font_disabled_color","Button",Color(TEAL,0.35))
 	t.set_font_size("font_size","Button",24)
@@ -351,7 +469,9 @@ func set_peephole(on: bool) -> void:
 	h.choices.theme = peephole_theme if on else null
 	h.choices.position = Vector2(0,588) if on else Vector2(0,596)
 	h.choices_base_y = 588.0 if on else 596.0
-	h.message.add_theme_color_override("font_color",TEAL if on else INK)
+	h.message.add_theme_color_override("font_color",TEAL if on else PENCIL)
+	h.message.add_theme_stylebox_override("normal",stepped_box(Color(0,0.015,0.015,0.9),Color(TEAL,0.35)) if on else note_box)
+	fitted = ""
 	h.message.add_theme_font_override("font",mono if on else font)
 	h.message.add_theme_font_size_override("font_size",26 if on else (24 if h.pause_menu != null and h.pause_menu.big_text else 20))
 
@@ -425,7 +545,9 @@ func draw_hud() -> void:
 	var left_word: String = "No daylight left" if left <= 0 else ("One part of the day left" if left == 1 else "%s parts of the day left" % ["","","Two","Three","Four","Five","Six"][mini(left,6)])
 	var day_tex := stage_icon("daylight",(now+1)/6.0)
 	var arc_w := STAGE_PX
-	if day_tex != null:
+	if suns_on():
+		arc_w = draw_suns(Vector2(x,y),left)
+	elif day_tex != null:
 		var dim := Color(0.45,0.5,0.75) if (h.night or left <= 0) else Color.WHITE
 		hud.draw_texture_rect(day_tex,Rect2(Vector2(x,y)+Vector2(3,3),Vector2(arc_w,arc_w)),false,Color(0,0,0,0.5))
 		hud.draw_texture_rect(day_tex,Rect2(Vector2(x,y),Vector2(arc_w,arc_w)),false,dim)
@@ -439,6 +561,18 @@ func draw_hud() -> void:
 	w = staged("fuel","jerry",Vector2(x,y),fuel/100.0)
 	tip_rects["Fuel · %s %s Siphon from wrecked cars at a stop." % [s.jobs.fuel_word(),s.jobs.drives_word()]] = Rect2(Vector2(x,y),Vector2(w,w))
 	if fuel < 15: warn(Vector2(x+w-6,y+18))
+	# v0.91 (Agge): how whole the camper is, the way the boat is shown in Don't
+	# Sleep with the Fishes. The only number up here.
+	x += w + 10
+	var whole: int = s.jobs.condition()
+	icon("van",Vector2(x,y+4),1.0)
+	var tag_at := Rect2(Vector2(x-2,y+62),Vector2(68,25))
+	if plate_box == null: plate_box = paper(Color("d9c79c"),Color("8a6f48"),0,false)
+	hud.draw_style_box(plate_box,tag_at)
+	var tone := PENCIL if whole >= 50 else (Color("8a4a12") if whole >= 25 else Color("9c1f16"))
+	hud.draw_string(font_bold,tag_at.position+Vector2(0,19),"%d%%" % whole,HORIZONTAL_ALIGNMENT_CENTER,tag_at.size.x,19,tone)
+	tip_rects["The camper · %s" % s.jobs.wear_word()] = Rect2(Vector2(x,y),Vector2(68,88))
+	if whole < 25: warn(Vector2(x+62,y+18))
 	# Day plaque, top right
 	var plaque := Rect2(Vector2(1144,14),Vector2(122,52))
 	if plaque_box == null: plaque_box = stepped_box(Color(0.09,0.07,0.05,0.82),Color("4b3624"))
@@ -446,6 +580,78 @@ func draw_hud() -> void:
 	var label := "DAY %d" % h.day
 	hud.draw_string_outline(font_bold,plaque.position+Vector2(0,35),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,26,4,Color(0,0,0,0.8))
 	hud.draw_string(font_bold,plaque.position+Vector2(0,35),label,HORIZONTAL_ALIGNMENT_CENTER,plaque.size.x,26,INK)
+
+var plate_box: StyleBoxTexture
+# v0.91: six small suns, one for each part of the day. They go down behind the
+# hills as the day is spent. Point at a job and the ones it takes blink.
+# Settings has the old arc, so Agge can compare.
+var price := 0
+var price_rx: RegEx = null
+var sun_down: Array = [0.0,0.0,0.0,0.0,0.0,0.0]
+
+func suns_on() -> bool:
+	return h.pause_menu == null or h.pause_menu.get("suns") != false
+
+func watch_price() -> void:
+	if price_rx == null:
+		price_rx = RegEx.new()
+		price_rx.compile("(\\d) daylight")
+	var was := price
+	price = 0
+	# A job there isn't light enough left for is off the table.
+	for b in h.choices.get_children():
+		if b is Button and b.disabled and b.visible:
+			var cost := price_rx.search(b.text)
+			if cost != null and int(cost.get_string(1)) > h.energy: b.visible = false
+	var over: Control = h.get_viewport().gui_get_hovered_control()
+	if over is Button and not over.disabled:
+		var m := price_rx.search(over.text)
+		if m != null: price = int(m.get_string(1))
+	elif over == sign and h.looking_forward and h.energy > 0: price = 1
+	if h.interaction_visuals != null and price == 0 and h.survival != null and not h.survival.prepared.is_empty():
+		var m := price_rx.search(h.hover_label.text)
+		if m != null: price = int(m.get_string(1))
+	if not suns_on(): return
+	var dt: float = h.get_process_delta_time()
+	var moving := price > 0 or was != price
+	for i in 6:
+		var want := 0.0 if i < h.energy and not h.night else 1.0
+		if not is_equal_approx(sun_down[i],want):
+			sun_down[i] = move_toward(sun_down[i],want,dt*1.6)
+			moving = true
+	if moving and hud != null: hud.queue_redraw()
+
+func draw_suns(at: Vector2, left: int) -> float:
+	var s = h.survival
+	var cell := 40.0
+	var wide := cell*6.0+12.0
+	var back := Rect2(at+Vector2(0,16),Vector2(wide,56))
+	if plaque_box == null: plaque_box = stepped_box(Color(0.09,0.07,0.05,0.82),Color("4b3624"))
+	hud.draw_style_box(plaque_box,back)
+	var tex: Texture2D = sky_icon("hud_sun")
+	var ground := back.end.y-15.0
+	for i in 6:
+		var slot := Vector2(at.x+6.0+i*cell,back.position.y+6.0)
+		# Winter days are shorter: those suns never came up.
+		if i >= int(s.day_len):
+			hud.draw_rect(Rect2(slot+Vector2(14,24),Vector2(12,3)),Color("3a4660"))
+			continue
+		var down: float = sun_down[i]
+		var tall := 36.0*(1.0-down)
+		if tall > 1.0 and tex != null:
+			var glow := Color.WHITE
+			# The suns a job would take are the last ones still up.
+			if price > 0 and i >= left-price and i < left:
+				glow = Color(1,1,1,1).lerp(Color(1.0,0.45,0.32,0.45),0.5+0.5*sin(Time.get_ticks_msec()/130.0))
+			var tw := float(tex.get_width())
+			var th := float(tex.get_height())
+			hud.draw_texture_rect_region(tex,Rect2(Vector2(slot.x+2,ground-tall),Vector2(36,tall)),Rect2(0,0,tw,th*(1.0-down)),glow)
+		hud.draw_rect(Rect2(Vector2(slot.x+2,ground),Vector2(36,3)),Color("7d5a34") if down < 0.5 else Color("453526"))
+	return wide
+
+func sky_icon(key: String) -> Texture2D:
+	if not sky_icons.has(key): sky_icons[key] = ImageTexture.create_from_image(icon_image(SUN))
+	return sky_icons[key]
 
 func draw_daylight(at: Vector2, w: float) -> void:
 	# v63 (Agge): a real sky arc in chunky pixels, Dawn to Dusk in the colours
@@ -602,6 +808,8 @@ func update() -> void:
 	if h.has_method("sync_wood"): h.sync_wood()
 
 func process_hover() -> void:
+	fit_message()
+	watch_price()
 	var tag: Label = h.hover_label
 	var mouse: Vector2 = h.get_global_mouse_position()
 	if tag.text.is_empty() and hud.visible:

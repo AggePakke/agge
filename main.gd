@@ -2060,7 +2060,7 @@ func open_storage() -> void:
 	look_view("storage",Vector3(0.15,1.50,-0.55),Vector3(-0.35,1.0,-4.3),62)
 	message.text = "The rear shelves and the open shelves under the window. Click something to use or look at it."
 	# v53: upgrades are planned and built back here.
-	button("Work on the camper (%d scrap)" % survival.scrap,func(): survival.up.menu(),choices)
+	if survival.pace.job_open("build"): button("Build something for the camper",func(): survival.up.menu(),choices)
 	button("Back [Esc]",close_detail,choices)
 
 # v67 (Agge): no kiosk. Looking out of the windshield shows where you are,
@@ -2076,7 +2076,11 @@ func open_stop() -> void:
 	if p.left("wreck") > 0:
 		var w := button("Siphon the wreck · 1 daylight",func(): survival.jobs.siphon(),choices)
 		w.disabled = energy <= 0
+		if survival.pace.job_open("strip"):
+			var strip := button("Take the wreck apart · 3 daylight",func(): survival.jobs.strip_wreck(),choices)
+			strip.disabled = energy < 3
 	var forest := button("Go out yourself · 4 daylight",func(): survival.jobs.forest_card(),choices)
+	forest.visible = survival.pace.job_open("away")
 	forest.disabled = energy < 4 or survival.jobs.forest_day == day
 	forest.tooltip_text = "Needs 4 daylight." if energy < 4 else ""
 	button("Close",clear_choices,choices)

@@ -34,7 +34,7 @@ func cost_of(id: String) -> Dictionary:
 	return c
 
 func energy_cost() -> int:
-	return mini(3,1 + built_count()/2)
+	return mini(4,2 + built_count()/2)
 
 func menu() -> void:
 	h.clear_choices()

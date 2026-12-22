@@ -20,7 +20,7 @@
   {
     "id": "daylight",
     "title": "Daylight",
-    "text": "Daylight comes in six parts.\nBig jobs use them up, and evening\ncomes when they're gone.",
+    "text": "The day has six suns. Each job says\nhow many it takes. Small jobs take\none. The big ones can change a week.",
     "trigger": "first_daylight_spent"
   },
   {
@@ -100,5 +100,35 @@
     "title": "Outside",
     "text": "Click a place to walk over to it.\nWhat you can use there glows.\nPress Esc to go back inside.",
     "trigger": "notebook"
+  },
+  {
+    "id": "day2",
+    "title": "Sticks and fire",
+    "text": "Dead wood lies along the trees.\nGather sticks by hand, or chop it\nif you brought something sharp.",
+    "trigger": "pace"
+  },
+  {
+    "id": "day3",
+    "title": "Company",
+    "text": "Somebody may knock from now on.\nIf the place has a dock and you\nhave a rod, there's fish.",
+    "trigger": "pace"
+  },
+  {
+    "id": "day4",
+    "title": "The camper",
+    "text": "The van in the corner shows how\nwhole she is. The tool roll fixes\nher: a little, a lot, or all day.",
+    "trigger": "pace"
+  },
+  {
+    "id": "day5",
+    "title": "Further out",
+    "text": "You can leave the camper for most\nof a day now. The bigger the job,\nthe more can happen.",
+    "trigger": "pace"
+  },
+  {
+    "id": "day6",
+    "title": "On your own",
+    "text": "That's all I know. If somebody\nrides with you, they can go out\nfor you. The rest is yours.",
+    "trigger": "pace"
   }
 ]

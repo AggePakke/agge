@@ -13,7 +13,9 @@ const REMOVED := ["Pocket watch","Cassette player","Bird charm","Compass","Whist
 	"Disposable camera","Camera","Soap","Headlight bulb","Pressure gauge","Fuse box","Inhaler","Solar charger",
 	"Walkie-talkie","Lightsticks","Paracord","Sewing kit","Tinder","Fire steel","Water test strips","Antiseptic",
 	"Closure strips","Compression bandage","Splint","Tourniquet","First aid pouch","Rehydration salts",
-	"Enamel bowl","Headlamp","Gravity filter"]
+	"Enamel bowl","Headlamp","Gravity filter",
+	# v0.91: one filter, one thing to light with, one thing to carry water in.
+	"Water tablets","Storm lighter","Canteen"]
 
 const INFO := {
 	"Rope":"Yellow rope. Ties the door shut on bad nights, holds the bucket down in a storm, and tows fallen trees.",

@@ -178,6 +178,8 @@ func watch() -> void:
 		return
 	if h.detail_mode != "": return
 	want("look")
+	# v0.91: a new day, a new page, while the player is new.
+	if s.pace.new_player() and s.pace.PAGES.has(h.day): want(s.pace.PAGES[h.day])
 	if clock > 40.0: want("homes")
 	if h.energy < 4 or h.day > start_day: want("daylight")
 	if h.day > start_day:

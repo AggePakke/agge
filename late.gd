@@ -71,7 +71,7 @@ func herd(warned: bool) -> void:
 	choice({"label":"Lie still and wait","sleep":true,"pct":still.pct,"reasons":still.reasons,
 		"win":func():
 			s.change_mood(-6)
-			return "It takes hours. Shoulders brush the camper. One stops at the door and stands there. Then it walks on with the rest. By dawn the road is trampled snow, north as far as you can see.",
+			return "It takes hours. Shoulders brush the camper. One stops at the door, then walks on. By dawn the road is trampled snow.",
 		"lose":func():
 			var dmg: int = ev.hurt(10,18)
 			s.horde.dist = maxi(0,s.horde.dist-1)

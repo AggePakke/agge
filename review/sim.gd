@@ -128,7 +128,8 @@ func play_run(i: int) -> Dictionary:
 			if s.game_over: break
 		# A car in the ditch: fuel.
 		if place.left("wreck") > 0 and jobs.fuel < 70 and g.energy > 0:
-			jobs.siphon()
+			if g.energy >= 5 and g.food > 3 and randf() < 0.4: jobs.strip_wreck()
+			else: jobs.siphon()
 		# Water, if there's water here and something to carry it in.
 		if g.water < 6 and jobs.water_day != g.day and place.has_water() and g.energy > 0:
 			var own: Array = jobs.owned_vessels()
@@ -141,10 +142,8 @@ func play_run(i: int) -> Dictionary:
 				var how := "raw"
 				if s.gear.has("Water filter"): how = "filter"
 				elif s.gear.has("Water tablets"): how = "tablet"
-				elif s.gear.can_light() and s.gear.has("Pot") and g.energy > 0:
-					g.spend_energy()
-					how = "boil"
-				jobs.pour(jobs.vessel_liters(own[0]),how,false,how == "raw" and randf() < 0.25)
+				elif s.gear.can_light() and s.gear.has("Pot"): how = "boil"
+				jobs.pour(jobs.carry_all(),how,false,how == "raw" and randf() < 0.25)
 		# Going out yourself: 4 of the 6 parts of the day.
 		if g.energy >= 4 and jobs.forest_day != g.day and (g.food < 4 or g.water < 5 or jobs.fuel < 22) and randf() < 0.6:
 			var target := "food" if g.food < 4 else ("water" if g.water < 5 else "fuel")
@@ -177,7 +176,7 @@ func play_run(i: int) -> Dictionary:
 			else: jobs.forest_lose(4,"Dog" in pack,pack)
 			s.outing.packed = []
 		# The farm, room by room.
-		while g.energy > 0 and place.left("rooms") > 0 and (g.food < 10 or g.water < 12):
+		while g.energy > 1 and place.left("rooms") > 0 and (g.food < 10 or g.water < 12):
 			o.search_room(place.stock.rooms[0])
 		# Fish, snare, berries, firewood.
 		for k in 3:
@@ -197,10 +196,14 @@ func play_run(i: int) -> Dictionary:
 				place.take("forage")
 				s.give("food",1 if randf() < 0.6 else 2)
 				if randf() < 0.18: s.sick = maxi(s.sick,1)
-			elif s.wood < 3 and o.cutting_tool() != "" and place.left("wood") > 0:
+			elif place.left("game") > 0 and jobs.hunting_tool() != "" and jobs.hunt_day != g.day and g.energy >= 3 and g.food < 6: jobs.hunt()
+			elif s.wood < 2 and (o.cutting_tool() == "" or g.energy < 2) and place.left("wood") > 0:
 				g.spend_energy()
+				s.give("wood",place.take("wood",1))
+			elif s.wood < 3 and o.cutting_tool() != "" and g.energy >= 2 and place.left("wood") > 0:
+				jobs.spend(2)
 				var tool: String = o.cutting_tool()
-				s.give("wood",place.take("wood",3 if tool == "Hatchet" else (2 if tool == "Hand saw" else 1)))
+				s.give("wood",place.take("wood",4 if tool == "Hatchet" else (3 if tool == "Hand saw" else 2)))
 				s.gear.wear(tool)
 		# Cook what was caught: the pot, or a fire outside.
 		if s.raw_meat > 0:
@@ -231,7 +234,11 @@ func play_run(i: int) -> Dictionary:
 			s.sick = 0
 			g.health = mini(100, g.health + 25)
 		eat_drink(g)
-		if g.energy > 0 and jobs.wear >= 60 and g.tool_charges > 0: pass
+		# v0.91: a repair when she starts to complain. The bigger the better.
+		if jobs.wear >= 55 and g.energy >= 1 and randf() < 0.8:
+			var rep: Array = jobs.REPAIRS[mini(2,g.energy-1)]
+			jobs.spend(rep[1])
+			jobs.repaired(rep,s.roll(82))
 		r.min_food = mini(r.min_food, g.food)
 		r.min_water = mini(r.min_water, g.water)
 		if not s.passenger.is_empty(): r.passenger_days += 1

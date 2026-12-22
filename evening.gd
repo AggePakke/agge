@@ -95,8 +95,8 @@ func offer_watch() -> bool:
 	if offer_day == h.day: return offer
 	offer_day = h.day
 	var p: Dictionary = s.passenger
-	var spent: bool = s.talk_paid_day == h.day or s.jobs.afternoon_day == h.day
-	offer = int(p.get("trust",0)) >= 35 and s.roll(60 if spent else 14)
+	var spent := 60 if s.jobs.afternoon_day == h.day else (32 if s.talk_paid_day == h.day else 14)
+	offer = int(p.get("trust",0)) >= 35 and s.roll(spent)
 	return offer
 
 func show() -> void:

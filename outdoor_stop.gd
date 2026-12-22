@@ -1750,23 +1750,41 @@ func cutting_tool() -> String:
 func take_branch(area: Node3D) -> void:
 	camp_buttons()
 	var tool := cutting_tool()
-	if tool == "":
-		h.message.text = "Dead branches, gray and dry. Too thick to snap by hand. A hatchet would do it. A saw. Even a knife."
+	if not h.survival.pace.job_open("wood"):
+		h.message.text = "Dead branches, gray and dry. " + h.survival.pace.NOT_YET
 		return
-	if h.survival.wood >= 4:
+	if h.survival.wood >= 6:
 		h.message.text = "Dry branches. You already have all the firewood you can store."
 		return
-	h.message.text = "Dry branches. Enough for a fire, and the stove tonight."
-	var b: Button = h.button("Cut firewood with the %s · 1 daylight" % tool.to_lower(),func(): cut_wood(area,tool),h.choices)
-	b.disabled = h.energy <= 0
+	h.message.text = "Dead branches, gray and dry. The thin ones snap by hand. The thick ones don't."
+	# v0.91 (Agge): anybody can gather sticks. Chopping is the bigger job.
+	var st: Button = h.button("Gather sticks · 1 daylight",func(): gather_sticks(area),h.choices)
+	st.disabled = h.energy <= 0
+	if tool == "": return
+	var b: Button = h.button("Chop firewood with the %s · 2 daylight" % tool.to_lower(),func(): cut_wood(area,tool),h.choices)
+	b.disabled = h.energy < 2
 	# v69 (Agge): Earl farmed for forty years; he cuts it for you.
 	var earl: String = h.survival.helper("farmer")
 	if earl != "": h.button("Get %s to cut it" % earl,func(): cut_wood(area,tool,true),h.choices)
 
+func gather_sticks(area: Node3D) -> void:
+	if not h.spend_energy(): return
+	var got: int = h.survival.give("wood",h.survival.place.take("wood",1))
+	noise(0.2)
+	h.survival.sfx("branch")
+	h.message.text = "You walk the edge of the trees and come back with an armful of sticks. One fire's worth, if it's a small one." if got > 0 else "Wet, rotten, or already taken. Somebody has walked this edge before you."
+	report.append("Gathered sticks.")
+	if h.survival.place.left("wood") <= 0:
+		area.set_meta("taken",true)
+		area.visible = false
+		h.interaction_visuals.hover(null)
+	camp_buttons()
+
 func cut_wood(area: Node3D, tool: String, helped := false) -> void:
 	if helped: h.survival.use_helper()
-	elif not h.spend_energy(): return
-	var want := 3 if tool == "Hatchet" else (2 if tool == "Hand saw" else 1)
+	elif h.energy < 2: return
+	else: h.survival.jobs.spend(2)
+	var want := 4 if tool == "Hatchet" else (3 if tool == "Hand saw" else 2)
 	var got: int = h.survival.place.take("wood",want)
 	got = h.survival.give("wood",got)
 	area.set_meta("taken",true)
@@ -1815,6 +1833,7 @@ func fire_menu() -> void:
 		h.message.text = "A ring of blackened stones. A fire takes firewood and something to light it. Smoke carries a long way."
 		if h.survival.wood < 2 or not g.can_light(): return
 		var b: Button = h.button("Build and light a fire · 1 daylight",light_fire,h.choices)
+		b.visible = h.survival.pace.job_open("fire")
 		b.disabled = h.energy <= 0
 		return
 	h.message.text = "The fire crackles. Warmth on your face, cold at your back."
@@ -1892,9 +1911,8 @@ func water_menu(label: String) -> void:
 		return
 	var own: Array = j.owned_vessels()
 	if own.is_empty(): h.message.text += " You have nothing to carry water in."
-	for i in mini(own.size(),3):
-		var v: Array = own[i]
-		var b: Button = h.button("Fill %s · 1 daylight" % v[1],func(): fill(label,v),h.choices)
+	if not own.is_empty():
+		var b: Button = h.button("Fetch water · 1 daylight",func(): fill(label,own[0]),h.choices)
 		b.disabled = h.energy <= 0
 	h.button("Drink from your hands",func():
 		var text: String = j.drink_raw(h.survival.roll(40))
@@ -1910,20 +1928,18 @@ func fill(label: String, v: Array) -> void:
 	splash.play()
 	ripple(Vector3(-1.6 if label != "Creek" else 1.2,0,(SHORE_Z if label != "Creek" else 10.2)+0.8),1.4)
 	noise(0.5)
-	var n: int = j.vessel_liters(v)
+	var n: int = j.carry_all()
 	camp_buttons()
-	h.message.text = "You fill %s. Now what?" % v[1]
+	h.message.text = "You fill %s%s. Now what?" % [v[1]," and " + str(j.owned_vessels()[1][1]) if j.owned_vessels().size() > 1 else ""]
 	var g = h.survival.gear
 	# v67 (Agge): boiling needs the pot, wherever the flame is.
 	if not g.has("Pot"): pass
 	elif fire_lit and fire_day == h.day:
-		var bf: Button = h.button("Boil it over the fire · 1 daylight",func():
-			if h.spend_energy(): treated(n,"fire"),h.choices)
-		bf.disabled = h.energy <= 0
+		var bf: Button = h.button("Boil it over the fire",func(): treated(n,"fire"),h.choices)
+		bf.disabled = false
 	elif g.can_light():
-		var bs: Button = h.button("Boil it on the stove · 1 daylight",func():
-			if h.spend_energy(): treated(n,"boil"),h.choices)
-		bs.disabled = h.energy <= 0
+		var bs: Button = h.button("Boil it on the stove",func(): treated(n,"boil"),h.choices)
+		bs.disabled = false
 	if g.has("Gravity filter") or g.has("Water filter"):
 		h.button("Run it through the filter",func(): treated(n,"filter"),h.choices)
 	if g.has("Water tablets"):
@@ -1959,12 +1975,13 @@ func house_menu() -> void:
 		return
 	h.message.text = "The door hangs open. Dark inside. Something could be there, or something useful."
 	for room in rooms:
-		var b: Button = h.button("Search %s · 1 daylight" % ROOM_WORDS[room],search_room.bind(room),h.choices)
-		b.disabled = h.energy <= 0
+		var b: Button = h.button("Search %s · 2 daylight" % ROOM_WORDS[room],search_room.bind(room),h.choices)
+		b.disabled = h.energy < 2
 
 func search_room(room: String) -> void:
-	if not h.spend_energy(): return
+	if h.energy < 2: return
 	var s = h.survival
+	s.jobs.spend(2)
 	var place = s.place
 	(place.stock.rooms as Array).erase(room)
 	searched_house = h.stop_number
@@ -1972,7 +1989,7 @@ func search_room(room: String) -> void:
 	var odds: Dictionary = s.chance(70,[[lamp,10,"a light"],[s.has_trait("scout"),10,"a scout"]])
 	noise(1.0)
 	if not s.roll(odds.pct):
-		var dmg := rng.randi_range(6,13)
+		var dmg := rng.randi_range(9,18)
 		h.health = maxi(1,h.health-dmg)
 		h.update_status()
 		var bad := ["The floor gives way under you. You climb out bruised, with nothing.",
@@ -1987,21 +2004,21 @@ func search_room(room: String) -> void:
 	var extra := ""
 	match room:
 		"kitchen":
-			if s.give("food",maxi(1,int(round(rng.randi_range(1,3)*rich)))) > 0: found.append("tins at the back of a cupboard")
-			if s.roll(35) and s.give("matches",1) > 0: found.append("a box of matches")
+			if s.give("food",maxi(1,int(round(rng.randi_range(2,5)*rich)))) > 0: found.append("tins at the back of a cupboard")
+			if s.roll(50) and s.give("matches",1) > 0: found.append("a box of matches")
 		"cellar":
-			if s.give("water",maxi(1,int(round(rng.randi_range(2,4)*rich)))) > 0: found.append("sealed jugs of water")
+			if s.give("water",maxi(1,int(round(rng.randi_range(4,7)*rich)))) > 0: found.append("sealed jugs of water")
 			if s.pharmacy_keys:
 				s.pharmacy_keys = false
 				if s.give("medicine",2) > 0: found.append("a locked steel cabinet the pharmacy keys open, pills inside")
-			elif s.roll(30) and s.give("medicine",1) > 0: found.append("a bottle of pills")
-			if s.roll(25) and s.give("food",1) > 0: found.append("a jar of preserves")
+			elif s.roll(45) and s.give("medicine",1) > 0: found.append("a bottle of pills")
+			if s.roll(45) and s.give("food",1) > 0: found.append("a jar of preserves")
 		"barn":
-			if s.roll(60) and s.give("scrap",rng.randi_range(1,2)) > 0: found.append("scrap metal")
-			if s.roll(35):
-				s.jobs.add_fuel(rng.randi_range(8,16))
+			if s.roll(80) and s.give("scrap",rng.randi_range(2,3)) > 0: found.append("scrap metal")
+			if s.roll(55):
+				s.jobs.add_fuel(rng.randi_range(10,20))
 				found.append("a can with fuel in it")
-			if s.roll(30):
+			if s.roll(45):
 				var tool: String = s.jobs.find_gear()
 				if tool != "": found.append("a %s on a nail" % tool.to_lower())
 			if h.day >= 4 and s.roll(12):
@@ -2027,6 +2044,17 @@ func search_room(room: String) -> void:
 
 func snare_menu() -> void:
 	camp_buttons()
+	var jobs = h.survival.jobs
+	# v0.91 (Agge): the trail is for hunting too, if you have a weapon.
+	if h.survival.pace.job_open("hunt") and jobs.hunting_tool() != "" and h.survival.place.left("game") > 0 and jobs.hunt_day != h.day:
+		var hb: Button = h.button("Hunt with the %s · 3 daylight" % jobs.hunting_tool().to_lower(),func():
+			var text: String = jobs.hunt()
+			if text == "": return
+			noise(0.6)
+			report.append("Went hunting.")
+			h.message.text = text
+			camp_buttons(),h.choices)
+		hb.disabled = h.energy < 3
 	if not h.survival.gear.has("Snare"):
 		h.message.text = "A narrow game trail through the spruce. Rabbit droppings. A snare would work here."
 		return
@@ -2061,6 +2089,8 @@ func fish_menu() -> void:
 	var g = h.survival.gear
 	if h.survival.seasons.winter and g.has("Fishing rod") and not g.has("Hand saw"):
 		h.message.text = "The dock creaks. The lake is white and thick with ice. A rod alone won't get through it."
+	elif not h.survival.pace.job_open("fish"):
+		h.message.text = "The dock creaks. " + h.survival.pace.NOT_YET
 	elif h.survival.jobs.can_fish():
 		h.message.text = "The dock creaks. Out past the reeds, something rises now and then." if h.survival.place.left("fish") > 0 else "The dock creaks. The water lies flat and still. You've had what this lake had to give."
 		var b: Button = h.button("Fish with the rod · 1 daylight",start_fishing,h.choices)

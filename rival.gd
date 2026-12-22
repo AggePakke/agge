@@ -138,7 +138,7 @@ func door(warned: bool) -> void:
 	genuine = s.roll(45)
 	var tell: String = ("They're alone; you can see the whole road behind them." if genuine else "Something moves by the trees behind them. Maybe nothing.") if h.rng.randf() < 0.75 else ("Something moves by the trees behind them. Maybe nothing." if genuine else "They're alone; you can see the whole road behind them.")
 	h.play_door_rattle()
-	card("%s at the door" % name(),"A knock, and a voice you know. %s. \"I'm not here to fight. It's cold. I'm sorry about before. Let me in, or let me have something, and I'll leave you alone.\" Through the peephole: %s%s" % [name(),tell," The dog growls low." if warned and not genuine else ""])
+	card("%s at the door" % name(),"%s knocks. \"I'm not here to fight. Let me in, or give me something, and I'll go.\" %s%s" % [name(),tell," The dog growls low." if warned and not genuine else ""])
 	var seat_free: bool = s.passenger.is_empty()
 	var b: Button = s.add_choice({"label":"Let them in","hint":"Maybe they mean it.","win":func():
 		if genuine:
@@ -171,7 +171,7 @@ func door(warned: bool) -> void:
 
 func final(warned: bool) -> void:
 	meets += 1
-	card("%s came back" % name(),"Headlights in the trees, engines off. %s and three others, standing in a line across the road behind you. \"I told you. Give us the camper and walk away.\"%s" % [name()," The dog saw them first; you had time to get dressed." if warned else ""])
+	card("%s came back" % name(),"%s and three others stand in a line across the road. \"I told you. Give us the camper.\"%s" % [name()," The dog saw them first; you had time to get dressed." if warned else ""])
 	var drive = s.chance(60,[[s.jobs.fuel >= 25,10,"there's fuel in the tank"],[s.jobs.wear >= 60,-15,"the engine is in bad shape"],[warned,10,"the dog gave you a head start"]])
 	# v68 (continuity): only with fuel and an engine that runs, and driving
 	# away means a new place, like any drive in the dark.

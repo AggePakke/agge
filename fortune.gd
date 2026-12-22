@@ -95,7 +95,7 @@ func open_rustle():
 			var dmg: int = ev.hurt(8,16)
 			if s.roll(30): s.wound = maxi(s.wound,1)
 			s.change_mood(-6)
-			return "It was waiting low against the wall. It comes up into the door as you open it, all teeth. You kick it off the step and slam the door. Health -%d. Mood -6.%s" % [dmg," It tore your forearm open." if s.wound > 0 else ""]
+			return "It was waiting low against the wall. It comes up at you, all teeth. You kick it off the step. Health -%d. Mood -6.%s" % [dmg," It tore your forearm open." if s.wound > 0 else ""]
 		"tins":
 			var n: int = s.give("food",3)
 			s.change_mood(5)
@@ -147,7 +147,7 @@ func crate() -> void:
 
 func stranger() -> void:
 	var trap: bool = s.roll(15)
-	card(TITLES.f_stranger,"A man's voice, close to the door, quiet. \"I'm not coming in. I don't want anything. I had more than I can carry. I'm leaving it by your wheel.\" Footsteps, going.")
+	card(TITLES.f_stranger,"A man's voice, close to the door, quiet. \"I'm not coming in. I've more than I can carry. I'm leaving it by your wheel.\" Footsteps, going.")
 	choice({"label":"Fetch it now","hint":"Probably what he said.",
 		"win":func():
 			if trap:

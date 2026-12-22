@@ -86,7 +86,9 @@ func run() -> void:
 	g.close_detail(true)
 	g.turn_seat()
 	await create_timer(0.8).timeout
-	# Step outside.
+	# Step outside, once she has stopped.
+	while g.v4.driving or g.animation_busy or g.turning: await create_timer(0.2).timeout
+	await shot("day1_arrived",0.6)
 	if g.outdoor != null:
 		g.outdoor.step_outside()
 		await shot("day1_outside",1.6)

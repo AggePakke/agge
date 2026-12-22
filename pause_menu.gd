@@ -26,6 +26,7 @@ var shake := true          # camera rattles during events
 var flashes := true        # v69: red and white screen flashes, lightning
 var gentle := false       # v0.90: fewer sudden scares: seen, but no bangs
 var guidance := true       # v71: road-book pages the first time things happen
+var suns := true          # v0.91: six suns; off = the arc from before
 var big_text := false      # v69: larger card, message and button text
 var colour_vision := 0     # v74: 0 normal, 1 red-green, 2 blue-yellow
 var clear_hover := false   # v74: a stronger hover glow
@@ -149,6 +150,7 @@ func build() -> void:
 	toggle_row(two,"Screen flashes",flashes,func(on): flashes = on; save_settings())
 	toggle_row(two,"Fewer sudden scares",gentle,func(on): gentle = on; save_settings())
 	toggle_row(two,"Larger text",big_text,func(on): big_text = on; apply_text(); save_settings())
+	toggle_row(two,"Daylight as six suns",suns,func(on): suns = on; h.ui.update(); save_settings())
 	toggle_row(two,"Low detail (weak PCs)",low_detail,func(on):
 		low_detail = on
 		if h.access != null: h.access.apply()
@@ -383,6 +385,7 @@ func load_settings() -> void:
 	fullscreen = cfg.get_value("video","fullscreen",fullscreen)
 	shake = cfg.get_value("video","shake",shake)
 	flashes = cfg.get_value("video","flashes",flashes)
+	suns = cfg.get_value("video","suns",suns)
 	big_text = cfg.get_value("video","big_text",big_text)
 	colour_vision = int(cfg.get_value("video","colour_vision",colour_vision))
 	clear_hover = bool(cfg.get_value("video","clear_hover",clear_hover))
@@ -401,6 +404,7 @@ func save_settings() -> void:
 	cfg.set_value("video","fullscreen",fullscreen)
 	cfg.set_value("video","shake",shake)
 	cfg.set_value("video","flashes",flashes)
+	cfg.set_value("video","suns",suns)
 	cfg.set_value("video","big_text",big_text)
 	cfg.set_value("video","colour_vision",colour_vision)
 	cfg.set_value("video","clear_hover",clear_hover)

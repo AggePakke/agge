@@ -440,11 +440,11 @@ const ROOM_LOOT := {
 	"kitchen":["Canned food","Sardines","Jam","Peaches","Matches","Water can","Empty bottle"],
 	"pantry":["Canned food","Field ration","Peaches","Water can","Water can","Batteries","Tape","Canned food"],
 	"bath":["Medicine","Bandages","Medkit","Medicine"],
-	"bedroom":["Emergency blanket","Batteries","Medicine","Canteen"],
+	"bedroom":["Emergency blanket","Batteries","Medicine","Water bottle"],
 	"living":["Batteries","Tape","Matches","Jam","Emergency blanket"],
 	"hall":["Tape","Batteries","Empty bottle"],
 }
-const FINDABLE_GEAR := ["Hatchet","Crowbar","Rope","Pocketknife","Water filter","Binoculars","Snare","Hand saw","Canteen","Water bladder","Pot","Bucket"]
+const FINDABLE_GEAR := ["Hatchet","Crowbar","Rope","Pocketknife","Water filter","Binoculars","Snare","Hand saw","Water bladder","Pot","Bucket"]
 
 func spread_items() -> void:
 	var rich: float = 1.0

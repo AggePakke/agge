@@ -299,6 +299,7 @@ var goals
 var horde
 var fortune   # v55: risk and reward nights
 var seasons   # v56: winter
+var pace      # v0.91: what comes when
 var evening   # v56: before you sleep
 var story     # v57: Cal
 var scars     # v57: marks the nights leave on the camper
@@ -353,6 +354,8 @@ func setup(host) -> void:
 	up.setup(self)
 	jobs = preload("res://dayjobs.gd").new()
 	jobs.setup(self)
+	pace = preload("res://pace.gd").new()
+	pace.setup(self)
 	outing = preload("res://expedition.gd").new()
 	h.add_child(outing)
 	outing.setup(self)
@@ -419,7 +422,7 @@ func bottle_cap() -> int:
 
 func give(id: String, n: int) -> int:
 	var before := amount(id)
-	var cap: int = {"water":h.WATER_CAPACITY,"tape":3,"bandages":3,"batteries":3,"dog_food":3,"blankets":2,"medicine":3,"medkit":2,"matches":4,"flashlight":3,"raw_meat":4,"wood":4,"bottle":bottle_cap()-bottles_empty,"empty_bottle":bottle_cap()-bottles_full,"scrap":10,"food":food_cap()}.get(id,99)
+	var cap: int = {"water":h.WATER_CAPACITY,"tape":3,"bandages":3,"batteries":3,"dog_food":3,"blankets":2,"medicine":3,"medkit":2,"matches":4,"flashlight":3,"raw_meat":4,"wood":6,"bottle":bottle_cap()-bottles_empty,"empty_bottle":bottle_cap()-bottles_full,"scrap":10,"food":food_cap()}.get(id,99)
 	var after := clampi(before + n,0,cap)
 	if id == "raw_meat" and after < before and monsters != null: monsters.meat_removed(before-after)
 	match id:
@@ -547,7 +550,7 @@ func build_card() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(shade)
 	var box := VBoxContainer.new()
-	box.position = Vector2(190,74)
+	box.position = Vector2(190,94)
 	box.size = Vector2(900,0)
 	box.add_theme_constant_override("separation",12)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -555,31 +558,45 @@ func build_card() -> void:
 	card_title = Label.new()
 	card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card_title.add_theme_font_size_override("font_size",15)
-	card_title.add_theme_color_override("font_color",Color("e0b55a"))
-	h.ui.outline(card_title,4)
-	box.add_child(card_title)
+	card_title.add_theme_color_override("font_color",Color("8c2f24"))
+	# v0.91: the text is on a sheet of paper, not on the picture.
+	card_paper = PanelContainer.new()
+	card_paper.add_theme_stylebox_override("panel",h.ui.paper(Color("ddcca2"),Color("8a6f48"),9))
+	card_paper.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	card_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(card_paper)
+	card_box = box
+	var sheet := VBoxContainer.new()
+	sheet.add_theme_constant_override("separation",5)
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_paper.add_child(sheet)
+	card_title.add_theme_font_override("font",h.ui.font_bold)
+	sheet.add_child(card_title)
 	# v62: a picture for the rare sights (Codex' sprites), hidden otherwise.
 	card_pic = TextureRect.new()
-	card_pic.custom_minimum_size = Vector2(900,150)
+	card_pic.custom_minimum_size = Vector2(700,130)
 	card_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	card_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	card_pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	card_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card_pic.hide()
-	box.add_child(card_pic)
+	sheet.add_child(card_pic)
 	card_body = Label.new()
-	card_body.custom_minimum_size.x = 900
+	card_body.custom_minimum_size.x = 700
 	card_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card_body.add_theme_font_size_override("font_size",22)
-	h.ui.outline(card_body,6)
-	box.add_child(card_body)
+	card_body.add_theme_font_override("font",h.ui.font)
+	card_body.add_theme_color_override("font_color",h.ui.PENCIL)
+	sheet.add_child(card_body)
 	# v35, "You are prepared": items that fit this event, as picture tiles.
 	prepared_title = Label.new()
 	prepared_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prepared_title.add_theme_font_size_override("font_size",20)
 	prepared_title.add_theme_color_override("font_color",Color("9fe08a"))
-	h.ui.outline(prepared_title,4)
+	prepared_title.add_theme_font_override("font",h.ui.font_bold)
+	prepared_title.add_theme_stylebox_override("normal",h.ui.tape_style())
+	prepared_title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(prepared_title)
 	prepared_row = HFlowContainer.new()
 	prepared_row.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -759,7 +776,17 @@ func show_card(title: String, body: String) -> void:
 			night_final_queued = true
 			finalize_night.call_deferred()
 	refresh_prepared()
+	dress_card()
 	card.show()
+
+var card_paper: PanelContainer
+var card_box: VBoxContainer
+# By day a card is paper. What wakes you at night is one strip of black tape.
+func dress_card() -> void:
+	var dark := card_body.text == ""
+	card_paper.add_theme_stylebox_override("panel",h.ui.tape_style() if dark else h.ui.paper(Color("ddcca2"),Color("8a6f48"),9))
+	card_title.add_theme_color_override("font_color",Color("e8d9b4") if dark else Color("8c2f24"))
+	card_body.visible = not dark
 
 var night_phase := ""          # "choose" while a night is happening, "result" after
 var night_body := ""
@@ -1015,7 +1042,7 @@ func add_choice(choice: Dictionary) -> Button:
 	else:
 		b = Button.new()
 		card_choices.add_child(b)
-	b.text = text + risk_tag(choice)
+	b.text = text + daylight_tag(choice,text)
 	b.disabled = not can_pay(cost)
 	if b.disabled: b.text += "  · missing"
 	# v64 (Agge): no hints about what is wise or what might happen; only
@@ -1027,30 +1054,17 @@ func add_choice(choice: Dictionary) -> Button:
 	live_choices.append(choice)
 	return b
 
-# v74 (point 5): before you choose, the kind of risk is shown, never the odds.
-# A choice can say it outright ("risk":"hurt"/"loud"/"trust"); otherwise the
-# verb gives it away. Anything that can go either way is "uncertain".
-const RISK_WORDS := {
-	"hurt":["fight","attack","hit ","chase","catch","swing","take it down","grab","wrestle","push","go out","step out","investigate","climb","pry","break in","jump"],
-	"loud":["shout","bang","honk","shoot","fire a","start the engine","smash","yell","tap the glass","knock","rev","horn"],
-	"trust":["ask them to leave","refuse","accuse","confront","search their","check for bites","say no","lie","turn them away"],
-}
-const RISK_TEXT := {"hurt":"you could get hurt","loud":"it makes noise","trust":"it costs trust","uncertain":"it could go either way"}
-
-func risk_kind(choice: Dictionary) -> String:
-	if choice.has("risk"): return str(choice.risk)
-	var l := str(choice.get("label","")).to_lower()
-	for k in RISK_WORDS:
-		for w in RISK_WORDS[k]:
-			if l.begins_with(w) or l.contains(" " + w): return k
-	var pct: int = int(choice.get("pct",-1))
-	if pct >= 0 and pct < 100 and choice.has("lose"): return "uncertain"
-	return ""
-
-func risk_tag(choice: Dictionary) -> String:
-	var k := risk_kind(choice)
-	if k == "" or choice.get("sleep",false): return ""
-	return "  · " + str(RISK_TEXT.get(k,k))
+# v0.91 (Agge): a choice says what it is and what it costs in daylight. Never
+# what you might win or lose; you learn that by playing.
+var daylight_rx: RegEx = null
+func daylight_tag(choice: Dictionary, text: String) -> String:
+	var hint := str(choice.get("hint",""))
+	if text.containsn("daylight") or not hint.containsn("daylight"): return ""
+	if daylight_rx == null:
+		daylight_rx = RegEx.new()
+		daylight_rx.compile("(?i)(\\d) daylight")
+	var m := daylight_rx.search(hint)
+	return "" if m == null else "  · %s daylight" % m.get_string(1)
 
 func tile_style(border: Color, glow: Color, bg: Color) -> StyleBoxFlat:
 	var st := StyleBoxFlat.new()
@@ -1111,7 +1125,7 @@ func register_prepared(area: Node3D, choice: Dictionary, text: String) -> Button
 	var b := silent_choice()
 	b.disabled = not can_pay(choice.get("cost",{}))
 	choice["_button"] = b
-	choice["_text"] = (text + risk_tag(choice)) if not b.disabled else text + "  · missing"
+	choice["_text"] = (text + daylight_tag(choice,text)) if not b.disabled else text + "  · missing"
 	if not prepared.has(area): prepared[area] = []
 	prepared[area].append(choice)
 	var names := []
@@ -1297,6 +1311,10 @@ func pick(choice: Dictionary) -> void:
 		result = str(result) + " " + BITE_LINE
 		h.health = 0
 	# v69 (Agge): no "what helped" tail. Less text, and you learn by playing.
+	if at_night and pct >= 0 and not success and (current_event in HOSTILE_EVENTS or current_event.begins_with("m_") or current_event in ZOMBIE_EVENTS):
+		# v0.91: what comes at night takes it out on the camper too.
+		jobs.wear = mini(100,jobs.wear + h.rng.randi_range(3,7))
+	if pace.spare(): h.health = 8
 	h.update_status()
 	if h.health <= 0:
 		end_run(str(result))
@@ -1477,7 +1495,7 @@ func pick_tonight() -> String:
 	if omen != "":
 		var o := omen
 		omen = ""
-		return o
+		if pace.night_open(o): return o
 	var weights := {"regn":15,"laek":8,"vandrere":15,"dyr":9,"stille":9,"ulv":10,"kulde":8,
 		"lys":6,"raab":6,"storm":6,"vildsvin":6,"hjort":5,"vindue":8,"stjerner":5,"hare":6,"hagl":4,"taage":5,"ugle":5}
 	if h.food > 0: weights["rotter"] = 7
@@ -1516,6 +1534,7 @@ func pick_tonight() -> String:
 	rival.add_weights(weights)
 	people.add_weights(weights)
 	late.add_weights(weights)
+	pace.trim(weights)
 	for k in weights.keys():
 		if k in ["fred","banken","forvandling","skaenderi","f_rustle","r_door","r_final"]: continue
 		weights[k] = int(round(weights[k]*bias_for(k)))
@@ -1587,6 +1606,7 @@ func lie_awake(event: String) -> String:
 	if horde.active and horde.dist <= 0: return event
 	var quiet_one: bool = event in CALM_EVENTS
 	if event in ["stille","fred"] and h.odd.can_stand(): return event
+	if not pace.night_open("t_vigil"): return event
 	if h.director.ok("vigil",0.6 if quiet_one else 0.2): return "t_vigil"
 	return event
 
@@ -1604,6 +1624,7 @@ func start_night() -> void:
 	var draw_chance: float = noise*0.25 + stay_nights*0.3
 	var drawn: bool = event in calm and draw_chance > 0 and h.rng.randf() < draw_chance
 	var found_here: bool = drawn and stay_nights > 0 and noise == 0
+	if drawn and not pace.night_open("vandrere"): drawn = false
 	if drawn: event = "vandrere"
 	if event == "laek" and h.day == 1: event = "regn"
 	# v66 (Agge): the first night teaches the night. Rain, and the bucket or
@@ -2326,7 +2347,7 @@ func overnight() -> String:
 	horde.morning(lines)
 	rival.morning(lines)
 	up.morning(lines,night_event)
-	if passenger.is_empty() and visitor.is_empty() and h.day >= 2 and roll(visitor_rate):
+	if passenger.is_empty() and visitor.is_empty() and h.day >= 3 and roll(visitor_rate):
 		visitor = new_visitor()
 		lines.append("Someone is waiting outside the door.")
 	h.update_status()
@@ -3068,29 +3089,49 @@ func passenger_menu() -> void:
 	if h.company != null and h.company.leaving():
 		h.company.leaving_menu()
 		return
-	# v60 (Agge): a real conversation costs 1 energy; once paid, the rest of
-	# today's talk is free.
-	var paid: bool = talk_paid_day == h.day
-	var talk: Button = h.button("Talk" if paid else "Talk · 1 daylight",func():
-		if talk_paid_day != h.day:
-			if not h.spend_energy(): return
-			talk_paid_day = h.day
+	# v0.91 (Agge): talking is free. Your time together is what costs.
+	var talk: Button = h.button("Talk",func():
+		talk_paid_day = h.day
 		talk_menu(),h.choices)
-	talk.disabled = talks_today >= 3 or (not paid and h.energy <= 0)
+	talk.disabled = talks_today >= 3
 	if talk.disabled: talk.tooltip_text = "%s wants some quiet now." % p.name
 	var help: Button = h.button(str(p.get("help_text","Ask for help")),func(): ask_help(),h.choices)
 	help.disabled = help_day == h.day or p.trust < 40
 	help.tooltip_text = "They don't trust you enough yet." if p.trust < 40 else "Once a day."
-	var send: Button = h.button("Send out to search",func(): expedition_card(),h.choices)
-	send.disabled = p.trust < 50 or is_lift(p)
-	send.tooltip_text = "They don't trust you enough yet." if p.trust < 50 else "No telling how long."
-	if is_lift(p): send.tooltip_text = "They only want a lift to %s." % p.lift_to
-	var afternoon: Button = h.button("Spend the afternoon together · 1 daylight",func(): jobs.afternoon(),h.choices)
-	afternoon.disabled = jobs.afternoon_day == h.day or h.energy <= 0
-	h.button("Check for bites · 1 daylight",func(): inspect_passenger(),h.choices)
-	h.button("Ask them to leave",func(): ask_to_leave(),h.choices)
+	for b in [talk,help]:
+		if b.disabled: b.visible = false
+	h.button("Time together",func(): together_menu(),h.choices)
+	h.button("Decide",func(): decide_menu(),h.choices)
 	if h.detail_mode == "passenger": h.button("Back [Esc]",h.close_detail,h.choices)
 	else: h.button("Close",h.clear_choices,h.choices)
+
+# v0.91: never more than a handful of buttons at once. What you do with a
+# passenger is on one page, what you do about them on another.
+func together_menu() -> void:
+	if passenger.is_empty(): return
+	h.clear_choices()
+	h.message.text = "%s looks up." % passenger.name
+	var meal: Button = h.button("Share a meal",func(): talk_meal(),h.choices)
+	meal.visible = h.food > 0 and talks_today < 3
+	meal.tooltip_text = "A tin from the fridge."
+	var tea: Button = h.button("Make tea",func(): talk_tea(),h.choices)
+	tea.visible = h.owns("Enamel mug") and tea_day != h.day and h.water > 0 and gear.can_light() and talks_today < 3
+	tea.tooltip_text = "Water and a flame. Once a day."
+	var afternoon: Button = h.button("Spend the afternoon · 2 daylight",func(): jobs.afternoon(),h.choices)
+	afternoon.visible = pace.job_open("afternoon") and jobs.afternoon_day != h.day and h.energy >= 2
+	h.button("Back",func(): passenger_menu(),h.choices)
+
+func decide_menu() -> void:
+	if passenger.is_empty(): return
+	var p := passenger
+	h.clear_choices()
+	h.message.text = "%s doesn't know what you're thinking." % p.name
+	var send: Button = h.button("Send out to search",func(): expedition_card(),h.choices)
+	send.visible = pace.job_open("send") and p.trust >= 50 and not is_lift(p)
+	send.tooltip_text = "No telling how long."
+	h.button("Check for bites · 1 daylight",func(): inspect_passenger(),h.choices)
+	h.button("Ask them to leave",func(): ask_to_leave(),h.choices)
+	h.button("Back",func(): passenger_menu(),h.choices)
 
 const WANT_TEXT := {
 	"blanket":"a blanket of their own","food":"an extra portion of food","water":"two liters of water to wash with",
@@ -3128,15 +3169,8 @@ func talk_menu() -> void:
 	h.button("How are you?",func(): talk_feelings(),h.choices)
 	var step: int = p.get("story_step",0)
 	if step < 3: h.button("Your story",func(): talk_story(),h.choices)
-	h.button("Need anything?",func(): talk_need(),h.choices)
+	if str(p.get("want","")) != "": h.button("Need anything?",func(): talk_need(),h.choices)
 	if not p.get("asked_bite_today",-1) == h.day: h.button("Hiding something?",func(): talk_bite(),h.choices)
-	var meal: Button = h.button("Share a meal",func(): talk_meal(),h.choices)
-	meal.disabled = h.food <= 0
-	meal.tooltip_text = "Costs 1 food." + (" Served in the enamel bowl." if gear.has("Enamel bowl") else "")
-	if h.owns("Enamel mug"):
-		var tea: Button = h.button("Make tea",func(): talk_tea(),h.choices)
-		tea.disabled = tea_day == h.day or h.water <= 0 or not gear.can_light()
-		tea.tooltip_text = "1 liter of water and a flame. Once a day."
 	h.button("Back",func(): passenger_menu(),h.choices)
 
 func after_talk(trust: int, mood_delta: int) -> String:
@@ -3471,7 +3505,7 @@ func apply_start() -> String:
 		if p[0] == past: out.append(str(p[1]))
 	# v69 (Agge's idea 34): a different road now and then.
 	match mutation:
-		"early_snow": seasons.winter_day = maxi(10,seasons.winter_day - 10)
+		"early_snow": seasons.winter_day = maxi(12,seasons.winter_day - 10)
 		"many": horde.rate += 5
 		"full_tank": jobs.fuel = 100
 	for mu in RUNS.MUTATIONS:

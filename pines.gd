@@ -39,7 +39,7 @@ var page: TextureRect
 var original_layout := {}
 
 func picture(s,key: String):
-	var box: VBoxContainer = s.card_title.get_parent()
+	var box: VBoxContainer = s.card_box
 	if not box.visible or not s.card.visible: return
 	var image: Image = s.h.stage.load_picture("pines_"+key).get_image()
 	if key=="car": image = image.get_region(Rect2i(198,0,200,144))
@@ -56,6 +56,8 @@ func picture(s,key: String):
 	page.add_child(photo)
 	photo.position = Vector2(34,58)
 	original_layout = {"pos":box.position,"size":box.size}
+	# The diary page is the paper here.
+	s.card_paper.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	box.position = Vector2(496,181)
 	box.size = Vector2(580,0)
 	for item in [s.card_title,s.card_body,s.card_choices,s.prepared_row,s.card_pic]:
@@ -87,7 +89,7 @@ func reset_picture(s):
 	page.hide()
 	page.queue_free()
 	page = null
-	var box: VBoxContainer = s.card_title.get_parent()
+	var box: VBoxContainer = s.card_box
 	for item in [s.card_title,s.card_body,s.card_choices,s.prepared_row,s.card_pic]:
 		item.custom_minimum_size = original_layout[item]
 	for label in [s.card_title,s.card_body]:

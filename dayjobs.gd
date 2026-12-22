@@ -11,6 +11,7 @@ extends RefCounted
 var s
 var h
 
+var hunt_day := -1
 var wear := 10          # 0 = runs like new, 100 = won't start
 # v74: the camper wears in three places you can see and hear.
 var tyre := 0           # a soft tire: the camper pulls, and drives cost more
@@ -195,7 +196,6 @@ const VESSELS := [
 	["Bucket","the bucket",4],
 	["Pot","the pot",3],
 	["Bottles","your empty bottles",0],
-	["Canteen","the canteen",2],
 	["Enamel mug","the mug",1],
 ]
 
@@ -213,6 +213,15 @@ func carry() -> int:
 	var best := 0
 	for v in owned_vessels(): best = maxi(best,vessel_liters(v))
 	return best
+
+# v0.91 (Agge): one trip, everything you can carry it in. The two biggest, that
+# is; you have to walk back with them.
+func carry_all() -> int:
+	var sizes := []
+	for v in owned_vessels(): sizes.append(vessel_liters(v))
+	sizes.sort()
+	sizes.reverse()
+	return mini(8,(int(sizes[0]) if sizes.size() > 0 else 0) + (int(sizes[1]) if sizes.size() > 1 else 0))
 
 func owned_vessels() -> Array:
 	var out := []
@@ -387,6 +396,63 @@ func siphon() -> void:
 	h.clear_choices()
 	h.button("Close",h.clear_choices,h.choices)
 
+# v0.91 (Agge): the big version of the siphon. Half a day, a lot of noise, and
+# everything a wreck still has.
+func strip_wreck() -> void:
+	var p = s.place
+	if p.left("wreck") <= 0 or h.energy < 3: return
+	h.clear_choices()
+	spend(3)
+	var got: int = p.take("wreck",99)
+	add_fuel(int(got*(1.6 if s.has_trait("mechanic") else 1.25)))
+	var found := []
+	if s.give("scrap",s.rng_int(2,4)) > 0: found.append("a pile of scrap")
+	if s.roll(45) and s.give("batteries",1) > 0: found.append("a set of batteries")
+	if s.roll(40) and s.give("tape",1) > 0: found.append("a roll of tape")
+	if s.roll(22):
+		var tool := find_gear()
+		if tool != "": found.append("a %s under the seat" % tool.to_lower())
+	if h.day >= 4 and s.roll(18):
+		var part: String = s.goals.find_part()
+		if part != "": found.append("something for a boat")
+	var text := "You take the car apart, bolt by bolt. The tank first, then %s. %s" % [", ".join(found) if not found.is_empty() else "nothing else worth having",fuel_word()]
+	s.noise += 2
+	if h.anims != null: h.anims.held_use("Tool roll",3)
+	if s.roll(24):
+		text += " Something was still belted in on the back seat. You notice too late. Health -%d." % s.ev.hurt(6,14)
+		if s.roll(30): s.wound = maxi(s.wound,1)
+	h.update_status()
+	h.message.text = text
+	h.button("Close",h.clear_choices,h.choices)
+
+# v0.91 (Agge): with something to do it with, you can go after what made the
+# tracks. A long, slow job: most of a morning for a real meal, or for nothing.
+const HUNTING := {"Hatchet":56,"Crowbar":46,"Pocketknife":40,"Hand saw":32}
+func hunting_tool() -> String:
+	for w in HUNTING:
+		if s.gear.has(w): return w
+	return ""
+
+func hunt() -> String:
+	var tool := hunting_tool()
+	if tool == "" or h.energy < 3: return ""
+	spend(3)
+	hunt_day = h.day
+	if h.anims != null: h.anims.held_use(tool,2)
+	var dog: bool = h.has_dog and s.dog_hurt == 0
+	var odds: Dictionary = s.chance(int(HUNTING[tool]),[[dog,14,"the dog"],[s.has_trait("trapper"),12,"a hunter"],[s.gear.has("Binoculars"),5,"binoculars"]]+s.seasons.mods())
+	var worn: String = s.gear.wear(tool)
+	var text := ""
+	if s.roll(odds.pct):
+		s.place.take("game")
+		var got: int = s.give("raw_meat",s.rng_int(3,4))
+		text = "Two hours on your stomach in wet ferns. Then a young deer, close enough. You carry back what you can. Raw meat +%d." % got
+	elif s.roll(35):
+		text = "You follow the blood. So does a boar, from the other side. Health -%d." % s.ev.hurt(8,16)
+		if s.roll(40): s.wound = maxi(s.wound,1)
+	else: text = "You follow the tracks until they stop in the middle of a clearing. Just stop. You go home with nothing."
+	return (text + " " + worn).strip_edges()
+
 func forest_card() -> void:
 	if forest_day == h.day:
 		h.message.text = "You've been out today. Your legs won't take it again."
@@ -518,7 +584,7 @@ func forest_lose(spent: int, dog: bool = false, pack: Array = []) -> String:
 
 # Gives a piece of gear the camper doesn't have yet. Returns its label, or "".
 func find_gear() -> String:
-	var pool := ["Rope","Flare","Water tablets","Water filter","Binoculars","Pocketknife","Snare","Hand saw","Hatchet","Fishing rod","Storm lighter","Wool socks","Canteen","Water bladder","Road map","Jumper cables","Patch kit","Bucket","Pot"]
+	var pool := ["Rope","Flare","Water filter","Binoculars","Pocketknife","Snare","Hand saw","Hatchet","Fishing rod","Wool socks","Water bladder","Road map","Jumper cables","Patch kit","Bucket","Pot"]
 	pool.shuffle()
 	for label in pool:
 		if s.gear.has(label): continue
@@ -572,16 +638,11 @@ func tools_menu() -> void:
 	h.clear_choices()
 	var box := " There's a locked box on the floor." if locked_box else ""
 	h.message.text = "The tool roll. %s%s%s" % [wear_word(),body_word(),box]
-	var fix: Button = h.button("Work on the camper · 1 daylight",func(): repair_card(),h.choices)
-	fix.disabled = h.energy <= 0 or wear <= 0
-	if tyre >= 30:
-		var tb: Button = h.button("Patch the tire · 1 daylight",func(): patch_tyre(),h.choices)
-		tb.disabled = h.energy <= 0 or (not s.gear.has("Patch kit") and h.tape <= 0)
-		tb.tooltip_text = "Needs a patch kit or a roll of tape."
-	if leak >= 30:
-		var lb: Button = h.button("Seal the hatch · 1 daylight",func(): seal_hatch(),h.choices)
-		lb.disabled = h.energy <= 0 or h.tape <= 0
-		lb.tooltip_text = "Needs a roll of tape."
+	var fix: Button = h.button("Repair the camper",func(): repair_card(),h.choices)
+	# v0.91 (Agge): engine, tires and hatch are one job now, done in one of
+	# three sizes. The buttons said almost the same thing three times.
+	fix.visible = s.pace.job_open("repair")
+	fix.disabled = h.energy <= 0 or (wear <= 0 and tyre < 30 and leak < 30)
 	var door: Button = h.button("Reinforce the door · 1 daylight",func(): reinforce(),h.choices)
 	door.disabled = h.energy <= 0 or h.tape <= 0 or s.reinforced_night == h.day
 	door.tooltip_text = "Needs a roll of tape."
@@ -591,30 +652,38 @@ func tools_menu() -> void:
 	if s.get("gale") != null: s.gale.tools_buttons()
 	h.button("Close",h.clear_choices,h.choices)
 
+# How whole the camper is, in percent. At nothing it won't start.
+func condition() -> int:
+	return clampi(100-wear,0,100)
+
+# [label, daylight, engine, tires, hatch, what goes wrong costs this much more]
+const REPAIRS := [["A quick fix",1,14,0,0],["A proper repair",2,34,50,0],["Take it all apart",3,62,100,100]]
+
 func repair_card() -> void:
-	open_card("Under the hood","%s An hour with the tools now saves a breakdown on the road." % wear_word())
-	var fix: Dictionary = s.chance(78,[[s.has_trait("mechanic"),15,"%s knows engines" % pname_or("someone")],[s.gear.has("Fuse box"),6,"spare fuses"],[s.gear.has("Headlight bulb"),3,"a spare bulb"],[h.health < 40,-10,"your hands shake"]])
-	job({"label":"Work on the engine","pct":fix.pct,"reasons":fix.reasons,"perk":"mechanic",
-		"win":func(_n):
-			var gain := 28 + (14 if s.has_trait("mechanic") else 0)
-			wear = maxi(0,wear-gain)
-			h.anims.held_use("Tool roll",2)
-			var extra := ""
-			if h.rng.randf() < 0.05:
-				s.give("batteries",1)
-				extra = " Behind the battery, someone hid a spare set of batteries. Batteries +1."
-			return "Oil, a new fuse, a belt pulled tight. %s%s" % [wear_word(),extra],
-		"lose":func(_n):
-			wear = maxi(0,wear-8)
-			var dmg: int = s.ev.hurt(3,7)
-			return "A bolt shears and the wrench slips into the fan housing. You fix a little. Health -%d. %s" % [dmg,wear_word()]})
-	if s.gear.offer("Patch kit"):
-		job({"label":"Patch the tires too","energy":2,"pct":-1,
-			"win":func(_n):
-				wear = maxi(0,wear-45)
-				tyre = 0
-				return "Engine and tires both. It takes most of the day. %s" % wear_word()})
+	open_card("Under the hood",wear_word() + body_word())
+	var fix: Dictionary = s.chance(80,[[s.has_trait("mechanic"),15,"%s knows engines" % pname_or("someone")],[s.gear.has("Fuse box"),6,"spare fuses"],[s.gear.has("Headlight bulb"),3,"a spare bulb"],[h.health < 40,-10,"your hands shake"]])
+	for r in REPAIRS:
+		var d := {"label":r[0],"energy":r[1],"pct":mini(95,int(fix.pct)+(0 if r[1] > 1 else 10)),"reasons":fix.reasons,"no_home":true,
+			"win":func(_n): return repaired(r,true),"lose":func(_n): return repaired(r,false)}
+		if r[1] == 2: d["perk"] = "mechanic"
+		job(d)
 	back_choice("Later")
+
+func repaired(r: Array, well: bool) -> String:
+	h.anims.held_use("Tool roll",mini(3,int(r[1])+1))
+	var share := 1.0 if well else 0.35
+	wear = maxi(0,wear - int((int(r[2]) + (10 if s.has_trait("mechanic") else 0))*share))
+	tyre = maxi(0,tyre - int(int(r[3])*share))
+	leak = maxi(0,leak - int(int(r[4])*share))
+	if not well:
+		var dmg: int = s.ev.hurt(3,6+int(r[1]))
+		return "A bolt shears and the wrench slips into the fan housing. You fix a little. Health -%d. %s" % [dmg,wear_word()]
+	var extra := ""
+	if h.rng.randf() < 0.04*int(r[1]):
+		s.give("batteries",1)
+		extra = " Behind the battery, someone hid a spare set of batteries. Batteries +1."
+	var did: String = ["Oil, a new fuse, a belt pulled tight.","Oil, belts, plugs, and the worst of the tires turned and patched.","You have it in pieces on a blanket all day, and it all goes back. Engine, tires, and the seal round the hatch."][int(r[1])-1]
+	return "%s %s%s" % [did,wear_word(),extra]
 
 func reinforce() -> void:
 	h.clear_choices()
@@ -709,14 +778,14 @@ func can_drive() -> bool:
 # ---------- With the passenger ----------
 
 func afternoon() -> void:
-	if s.passenger.is_empty() or afternoon_day == h.day: return
-	if not h.spend_energy(): return
+	if s.passenger.is_empty() or afternoon_day == h.day or h.energy < 2: return
+	spend(2)
 	afternoon_day = h.day
 	var p: Dictionary = s.passenger
-	var gain := 8 + (4 if s.mood >= 60 else 0)
+	var gain := 13 + (4 if s.mood >= 60 else 0)
 	s.trust_change(gain)
-	s.change_mood(6)
-	var lines := ["You spend the afternoon with %s: cards on the table, an old argument about music, a long silence that isn't awkward. Trust +%d. Mood +6." % [p.name,gain]]
+	s.change_mood(9)
+	var lines := ["You spend the afternoon with %s: cards on the table, an old argument about music, a long silence that isn't awkward. Trust +%d. Mood +9." % [p.name,gain]]
 	if p.get("bitten",false) and s.roll(35):
 		lines.append("Once, when they reach for a card, they tug their sleeve down fast.")
 	elif s.roll(6):
