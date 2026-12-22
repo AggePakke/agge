@@ -250,6 +250,7 @@ func overnight(lines: Array) -> void:
 		s.trust_change(-5)
 		lines.append("%s couldn't do any of the things they said. \"I needed the seat. I'm sorry.\" Mood -3." % p.name)
 	p.aboard = int(p.get("aboard",0)) + 1
+	if h.get("odd") != null: h.odd.overnight(lines)
 
 # ---------- v69 (F): what they need, and what became of them ----------
 

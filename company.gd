@@ -80,6 +80,9 @@ func moment() -> String:
 	var trust: int = int(p.trust)
 	if not p.get("bonded",false) and trust >= 75 and int(p.get("aboard",0)) >= 4:
 		return bond()
+	if h.get("odd") != null and randf() < 0.5:
+		var seen: String = h.odd.sees()
+		if seen != "": return seen
 	var r := randf()
 	# A trusting passenger helps more; a doubting one costs more.
 	var help_odds := 0.18 + clampf((trust-40)/150.0,0.0,0.3)

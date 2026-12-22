@@ -27,13 +27,13 @@ static var ROSTER: Array = [
 	 "weak":"hungry","weak_text":"Big appetite: eats two portions every night.","honest":0.6},
 	# The rest of what Casey says is in characters.gd.
 	{"id":"casey","name":"Casey","sprite":"passenger_mechanic",
-	 "intro":"Your fan belt's screaming. I could hear you a mile off. So could they.",
-	 "story":"I ran the pit crew at the dirt track in Proctor. Four tires in nineteen seconds. Nobody's asked me to hurry since.",
-	 "story2":"I had the only truck that started. I told six people I'd come back for them. It threw a rod at the bridge.",
-	 "story3":"I walked back. It took two days. The door was open and the coffee was still on the table.",
+	 "intro":"Shh. SHH. Not you. Her. ...She says you brake like a coward. She says I can get in.",
+	 "story":"I ran a pit crew. Four tires in nineteen seconds. People think I'm good with cars. I just do what they tell me.",
+	 "story2":"I can hear all of them. The dead ones by the road are the loudest. They want to know why.",
+	 "story3":"Six people were waiting at the bridge. The truck said keep driving. So I kept driving. She's never been wrong, you know. She's never been wrong.",
 	 "help":"fix","help_text":"Ask Casey to patch something together",
 	 "wants":["batteries","music","water"],
-	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, wrecks give up more, and works on the engine for you.",
+	 "trait":"mechanic","trait_text":"Mechanic: tape always holds, wrecks give up more, and works on the engine for you. The engine asks for it.",
 	 "weak":"impatient","weak_text":"Impatient: loses trust twice as fast.","honest":0.75},
 	{"id":"karsten","name":"Marcus","sprite":"passenger_burgundy",
 	 "intro":"Easy. I've stood guard before. I just want out of the dark.",
@@ -1549,12 +1549,15 @@ func start_night() -> void:
 	if trace.kind == "" and event in CALM_EVENTS and h.get("director") != null and h.director.ok("footprints",0.3):
 		trace = {"day":h.day+1,"kind":"feet","circle":true}
 	if drawn: night_notes.append("They found me. I stayed in one place too long." if found_here else "All that noise yesterday drew something in.")
+	# v85: some of them get up at night.
+	var stands: bool = not no_cues and not drawn and h.get("odd") != null and h.odd.stands_tonight(event)
+	if stands: h.odd.get_up()
 	if not no_cues and h.nightfx != null: h.nightfx.wake()
 	h.companion.set_meta("worried",true)
 	var warn := dog_warning()
 	# v56: you hear it before you see it.
 	var cue: Array = night_cue(event)
-	var scene: bool = not no_cues and h.get("pov") != null and h.pov.has_scene(event)
+	var scene: bool = not no_cues and not stands and h.get("pov") != null and h.pov.has_scene(event)
 	var scene_started := false
 	if not cue.is_empty() and not no_cues:
 		if warn and h.nightfx != null:
@@ -1578,7 +1581,8 @@ func start_night() -> void:
 	# v69 (night list D15): some quiet nights aren't. Steps around the camper,
 	# then nothing. No card says so.
 	# v72: and the deeper into the run, the more often.
-	if event in ["stille","fred"] and not no_cues and h.sound != null and (h.director.ok("silent",mini(30+h.day*2,65)/100.0) if h.get("director") != null else roll(mini(30+h.day*2,65))):
+	if stands: await h.odd.scene()
+	elif event in ["stille","fred"] and not no_cues and h.sound != null and (h.director.ok("silent",mini(30+h.day*2,65)/100.0) if h.get("director") != null else roll(mini(30+h.day*2,65))):
 		h.nightfx.silent(h.day,h.rng)
 	if not event in ["fred","stille","stjerner"]: h.nightfx.alert(event in HOSTILE_EVENTS or event.begins_with("m_") or event in ZOMBIE_EVENTS)
 	if not no_cues and not talk_night(event): await h.get_tree().create_timer(h.nightfx.lead_time(event)).timeout
@@ -2243,7 +2247,7 @@ func overnight_passenger(lines: Array) -> void:
 	if has_weakness("worrier"): change_mood(-2)
 	if has_weakness("grief") and talk_topics_day != h.day - 1:
 		change_mood(-3)
-		lines.append("%s sat awake staring at an old photo." % p.name)
+		lines.append("%s sat awake all night, looking at you. \"I do so prefer a conversation,\" he says." % p.name if p.get("id","") == "mortimer" else "%s sat awake staring at an old photo." % p.name)
 	if has_weakness("clumsy") and h.water > 0 and roll(12):
 		give("water",-1)
 		lines.append("%s knocked a cup over in the dark. Water -1." % p.name)

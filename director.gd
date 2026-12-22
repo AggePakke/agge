@@ -30,6 +30,8 @@ const BEATS := {
 	"footprints": ["psych", 6, 4, 5],    # a second set of prints round the camper
 	"dog_stare":  ["psych", 4, 8, 2],    # the dog stares at one window
 	"radio_voice":["psych", 6, 4, 6],    # a voice that isn't a station
+	"odd":        ["psych", 3, 99, 2],   # what a strange passenger did in the night (odd.gd)
+	"stand":      ["big",   8, 3, 4],    # they're standing in the aisle, looking at you
 }
 
 var last := {}        # id -> day it last happened

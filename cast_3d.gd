@@ -60,6 +60,30 @@ func pixel_look(m: MeshInstance3D) -> void:
 		c.metallic_specular = 0.15
 		m.set_surface_override_material(i,c)
 
+# v85: standing in the aisle at night, facing you (odd.gd).
+const AISLE := Vector3(0.12,0.0,-1.05)
+func stand(eye: Vector3) -> void:
+	node.position = AISLE - h.companion.position
+	node.rotation_degrees.y = rad_to_deg(atan2(eye.x-AISLE.x,eye.z-AISLE.z))
+	play("Idle")
+
+func sit_down() -> void:
+	if node == null or not is_instance_valid(node): return
+	node.position = SOFA_EDGE - h.companion.position
+	node.rotation_degrees.y = 90.0
+	play("Sit")
+
+func play(clip: String) -> void:
+	var player: AnimationPlayer = node.find_children("*","AnimationPlayer",true,false)[0]
+	if not player.has_animation(clip): clip += "-loop"
+	player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	player.play(clip)
+
+func face_now() -> Vector3:
+	var bones: Skeleton3D = node.find_children("*","Skeleton3D",true,false)[0]
+	var head := bones.find_bone("head")
+	return (bones.global_transform*bones.get_bone_global_pose(head)).origin + Vector3(0,0.02,0) if head >= 0 else node.global_position + Vector3(0,1.6,0)
+
 # "Talk to them": from the aisle, a little toward the driver's side, so the
 # face is turned to you. Tall and short people both fit.
 const TALK_FROM := Vector3(0.62,1.46,-0.62)

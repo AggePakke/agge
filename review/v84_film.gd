@@ -1,6 +1,9 @@
 extends SceneTree
-# A clip of the new people: a knock, who they are, and one line from the bench.
+# A clip of the new people: a knock, and one line from the bench, and for
+# NIGHT=id the night they stand in the aisle.
 # Run with --write-movie. ONLY=id,id picks who.
+const SAYS := {"crystal":"low","pearl":"low","billy":"distrust","hank":"thanks","brock":"happy","mortimer":"hungry","lenny":"later",
+	"raven":"need","tiny":"happy","joyce":"meal","casey":"want","dewey":"tired"}
 var g
 func _initialize() -> void:
 	call_deferred("run")
@@ -32,8 +35,32 @@ func run() -> void:
 			await create_timer(0.7).timeout
 			g.clear_choices()
 			s.talks_today = 0
-			s.say(preload("res://characters.gd").line(p,"happy" if id in ["dewey","tiny","raven","hank"] else "fine",""))
-			await create_timer(2.9).timeout
+			var said: String = preload("res://characters.gd").line(p,SAYS.get(id,"fine"),"")
+			s.say(preload("res://characters.gd").fill(said,"clean oil") if "%s" in said else said)
+			await create_timer(4.0).timeout
 			g.close_detail(true)
 			g.clear_choices()
+	var who := OS.get_environment("NIGHT")
+	if who != "":
+		for i in s.ROSTER.size():
+			if s.ROSTER[i].id != who: continue
+			var p: Dictionary = s.person(i)
+			p.merge({"bitten":false,"wound":"","liar":false,"trust":5,"infection":0,"aboard":4},true)
+			s.passenger = p
+		s.set_seat()
+		g.clear_choices()
+		g.message.text = ""
+		g.day = 12
+		s.last_stop = -1
+		s.noise = 0
+		s.horde.active = false
+		s.tonight = "fred"
+		s.no_cues = false
+		for k in 60:
+			g.director.reset(); g.director.rng.seed = k
+			if g.odd.stands_tonight("fred"):
+				g.director.reset(); g.director.rng.seed = k
+				break
+		s.start_night()
+		await create_timer(12.0).timeout
 	quit()

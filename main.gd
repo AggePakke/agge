@@ -86,6 +86,7 @@ var survival
 var pines := preload("res://pines.gd").new()
 var guide
 var company
+var odd      # v85: what the strange passengers do (odd.gd)
 var uneasy   # v74: small wrong things (uneasy.gd)
 var director = preload("res://director.gd").new()   # v74: when things happen
 var ambience   # v69: the body, rain on glass, place sounds, cars at night
@@ -174,6 +175,8 @@ func _ready() -> void:
 	director.setup(self)
 	uneasy = preload("res://uneasy.gd").new()
 	uneasy.setup(self)
+	odd = preload("res://odd.gd").new()
+	odd.setup(self)
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
 		visual.layers = FRIDGE_LAYER
 	for light in world.find_children("*","Light3D",true,false):
