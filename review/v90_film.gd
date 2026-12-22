@@ -37,6 +37,7 @@ func run() -> void:
 	v.rng.seed = 11
 	g.haunt.rng.seed = 3
 	v.tips_seen = true
+	if OS.has_environment("FORCE"): g.scares().force = OS.get_environment("FORCE")
 	s.tonight = "stille"
 	if scene == "evening":
 		s.evening.closed = 0

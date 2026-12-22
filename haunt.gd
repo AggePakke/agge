@@ -36,6 +36,8 @@ var sim := false           # headless runs that want the story too
 var figure: Dictionary = {}
 var here_now := false      # it is in the camper with you
 var shocked := false
+# The face in the match light has been and gone.
+var seen := false
 var dog_wrong := -1        # the day the dog growls at nothing
 var dog_silent := false    # once a run the dog misses a real one
 var quads: Array = []
@@ -94,6 +96,7 @@ func play() -> void:
 	forced_stage = -1
 	stage = at
 	shocked = false
+	seen = false
 	var v = h.vigil
 	if h.survival.no_cues:
 		heat += [-1,0,0,1,2][rng.randi()%5]
@@ -223,9 +226,11 @@ func one_too_many(v) -> void:
 	h.sound.put("creak",Vector3(0.1,0.1,-3.1),-6.0,0.72)
 	rise()
 	await v.beat(4.6)
-	h.nightfall.cloud(h,func(): gone(),1.4)
+	h.nightfall.cloud(h,func():
+		if not shocked: gone(),1.4)
 	await v.beat(2.6)
 	for one in all.slice(1):
+		if shocked: break
 		h.sound.put("rap",one[1],-9.0,1.35,"Close")
 		await v.beat(1.7)
 	await v.beat(1.4)
@@ -237,6 +242,8 @@ func one_too_many(v) -> void:
 		# A match is still a possibility. That is the worst part.
 		await v.until(func(): return shocked or v.shut_for > 5.0,6.5)
 	here_now = false
+	# face() puts its own figure away. Taking it here took it before anybody saw it.
+	if shocked: await v.until(func(): return seen,4.0)
 	gone()
 	await v.beat(1.5)
 	h.sound.put("creak",Vector3(0.9,0.1,0.7),-11.0,0.8)
@@ -280,12 +287,14 @@ func face(v) -> void:
 	shocked = true
 	gone()
 	h.clear_choices()
-	if v.gentle(): return
+	seen = v.gentle()
+	if seen: return
 	figure = h.scares().figure(h.world)
 	if not figure.has("body"): return
 	var root: Node3D = figure.holder
 	var eye: Vector3 = h.camera.global_position
 	root.rotation_degrees.y = 180
+	root.position.y = -40.0
 	figure.body.play("Idle",0.0)
 	await h.get_tree().process_frame
 	if not figure.has("body"): return
@@ -293,7 +302,8 @@ func face(v) -> void:
 	figure.head.rotation_degrees.z = 22
 	h.camera.rotation_degrees = Vector3(0,0,0)
 	h.scares().hit(1.2,"breath")
-	await v.wait(0.75)
+	await v.wait(1.0)
+	seen = true
 	v.match_left = minf(v.match_left,0.05)
 	gone()
 	h.sound.put("creak",h.camera.global_position+Vector3(-0.8,-0.8,-0.6),-6.0,0.8)
@@ -319,8 +329,15 @@ func the_last(v) -> void:
 		await v.beat(6.0)
 		h.sound.put("tear","door",-6.0,0.7)
 		await v.beat(4.0)
+		# The one it left out of the count. From in here.
+		h.sound.silence(9.0)
+		await v.beat(rng.randf_range(4.5,7.0))
+		if n > 1:
+			h.sound.put("rap",aboard()[-1][1],-7.0,1.35,"Close")
+			h.sound.pulse = 0.8
+		await v.beat(5.0)
 		h.sound.home(1.0)
-		note(["%s knocks. There are %s of us. I got up and counted. Then I counted again." % [word(maxi(1,n-1)).capitalize(),word(n)] if n > 1 else "It knocked once, and then it scratched something out."])
+		note(["%s knocks. There are %s of us. The last one came later, from in here." % [word(maxi(1,n-1)).capitalize(),word(n)] if n > 1 else "It knocked once, and then it scratched something out."])
 
 func word(n: int) -> String:
 	return ["no","one","two","three","four","five","six"][clampi(n,0,6)]

@@ -5,6 +5,11 @@ extends SceneTree
 var g
 var out := OS.get_environment("OUT")
 var pics := DisplayServer.get_name() != "headless" and OS.get_environment("OUT") != ""
+var seen_for := 0.0
+func near_face() -> bool:
+	var f: Dictionary = g.haunt.figure
+	if not f.has("body") or not is_instance_valid(f.holder): return false
+	return f.body.eye().distance_to(g.camera.global_position) < 1.1
 func _initialize() -> void: call_deferred("run")
 func shot(name_: String) -> void:
 	if not pics: return
@@ -84,6 +89,10 @@ func run() -> void:
 					for k in 5:
 						await create_timer(0.12).timeout
 						await shot(tag+"_match%d" % k)
+						if near_face(): seen_for += 0.12
+					for k in 16:
+						await create_timer(0.1).timeout
+						if near_face(): seen_for += 0.1
 				"sleep": v.give_up()
 			await create_timer(1.0).timeout
 		if what == "count3" and not "match" in acts:
@@ -93,6 +102,10 @@ func run() -> void:
 				await shot(tag+"_in%d" % k)
 		var let_go: bool = await until(func(): return not v.active and not g.event_active,75.0)
 		await create_timer(0.8).timeout
+		# A scare that is taken away before anybody sees it is no scare.
+		if what == "count3" and "match" in acts:
+			print("  face in the light for ",snappedf(seen_for,0.1),"s")
+			ok = ok and seen_for > 0.7
 		var fine: bool = let_go and g.detail_mode == "" and not g.animation_busy and not g.nightfall.hold and g.nightfx.black.color.a < 0.1 and v.flame.light_energy < 0.01
 		print("HAUNT ","ok   " if fine else "FAIL ",job," ",snappedf(g.ticks-t0,0.1),"s heat ",g.haunt.heat," stage ",g.haunt.stage," marks ",g.haunt.marks," note ",s.night_notes.slice(-1)," ",g.haunt.morning_line)
 		print("  heard ",g.sound.log_heard.map(func(e): return "%s@%s" % [e[1],str(e[2]).left(12)]))

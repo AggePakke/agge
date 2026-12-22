@@ -298,24 +298,29 @@ func drop_figures() -> void:
 # ---------- what there is to see ----------
 
 # Somebody a long way off. They don't come nearer. They don't do anything.
-func far_off(place: String) -> void:
+# Look twice, and they may have. Same spot between the trees, same pose, nearer.
+func far_off(place: String, nearer := false) -> void:
 	match place:
-		"lens": h.guest.distant(person_for(),9.5)
+		"lens": h.guest.distant(person_for(),4.8 if nearer else 9.5)
 		"rear":
 			var who := person_for()
 			if who == null: return
 			h.world.add_child(who)
 			who.unlit(Color(0.055,0.07,0.095))
-			who.scale = Vector3.ONE*0.125
+			who.scale = Vector3.ONE*(0.21 if nearer else 0.125)
 			# Small and close to the glass, not large and far: the painted trees
 			# are only a hand's breadth behind it.
-			who.position = Vector3(rng.randf_range(-0.25,0.25),1.72,-5.05)
+			who.position = Vector3(rng.randf_range(-0.25,0.25),1.66 if nearer else 1.72,-5.05)
 			standing.append(who)
-		"curtain": standing.append(h.nightfx.stand_shadow("someone",rng.randf_range(0.25,0.85),1.40,0.45))
+		"curtain": standing.append(h.nightfx.stand_shadow("someone",rng.randf_range(0.25,0.85),1.72 if nearer else 1.40,0.62 if nearer else 0.45))
 
 func person_for() -> Node3D:
 	var known := ["older_man","trucker","hunter","thin_man","nurse"]
-	return preload("res://person.gd").make(known[rng.randi()%known.size()],0.84)
+	# The same one all night.
+	if out_there == "": out_there = known[rng.randi()%known.size()]
+	return preload("res://person.gd").make(out_there,0.84)
+
+var out_there := ""
 
 # Right outside. It has been there all the time.
 func close_by(place: String) -> void:
@@ -461,10 +466,15 @@ func random_night() -> void:
 	last_lead = lead
 	var place: String = LEADS[lead]
 	var seen := [false]
+	var again: bool = rng.randf() < 0.6
+	out_there = ""
 	told = {"lead":lead,"answer":answer,"seen":false}
 	on_look = func(where: String):
 		# Anywhere else there is only the night.
-		if where != place or seen[0]: return
+		if where != place: return
+		if seen[0]:
+			if answer == "far" and int(looks[place]) == 2 and again: far_off(where,true)
+			return
 		seen[0] = true
 		told.seen = true
 		match answer:
@@ -482,6 +492,9 @@ func random_night() -> void:
 	if seen[0]:
 		await until(func(): return view == "" and not turning,40.0)
 		await beat(rng.randf_range(4.0,8.0))
+		if view != "":
+			await until(func(): return view == "" and not turning,30.0)
+			await beat(rng.randf_range(3.0,5.0))
 	elif answer == "now":
 		# It was there. You never looked, and it knows that.
 		leave()

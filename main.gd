@@ -937,7 +937,10 @@ func jump_peephole() -> void:
 		eyes.position = face+ahead*away
 		eyes.fov = 58.0 if away > 0.4 else lerpf(38.0,58.0,(away-0.30)/0.10)
 		eyes.look_at(face,Vector3(0.10,1,0))
-		lamp3.position = eyes.position+Vector3(-0.22,0.2,0)
+		# Further off the light stays by the face, faint: a black cut-out is
+		# nobody, a face you can only just make out is somebody.
+		lamp3.position = face+ahead*minf(away,0.7)+Vector3(-0.22,0.2,0)
+		lamp3.light_energy = lerpf(1.7,0.85,clampf((away-0.6)/0.9,0.0,1.0))
 	get_tree().process_frame.connect(follow)
 	var stand := func(away: float, side: float, up: float):
 		spot[0] = away
@@ -972,12 +975,12 @@ func jump_peephole() -> void:
 		# v54: first it only stands out there, small and far, and looks. Then
 		# a blink, and it has halved the way without a step.
 		t.tween_callback(func(): stand.call(4.2,0.5,-0.5))
-		t.tween_property(r,"modulate:a",0.6,0.6)
+		t.tween_property(r,"modulate:a",1.0,0.6)
 		t.tween_interval(rng.randf_range(1.2,2.0))
 		t.tween_property(r,"modulate:a",0.0,0.05)
 		t.tween_interval(rng.randf_range(0.4,0.8))
 		t.tween_callback(func(): stand.call(1.9,-0.2,-0.2))
-		t.tween_property(r,"modulate:a",0.8,0.05)
+		t.tween_property(r,"modulate:a",1.0,0.05)
 		t.tween_interval(rng.randf_range(0.8,1.3))
 		t.tween_property(r,"modulate:a",0.0,0.05)
 		t.tween_interval(rng.randf_range(0.6,1.4))

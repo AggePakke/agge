@@ -19,6 +19,9 @@ func run() -> void:
 		s.passenger = {}; s.no_cues = false; s.visitor = {}
 		for k in 200:
 			g.director.reset(); g.director.rng.seed = k
+			# v0.90: not one of the awake nights, they have their own test.
+			if g.director.ok("vigil",0.6): continue
+			g.director.ok("footprints",0.3)
 			if g.director.ok("jump",0.34):
 				g.director.reset(); g.director.rng.seed = k
 				break
@@ -28,6 +31,7 @@ func run() -> void:
 		for k in 60:
 			kit.rng.seed = k; kit.last_way = ""
 			if kit.pick(["rear","lens","dark"]) == what: kit.rng.seed = k; kit.last_way = ""; break
+		g.haunt.stage = 9
 		s.start_night()
 		var saw := false
 		for i in 400:
