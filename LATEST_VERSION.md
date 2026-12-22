@@ -10,7 +10,9 @@
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
-## In Claude's copy since v0.83 (v0.87, not in `main` yet)
+## In Claude's copy since v0.83 (v0.88, not in `main` yet)
+- v0.88: whoever stands over you at night looks down at you. `cast_3d.gd` Turn follows your eye up and down as well as sideways, every frame, and `odd.gd` `near` puts your eye the same distance below every face. Test with pictures: `review/v88_down.gd`. `review/allevents.gd` can run in parts (`PART=1/3`).
+- Six animals in 3D (dog, cat, fox, wolf, moose, crow) wait for Agge's yes in `asset_pipeline/proposals/v88_animals`. Not in the game.
 - v0.87: the dead in 3D. Agge's fourteen painted undead are rigged figures (`models/undead`, `undead.gd`) with eight clips, and stand in for every zombie the game shows up close: the house, raids, camp, the road, the horde behind you, the windows, the door and the peephole. Only the far crowd is still painted. Source: `asset_pipeline/proposals/v87_undead`.
 - v0.87: four new passengers from the same sheets: Winnie, Smiley, Marina and Vince (`characters.gd`, `odd.gd`, `cast_3d.gd`). Each has a gift and a cost that shows overnight (`survival.strange_nights`). Tests: `review/v87_undead.gd`, `review/v87_four.gd`, `review/v84_cast.gd`.
 - Codex: `art/passenger_{duck,mask,drowned,grin}.png` are photographs of the figures too. Paint over them under the same names.

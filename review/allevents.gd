@@ -9,6 +9,9 @@ func _initialize() -> void:
 	var s = g.survival
 	s.no_cues = true
 	var ids: Array = s.EVENT_TITLES.keys()
+	# PART=1/3 runs every third event, so the parts can run side by side.
+	var part := OS.get_environment("PART").split("/",false)
+	if part.size() == 2: ids = ids.filter(func(e): return ids.find(e) % int(part[1]) == int(part[0]) - 1)
 	var n := 0
 	for id in ids:
 		for rep in 2:

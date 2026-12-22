@@ -73,20 +73,35 @@ func stand(eye: Vector3, at := AISLE, away := false, lean := 0.0) -> void:
 # whatever the rest of the body is doing.
 class Turn extends Node:
 	var bones: Skeleton3D
-	var yaw := 0.0
+	var eye := Vector3.ZERO     # where you are, in the world
+	var middle := FACE_UP
 	var roll := 0.0
 	var grip := 1.0
 	func _ready() -> void: process_priority = 100
+	# v88: followed every frame, up and down too. Someone who stands over you
+	# looks down at you, however tall they are and however they sway.
 	func _process(_d: float) -> void:
 		if not is_instance_valid(bones): return
+		var head := bones.find_bone("head")
+		if head < 0: return
+		var to := bones.global_transform.affine_inverse()*eye - bones.get_bone_global_pose(head)*Vector3(0,middle,0)
+		var yaw := clampf(atan2(to.x,to.z),-1.25,1.25)
+		var pitch := clampf(atan2(-to.y,Vector2(to.x,to.z).length()),-0.35,0.95)
 		for part in ["neck","head"]:
 			var b := bones.find_bone(part)
 			if b < 0: continue
 			var share := 0.35 if part == "neck" else 1.0
-			var want := Basis(Vector3.UP,yaw*share)*Basis(Vector3.BACK,roll*share)*bones.get_bone_global_rest(b).basis.orthonormalized()
+			var want := Basis(Vector3.UP,yaw*share)*Basis(Vector3.RIGHT,pitch*share)*Basis(Vector3.BACK,roll*share)*bones.get_bone_global_rest(b).basis.orthonormalized()
 			var above := bones.get_bone_global_pose(bones.get_bone_parent(b)).basis.orthonormalized()
 			var turned := (above.inverse()*want).get_rotation_quaternion()
 			bones.set_bone_pose_rotation(b,bones.get_bone_pose_rotation(b).slerp(turned,grip))
+
+# From the head's joint up to the middle of the face.
+const FACE_UP := 0.10
+const MASK_UP := 0.20
+
+func face_up() -> float:
+	return MASK_UP if shown == "billy" else FACE_UP
 
 var turn: Turn
 # The head turns to the player's eyes over some seconds; tilt tips it.
@@ -95,13 +110,19 @@ func face_you(eye: Vector3, seconds := 0.0, tilt := 0.0) -> void:
 	face_away()
 	turn = Turn.new()
 	turn.bones = node.find_children("*","Skeleton3D",true,false)[0]
-	node.add_child(turn)
-	var to := node.global_transform.affine_inverse()*eye
-	turn.yaw = clampf(atan2(to.x,to.z),-1.25,1.25)
+	turn.eye = eye
+	turn.middle = face_up()
 	turn.roll = tilt
+	node.add_child(turn)
 	if seconds > 0.0:
 		turn.grip = 0.0
 		turn.create_tween().tween_property(turn,"grip",1.0,seconds).set_trans(Tween.TRANS_SINE)
+
+# The middle of the face as it is right now, turned and bent or not.
+func face_middle() -> Vector3:
+	var bones: Skeleton3D = node.find_children("*","Skeleton3D",true,false)[0]
+	var head := bones.find_bone("head")
+	return bones.global_transform*(bones.get_bone_global_pose(head)*Vector3(0,face_up(),0))
 
 func face_away() -> void:
 	if turn != null and is_instance_valid(turn): turn.queue_free()

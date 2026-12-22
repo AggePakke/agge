@@ -314,16 +314,27 @@ func scene() -> void:
 	h.survival.change_mood(-3)
 
 # Over you, breathing. A little cold light from below and nothing behind it.
+# v88 (Agge): they look down at you. You are lying down, so your eye is well
+# below theirs, and as far below for a short one as for a tall one.
+const BELOW := 0.60
 func near(from: Vector3, held: bool) -> void:
 	var cast = h.survival.cast
 	# The mask is twice the size of a face.
 	var mask := stood == "billy"
 	var gap := 1.45 if mask else 1.10 if stood in ["tiny","brock","winnie","smiley"] else 0.92
-	cast.stand(from,Vector3(from.x+0.02,0.0,from.z-gap),false,15.0 if mask else 6.0)
-	cast.face_you(from,0.0,0.22)
+	cast.stand(from,Vector3(from.x+0.02,0.0,from.z-gap),false,15.0 if mask else 8.0)
+	cast.face_you(from,0.0,0.16)
 	light(0.25,0.0,0.004)
-	var low := 0.10 if mask else -0.16
-	var face: Vector3 = cast.face_now()+Vector3(0,0.20 if mask else 0.04,0)
+	# The screen is black: let them settle, so the face is where it looks.
+	await h.get_tree().process_frame
+	await h.get_tree().process_frame
+	var lying := from
+	if held:
+		lying.y = clampf(cast.face_middle().y-BELOW,0.80,from.y)
+		cast.turn.eye = lying
+		await h.get_tree().process_frame
+		await h.get_tree().process_frame
+	var face: Vector3 = cast.face_middle()
 	if held: h.pov.tunnel(0.12,0.05)
 	cold = OmniLight3D.new()
 	cold.light_color = Color("9db8d8")
@@ -331,16 +342,15 @@ func near(from: Vector3, held: bool) -> void:
 	cold.light_specular = 0.0
 	cold.omni_range = 1.5
 	h.world.add_child(cold)
-	cold.global_position = face+Vector3(-0.38,-0.30,0.42)
+	cold.global_position = face.lerp(lying,0.45)+Vector3(-0.15,-0.12,0.0)
 	if held:
-		# You are lying down; they are not.
-		await h.pov.look(face,0.05,46.0,from+Vector3(0,low,0.0))
+		await h.pov.look(face,0.05,46.0,lying)
 		h.pov.shake(0.45,0.04)
 	fx("breath",1.0,0.72)
 	if h.sound != null: h.sound.sting(-9.0)
 	await eyes(false,0.07)
 	h.nightfx.later(1.25,func(): fx("breath",0.0,0.66))
-	if held: await h.pov.look(face,2.3,37.0,from+Vector3(0,low,0.0))
+	if held: await h.pov.look(face,2.3,37.0,lying)
 	else: await h.pov.wait(2.3)
 
 # ---------- Raven ----------
