@@ -2475,8 +2475,13 @@ func _input(event: InputEvent) -> void:
 
 # v69 (G): a recording in sounds/ wins over the synthesised one.
 func recorded_or(kind: String, synth: AudioStream) -> AudioStream:
-	var real: AudioStream = preload("res://soundscape.gd").recorded(kind)
-	return real if real != null else synth
+	var real: Array = preload("res://soundscape.gd").takes(kind)
+	if real.is_empty(): return synth
+	# v89: a new take every time it plays.
+	var mixed := AudioStreamRandomizer.new()
+	mixed.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
+	for take in real: mixed.add_stream(-1,take)
+	return mixed
 
 func help_words() -> String:
 	var k = preload("res://keys.gd")

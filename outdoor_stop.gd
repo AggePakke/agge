@@ -1062,7 +1062,7 @@ func build_zombie() -> void:
 	zparts = parts
 	hp.zparts = parts
 	zgroan = AudioStreamPlayer3D.new()
-	zgroan.stream = hp.groan_stream()
+	zgroan.stream = hp.recorded_or("groan",hp.groan_stream())
 	zgroan.unit_size = 4.0
 	zgroan.max_distance = 30.0
 	zgroan.position = Vector3(0,1.6,0)

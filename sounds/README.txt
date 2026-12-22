@@ -2,7 +2,14 @@ Still Here - sound files
 
 Put a real recording here with one of these names (.ogg is best, .wav and .mp3 also work).
 The game uses it instead of the built-in synthesized sound. Nothing else needs to change.
-Loops (wind, crickets, birds, heart) should be seamless.
+Loops (wind, crickets, birds, heart, rain, motor, frogs, creek) should be seamless.
+
+v89: most names now have real recordings, all CC0 (CREDITS.md), built by
+tools/build_sounds.py. Several takes: knock.ogg, knock_2.ogg, knock_3.ogg ...
+The game picks one and never the same twice in a row. To replace a sound,
+replace every take of it. Also new: bark, meow, pat, and m_growl, m_wail,
+m_howl, m_scratch, m_cry, m_crack for the monsters. Still synthesised: heart,
+whistle, owl, loon, powder, lake_ice, skid, toast, the voices and the music.
 
 wind      - wind against the camper, loop, about 8 s
 crickets  - night insects, loop, about 6 s
@@ -55,7 +62,3 @@ bag       - an item stuffed into a bag, under 0.6 s
 toast     - a soft chime for an achievement, under 1 s
 
 Music lives in music/ (see music/README.txt).
-
-v71: rain.ogg, wind.ogg and motor.ogg are generated stand-ins (tools/make_sounds.py,
-layered noise, drops, gusts and engine firing). Replace them with real recordings
-of the same name whenever you have them.

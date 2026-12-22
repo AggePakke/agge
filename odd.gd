@@ -403,7 +403,7 @@ func near(from: Vector3, held: bool) -> void:
 	await h.get_tree().process_frame
 	await h.get_tree().process_frame
 	face = cast.face_middle()
-	cold.global_position = face.lerp(lying,0.5)+Vector3(0.16,-0.10,0.0)
+	if is_instance_valid(cold): cold.global_position = face.lerp(lying,0.5)+Vector3(0.16,-0.10,0.0)
 	if held: await h.pov.look(face,0.02,40.0,lying)
 	fx("branch",-3.0,1.3)
 	await eyes(false,0.04)

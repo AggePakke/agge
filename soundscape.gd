@@ -1,6 +1,7 @@
 extends Node
 # Still Here v43: the sound of the camper and a few hard scares.
-# Everything is synthesised here (no audio files), like the zombie groan.
+# v89: nearly everything is now a real recording in sounds/ (all CC0, see
+# sounds/CREDITS.md), in several takes. What has no file is synthesised here.
 #   - wind against the walls, always; birds by day, crickets by night
 #   - the camper creaks now and then
 #   - a heartbeat when health is low
@@ -41,7 +42,7 @@ func setup(host) -> void:
 	hit = player(-3.0)
 	bang = player(0.0)
 	breath = player(-12.0)
-	for i in 3: fx.append(player(-6.0))
+	for i in 5: fx.append(player(-6.0))
 	rain_loop = player(-80.0)
 	motor = player(-80.0)
 	rain_loop.stream = get_sound("rain")
@@ -153,7 +154,7 @@ func shriek(volume := -2.0) -> void:
 	one.volume_db = volume
 	one.play()
 	var t := create_tween()
-	t.tween_interval(1.3)
+	t.tween_interval(3.0)
 	t.tween_callback(func(): one.volume_db = -14.0)
 
 # v63: a one-shot for a routine action (chop, splash, pour, strike, tear).
@@ -215,7 +216,7 @@ func scare_ready(chance: float) -> bool:
 # v57: a real recording wins. Drop sounds/<kind>.ogg (or .wav/.mp3) into the
 # project and it replaces the made-up one, no code needed. The list of names
 # is in sounds/README.txt.
-const LOOPS := ["wind","crickets","birds","heart","rain","motor"]
+const LOOPS := ["wind","crickets","birds","heart","rain","motor","frogs","creek"]
 
 # v69 (G): sounds that have their own name, so a recording can replace
 # them, but borrow a synthesised one until it exists.
@@ -223,10 +224,28 @@ const STAND_INS := {"pat":"thump","swing":"whistle","hit":"thump","door":"creak"
 
 func get_sound(kind: String) -> AudioStream:
 	if not cache.has(kind):
-		var real: AudioStream = recorded(kind)
-		if real == null and STAND_INS.has(kind): real = get_sound(STAND_INS[kind])
-		cache[kind] = real if real != null else make(kind)
-	return cache[kind]
+		var real := takes(kind)
+		if real.is_empty(): real = [get_sound(STAND_INS[kind]) if STAND_INS.has(kind) else make(kind)]
+		cache[kind] = real
+	var all: Array = cache[kind]
+	if all.size() == 1: return all[0]
+	# v89: never the same take twice in a row. That was half of why it
+	# sounded like a machine.
+	var i := rng.randi() % all.size()
+	if i == int(last_take.get(kind,-1)): i = (i+1) % all.size()
+	last_take[kind] = i
+	return all[i]
+
+var last_take := {}
+
+# knock.ogg, knock_2.ogg, knock_3.ogg ...
+static func takes(kind: String) -> Array:
+	var out := []
+	var one_take := recorded(kind)
+	while one_take != null:
+		out.append(one_take)
+		one_take = recorded("%s_%d" % [kind,out.size()+1])
+	return out
 
 static func recorded(kind: String) -> AudioStream:
 	for ext in ["ogg","wav","mp3"]:

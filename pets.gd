@@ -107,6 +107,7 @@ func react(who: String, figure: Node3D, at: Vector3, level: int, place: String) 
 		3:
 			face(at)
 			figure.rise("Alert")
+			if h.sound != null and h.survival.dog_hurt == 0: h.sound.yours("bark",-9.0)
 
 # Low on the ledge with everything still but the eyes.
 func crouch(figure: Node3D) -> void:
@@ -158,6 +159,8 @@ func feed(who: String) -> void:
 	var figure: Node3D = dog if who == "dog" else cat
 	state[who].level = 1
 	state[who].left = 5.5
+	# It comes back to its bowl first.
+	if who == "dog": home_now()
 	figure.look_away()
 	figure.rise("Eat")
 	if who == "dog": want_yaw = 25.0
@@ -168,6 +171,7 @@ func pet_cat() -> void:
 	state.cat.left = 6.0
 	cat.watch(you())
 	cat.settle("Sit")
+	if h.sound != null: h.sound.yours("meow",-14.0)
 
 func greet(at: Vector3) -> void:
 	for who in state:

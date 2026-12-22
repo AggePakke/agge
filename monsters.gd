@@ -144,8 +144,11 @@ func sound(kind: String, volume := -6.0) -> void:
 	if player == null:
 		player = AudioStreamPlayer.new()
 		h.add_child(player)
-	if not cache.has(kind): cache[kind] = make_sound(kind)
-	player.stream = cache[kind]
+	# v89: a real recording (sounds/m_<kind>.ogg) when there is one.
+	if h.sound != null and h.sound.recorded("m_"+kind) != null: player.stream = h.sound.get_sound("m_"+kind)
+	else:
+		if not cache.has(kind): cache[kind] = make_sound(kind)
+		player.stream = cache[kind]
 	player.volume_db = volume
 	player.play()
 

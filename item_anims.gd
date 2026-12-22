@@ -320,7 +320,8 @@ func clear_door_tape() -> void:
 # A dull knock on the camper body.
 var thud_wav: AudioStreamWAV
 func thud() -> void:
-	if thud_wav == null:
+	var real: AudioStream = h.sound.get_sound("thump") if h.sound != null and h.sound.recorded("thump") != null else null
+	if real == null and thud_wav == null:
 		var rate := 22050
 		var n := int(rate*0.35)
 		var data := PackedByteArray()
@@ -336,7 +337,7 @@ func thud() -> void:
 		thud_wav.mix_rate = rate
 		thud_wav.data = data
 	var p := AudioStreamPlayer.new()
-	p.stream = thud_wav
+	p.stream = real if real != null else thud_wav
 	p.pitch_scale = randf_range(0.85,1.15)
 	h.add_child(p)
 	p.play()

@@ -80,7 +80,7 @@ func build_window() -> void:
 	cold.omni_range = 1.7
 	hp.root.add_child(cold)
 	bang_player = AudioStreamPlayer3D.new()
-	bang_player.stream = bang_stream()
+	bang_player.stream = hp.recorded_or("slam",bang_stream())
 	bang_player.unit_size = 4.0
 	bang_player.max_distance = 26.0
 	bang_player.volume_db = 2.0
