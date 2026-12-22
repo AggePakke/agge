@@ -124,10 +124,11 @@ func play(h,key: String,at: Vector3,db := -11.0,pitch := 1.0) -> void:
 	audio.volume_db = db
 	audio.pitch_scale = pitch
 	audio.play()
+	h.pets.heard(key,db)
 
-func card(h,parent: Node3D,key: String,at: Vector3,height: float,tint: Color) -> Sprite3D:
+func card(h,parent: Node3D,key: String,at: Vector3,height: float,tint: Color,picture: Texture2D = null) -> Sprite3D:
 	var sprite := Sprite3D.new()
-	sprite.texture = h.stage.load_picture(key)
+	sprite.texture = picture if picture != null else h.stage.load_picture(key)
 	sprite.pixel_size = height/maxi(1,sprite.texture.get_height())
 	sprite.shaded = false
 	sprite.modulate = tint
@@ -216,6 +217,18 @@ func reveal(h,key: String,at: Vector3,height: float,tone: Color,angle := 0.0) ->
 	image.rotation_degrees.y = angle
 	image.visible = true
 
+# A face close up, alive, on a small picture.
+func face_picture(h) -> Texture2D:
+	var live = preload("res://live.gd").new()
+	h.add_child(live)
+	var dead = preload("res://undead.gd").make(rng,0.88).root
+	dead.rotation_degrees.y = 180
+	live.stage(dead,Vector2i(72,56))
+	live.night(true)
+	live.lens(dead.eye().y,0.62,38.0)
+	h.get_tree().create_timer(6.0).timeout.connect(live.queue_free)
+	return live.get_texture()
+
 # v87: the same moment with one of the fourteen dead, eyes at the given height.
 func reveal_dead(h,at: Vector3,eye_y: float,size: float,tone: Color,angle: float,clip: String) -> bool:
 	var undead = preload("res://undead.gd")
@@ -238,7 +251,7 @@ func begin(h,key: String) -> void:
 	step = 0
 	if key=="knock": delayed_knock = false
 	if key=="following":
-		if not reveal_dead(h,Vector3(0.04,0,-5.0),1.86,0.92,Color("67727a"),180,"Reach"): reveal(h,"zombie_camp_hunched",Vector3(0.04,1.52,-4.50),1.37,Color("67727a"))
+		reveal_dead(h,Vector3(0.04,0,-5.25),1.86,0.92,Color("67727a"),180,"Reach")
 	if key=="echo":
 		play(h,"knock",Vector3(3,0,-1),-13)
 		caption.text = str(history.voice)+" is at the door again."
@@ -250,17 +263,40 @@ func begin(h,key: String) -> void:
 		"steps": play(h,"steps",Vector3(3,0,-3),-9,0.88)
 		"knock": play(h,"knock",Vector3(3,0,-1),-9)
 		"mirror":
-			image = card(h,h.get_meta("rear_view_mirror"),"scare_face_glass",Vector3(0.04,0,-0.061),0.148,Color("ede6de"))
+			# Somebody sits up behind you, and looks into the mirror too.
+			image = card(h,h.get_meta("rear_view_mirror"),"",Vector3(0.04,0,-0.061),0.148,Color("ede6de"),face_picture(h))
 			image.render_priority = 4
 			image.rotation.y = PI
 			image.visible = true
 		"shade","press":
-			reveal(h,"zombie_camp_hunched",Vector3(-1.87,1.32,0.08),1.69,Color(0.025,0.027,0.032,0.64),90)
+			# Flat against the cloth from the outside.
+			var dead = preload("res://undead.gd").make(rng,0.88).root
+			dead.play("Press" if current=="press" else "Reach",0.0)
+			var live = preload("res://live.gd").new()
+			h.add_child(live)
+			live.stage(dead,Vector2i(110,120))
+			live.profile(180.0,2.0)
+			image = card(h,h.world,"",Vector3(-1.87,1.32,0.08),1.9,Color(0.025,0.027,0.032,0.64),live.get_texture())
+			image.region_enabled = true
+			image.region_rect = Rect2(0,0,110,72)
+			image.rotation_degrees.y = 90
+			image.visible = true
+			image.tree_exiting.connect(live.queue_free)
 			play(h,"breath",Vector3(-2,0,-2),-10,0.8)
 		"extra","seat":
-			reveal(h,"passenger_butcher_sitcross",Vector3(-1.32,1.03,-2.36),1.77,Color("545a60"))
+			# Someone sits at the far end of the bench. They look at you.
+			var one: Node3D = preload("res://person.gd").make(["thin_man","drowned","grin","mask"][rng.randi()%4])
+			h.world.add_child(one)
+			one.play("Sit",0.0)
+			one.position = Vector3(-0.62,0,-2.22)
+			one.rotation_degrees.y = 90
+			one.unlit(Color("545a60"))
+			one.watch(h.camera.global_position,0.01 if current=="extra" else 0.9)
+			image = one
 		"pets":
 			play(h,"growl" if h.has_dog else "squeak",Vector3(0,-1,-3),-16,0.79)
+			# Both of them look at the same place, right behind you.
+			h.pets.stare(h.camera.global_position+h.camera.global_basis.z*1.1,5.0)
 		"stare","lunge":
 			play(h,"breath",Vector3(-1,0,-2),-14,0.8)
 		"voice","radio":
@@ -268,15 +304,26 @@ func begin(h,key: String) -> void:
 			caption.text = "It's "+str(history.voice)+".  Let me back in." if key=="voice" else "... "+last_interaction
 			caption.visible = true
 		"eyes":
-			reveal(h,"monster_wolf",h.outdoor.root.global_position+Vector3(-3.1,0.41,8.0),0.85,Color("333b42"),180)
+			image = preload("res://creatures.gd").make("wolf",1.05)
+			h.world.add_child(image)
+			image.global_position = h.outdoor.root.global_position+Vector3(-3.1,0,8.0)
+			image.shade(Color("333b42"),true)
+			image.play("Idle",0.0)
+			image.watch(h.camera.global_position)
+			image.grip = 1.0
+			image.rotation.y = atan2(3.1,-8.0)
 			for side in [-1,1]:
 				var dot := MeshInstance3D.new()
 				var q := QuadMesh.new()
 				q.size = Vector2(0.033,0.025)
 				dot.mesh = q
 				dot.material_override = h.dusk.ink(null,Color("d8b27f"))
-				dot.position = Vector3(0.065*side,0.18,0.02)
-				image.add_child(dot)
+				var skull := BoneAttachment3D.new()
+				skull.bone_name = "head"
+				image.bones.add_child(skull)
+				skull.add_child(dot)
+				skull.global_position = image.bones.global_transform*image.bones.get_bone_global_pose(image.bones.find_bone("head")).origin
+				dot.global_position = image.eye()+image.global_basis*Vector3(0.045*side,0.05,0.16)
 
 func cancel(h) -> void:
 	if is_instance_valid(image): image.queue_free()
@@ -284,8 +331,6 @@ func cancel(h) -> void:
 	if is_instance_valid(moving): moving.position = rest
 	moving = null
 	if caption: caption.visible = false
-	if current=="pets":
-		for a in [h.dusk.actors[1],h.dusk.actors[2]]: a.offset.x = 0.0
 	if current in ["stare","lunge"]: h.dusk.actors[0].offset.x = 0.0
 	if current!="": audio.stop()
 	current = ""
@@ -307,16 +352,12 @@ func act(h,delta: float) -> void:
 	if current=="extra": duration = 0.65
 	if current=="eyes": duration = 1.12
 	if current=="seat":
-		image.position.y = 1.04+sin(t*3)*0.018
 		duration = 1.2
 	if current in ["shade","press"]:
-		image.position.y = 1.35-0.48*smoothstep(1.1,2.4,t)
+		image.position.y = 1.72-0.30*smoothstep(1.6,2.4,t)
 		image.modulate.a = 0.62*(1.0-smoothstep(2.0,2.6,t))
 		if current=="press":
 			for cloth in h.dusk.cloths: cloth.position.x += 0.085*exp(-absf(t-1.1)*9)
-	if current=="pets":
-		for a in [h.dusk.actors[1],h.dusk.actors[2]]:
-			a.offset.x = 2*sin(PI*clampf(t/3.0,0,1))
 	if current in ["stare","lunge"] and h.companion.visible:
 		h.dusk.actors[0].offset.x = 1.5*sin(PI*clampf(t/2.5,0,1))
 	if current=="knock" and t>1.8 and step==0:
@@ -332,21 +373,32 @@ func act(h,delta: float) -> void:
 			step = 1
 			match current:
 				"cross","rush":
-					if not reveal_dead(h,Vector3(2,0,5.75),1.75,1.0,Color("635f60"),0,"Chase"):
-						reveal(h,"zombie_camp_hunched",Vector3(2,1.23,5.51),2.15,Color("635f60"),180)
+					reveal_dead(h,Vector3(2,0,5.75),1.75,1.0,Color("635f60"),0,"Chase")
 				"roof":
-					reveal(h,"scare_face_glass",Vector3(0.1,2.76,-0.47),0.66,Color("b1bac1"))
-					image.rotation.x = PI/2
+					# It lies on the roof and looks straight down through the hatch.
+					reveal_dead(h,Vector3(0.1,0,-0.47),1.9,0.9,Color("b1bac1"),0,"Press")
+					image.rotation_degrees = Vector3(-90,0,0)
+					image.position += Vector3(0.1,2.93,-0.47)-image.eye()
 				"fire": reveal(h,"monster_antlered",h.outdoor.root.global_position+Vector3(0,1.22,6.6),2.45,Color("ce9361"),180)
 				"lunge","return","blackout":
-					reveal(h,"scare_face_glass",h.camera.global_position-h.camera.global_basis.z*0.84,0.82,Color("a1aeae"))
-					image.global_basis = h.camera.global_basis
+					# Right in front of you, face to face, and the mouth opens.
+					var ahead: Vector3 = -h.camera.global_basis.z
+					reveal_dead(h,Vector3.ZERO,1.7,1.0,Color("a1aeae"),0,"Attack")
+					image.rotation.y = atan2(ahead.x,ahead.z)
+					image.position += h.camera.global_position+ahead*0.62+Vector3(0,-0.02,0)-image.eye()
+					image.set_meta("near",h.camera.global_position)
 			h.sound.slam(-5)
 			h.sound.sting(-7)
 		if step==1:
 			var u := t-delay
 			if current in ["cross","rush"]: image.position.x = 2.1-u*8
-			else: image.scale = Vector3.ONE*lerpf(0.76,1.06,clampf(u*10.0,0,1))
+			elif image.has_meta("near"):
+				var eye: Vector3 = image.get_meta("near")
+				# Held at arm's length whatever the body does, or its chest
+				# swings through your eyes.
+				var ahead: Vector3 = -h.camera.global_basis.z
+				image.position += eye+ahead*lerpf(0.62,0.44,clampf(u*2.0,0.0,1.0))+Vector3(0,-0.02,0)-image.eye()
+			elif image is Sprite3D: image.scale = Vector3.ONE*lerpf(0.76,1.06,clampf(u*10.0,0,1))
 			duration = delay+(0.76 if current=="fire" else 0.53)
 	if t>duration: cancel(h)
 

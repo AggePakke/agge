@@ -151,12 +151,36 @@ func hit(strength: float = 1.0) -> void:
 	screen_flash(Color(0.86,0.92,0.95,0.55*strength))
 	punch(strength)
 
-func lead_in() -> void:
-	# Two to five seconds where the night goes quiet and something breathes.
-	var wait := rng.randf_range(2.0,5.0)
+# v89: it takes its time. The animals know first; the night goes quiet; your
+# eyes creep closer without you. Now and then the crickets come back, as if it
+# was nothing, and that is when it happens.
+func lead_in(place := "rear") -> void:
+	var wait := rng.randf_range(2.6,5.5)
 	h.sound.silence(wait + 1.5)
+	if h.get("pets") != null:
+		h.pets.notice(h.pets.PLACES[place],2,place)
+		if h.pets.here("dog") and rng.randf() < 0.6: h.sound.yours("growl",-20.0,0.85)
 	if rng.randf() < 0.75: h.sound.breathe()
+	var cam: Camera3D = h.camera
+	var wide: float = cam.fov
+	var creep: Tween = h.create_tween()
+	creep.tween_property(cam,"fov",wide-7.0,wait).set_trans(Tween.TRANS_SINE)
+	var mode: String = h.detail_mode
 	await h.get_tree().create_timer(wait).timeout
+	if rng.randf() < 0.35:
+		# False alarm. Breathe out.
+		h.sound.silence(0.0)
+		await h.get_tree().create_timer(rng.randf_range(0.9,1.6)).timeout
+	creep.kill()
+	if h.detail_mode == mode: cam.fov = wide
+
+# Hands on the glass, one after another, and nobody there.
+func patter(spots: Array, facing: float) -> void:
+	for i in spots.size():
+		mark(spots[i],facing,i%2 == 1)
+		h.sound.play_fx("pat",-9.0+i*1.5,rng.randf_range(0.8,1.0))
+		h.anims.rattle(0.006+0.004*i)
+		await h.get_tree().create_timer(maxf(0.12,0.75-i*0.13)).timeout
 
 # A dark smeared hand on the glass; the fingers drag down a little.
 var print_tex: ImageTexture
@@ -205,34 +229,218 @@ func clear_marks() -> void:
 	marks.clear()
 
 
+# v89: the night itself takes you to a window or to the door. No click, and
+# no card: this is what a quiet night can be from day three. The director
+# decides how often (survival.start_night), and always with days in between.
+#   rear   something at the back glass. You get up and look. (rear, above)
+#   lens   a small knock. You put your eye to the hole. (main.jump_peephole)
+#   dark   the lantern goes out by itself. (blackout)
+# The view is cut in a blink, never moved, so it also works for people who
+# have turned "Camera shake" off.
+var seeing := ""
+func at(view: String) -> bool:
+	return seeing == view or h.detail_mode == view
+
+func wait(seconds: float) -> void:
+	await h.get_tree().create_timer(seconds).timeout
+
+func night(which := "") -> void:
+	var what: String = which if which != "" else pick(["rear","lens","dark"])
+	var cam: Camera3D = h.camera
+	var home: Transform3D = cam.transform
+	var fov: float = cam.fov
+	h.nightfx.release()
+	h.animation_busy = true
+	h.stage.cinematic = true
+	match what:
+		"rear":
+			h.sound.play_fx("scrape",-9.0,0.7)
+			h.pets.notice(h.pets.PLACES["rear"],2,"rear")
+			await wait(1.4)
+			await turn_to(Vector3(0.2,1.85,-4.43),34.0,1.3)
+			await wait(1.1)
+			await h.odd.eyes(true,0.30)
+			h.sound.yours("creak",-14.0,0.9)
+			h.set_rear_curtains(true)
+			await wait(0.9)
+			cam.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-1),0,0)),Vector3(0,1.94,-3.67))
+			cam.fov = 49
+			seeing = "rear"
+			await h.odd.eyes(false,0.35)
+			await rear()
+			await wait(1.2)
+			await h.odd.eyes(true,0.5)
+			seeing = ""
+			h.set_rear_curtains(false)
+			h.survival.night_notes.append(["Something was at the back window. It left its hands on the glass.","I looked out of the back window last night. I won't do that again."][rng.randi()%2])
+		"lens":
+			h.sound.play_fx("knock",-15.0,0.85)
+			h.pets.notice(h.pets.PLACES["door"],2,"door")
+			await wait(1.6)
+			await turn_to(Vector3(1.9,1.35,1.15),44.0,1.0)
+			await wait(1.5)
+			h.sound.play_fx("knock",-9.0,0.7)
+			await wait(1.0)
+			await h.odd.eyes(true,0.30)
+			h.sound.yours("creak",-14.0,0.9)
+			await wait(0.8)
+			cam.transform = home
+			h.guest.clear()
+			h.guest.picture().texture = null
+			h.show_lens()
+			h.message.text = ""
+			await h.odd.eyes(false,0.30)
+			await h.jump_peephole()
+			await wait(0.8)
+			await h.odd.eyes(true,0.4)
+			h.close_detail(true)
+			h.survival.night_notes.append("A small knock in the night. I put my eye to the hole. Something had its eye there already.")
+		"dark":
+			await blackout()
+			await h.odd.eyes(true,0.6)
+			h.survival.night_notes.append("The lantern went out by itself. I was not alone in the dark.")
+	h.message.text = ""
+	cam.transform = home
+	cam.fov = fov
+	await wait(0.7)
+	await h.odd.eyes(false,1.1)
+	h.stage.cinematic = false
+	h.animation_busy = false
+	h.survival.change_mood(-4)
+
+func turn_to(target: Vector3, fov: float, seconds: float) -> void:
+	var cam: Camera3D = h.camera
+	var to := cam.global_transform.looking_at(target,Vector3.UP).basis.get_rotation_quaternion()
+	var t: Tween = h.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_property(cam,"quaternion",to,seconds)
+	t.tween_property(cam,"fov",fov,seconds)
+	await t.finished
+
+# Never the same one twice in a row. force = review scripts only.
+var force := ""
+var last_way := ""
+func pick(ways: Array) -> String:
+	if force != "": return force
+	var pool := ways.filter(func(w): return w != last_way)
+	last_way = pool[rng.randi() % pool.size()]
+	return last_way
+
 # ---- rear window ----
 # Three ways it can go, so you never know which: it slams up at once; it
 # rises slowly and only stares, then lunges; or it comes, goes, and comes
 # back on the other side when you think it's over.
 
-func glass_strike() -> void:
-	if h.detail_mode != "rear" or h.dusk.face == null: return
-	var face: Sprite3D = h.dusk.face
-	face.visible = true
-	face.scale = Vector3.ONE*0.76
-	h.sound.slam()
-	h.sound.sting(0.0)
+# v89, three more:
+#   it hangs down from the roof, upside down, and looks from side to side;
+#   hands land on the glass one by one with nobody behind them, then it hits;
+#   it stands behind YOU, and you only see it because the glass is a mirror.
+
+func hanging() -> void:
+	var p := figure(h.world)
+	var root: Node3D = p.holder
+	h.sound.play_fx("scrape",-8.0,0.6)
+	h.nightfx.dust(Vector3(0.0,2.6,-3.9))
+	await h.get_tree().create_timer(1.5).timeout
+	if not at("rear"):
+		root.queue_free()
+		return
+	p.body.play("Press",0.0)
+	p.body.player.advance(0.0)
+	var far: float = p.body.press_reach()
+	root.rotation_degrees = Vector3(0,180,180)
+	var eye: Vector3 = p.body.eye()-root.global_position
+	var rest := Vector3(0.05-eye.x,1.96-eye.y,-4.66-far)
+	p.body.play("Idle",0.0)
+	var light := flash(h.world,Vector3(0.1,1.8,-4.05),Color("a8bccc"))
+	root.position = rest+Vector3(0,0.9,0)
 	var t: Tween = h.create_tween()
-	t.tween_property(face,"scale",Vector3.ONE,0.075).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.tween_interval(0.28)
-	t.tween_property(face,"scale",Vector3.ONE*0.84,0.09)
+	t.tween_property(root,"position",rest,2.8).set_trans(Tween.TRANS_SINE)
+	t.parallel().tween_property(light,"light_energy",0.55,2.4)
+	t.tween_property(p.body,"look",48.0,0.7).set_trans(Tween.TRANS_SINE)
+	t.tween_interval(0.5)
+	t.tween_property(p.body,"look",-20.0,0.9).set_trans(Tween.TRANS_SINE)
+	t.tween_property(p.body,"look",0.0,0.09)
+	t.tween_interval(0.75)
+	t.tween_callback(func():
+		p.body.bang()
+		light.light_energy = 1.7
+		hit(1.1)
+		mark(Vector3(-0.28,2.02,-4.49),180,false)
+		mark(Vector3(0.28,1.98,-4.49),180,true))
+	for i in 7:
+		t.tween_callback(func(): p.head.rotation_degrees.z = rng.randf_range(-26,26))
+		t.tween_interval(rng.randf_range(0.06,0.13))
+	t.tween_property(root,"position",rest+Vector3(0,1.3,0),0.16)
+	t.parallel().tween_property(light,"light_energy",0.0,0.16)
 	await t.finished
-	face.visible = false
-	if h.detail_mode == "rear":
-		mark(Vector3(-0.3,1.9,-4.49),0,false)
-		mark(Vector3(0.3,1.84,-4.49),0,true)
+	root.queue_free()
+	light.queue_free()
+	h.nightfx.thumps("roof",3)
+
+func mirrored() -> void:
+	# The picture of someone who would be standing at your shoulder.
+	var live = preload("res://live.gd").new()
+	h.add_child(live)
+	var who: Node3D = null
+	var known: String = preload("res://person.gd").key_of(h.survival.passenger) if h.survival.cast.visible() else ""
+	if known != "" and rng.randf() < 0.5: who = preload("res://person.gd").make(known,0.84)
+	else:
+		who = preload("res://undead.gd").make(rng,0.88).root
+		who.rotation_degrees.y = 180
+	live.stage(who,Vector2i(118,62))
+	live.night(true)
+	var tall: float = who.eye().y
+	live.lens(tall+0.02,2.6,30.0)
+	var pane := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.18,0.62)
+	pane.mesh = quad
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = live.get_texture()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.albedo_color = Color(0.75,0.85,0.95,0.0)
+	pane.material_override = m
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pane.position = Vector3(0.0,1.93,-4.488)
+	h.world.add_child(pane)
+	var t: Tween = h.create_tween()
+	t.tween_property(m,"albedo_color:a",0.42,2.2).set_trans(Tween.TRANS_SINE)
+	t.tween_interval(0.7)
+	# Each time the lamp dips it is a step nearer.
+	for gap in [1.7,1.05,0.62]:
+		t.tween_property(m,"albedo_color:a",0.02,0.08)
+		t.tween_interval(0.16)
+		t.tween_callback(func():
+			live.cam.position.z = gap
+			live.cam.position.y = tall+0.01
+			h.sound.play_fx("creak",-12.0,0.8))
+		t.tween_property(m,"albedo_color:a",0.40 if gap > 1.0 else 0.62,0.08)
+		t.tween_interval(0.95)
+	t.tween_callback(func(): h.sound.play_fx("breath",2.0,0.8))
+	t.tween_interval(1.5)
+	t.tween_callback(func():
+		h.sound.sting(-5.0)
+		punch(0.5))
+	t.tween_property(m,"albedo_color:a",0.0,0.05)
+	await t.finished
+	pane.queue_free()
+	live.queue_free()
 
 func rear() -> void:
 	await lead_in()
-	if h.detail_mode != "rear": return
-	if rng.randf() < 0.2 and h.dusk.face != null:
-		await glass_strike()
-		return
+	if not at("rear"): return
+	match pick(["slam","slam","hang","hands","mirror"]):
+		"hang":
+			await hanging()
+			return
+		"mirror":
+			await mirrored()
+			return
+		"hands":
+			await patter([Vector3(0.42,1.76,-4.49),Vector3(-0.44,1.80,-4.49),Vector3(0.16,1.90,-4.49),Vector3(-0.12,1.96,-4.49)],180.0)
+			if not at("rear"): return
 	var p := figure(h.world)
 	var root: Node3D = p.holder
 	root.rotation_degrees.y = 180
@@ -268,7 +476,7 @@ func rear() -> void:
 	t.tween_property(light,"light_energy",0.0,0.12)
 	t.tween_property(root,"position",rest + Vector3(0,-1.4,0),0.2).set_trans(Tween.TRANS_SINE)
 	await t.finished
-	if style == 2 and h.detail_mode == "rear":
+	if style == 2 and at("rear"):
 		# You think it's gone. Silence, then it's back, on the other side.
 		h.sound.silence(3.0)
 		await h.get_tree().create_timer(rng.randf_range(1.2,2.4)).timeout
@@ -289,7 +497,10 @@ func rear() -> void:
 # ---- windshield, as you fall asleep ----
 
 func windshield() -> void:
-	await lead_in()
+	await lead_in("front")
+	if rng.randf() < 0.45:
+		await patter([Vector3(0.95,1.50,5.36),Vector3(-0.80,1.55,5.36),Vector3(0.55,1.70,5.36),Vector3(-0.30,1.80,5.36)],180.0)
+		await h.get_tree().create_timer(rng.randf_range(0.5,1.3)).timeout
 	var p := figure(h.world)
 	var root: Node3D = p.holder
 	# The painted view stands close behind the windshield: flattened a little,
@@ -329,28 +540,48 @@ func windshield() -> void:
 # and no hand prints: it was never there.
 
 func glimpse() -> void:
-	var lights: Array = h.nightfx.cabin_lights()
-	var base := {}
-	for l in lights: base[l] = l.light_energy
-	var p := figure(h.world)
-	var root: Node3D = p.holder
-	root.rotation_degrees.y = 180
-	root.position = Vector3(rng.randf_range(-0.4,0.4),0.0,-3.3)
-	p.head.rotation_degrees.z = 22
+	# v89: half the time it is someone you know. They're on the bench, too.
+	var known: String = preload("res://person.gd").key_of(h.survival.passenger) if h.survival.cast.visible() else ""
+	var double := known != "" and (force == "double" or rng.randf() < 0.5)
+	var root: Node3D = null
+	var tilt: Callable
+	if double:
+		var p = preload("res://person.gd").make(known)
+		root = p
+		h.world.add_child(p)
+		tilt = func(angle): p.watch(h.camera.global_position,9.0,angle)
+	else:
+		var p := figure(h.world)
+		root = p.holder
+		root.rotation_degrees.y = 180
+		tilt = func(angle): p.head.rotation_degrees.z = rad_to_deg(angle)
 	root.visible = false
-	# Off, then on: and it's there. Off again, on: gone.
-	for l in lights: l.light_energy = base[l]*0.06
-	await h.get_tree().create_timer(0.08).timeout
-	for l in lights: l.light_energy = base[l]*0.8
-	root.visible = true
-	await h.get_tree().create_timer(0.22).timeout
-	for l in lights: l.light_energy = base[l]*0.06
-	await h.get_tree().create_timer(0.12).timeout
-	root.visible = false
-	for l in lights: l.light_energy = base[l]
+	# The flame dips, and it's there. It dips again: nearer, and its head has
+	# gone over. The third time there is only the aisle.
+	var n = h.nightfall
+	n.hold = true
+	for step in [[Vector3(0.12,0.0,-3.25),0.0,0.55],[Vector3(0.12,0.0,-1.55),0.55,0.40]]:
+		n.snuff = 0.05
+		h.odd.light(0.0,0.0,0.002)
+		await wait(0.42)
+		root.position = step[0]
+		tilt.call(step[1])
+		root.visible = true
+		await wait(0.10)
+		n.snuff = 0.75
+		h.odd.light(0.7,0.9,0.045)
+		await wait(step[2])
+		n.snuff = 0.05
+		h.odd.light(0.0,0.0,0.002)
+		await wait(0.12)
+		root.visible = false
+		h.sound.play_fx("creak",-13.0,0.75)
+		await wait(rng.randf_range(0.5,1.1))
+	n.snuff = 1.0
+	n.hold = false
 	root.queue_free()
 	h.sound.heart.volume_db = -6.0
-	h.message.text = "There was someone at the back of the camper. There is no one at the back of the camper."
+	h.survival.night_notes.append("I saw %s standing in the aisle. %s was on the bench the whole time." % [h.survival.passenger.name,h.survival.passenger.name] if double else "There was someone at the back of the camper. There was no one at the back of the camper.")
 	h.survival.change_mood(-2)
 
 # ---- v55: you open the door and it is right there ----
@@ -416,18 +647,23 @@ func door_lunge() -> void:
 # something hits the side of the camper right next to you.
 
 func blackout() -> void:
-	h.animation_busy = true
-	h.sound.silence(9.0)
-	var lights: Array = h.nightfx.cabin_lights()
-	var base := {}
-	for l in lights: base[l] = l.light_energy
+	# The lantern gutters, catches, and goes out. Then you listen.
+	h.sound.silence(12.0)
+	var n = h.nightfall
+	n.hold = true
 	for k in 5:
-		for l in lights: l.light_energy = base[l]*(0.0 if k%2 == 0 else rng.randf_range(0.2,0.8))
-		await h.get_tree().create_timer(rng.randf_range(0.05,0.2)).timeout
-	for l in lights: l.light_energy = base[l]*0.02
-	h.message.text = ""
+		n.snuff = 0.0 if k%2 == 0 else rng.randf_range(0.2,0.8)
+		h.odd.light(0.0,0.0,0.002 if k%2 == 0 else 0.02)
+		await wait(rng.randf_range(0.05,0.2))
+	n.snuff = 0.0
+	h.odd.light(0.0,0.0,0.003)
 	h.sound.breathe()
-	await h.get_tree().create_timer(rng.randf_range(1.6,2.8)).timeout
+	await wait(rng.randf_range(1.6,2.8))
+	if pick(["window","inside"]) == "inside":
+		await inside()
+		n.snuff = 1.0
+		n.hold = false
+		return
 	var p := figure(h.world)
 	var root: Node3D = p.holder
 	root.rotation_degrees.y = 180
@@ -465,14 +701,65 @@ func blackout() -> void:
 	await h.get_tree().create_timer(0.55).timeout
 	cam.fov = saved_fov
 	cam.rotation_degrees = saved_rot
-	for l in lights:
-		if is_instance_valid(l): l.light_energy = base[l]
+	n.snuff = 1.0
+	n.hold = false
 	mark(Vector3(-0.3,1.9,-4.49),0,false)
 	mark(Vector3(0.28,1.8,-4.49),0,true)
 	root.queue_free()
 	light.queue_free()
-	h.message.text = "The lights came back. The rear curtains are open. There are hand prints on the glass."
-	h.animation_busy = false
+
+# v89: it is in here. Every time something flickers it is nearer, and you
+# never see it take a step. Then the lamps come on and there is nobody.
+func inside() -> void:
+	var p := figure(h.world)
+	var root: Node3D = p.holder
+	var cam: Camera3D = h.camera
+	var eye: Vector3 = cam.global_position
+	root.rotation_degrees.y = 180
+	root.visible = false
+	p.body.play("Idle",0.0)
+	p.head.rotation_degrees.z = 16
+	if h.get("pets") != null: h.pets.home_now()
+	var saved_rot: Vector3 = cam.rotation_degrees
+	var saved_fov: float = cam.fov
+	var light := flash(h.world,Vector3.ZERO,Color("b9cbe0"))
+	light.omni_range = 2.6
+	var steps := [Vector3(0.05,0,-3.35),Vector3(0.12,0,-0.95),Vector3(0.10,0,0.95)]
+	for i in steps.size():
+		root.position = steps[i]
+		var look := Transform3D(Basis(),eye).looking_at(Vector3(steps[i].x,1.62,steps[i].z),Vector3.UP).basis.get_euler()
+		var turn: Tween = h.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+		turn.tween_property(cam,"rotation",look,0.5)
+		turn.tween_property(cam,"fov",[34.0,44.0,52.0][i],0.5)
+		await turn.finished
+		light.global_position = steps[i]+Vector3(0.45,1.95,0.95)
+		root.visible = true
+		for k in 2:
+			light.light_energy = 1.5
+			await h.get_tree().create_timer(0.09+0.05*i).timeout
+			light.light_energy = 0.0
+			await h.get_tree().create_timer(0.08).timeout
+		root.visible = false
+		h.sound.play_fx("creak",-9.0+i*2.0,0.8-0.08*i)
+		await h.get_tree().create_timer(rng.randf_range(0.9,1.7)-0.25*i).timeout
+	# The last one: no distance left at all.
+	p.body.play("Attack",0.0)
+	p.body.player.advance(0.12)
+	root.position += eye+Vector3(0,-0.03,-0.58)-p.body.eye()
+	light.global_position = eye+Vector3(0.25,0.25,-0.1)
+	light.light_energy = 1.8
+	root.visible = true
+	hit(1.4)
+	await h.get_tree().create_timer(0.34).timeout
+	light.light_energy = 0.0
+	root.visible = false
+	await wait(1.1)
+	var back: Tween = h.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	back.tween_property(cam,"rotation_degrees",saved_rot,0.5)
+	back.tween_property(cam,"fov",saved_fov,0.5)
+	await back.finished
+	root.queue_free()
+	light.queue_free()
 
 # ---- peephole: the head in its own little world, shown through the lens ----
 
@@ -518,4 +805,4 @@ func peephole_texture() -> Array:
 		key.position = cam.position+Vector3(-0.22,0.2,0)
 		key.light_energy = 1.7
 	vp.add_child(key)
-	return [vp,p]
+	return [vp,p,cam,key]

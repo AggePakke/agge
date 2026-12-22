@@ -1925,6 +1925,43 @@ func item_info(label: String) -> Array:
 	if BELONGINGS.has(label): return [label,BELONGINGS[label][0],BELONGINGS[label][1]]
 	return [label,1,decor_height(label)]
 
+# A living figure in the place of a painted one. It takes the sprite's tint.
+func stand_in(area: Area3D, s: Sprite3D, one: Node3D) -> void:
+	if one == null: return
+	s.visible = false
+	area.add_child(one)
+	one.rotation.y = rng.randf()*TAU
+	area.set_meta("figure",one)
+	if one.has_method("settle"): one.settle("Sit" if one.kind == "dog" else "Lie")
+
+# They look at you when you come near; the dog stands up.
+func animate_figures(delta: float) -> void:
+	for area in pickups+([survivor] if survivor != null and is_instance_valid(survivor) else []):
+		if not is_instance_valid(area) or not area.has_meta("figure"): continue
+		var one: Node3D = area.get_meta("figure")
+		if not is_instance_valid(one) or not area.visible: continue
+		one.shade(area.get_meta("sprite").modulate)
+		var gap: float = area.global_position.distance_to(body.global_position)
+		var moved: float = area.get_meta("was",area.global_position).distance_to(area.global_position)/maxf(delta,0.001)
+		var way: Vector3 = area.global_position-area.get_meta("was",area.global_position)
+		area.set_meta("was",area.global_position)
+		if moved > 0.1:
+			one.rotation.y = lerp_angle(one.rotation.y,atan2(way.x,way.z),minf(1.0,delta*8.0))
+			if one.has_method("drive"): one.drive(moved)
+			continue
+		if one.has_method("drive"): one.drive(0.0)
+		var near := gap < 4.5
+		if near == bool(area.get_meta("near",false)): continue
+		area.set_meta("near",near)
+		if one.has_method("settle"):
+			if near:
+				one.watch(camera.global_position)
+				one.rise("Idle") if one.kind == "dog" else one.settle("Sit")
+			else:
+				one.look_away()
+				one.settle("Sit" if one.kind == "dog" else "Lie")
+		else: one.watch(camera.global_position if near else Vector3.INF,0.8)
+
 func add_pickup(label: String, foot: Vector3) -> void:
 	var info := item_info(label)
 	var texture := art_for(info[0])
@@ -1955,6 +1992,8 @@ func add_pickup(label: String, foot: Vector3) -> void:
 	var width := height*float(texture.get_width())/texture.get_height()
 	s.name = "Sprite"
 	area.set_meta("sprite",s)
+	# v89: the dog and the cat are figures; the sprite only carries the light.
+	if label in ["Dog","Cat"]: stand_in(area,s,preload("res://creatures.gd").make(label.to_lower(),1.0))
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(maxf(width,0.2),maxf(height,0.2),maxf(width,0.2))
@@ -2196,6 +2235,7 @@ func _process(delta: float) -> void:
 			return
 	move(delta)
 	move_dog(delta)
+	animate_figures(delta)
 	move_survivor(delta)
 	update_zombie(delta)
 	scare.update(delta,phase,clock)
@@ -2252,6 +2292,10 @@ func build_survivor() -> void:
 	s.shaded = false
 	s.name = "Sprite"
 	survivor.set_meta("sprite",s)
+	var alive: Node3D = preload("res://person.gd").from(survivor_person,0.82)
+	if alive != null:
+		stand_in(survivor,s,alive)
+		alive.pose = "cross"
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(0.6,1.7,0.6)

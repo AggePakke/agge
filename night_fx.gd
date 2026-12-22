@@ -3,7 +3,7 @@ extends RefCounted
 # the camper shows it: shadows walking past the curtains, a face at the rear
 # window, thumps on the roof and under the floor, headlights sweeping the cabin,
 # the lights dying, a muzzle flash, a storm shaking everything.
-# Only existing art is used (passenger and dog sprites as silhouettes).
+# v89: every shadow and face out there is a living figure, not a cut-out.
 
 var h
 var busy: Array = []
@@ -48,31 +48,31 @@ func play(event: String) -> void:
 	focus(event)
 	match event:
 		"vandrere":
-			shadows_pass(3,"passenger_older_man",1.75)
+			shadows_pass(3,"dead",1.75,0.7,true)
 			sound_at(0.3,"steps",-8.0)
 			later(3.0,func(): h.play_door_rattle())
 			sound_at(3.0,"scrape",-8.0)
 		"tyv":
-			shadows_pass(1,"passenger_beanie",1.75)
+			shadows_pass(1,"someone",1.75,0.7,true)
 			sound_at(1.6,"glass",-8.0)
 			later(2.5,func(): h.play_door_rattle())
 		"ulv":
-			shadows_pass(1,"hund",0.85,1.4)
+			shadows_pass(1,"wolf",0.95,1.4)
 			sound_at(0.2,"howl",-10.0)
 			sound_at(2.6,"growl",-6.0)
 		"dyr":
-			shadows_pass(1,"hund",0.7,0.9)
+			shadows_pass(1,"wolf",0.78,0.9)
 			sound_at(0.6,"scrape",-10.0)
 			sound_at(1.8,"thump",-8.0)
 			later(1.8,func(): h.anims.rattle(0.015))
 		"vildsvin":
-			shadows_pass(1,"hund",0.7,0.9)
+			shadows_pass(1,"wolf",0.78,0.9)
 			sound_at(0.4,"growl",-6.0,1.6)
 			later(2.0,func():
 				h.anims.rattle(0.04)
 				h.anims.thud())
 		"hjort":
-			shadows_pass(1,"hund",1.1,2.2)
+			shadows_pass(1,"moose",1.75,0.8)
 			sound_at(0.3,"steps",-16.0,1.3)
 		"vindue":
 			rear_face()
@@ -109,7 +109,7 @@ func play(event: String) -> void:
 			later(0.4,func(): h.anims.rattle(0.03))
 			sound_at(0.3,"knock",-4.0)
 		"raab":
-			later(1.0,func(): shadows_pass(1,"passenger_asha",1.7,1.0))
+			later(1.0,func(): shadows_pass(1,"asha",1.7,1.0,true))
 			sound_at(0.3,"shriek",-20.0,0.6)
 		"kulde", "m_freeze": frost()
 		"rotter", "hare":
@@ -145,7 +145,7 @@ func play(event: String) -> void:
 			later(2.2,func(): h.anims.rattle(0.02))
 		"f_stranger":
 			sound_at(0.3,"steps",-12.0)
-			later(0.6,func(): shadows_pass(1,"passenger_older_man",1.8,0.4))
+			later(0.6,func(): shadows_pass(1,"someone",1.8,0.4))
 			sound_at(2.4,"steps",-16.0)
 		"f_barrel": rain()
 		"f_farm": lamp_glow()
@@ -163,11 +163,11 @@ func play(event: String) -> void:
 			sound_at(1.9,"glass",-6.0)
 			sound_at(0.4,"breath",-10.0)
 		"m_child":
-			shadows_pass(1,"passenger_teen",1.15,0.6)
+			shadows_pass(1,"teen",1.25,0.6,true)
 			sound_at(0.4,"shriek",-20.0,1.7)
-		"m_pointer": shadows_pass(1,"passenger_older_man",1.9,0.5)
+		"m_pointer": shadows_pass(1,"dead",1.9,0.5,true)
 		"m_horde":
-			shadows_pass(6,"passenger_older_man",1.75,1.1)
+			shadows_pass(6,"dead",1.75,1.1)
 			sound_at(0.3,"steps",-4.0)
 			for i in 4: later(1.5+i*0.7,func(): h.play_door_rattle())
 			sound_at(1.5,"knock",-2.0,0.8)
@@ -183,7 +183,7 @@ func play(event: String) -> void:
 		"f_rustle":
 			sound_at(0.3,"scrape",-12.0,1.4)
 			later(0.9,func(): h.anims.rattle(0.012))
-			later(1.2,func(): shadows_pass(1,"hund",0.6,1.6))
+			later(1.2,func(): shadows_pass(1,"fox",0.62,1.6))
 		"mareridt":
 			# v69: a nightmare leaves a face at the glass for a heartbeat.
 			later(1.0,func(): eyes(Color("d24a3a"),1.5))
@@ -192,7 +192,7 @@ func play(event: String) -> void:
 		# luck nights get a small thing to look at too.
 		"l_herd":
 			# v69b: the herd walking past, close, for a long time.
-			shadows_pass(8,"passenger_older_man",1.75,0.35)
+			shadows_pass(8,"dead",1.75,0.35)
 			for i in 5: sound_at(0.3+i*0.9,"steps",-8.0,0.8+0.05*i)
 			later(2.5,func(): h.anims.rattle(0.02))
 		"l_ice":
@@ -222,7 +222,7 @@ func play(event: String) -> void:
 			later(0.5,func(): h.anims.heartbeat())
 		"p_mother":
 			sound_at(0.3,"knock",-8.0,1.2)
-			later(0.8,func(): shadows_pass(2,"passenger_teen",1.3,0.5))
+			later(0.8,func(): shadows_pass(2,"teen",1.35,0.5))
 		"f_cat":
 			sound_at(0.3,"squeak",-10.0,1.3)
 			later(1.0,func(): thumps("floor",1))
@@ -253,26 +253,100 @@ func tw() -> Tween:
 
 # A dark shape slides along the outside of the curtains, as if someone (or
 # something) walks past in the light of the lantern.
+# v89: the shadow is a living figure seen from the side (live.gd), so legs
+# swing, arms hang and heads turn. It is a picture on the cloth: nothing can
+# come through it.
+const Live := preload("res://live.gd")
+const TALL := {"wolf":0.92,"moose":2.45}
 var curtain_shadows: Array[Sprite3D] = []
-func shadows_pass(count: int, sprite: String, height: float, speed: float = 0.7) -> void:
-	var tex: Texture2D = h.stage.load_picture(sprite)
-	if tex == null: return
-	# Only the part of the figure that rises above the lower curtain edge is
-	# shown, so it reads as a shadow on the fabric and not on the bench.
-	var tw_px := tex.get_width()
-	var th_px := tex.get_height()
-	var show := 0.55 if height > 1.3 else 0.5
-	var px := height/th_px
+
+# who: "dead", "wolf", "moose", a passenger's model, or "someone".
+func walker_for(who: String) -> Node3D:
+	match who:
+		"wolf","moose","fox": return preload("res://creatures.gd").make(who)
+		"dead": return preload("res://undead.gd").make(rng_dead,0.88).root
+		"someone":
+			var known := ["older_man","trucker","hunter","thin_man","grin","nurse","drowned"]
+			return preload("res://person.gd").make(known[randi() % known.size()],0.84)
+	return preload("res://person.gd").make(who,0.84)
+
+# stops = the last one stands still half way, and turns towards the cloth.
+# v89: the moon comes out behind the curtain, so there is something for the
+# shadow to be dark against. Without it you only saw black on black.
+var glow: MeshInstance3D
+var glow_tween: Tween
+func moonlit(seconds: float) -> void:
+	if glow == null or not is_instance_valid(glow):
+		var soft := GradientTexture2D.new()
+		soft.fill = GradientTexture2D.FILL_RADIAL
+		soft.fill_from = Vector2(0.5,0.5)
+		soft.fill_to = Vector2(1.0,0.5)
+		soft.gradient = Gradient.new()
+		soft.gradient.offsets = PackedFloat32Array([0.0,0.55,1.0])
+		soft.gradient.colors = PackedColorArray([Color.WHITE,Color(0.55,0.55,0.55),Color.BLACK])
+		glow = MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(6.4,1.5)
+		glow.mesh = quad
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.albedo_texture = soft
+		m.render_priority = -1
+		glow.material_override = m
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		glow.rotation_degrees.y = 90
+		glow.position = Vector3(-1.915,1.72,-0.7)
+		h.world.add_child(glow)
+	glow.visible = true
+	var m2: StandardMaterial3D = glow.material_override
+	m2.albedo_color = Color.BLACK
+	if glow_tween != null and glow_tween.is_valid(): glow_tween.kill()
+	glow_tween = glow.create_tween()
+	var t := glow_tween
+	t.tween_property(m2,"albedo_color",Color(0.20,0.045,0.04),1.6).set_trans(Tween.TRANS_SINE)
+	t.tween_interval(maxf(0.1,seconds-1.8))
+	t.tween_property(m2,"albedo_color",Color.BLACK,1.6).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(glow.hide)
+
+func shadows_pass(count: int, who: String, height: float, speed: float = 0.7, stops := false) -> void:
+	var made: Array = []
+	moonlit(float(count-1)*2.2+7.5/speed+(4.0 if stops else 0.0))
 	for i in count:
+		# Six walk past as three figures; you never see two of a kind at once.
+		var live: SubViewport = made[i % 3][0] if i >= 3 else null
+		var walker: Node3D = made[i % 3][1] if i >= 3 else null
+		var animal := who in ["wolf","moose","fox"]
+		var top: float = TALL.get(who,2.02)
+		if live == null:
+			walker = walker_for(who)
+			if walker == null: return
+			live = Live.new()
+			h.add_child(live)
+			live.stage(walker,Vector2i(roundi(110*(1.75 if animal else 0.9)),110))
+			live.profile(90.0 if who == "dead" else -90.0,top)
+			live.set_meta("users",0)
+			made.append([live,walker])
+		live.set_meta("users",int(live.get_meta("users"))+1)
+		var over := height/(top*0.86)
+		if who == "wolf": over = height/0.92
+		var pace: float = 1.02*speed/over
+		if walker.has_method("drive"):
+			if animal: walker.drive(pace,true)
+			elif who == "dead": walker.play("Walk",0.0,clampf(pace*0.8,0.45,1.5))
+			else: walker.drive(pace)
+		# Only the part of the figure that rises above the lower curtain edge is
+		# shown, so it reads as a shadow on the fabric and not on the bench.
+		var show := 0.60 if height > 1.3 else 0.74
 		var s := Sprite3D.new()
-		s.texture = tex
+		s.texture = live.get_texture()
 		s.region_enabled = true
-		s.region_rect = Rect2(0,0,tw_px,th_px*show)
-		s.pixel_size = px
+		s.region_rect = Rect2(0,0,live.size.x,live.size.y*show)
+		s.pixel_size = top*over/live.size.y
 		s.modulate = Color(0.02,0.0,0.0,0.82)
 		s.shaded = false
 		s.transparent = true
-		s.no_depth_test = false
 		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		s.rotation_degrees.y = 90
 		var halo := s.duplicate() as Sprite3D
@@ -281,27 +355,71 @@ func shadows_pass(count: int, sprite: String, height: float, speed: float = 0.7)
 		halo.rotation_degrees = Vector3.ZERO
 		halo.position = Vector3(0,0,-0.004)
 		s.add_child(halo)
-		var vis_h := th_px*show*px
-		var bottom := 1.27 if height > 1.3 else 1.25
-		var y := bottom + vis_h*0.5
+		var y: float = 1.27+live.size.y*show*s.pixel_size*0.5
 		# In front of the deepest pleats (x -1.92) so the folds do not hide it.
 		s.position = Vector3(-1.905,y,-4.0)
 		h.world.add_child(s)
 		curtain_shadows.append(s)
+		s.tree_exiting.connect(func():
+			if not is_instance_valid(live): return
+			live.set_meta("users",int(live.get_meta("users"))-1)
+			if int(live.get_meta("users")) <= 0: live.queue_free())
 		var dur := 7.5/speed
 		var t := s.create_tween()
 		t.tween_interval(float(i)*2.2)
-		t.tween_property(s,"position:z",3.6,dur).from(-4.0)
-		t.parallel().tween_method(func(v): s.position.y = y + 0.025*sin(v*18.0),0.0,1.0,dur)
+		if stops and i == count-1 and not animal:
+			t.tween_property(s,"position:z",-0.75,dur*0.43).from(-4.0)
+			t.tween_callback(func(): halt(walker,who))
+			t.tween_interval(3.6)
+			t.tween_callback(func(): go_on(walker,who,pace))
+			t.tween_interval(0.4)
+			t.tween_property(s,"position:z",3.6,dur*0.57)
+		else: t.tween_property(s,"position:z",3.6,dur).from(-4.0)
 		t.tween_callback(s.queue_free)
+
+func painted_shadow(key: String, height: float, speed: float) -> void:
+	moonlit(7.5/speed)
+	var tex: Texture2D = h.stage.load_picture(key)
+	if tex == null: return
+	var s := Sprite3D.new()
+	s.texture = tex
+	s.region_enabled = true
+	s.region_rect = Rect2(0,0,tex.get_width(),tex.get_height()*0.55)
+	s.pixel_size = height/tex.get_height()
+	s.modulate = Color(0.02,0.0,0.0,0.82)
+	s.shaded = false
+	s.transparent = true
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	s.rotation_degrees.y = 90
+	s.position = Vector3(-1.905,1.26+height*0.275,-4.0)
+	h.world.add_child(s)
+	curtain_shadows.append(s)
+	var t := s.create_tween()
+	t.tween_property(s,"position:z",3.6,7.5/speed)
+	t.tween_callback(s.queue_free)
+
+# It has stopped. It turns to the cloth, and the hands come up.
+func halt(walker: Node3D, who: String) -> void:
+	if not is_instance_valid(walker): return
+	if who == "dead": walker.play("Idle",0.3)
+	else: walker.drive(0.0)
+	var t := walker.create_tween()
+	t.tween_interval(0.7)
+	t.tween_property(walker,"rotation_degrees:y",180.0 if who == "dead" else 0.0,0.9).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(func():
+		if who == "dead": walker.play("Reach",0.5)
+		if h.sound != null: h.sound.play_fx("scrape",-13.0,0.75))
+
+func go_on(walker: Node3D, who: String, pace: float) -> void:
+	if not is_instance_valid(walker): return
+	walker.create_tween().tween_property(walker,"rotation_degrees:y",90.0 if who == "dead" else -90.0,0.4)
+	if who == "dead": walker.play("Walk",0.3,clampf(pace*0.8,0.45,1.5))
+	else: walker.drive(pace)
 
 # ---------- A face at the rear window ----------
 
 var rng_dead := RandomNumberGenerator.new()
 func rear_face() -> void:
-	var tex: Texture2D = h.stage.load_picture("besoegende")
-	if tex == null: tex = h.stage.load_picture("passenger_older_woman")
-	if tex == null: return
 	# v87: one of the dead rises behind the pane and lays its hands on it.
 	var undead = preload("res://undead.gd")
 	if undead.available():
@@ -326,27 +444,6 @@ func rear_face() -> void:
 		up.tween_callback(z.queue_free)
 		up.tween_callback(close_rear)
 		return
-	var s := Sprite3D.new()
-	s.texture = tex
-	s.pixel_size = 1.9/tex.get_height()
-	# Unshaded and pale, so it reads through the dark glass and the rain.
-	s.modulate = Color(0.66,0.76,0.64)
-	s.shaded = false
-	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	s.position = Vector3(0.18,0.25,-4.85)
-	h.world.add_child(s)
-	# The rear curtains are drawn at night: they slide open as it rises.
-	h.set_rear_curtains(true)
-	var t := tw()
-	t.tween_interval(0.8)
-	t.tween_property(s,"position:y",1.22,1.6).set_trans(Tween.TRANS_SINE)
-	t.tween_property(s,"position:z",-4.66,0.25)
-	t.tween_callback(func(): h.anims.rattle(0.02))
-	t.tween_interval(2.4)
-	t.tween_property(s,"position:y",0.0,1.2).set_trans(Tween.TRANS_SINE)
-	t.tween_callback(s.queue_free)
-	t.tween_callback(close_rear)
 
 # ---------- Thumps ----------
 
@@ -391,8 +488,7 @@ func thumps(where: String, count: int) -> void:
 					var k := tw()
 					k.tween_property(hatch,"rotation_degrees:x",r+4.0,0.05)
 					k.tween_property(hatch,"rotation_degrees:x",r,0.12)
-			elif h.v4.dog != null and h.has_dog:
-				h.anims.hop(h.v4.dog,0.06,1))
+			else: h.pets.notice(h.pets.PLACES.floor,1))
 
 # ---------- Lights ----------
 
@@ -508,19 +604,6 @@ func window_man() -> void:
 		outside = z
 		overlays.append(z)
 		return
-	var tex: Texture2D = h.stage.load_picture("passenger_older_man")
-	if tex == null: return
-	h.set_rear_curtains(true)
-	outside = Sprite3D.new()
-	outside.texture = tex
-	outside.pixel_size = 1.72/tex.get_height()
-	outside.modulate = Color(0.045,0.055,0.075)
-	outside.shaded = false
-	outside.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	outside.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	outside.position = Vector3(-0.10,1.22,-4.95)
-	h.world.add_child(outside)
-	overlays.append(outside)
 
 func window_gone() -> void:
 	if outside != null and is_instance_valid(outside): outside.queue_free()
@@ -881,21 +964,10 @@ func lamp_dip() -> void:
 
 func alert(hostile: bool) -> void:
 	if hostile: lamp_dip()
-	var dog: Node3D = h.v4.dog
-	if h.has_dog and dog != null and dog.visible and (not alerted.has(dog) or head_only):
-		if not head_only: alerted[dog] = [dog.position,dog.rotation_degrees,dog.scale]
-		head_only = false
-		var t := tw()
-		t.tween_property(dog,"position:y",dog.position.y+0.05,0.18).set_trans(Tween.TRANS_QUAD)
-		t.parallel().tween_property(dog,"scale",Vector3(dog.scale.x,dog.scale.y*1.12,dog.scale.z),0.18)
-		if hostile:
-			t.tween_property(dog,"rotation_degrees:y",dog.rotation_degrees.y+160.0,0.35).set_trans(Tween.TRANS_SINE)
-			# Hackles: a small tremble now and then.
-			for i in 4:
-				t.tween_property(dog,"position:x",dog.position.x+0.012,0.05)
-				t.tween_property(dog,"position:x",dog.position.x,0.05)
-				t.tween_interval(0.5)
-		if h.sound != null and hostile: h.sound.play_fx("growl",-12.0,1.35)
+	if hostile:
+		h.pets.notice(h.pets.PLACES[watch_place()],2,"door" if watch_place() == "door" else "")
+		if h.pets.here("dog") and h.sound != null: h.sound.play_fx("growl",-12.0,1.35)
+	else: h.pets.notice(h.pets.PLACES[watch_place()],1)
 	var p: Node3D = h.companion
 	# A 3D figure sits on the bench; only the flat ones are lifted and tilted.
 	if p != null and p.visible and not h.survival.cast.visible() and not alerted.has(p) and not h.survival.passenger.is_empty():
@@ -907,7 +979,6 @@ func alert(hostile: bool) -> void:
 
 # v69 (Agge's idea 8): the dog lifts its head a moment before the sound.
 # A pose, not a movement: it just is that way now.
-var head_only := false
 func first_night_walker() -> void:
 	later(2.6,func(): head_up())
 	sound_at(2.8,"growl",-16.0,0.9)
@@ -915,19 +986,18 @@ func first_night_walker() -> void:
 		if h.detail_mode == "" and not h.looking_forward:
 			focused = true
 			h.peek_frame(FOCUS["curtains"]))
-	later(4.0,func(): shadows_pass(1,"passenger_older_man",1.75,0.42))
+	later(4.0,func(): shadows_pass(1,"dead",1.75,0.42,true))
 	sound_at(4.2,"steps",-13.0,0.8)
 	sound_at(9.0,"steps",-15.0,0.75)
 	later(15.5,func():
 		if focused: h.peek_frame(FOCUS["hatch"]))
 
 func head_up() -> void:
-	var dog: Node3D = h.v4.dog
-	if not h.has_dog or dog == null or not dog.visible or alerted.has(dog): return
-	alerted[dog] = [dog.position,dog.rotation_degrees,dog.scale]
-	head_only = true
-	dog.position.y += 0.04
-	dog.scale = Vector3(dog.scale.x,dog.scale.y*1.1,dog.scale.z)
+	h.pets.notice(h.pets.PLACES[watch_place()],0)
+
+# Where tonight's trouble is, for the animals.
+func watch_place() -> String:
+	return {"rear":"rear","curtains":"curtain","door":"door","hatch":"roof","floor":"floor"}.get(EVENT_FOCUS.get(str(h.survival.current_event),"curtains"),"curtain")
 
 func settle() -> void:
 	for n in alerted:
@@ -938,7 +1008,7 @@ func settle() -> void:
 		t.parallel().tween_property(n,"rotation_degrees",v[1],0.5)
 		t.parallel().tween_property(n,"scale",v[2],0.5)
 	alerted.clear()
-	head_only = false
+	h.pets.calm()
 
 # v72 (night plan): quiet nights stop being safe to ignore. The later the run,
 # the more often a quiet night has something in it that never becomes an event:
@@ -952,6 +1022,10 @@ func silent(day: int, rng: RandomNumberGenerator) -> void:
 	# v86: things you only see, because of where the light comes from.
 	if day >= 2: pool += ["crosses","lens"]
 	if day >= 4: pool += ["window","window"]
+	# v89: hands on the back window, one by one. Or somebody in the aisle.
+	if day >= 5: pool += ["hands"]
+	if day >= 7: pool += ["glimpse"]
+	if h.survival.mood < 35: pool += ["glimpse","glimpse"]
 	if h.get("odd") != null and h.odd.STANDS.has(h.odd.id_of()) and h.survival.cast.visible(): pool += ["turned","turned"]
 	quiet_sight(pool[rng.randi() % pool.size()],rng)
 
@@ -972,8 +1046,24 @@ func quiet_sight(what: String, rng: RandomNumberGenerator) -> void:
 			later(7.6,func(): h.nightfall.cloud(h,func(): window_gone(),1.6))
 			later(11.5,func():
 				if focused: h.peek_frame(FOCUS["hatch"]))
+		"hands":
+			later(0.6,func(): h.set_rear_curtains(true))
+			later(1.0,func(): head_up())
+			later(1.4,func():
+				if h.detail_mode == "" and not h.looking_forward:
+					focused = true
+					h.peek_frame([Vector3(0.1,1.80,-2.3),Vector3(0.02,1.90,-4.43),36.0]))
+			later(2.6,func(): h.scares().patter([Vector3(0.40,1.74,-4.49),Vector3(-0.42,1.79,-4.49),Vector3(0.20,1.92,-4.49),Vector3(-0.16,2.00,-4.49)],180.0))
+			later(9.0,func():
+				if focused: h.peek_frame(FOCUS["hatch"]))
+		"glimpse":
+			later(1.2,func():
+				if h.detail_mode == "" and not h.looking_forward:
+					focused = true
+					h.peek_frame([Vector3(0.1,1.66,2.0),Vector3(0.02,1.38,-3.0),46.0]))
+			later(2.4,func(): h.scares().glimpse())
 		"crosses":
-			h.nightfall.passes(h,2.2,5.5,["passenger_older_man","passenger_beanie"][rng.randi()%2])
+			h.nightfall.passes(h,2.2,5.5)
 			later(3.6,func(): head_up())
 		"lens":
 			later(1.6,func():
@@ -1003,7 +1093,7 @@ func quiet_sight(what: String, rng: RandomNumberGenerator) -> void:
 				if h.detail_mode == "" and not h.looking_forward:
 					focused = true
 					h.peek_frame(FOCUS["curtains"]))
-			later(3.0,func(): shadows_pass(1,["passenger_older_man","passenger_beanie","zombie_camp_hunched"][rng.randi()%3],1.75,0.4))
+			later(3.0,func(): shadows_pass(1,["dead","someone"][rng.randi()%2],1.75,0.4,true))
 			sound_at(3.2,"steps",-14.0,0.8)
 			later(13.0,func():
 				if focused: h.peek_frame(FOCUS["hatch"]))

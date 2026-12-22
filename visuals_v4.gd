@@ -430,7 +430,7 @@ func sleep_in_seat() -> void:
 	tween.parallel().tween_property(h.camera,"rotation_degrees",Vector3(-20,180,-7),0.8)
 	await tween.finished
 	# v43: rarely, as your eyes close, something is at the windshield.
-	if h.night and h.sound.scare_ready(0.08): await windshield_face()
+	if h.night and h.sound.scare_ready(0.14): await windshield_face()
 	var close_eyes: Tween = h.create_tween()
 	close_eyes.tween_property(fade,"color:a",1.0,0.7)
 	await close_eyes.finished
@@ -488,7 +488,7 @@ func capture() -> void:
 
 func verify() -> void:
 	assert(h.companion is Node3D and not h.companion is Sprite3D)
-	assert(h.companion.get_child(0) is Sprite3D and dog.get_child_count()==1)
+	assert(h.companion.get_child(0) is Sprite3D)
 	h.open_fridge()
 	assert(h.detail_mode == "fridge")
 	h.close_detail()

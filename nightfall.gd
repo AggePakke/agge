@@ -32,6 +32,9 @@ var covered := 0.0          # seconds left with somebody at the peephole
 var flame := 1.65
 var flame_at := Vector3.ZERO
 
+# v89: 1 = the lantern burns, 0 = something has put it out.
+var snuff := 1.0
+
 func source(h,at: Vector3,radius: float,tint: Color) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.position = at
@@ -167,6 +170,7 @@ func tick(h,dt: float) -> void:
 		else:
 			key = ""
 			hold = false
+			snuff = 1.0
 			clouded = 0.0
 			for l in [rear,side,moon,shaft]: l.light_energy = 0.0
 			lens.albedo_color = Color.BLACK
@@ -191,7 +195,8 @@ func tick(h,dt: float) -> void:
 	for i in branches.size():
 		branches[i].rotation.z += (0.10 if key in STORMY else 0.025)*sin(time*(0.7+0.13*i)*(2.4 if key in STORMY else 1.0)+i*1.9)*dt
 	# The flame is never quite still, so neither are the shadows.
-	lamp.light_energy = flame*(0.90+0.07*sin(time*7.3)+0.05*sin(time*12.7+1.3))
+	lamp.light_energy = flame*snuff*(0.90+0.07*sin(time*7.3)+0.05*sin(time*12.7+1.3))
+	h.stage.lantern_sprite.shaded = snuff < 0.3 or not lamp.visible
 	lamp.position = flame_at+Vector3(0.012*sin(time*3.1),0.010*sin(time*4.7),0.012*sin(time*2.3+0.8))
 	lens.albedo_color = lens.albedo_color.lerp(Color.BLACK if covered > 0.0 else Color("7fa6df"),minf(1.0,dt*5.0))
 	veil.visible = true
@@ -217,29 +222,23 @@ func tick(h,dt: float) -> void:
 	side.light_energy = 0.95*sin(PI*sweep) if visitor else 0.0
 
 # Somebody walks past in front of the windshield, close. You only get the shadow.
-func passes(h,wait: float,seconds: float,picture := "passenger_older_man") -> void:
-	var tex: Texture2D = h.stage.load_picture(picture)
-	if tex == null or rear == null: return
-	var q := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(1.75*tex.get_width()/tex.get_height(),1.75)
-	q.mesh = quad
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = tex
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	q.material_override = m
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	q.position = Vector3(-2.6,1.45,6.0)
-	h.world.add_child(q)
-	h.nightfx.overlays.append(q)
+# v89: a real figure walks there, but only its shadow is ever drawn.
+func passes(h,wait: float,seconds: float) -> void:
+	if rear == null: return
+	var one: Node3D = preload("res://person.gd").make("older_man",1.0)
+	if one == null: return
 	var side_of := 1.0 if randf() < 0.5 else -1.0
-	q.position.x *= side_of
-	var t: Tween = q.create_tween()
+	h.world.add_child(one)
+	for m in one.find_children("*","MeshInstance3D",true,false):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	one.position = Vector3(-2.6*side_of,0.35,6.0)
+	one.rotation_degrees.y = 90.0*side_of
+	one.drive(5.8/seconds)
+	h.nightfx.overlays.append(one)
+	var t: Tween = one.create_tween()
 	t.tween_interval(wait)
-	t.tween_property(q,"position:x",3.2*side_of,seconds)
-	t.parallel().tween_method(func(v): q.position.y = 1.45+0.03*absf(sin(v*PI*5.0)),0.0,1.0,seconds)
-	t.tween_callback(q.queue_free)
+	t.tween_property(one,"position:x",3.2*side_of,seconds)
+	t.tween_callback(one.queue_free)
 
 # The moon goes. middle runs in the dark.
 func cloud(h,middle: Callable,dark := 1.1) -> void:

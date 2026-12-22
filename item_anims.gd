@@ -236,15 +236,10 @@ func hop(node: Node3D, height: float, times: int) -> void:
 		t.tween_property(node,"position",base,0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 func dog_hop() -> void:
-	hop(h.v4.dog,0.12,2)
+	h.pets.feed("dog")
 
 func cat_purr() -> void:
-	var c: Node3D = h.v4.cat
-	if c == null: return
-	var t := tw()
-	t.tween_property(c,"scale",Vector3(1.12,0.86,1.0),0.25).set_trans(Tween.TRANS_SINE)
-	t.tween_property(c,"scale",Vector3(0.96,1.06,1.0),0.3).set_trans(Tween.TRANS_SINE)
-	t.tween_property(c,"scale",Vector3.ONE,0.3).set_trans(Tween.TRANS_SINE)
+	h.pets.pet_cat()
 
 var water_frames: Array[Texture2D] = []
 var pours := {}
@@ -430,7 +425,7 @@ func wait(sec: float) -> void:
 	await h.get_tree().create_timer(sec).timeout
 
 func fx(kind: String, db := -4.0, pitch := 1.0) -> void:
-	if h.sound != null: h.sound.play_fx(kind,db,pitch)
+	if h.sound != null: h.sound.yours(kind,db,pitch)
 
 func screen_flash(color: Color, peak: float, time: float) -> void:
 	if h.pause_menu != null and not h.pause_menu.flashes: return

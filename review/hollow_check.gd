@@ -23,7 +23,7 @@ func _initialize() -> void:
 	for key in ["following","echo","shade","extra","radio","blackout","below","knock","press","return","false","quiet","pets","voice","seat","stare","lunge"]:
 		d.begin(h,key)
 		d.act(h,2.7 if key=="return" else 1.37 if key in d.HARD else 0.1)
-		if key in ["shade","blackout","radio","extra"]: await shot(key,0.12)
+		if key in ["shade","press","blackout","radio","extra","seat","lunge","return","stare"]: await shot(key,0.12)
 		d.cancel(h)
 		assert(d.current=="" and d.image==null)
 	h.turn_seat()
@@ -36,6 +36,11 @@ func _initialize() -> void:
 	d.cancel(h)
 	h.turn_seat()
 	await create_timer(1.0).timeout
+	h.open_rear_window()
+	await create_timer(0.8).timeout
+	d.begin(h,"following")
+	await shot("following")
+	h.close_detail(true)
 	h.open_hatch_view()
 	await create_timer(1.0).timeout
 	d.begin(h,"roof")

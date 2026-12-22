@@ -102,7 +102,7 @@ func door() -> bool:
 	if not forced() and not s.roll(40): return false
 	var p := person()
 	s.show_card("A knock, early","It's him. The man from the road, with the same pack. \"I'm not stopping. I just wanted to tell you.\" " + horde_truth())
-	s.card_picture(str(p.sprite))
+	s.card_person(p)
 	s.add_choice({"label":"Ask him in","win":func():
 		s.change_mood(2)
 		step(3)

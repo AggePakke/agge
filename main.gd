@@ -86,6 +86,8 @@ var survival
 var pines := preload("res://pines.gd").new()
 var guide
 var company
+var guest    # v89: whoever stands outside the door (door_guest.gd)
+var pets     # v89: the dog and the cat (pets.gd)
 var odd      # v85: what the strange passengers do (odd.gd)
 var uneasy   # v74: small wrong things (uneasy.gd)
 var director = preload("res://director.gd").new()   # v74: when things happen
@@ -177,6 +179,10 @@ func _ready() -> void:
 	uneasy.setup(self)
 	odd = preload("res://odd.gd").new()
 	odd.setup(self)
+	guest = preload("res://door_guest.gd").new()
+	guest.setup(self)
+	pets = preload("res://pets.gd").new()
+	pets.setup(self)
 	for visual in fridge_scene.find_children("*","VisualInstance3D",true,false):
 		visual.layers = FRIDGE_LAYER
 	for light in world.find_children("*","Light3D",true,false):
@@ -842,10 +848,13 @@ func close_detail(instant: bool = false) -> void:
 	if stage != null: stage.hide_visitor_dialogue()
 	clear_choices()
 	message.text = "You're back in the driver's seat."
-	maybe_blackout()
 
 func open_peephole() -> void:
 	if (event_active and survival.current_event != "banken") or turning or animation_busy: return
+	show_lens()
+	survival.open_door_view()
+
+func show_lens() -> void:
 	enter_detail("peephole",camera.position,camera.rotation_degrees)
 	peephole_picture.show()
 	detail_overlay.show()
@@ -856,8 +865,6 @@ func open_peephole() -> void:
 	detail_overlay.material.set_shader_parameter("rain",(1.0 if w == "storm" or survival.current_event == "gale" else 0.6) if wet else 0.0)
 	detail_overlay.material.set_shader_parameter("fog",1.0 if w == "fog" else 0.0)
 	ui.set_peephole(true)
-	survival.open_door_view()
-	if night and survival.current_event != "banken" and sound.scare_ready(0.3): jump_peephole()
 
 func open_rear_window() -> void:
 	if event_active or turning or animation_busy or health <= 0: return
@@ -871,7 +878,6 @@ func open_rear_window() -> void:
 		message.text = "You look out of the rear window. " + survival.horde.hint()
 	button("Back [Esc]",close_detail,choices)
 	if uneasy != null: uneasy.on_rear_open()
-	if night and sound.scare_ready(0.22): jump_rear()
 
 # ---------- v43: jumpscares ----------
 
@@ -885,68 +891,93 @@ func scares():
 		jumps.setup(self)
 	return jumps
 
-func jump_rear() -> void:
-	await get_tree().create_timer(rng.randf_range(0.3,1.2)).timeout
-	if detail_mode != "rear": return
-	# v50: a real 3D figure comes up to the glass. v54: after a hush.
-	await scares().rear()
-	if detail_mode == "rear":
-		message.text = "Something was pressed to the glass. It left its hands on it."
-	survival.change_mood(-5)
-
-# v54: back in the seat at night, the lights can die.
-# v56: and when your mood is low, you start seeing things.
-var seen_day := -1
-func maybe_blackout() -> void:
-	if night and survival.mood < 35 and seen_day != day and (director.ok("glimpse",0.14) if director != null else rng.randf() < 0.14):
-		seen_day = day
-		await get_tree().create_timer(rng.randf_range(1.0,3.0)).timeout
-		if detail_mode == "" and not animation_busy: await scares().glimpse()
-		return
-	if not night or health <= 0 or survival.horde.arrives_tonight(): return
-	if not sound.scare_ready(0.09): return
-	await get_tree().create_timer(rng.randf_range(2.0,6.0)).timeout
-	if detail_mode != "" or event_active or animation_busy or not night: return
-	await scares().blackout()
-	survival.change_mood(-5)
-
 # The peephole: the porch is empty, then a face slams the lens.
 func jump_peephole() -> void:
 	var kit = scares()
-	await kit.lead_in()
+	await kit.lead_in("door")
 	if detail_mode != "peephole": return
 	# v50: the head is a real 3D model, rendered in its own little world.
 	var made: Array = kit.peephole_texture()
 	var vp: SubViewport = made[0]
 	await RenderingServer.frame_post_draw
-	# v63: half the time it is Codex' painted face instead of the 3D head.
-	var painted: Texture2D = null
-	if ResourceLoader.exists("res://art/scare_face_peephole.png") and rng.randf() < 0.25:
-		painted = load("res://art/scare_face_peephole.png")
 	var layer := CanvasLayer.new()
 	layer.layer = 30
 	add_child(layer)
 	var r := TextureRect.new()
-	r.texture = painted if painted != null else vp.get_texture()
+	r.texture = vp.get_texture()
 	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	r.size = Vector2(1280,820)
 	r.position = Vector2(0,-40)
 	r.modulate = Color(0.5,0.95,0.86,0.0)
-	r.scale = Vector2(0.7,0.7)
+	r.scale = Vector2(1.2,1.2)
 	r.pivot_offset = Vector2(640,410)
 	layer.add_child(r)
+	# v89: the figure keeps its size and the lens moves, so it is a whole
+	# person out there. at = how far off, side = which eye.
+	var body = made[1].body
+	var eyes: Camera3D = made[2]
+	var lamp3: OmniLight3D = made[3]
+	var spot := [0.52,0.0,-0.03]
+	var follow := func():
+		if not is_instance_valid(eyes) or not is_instance_valid(body): return
+		var away: float = spot[0]
+		var side: float = spot[1]
+		var up: float = spot[2]
+		var ahead: Vector3 = body.facing()
+		var face: Vector3 = body.eye()+Vector3(0,up,0)+ahead.cross(Vector3.UP)*side
+		eyes.position = face+ahead*away
+		eyes.fov = 58.0 if away > 0.4 else lerpf(38.0,58.0,(away-0.30)/0.10)
+		eyes.look_at(face,Vector3(0.10,1,0))
+		lamp3.position = eyes.position+Vector3(-0.22,0.2,0)
+	get_tree().process_frame.connect(follow)
+	var stand := func(away: float, side: float, up: float):
+		spot[0] = away
+		spot[1] = side
+		spot[2] = up
+		follow.call()
+	eyes.near = 0.02
+	made[1].head.rotation_degrees = Vector3.ZERO
+	body.play("Idle",0.0)
 	var t: Tween = create_tween()
-	if rng.randf() < 0.45:
-		# v54: first it only stands out there, small and far, and looks.
-		r.scale = Vector2(0.32,0.32)
-		r.position = Vector2(rng.randf_range(-140,140),40)
-		t.tween_property(r,"modulate:a",0.55,0.6)
-		t.tween_interval(rng.randf_range(1.2,2.4))
+	var how: String = kit.pick(["far","eye","slam"])
+	stand.call(0.52,0.0,-0.03)
+	if how == "eye":
+		# The lens is full of something pale. It blinks. Somebody has had an
+		# eye to the other side the whole time; now they step back.
+		var black := Color(0.02,0.04,0.04)
+		var lit := Color(0.5,0.95,0.86,1.0)
+		stand.call(0.30,0.0,0.015)
+		r.modulate = Color(black,1.0)
+		t.tween_interval(0.9)
+		t.tween_property(r,"modulate",lit,0.7)
+		for i in 2:
+			t.tween_interval(rng.randf_range(0.6,1.0))
+			t.tween_property(r,"modulate",black,0.05)
+			t.tween_property(r,"modulate",lit,0.09)
+		t.tween_callback(func(): sound.play_fx("breath",-4.0,0.8))
+		t.tween_method(func(k: float): stand.call(lerpf(0.30,1.5,k),0.0,lerpf(0.015,-0.1,k)),0.0,1.0,2.6).set_trans(Tween.TRANS_SINE)
+		t.tween_interval(rng.randf_range(0.7,1.5))
+		t.tween_property(r,"modulate:a",0.0,0.03)
+		t.tween_interval(rng.randf_range(0.5,1.1))
+	elif how == "far":
+		# v54: first it only stands out there, small and far, and looks. Then
+		# a blink, and it has halved the way without a step.
+		t.tween_callback(func(): stand.call(4.2,0.5,-0.5))
+		t.tween_property(r,"modulate:a",0.6,0.6)
+		t.tween_interval(rng.randf_range(1.2,2.0))
+		t.tween_property(r,"modulate:a",0.0,0.05)
+		t.tween_interval(rng.randf_range(0.4,0.8))
+		t.tween_callback(func(): stand.call(1.9,-0.2,-0.2))
+		t.tween_property(r,"modulate:a",0.8,0.05)
+		t.tween_interval(rng.randf_range(0.8,1.3))
 		t.tween_property(r,"modulate:a",0.0,0.05)
 		t.tween_interval(rng.randf_range(0.6,1.4))
-		t.tween_callback(func(): r.position = Vector2(0,-40))
+	t.tween_callback(func():
+		body.press()
+		made[1].head.rotation_degrees.z = -24
+		stand.call(0.46,0.0,-0.03))
 	t.tween_property(r,"modulate:a",1.0,0.04)
 	t.parallel().tween_property(r,"scale",Vector2(1.35,1.35),0.06)
 	t.tween_callback(func():
@@ -959,9 +990,7 @@ func jump_peephole() -> void:
 	t.tween_callback(layer.queue_free)
 	t.tween_callback(vp.queue_free)
 	await t.finished
-	if detail_mode == "peephole":
-		message.text = "The porch is empty again. Your heart won't slow down."
-	survival.change_mood(-5)
+	get_tree().process_frame.disconnect(follow)
 
 func build_rear_window_dressing() -> void:
 	var tex = load("res://textures.gd")
@@ -1670,7 +1699,7 @@ func sync_bottles() -> void:
 			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 			sp.transparent = true
-			sp.position = Vector3(-0.21+i*0.085,-0.115+0.105,0.01*(i%2))
+			sp.position = Vector3(-0.21+i*0.085,-0.24+0.105,0.01*(i%2))
 			bottle_area.add_child(sp)
 			bottle_sprites.append(sp)
 	var full: int = survival.bottles_full
@@ -1794,7 +1823,7 @@ func build_props() -> void:
 	cylinder(Vector3(0,0.157,0),0.222,0.015,"black",n)
 	for z in [-0.29,0.29]:
 		box(Vector3(0,0.072,z),Vector3(0.20,0.044,0.091),"trim",n)
-		box(Vector3(0,0.086,z*0.83),Vector3(0.115,0.017,0.055),"metal",n)
+		box(Vector3(0,0.086,z*0.83),Vector3(0.24,0.017,0.055),"metal",n)
 	n = hotspot("Passenger",Vector3(-1.14,1.4,-1.1),Vector3(0.95,1.4,0.2))
 	hotspot("Dog",Vector3(0.45,0.38,-2.4),Vector3(0.8,0.65,0.8))
 	hotspot("Cat",Vector3(-1.6,1.1,1.3),Vector3(0.7,0.4,0.5))

@@ -359,11 +359,26 @@ func build_props(h):
 		var side:=1 if i%2==0 else -1
 		prop_at(c,side*rng.randf_range(5.6,6.6),40.0+i*72.0+rng.randf_range(0,20),deg_to_rad(rng.randf_range(-25,25)+(180 if rng.randf()<.3 else 0)))
 		cars.append(c)
+	# v89: animals along the road. They have heard you long before you see them.
+	for i in 6:
+		var kind:String=["crow","moose","fox","crow","fox","crow"][i]
+		var one:Node3D=preload("res://creatures.gd").make(kind,1.0 if kind=="moose" else 1.2)
+		if one==null: break
+		var ground:=Node3D.new()
+		ground.add_child(one)
+		var side:=1 if rng.randf()<.5 else -1
+		prop_at(ground,rng.randf_range(-1.4,2.6) if kind=="crow" else side*rng.randf_range(5.2,6.8),62.0+i*76.0+rng.randf_range(0,14))
+		one.shade(Color(.75,.78,.8),true)
+		one.play({"crow":"Peck","moose":"Eat","fox":"Idle"}[kind],0.0)
+		one.rotation.y=rng.randf()*TAU
+		one.set_meta("kind",kind)
+		one.set_meta("side",side)
+		roamers.append(ground)
 	for i in 3:
 		var board:=warning_board()
 		prop_at(board,4.65,78.+156.*i,-.41)
 		barriers.append(board)
-		# v87: they walk along the verge as figures; the paintings are the fallback.
+		# v87: they walk along the verge as figures.
 		var undead=preload("res://undead.gd")
 		if undead.available():
 			var side:=1 if i%2==0 else -1
@@ -375,20 +390,6 @@ func build_props(h):
 			w.play("Walk",0.0,.7)
 			walkers.append(ground)
 			continue
-		var tex:Texture2D=h.stage.load_picture(["zombie_camp_hunched","zombie_camp_alt","zombie_camp"][i])
-		if tex==null: break
-		var s:=Sprite3D.new()
-		s.texture=tex
-		s.pixel_size=1.8/tex.get_height()
-		s.position.y=.9
-		s.billboard=BaseMaterial3D.BILLBOARD_FIXED_Y
-		s.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		s.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
-		s.modulate=Color(.75,.78,.8)
-		var holder:=Node3D.new()
-		holder.add_child(s)
-		prop_at(holder,(1 if i%2==0 else -1)*rng.randf_range(4.2,5.2),100.0+i*150.0)
-		walkers.append(holder)
 
 func populate(h):
 	var rng=RandomNumberGenerator.new()
@@ -594,6 +595,8 @@ func position_road(d:float):
 		n.position.y=float(n.get_meta("base_y",0.0))+hill(travel-n.position.z)-ch
 		n.rotation.y=-atan((curve(rz+3)-curve(rz-3))/6.)+float(n.get_meta("yaw",0.0))
 		n.visible=n.position.z > -150 and n.get_meta("on",true) and not in_channel(rz)
+		if n.visible and n in roamers: roam(n)
+		elif n in roamers: n.get_child(0).position=Vector3.ZERO
 		if n.visible and n in walkers:
 			var t:=Time.get_ticks_msec()*.001+rz
 			if n.get_child(0).has_method("unlit"):
@@ -606,6 +609,35 @@ func position_road(d:float):
 			figure.position.x=.055*sin(t*1.35)
 			figure.position.y=.9+.011*absf(sin(t*1.35))
 			figure.flip_h=n.position.x<cam.position.x
+
+# The crows lift off the asphalt, the fox runs for the trees, the moose only looks.
+var roamers:=[]
+func roam(n:Node3D):
+	var one:Node3D=n.get_child(0)
+	var gap:float=-n.position.z
+	var side:float=one.get_meta("side")
+	match str(one.get_meta("kind")):
+		"moose":
+			if gap<48.0:
+				one.play("Idle",.4)
+				one.watch(cam.global_position)
+			else: one.play("Eat",0.0)
+		"fox":
+			var u:=clampf((34.0-gap)/26.0,0,1)
+			one.position=Vector3(side*7.0*u,0,-2.0*u)
+			if u>0.0:
+				one.rotation.y=lerp_angle(one.rotation.y,side*1.3,.2)
+				one.play("Run",.15)
+			else:
+				one.play("Idle",.2)
+				if gap<60.0: one.watch(cam.global_position)
+		_:
+			var u:=clampf((30.0-gap)/24.0,0,1)
+			one.position=Vector3(side*8.0*u*u,6.5*u,-7.0*u)
+			if u>0.0:
+				one.rotation.y=lerp_angle(one.rotation.y,atan2(side*1.0,-1.0),.25)
+				one.play("Fly",.08,1.2)
+			else: one.play("Peck",0.0)
 
 # v71 (Agge): the last seconds of a drive happen in the camp's own world: you
 # see the road, slow down, turn onto the track and stop where you then stand.
@@ -1110,7 +1142,7 @@ func clear_track():
 func horde_ahead(h,time:float)->Array:
 	var out:=[]
 	var rz0:=slot*LENGTH+road_d(time)
-	# v87: the near ones are figures coming at you, the far ones stay painted.
+	# v87: the near ones are figures coming at you.
 	var undead=preload("res://undead.gd")
 	if undead.available():
 		var rng:=RandomNumberGenerator.new()
@@ -1126,9 +1158,15 @@ func horde_ahead(h,time:float)->Array:
 			z.play("Walk" if i%3 else "Chase",0.0,rng.randf_range(.7,1.1))
 			out.append(n)
 			track.append(n)
-	for pic in ["zombie_camp_hunched","zombie_camp","zombie_camp_alt"]:
-		var tex:Texture2D=h.stage.load_picture(pic)
-		if tex==null: continue
+	# v89: the far ones are pictures of three living figures, walking.
+	for k in 3:
+		var live=preload("res://live.gd").new()
+		h.add_child(live)
+		var one:Node3D=undead.make(h.rng,.88).root
+		one.play("Walk",0.0,.75+.15*k)
+		live.stage(one,Vector2i(96,120))
+		live.profile(180.0,2.0)
+		var tex:Texture2D=live.get_texture()
 		for i in 14:
 			var sp:=Sprite3D.new()
 			sp.texture=tex
@@ -1145,6 +1183,7 @@ func horde_ahead(h,time:float)->Array:
 			prop_at(n,1.1+randf_range(-4.2,4.2),rz0+far)
 			out.append(n)
 			track.append(n)
+			if i==0: n.tree_exiting.connect(live.queue_free)
 	return out
 
 func clear_block():

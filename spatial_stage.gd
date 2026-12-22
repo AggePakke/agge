@@ -211,8 +211,6 @@ func setup(host) -> void:
 		if portrait != null: available_passengers.append(portrait)
 	if not available_passengers.is_empty():
 		art["Visitor sprite"] = available_passengers[h.rng.randi_range(0,available_passengers.size()-1)]
-	var dog_texture := load_picture("hund")
-	if dog_texture != null: art["Dog"] = dog_texture
 	build_landscape()
 	build_exterior_panels()
 	build_stock()
@@ -927,28 +925,22 @@ func build_actors() -> void:
 	h.companion.position = Vector3(-1.20,0.83,-1.72)
 	h.world.add_child(h.companion)
 	prop(h.companion,"Passenger",Vector3.ZERO,0.99)
+	# v89: the dog and the cat are figures; pets.gd puts them here.
 	var dog := Node3D.new()
-	dog.position = Vector3(0.36,0.034,-2.10)
+	dog.position = Vector3(0.22,0.034,-2.10)
 	h.world.add_child(dog)
-	var dog_sprite := prop(dog,"Dog",Vector3.ZERO,0.72)
-	if dog_sprite.texture != null:
-		dog_sprite.pixel_size = minf(dog_sprite.pixel_size,1.12/dog_sprite.texture.get_width())
-		dog_sprite.position.y = dog_sprite.pixel_size*dog_sprite.texture.get_height()*0.5
-	contact_shadow(dog,Vector3.ZERO,1.0)
 	var cat := Node3D.new()
-	cat.position = Vector3(-1.66,1.388,1.22)
+	cat.position = Vector3(-1.655,1.402,1.10)
 	h.world.add_child(cat)
-	prop(cat,"Cat",Vector3.ZERO,0.29)
-	contact_shadow(cat,Vector3.ZERO,0.50)
 	h.v4.dog = dog
 	h.v4.cat = cat
-	var actor_points := {"Passenger":h.companion.position+Vector3.UP*0.62,"Dog":dog.position+Vector3.UP*0.28,"Cat":cat.position+Vector3.UP*0.10}
+	var actor_points := {"Passenger":h.companion.position+Vector3.UP*0.62,"Dog":dog.position+Vector3.UP*0.42,"Cat":cat.position+Vector3.UP*0.17}
 	for area in h.interactables:
 		var label: String = area.get_meta("label","")
 		if actor_points.has(label):
 			area.position = actor_points[label]
-			if label == "Dog": area.get_child(0).shape.size = Vector3(1.10,0.48,0.48)
-			if label == "Cat": area.get_child(0).shape.size = Vector3(0.55,0.28,0.30)
+			if label == "Dog": area.get_child(0).shape.size = Vector3(0.95,0.84,0.80)
+			if label == "Cat": area.get_child(0).shape.size = Vector3(0.52,0.38,0.34)
 			if label == "Passenger": area.get_child(0).shape.size = Vector3(0.70,1.15,0.35)
 
 func build_visitor_dialogue() -> void:

@@ -56,20 +56,11 @@ func try_dog_stare(force := false) -> bool:
 
 func dog_stare() -> void:
 	staring = true
-	var dog: Node3D = h.v4.dog
-	var sp: Sprite3D = dog.get_child(0) as Sprite3D
-	var was_flip := sp.flip_h if sp != null else false
-	# Head towards the bench curtain, ears up: the sprite turns and lifts.
-	if sp != null: sp.flip_h = not was_flip
-	var t := dog.create_tween()
-	t.tween_property(dog,"scale",Vector3(0.96,1.07,1.0),0.4).set_trans(Tween.TRANS_SINE)
+	# The cat sees it too.
+	h.pets.stare(Vector3(-1.95,1.35,-1.5),9.0)
 	if h.sound != null: h.sound.play_fx("growl",-22.0,0.8)
 	h.message.text = "The dog has gone very still. It's staring at the curtain behind the bench."
-	await h.get_tree().create_timer(randf_range(7.0,10.0)).timeout
-	if is_instance_valid(dog):
-		var back := dog.create_tween()
-		back.tween_property(dog,"scale",Vector3.ONE,0.5)
-		if sp != null: sp.flip_h = was_flip
+	await h.get_tree().create_timer(9.0).timeout
 	staring = false
 
 # ---------- the figure up the track ----------
@@ -98,19 +89,6 @@ func show_figure() -> void:
 		for m in figure.find_children("*","MeshInstance3D",true,false): m.layers = 8
 		h.v4.highway.rear_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		return
-	var tex: Texture2D = h.stage.load_picture(["passenger_older_man","passenger_beanie","zombie_camp_hunched"][randi()%3])
-	if tex == null: return
-	if figure == null or not is_instance_valid(figure):
-		figure = c.hp.sprite_at(tex,at,1.8,c.root)
-	else:
-		figure.texture = tex
-		figure.pixel_size = 1.8/tex.get_height()
-		figure.position = at + Vector3(0,0.9,0)
-	figure.modulate = Color(0.22,0.23,0.26)
-	figure.layers = 8
-	figure.visible = true
-	var hw = h.v4.highway
-	hw.rear_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func on_rear_close() -> void:
 	if figure == null or not is_instance_valid(figure) or not figure.visible: return

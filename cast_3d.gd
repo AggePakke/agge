@@ -1,7 +1,7 @@
 extends RefCounted
 # v82: passengers who have a full 3D figure (asset_pipeline/proposals/v79_cast,
-# approved by Agge 2026-12-21) sit on the bench as that figure. Everyone else,
-# and anyone with an open wound, keeps the sprite, since the wound is painted on it.
+# approved by Agge 2026-12-21) sit on the bench as that figure. The nine who
+# have no model yet keep the painting. v89: wounds are on the figure too.
 const FIGURES := {"asha":"asha","mira":"mira","henning":"older_man","dale":"trucker","kenzie":"teen",
 	"casey":"mechanic","dewey":"beanie_kid","lenny":"lenny","billy":"billy","mortimer":"thin_man","crystal":"leopard_lady",
 	"pearl":"grandma","brock":"bodybuilder","hank":"hunter","raven":"goth","tiny":"biker","joyce":"nurse",
@@ -13,12 +13,13 @@ const SOFA_EDGE := Vector3(-0.62,0.0,-1.62)
 var h
 var node: Node3D
 var shown := ""
+var worn := ""       # the wound the figure shows right now
 
 func setup(host) -> void:
 	h = host
 
 func has_figure(passenger: Dictionary) -> bool:
-	return FIGURES.has(str(passenger.get("id",""))) and str(passenger.get("wound","")) == ""
+	return FIGURES.has(str(passenger.get("id","")))
 
 func visible() -> bool:
 	return node != null and is_instance_valid(node) and node.visible and h.companion.visible
@@ -43,12 +44,17 @@ func seat(passenger: Dictionary) -> bool:
 		node.rotation_degrees.y = 90.0
 		for m in node.find_children("*","MeshInstance3D",true,false): pixel_look(m)
 		shown = key
+		worn = ""
 		var player: AnimationPlayer = node.find_children("*","AnimationPlayer",true,false)[0]
 		# The importer drops the "-loop" from the clip's name and loops it.
 		var clip := "Sit" if player.has_animation("Sit") else "Sit-loop"
 		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 		player.play(clip)
 		player.seek(randf()*player.current_animation_length,true)
+	var wound := str(passenger.get("wound",""))+"|"+str(passenger.get("wound_style","bandage"))
+	if wound != worn:
+		worn = wound
+		load("res://person.gd").dress_wound(node,str(passenger.get("wound","")),str(passenger.get("wound_style","bandage")),key)
 	return true
 
 func pixel_look(m: MeshInstance3D) -> void:

@@ -52,10 +52,6 @@ func _initialize() -> void:
 	assert(game.dusk.panes[0].visible)
 	game.toggle_night()
 	await shot("dark")
-	game.scares().glass_strike()
-	await shot("strike",0.15)
-	await shot("prints",0.75)
-	assert(not game.dusk.face.visible)
 	game.close_detail(true)
 	game.toggle_night()
 	await create_timer(0.9).timeout

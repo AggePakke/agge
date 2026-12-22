@@ -155,7 +155,9 @@ func get_up() -> float:
 	return busy
 
 func eye() -> Vector3:
-	return bones.global_transform*bones.get_bone_global_pose(head_bone).origin + global_basis.y*0.09
+	# v89: along the head's own up, so it still fits when the head is cocked.
+	var turned := bones.get_bone_global_pose(head_bone).basis.orthonormalized()*bones.get_bone_global_rest(head_bone).basis.orthonormalized().inverse()
+	return bones.global_transform*bones.get_bone_global_pose(head_bone).origin + (bones.global_basis.orthonormalized()*turned*Vector3.UP)*0.09*global_basis.y.length()
 
 # The way the face points.
 func facing() -> Vector3:
@@ -166,12 +168,17 @@ func facing() -> Vector3:
 func press_reach() -> float:
 	press()
 	var far := 0.0
-	for b in ["head","hand.L","hand.R"]:
-		var i := bones.find_bone(b)
-		if i < 0: i = bones.find_bone(b.replace(".","_"))
-		if i < 0: continue
-		far = maxf(far,bones.get_bone_global_pose(i).origin.z)
-	return (far+0.17)*scale.z
+	var least := 0.0
+	# v89: over the whole clip, or the hands go through the glass on the beat.
+	for k in 6:
+		player.advance(0.0 if k == 0 else player.current_animation_length/6.0)
+		for i in bones.get_bone_count():
+			var z: float = bones.get_bone_global_pose(i).origin.z
+			far = maxf(far,z)
+			if i == head_bone: least = maxf(least,z+0.17)
+	player.seek(0.0,true)
+	far = maxf(far+0.06,least)
+	return far*scale.z
 
 func _process(delta: float) -> void:
 	next_twitch -= delta

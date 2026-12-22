@@ -863,6 +863,27 @@ static func diary_voice(text: String) -> String:
 	return " ".join(words_a)
 
 # v62: show one of the art/ sprites above the text, if it exists.
+# v89: the same place, but the person is alive.
+var card_live: SubViewport
+func card_person(p: Dictionary) -> void:
+	drop_card_live()
+	var who: Node3D = preload("res://person.gd").from(p,0.82)
+	if who == null or card_pic == null:
+		card_picture(str(p.get("sprite","")))
+		return
+	card_live = preload("res://live.gd").new()
+	h.add_child(card_live)
+	card_live.stage(who,Vector2i(110,100))
+	card_live.night(h.night)
+	card_live.lens(who.eye().y-0.12,1.5,30.0)
+	who.watch(card_live.cam.position,1.2)
+	card_pic.texture = card_live.get_texture()
+	card_pic.show()
+
+func drop_card_live() -> void:
+	if card_live != null and is_instance_valid(card_live): card_live.queue_free()
+	card_live = null
+
 func card_picture(key: String) -> void:
 	if card_pic == null: return
 	var path := "res://art/%s.png" % key
@@ -874,6 +895,10 @@ func hide_card() -> void:
 	h.pines.reset_picture(self)
 	card.hide()
 	clear_prepared()
+	clear_sight()
+	drop_card_live()
+
+func clear_sight() -> void:
 	if sight != null and is_instance_valid(sight):
 		sight.queue_free()
 		var hw = h.v4.highway if h.get("v4") != null else null
@@ -882,8 +907,9 @@ func hide_card() -> void:
 
 # v66 (Agge): a rare sight stands out there on the road, part of the
 # landscape through the windshield, not a picture over the text.
-var sight: Sprite3D
+var sight: Node3D
 func road_sight(key: String, height: float, dist: float) -> void:
+	if key == "rare_white_moose" and road_animal("moose",dist,Color(1.55,1.55,1.6)): return
 	var path := "res://art/%s.png" % key
 	if not ResourceLoader.exists(path): return
 	var tex: Texture2D = load(path)
@@ -910,6 +936,51 @@ func road_sight(key: String, height: float, dist: float) -> void:
 	sight.position = Vector3(h.rng.randf_range(-1.2,1.8),-0.16+height*0.5,dist)
 	sight.modulate = Color(0.86,0.88,0.9)
 	h.world.add_child(sight)
+
+# v89: an animal comes out of the trees, crosses in front of the windshield,
+# stops half way to look at you, and goes on.
+func road_animal(kind: String, dist: float, tone := Color(0.9,0.9,0.92)) -> bool:
+	var one: Node3D = preload("res://creatures.gd").make(kind)
+	if one == null: return false
+	clear_sight()
+	var hw = h.v4.highway if h.get("v4") != null else null
+	var c = h.outdoor
+	var camp: bool = hw != null and hw.showing_camp and c != null and c.root != null
+	var frame := Transform3D(Basis(),Vector3(0,-0.16,0))
+	if camp:
+		frame = c.parking_pose()
+		frame.origin -= c.ORIGIN
+		c.root.add_child(one)
+		for m in one.find_children("*","MeshInstance3D",true,false): m.layers = hw.PREVIEW_LAYER
+		hw.window.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	else: h.world.add_child(one)
+	one.shade(tone,true)
+	sight = one
+	var side := 1.0 if h.rng.randf() < 0.5 else -1.0
+	var z := 2.72 + maxf(dist,10.0) if camp else dist
+	var put := func(x: float):
+		var at: Vector3 = frame*Vector3(x,0,z)
+		if camp: at.y = 0.0
+		one.position = at
+	var heading: Vector3 = frame.basis*Vector3(-side,0,0)
+	one.rotation.y = atan2(heading.x,heading.z)
+	var pace: float = one.PACE[kind][0]
+	put.call(side*4.4)
+	one.play("Walk",0.0)
+	var t := one.create_tween()
+	t.tween_method(put,side*4.4,side*0.5,3.9/pace)
+	t.tween_callback(func():
+		one.play("Idle",0.5)
+		one.watch(h.camera.global_position if not camp else c.ORIGIN+frame*Vector3(0,1.7,2.72)))
+	t.tween_interval(4.5)
+	t.tween_callback(func():
+		one.look_away()
+		one.play("Walk",0.5))
+	t.tween_method(put,side*0.5,-side*6.5,7.0/pace)
+	t.tween_callback(func():
+		clear_sight()
+		if camp and hw.showing_camp and not h.v4.driving: hw.window.render_target_update_mode = SubViewport.UPDATE_ONCE)
+	return true
 
 # A choice: {label, cost, pct (-1 = certain), reasons, win: Callable, lose: Callable, sleep: bool}
 func add_choice(choice: Dictionary) -> Button:
@@ -1573,7 +1644,7 @@ func start_night() -> void:
 		if talk_night(event): h.message.text = str(cue[1])
 		await h.get_tree().create_timer(cue_wait).timeout
 	if warn and h.has_dog and h.anims != null:
-		h.anims.dog_hop()
+		h.pets.notice(h.pets.PLACES[h.nightfx.watch_place()],2)
 		if h.sound != null: h.sound.play_fx("growl",-10.0,1.3)
 	night_phase = "choose"
 	if scene and not scene_started: h.pov.night_scene(event,1.0,h.nightfx.lead_time(event) + 0.6)
@@ -1582,6 +1653,10 @@ func start_night() -> void:
 	# then nothing. No card says so.
 	# v72: and the deeper into the run, the more often.
 	if stands: await h.odd.scene()
+	# v89: these used to wait for you to open a view at night, which you never
+	# can. Now the quiet night comes and gets you.
+	elif event in ["stille","fred"] and not no_cues and h.sound != null and h.sound.scare_ready(0.34):
+		await h.scares().night()
 	elif event in ["stille","fred"] and not no_cues and h.sound != null and (h.director.ok("silent",mini(30+h.day*2,65)/100.0) if h.get("director") != null else roll(mini(30+h.day*2,65))):
 		h.nightfx.silent(h.day,h.rng)
 	if not event in ["fred","stille","stjerner"]: h.nightfx.alert(event in HOSTILE_EVENTS or event.begins_with("m_") or event in ZOMBIE_EVENTS)
@@ -2475,6 +2550,7 @@ func open_door_view() -> void:
 	figure.modulate = tint
 	if visitor.is_empty():
 		h.clear_choices()
+		h.guest.clear()
 		figure.texture = null
 		h.stage.hide_visitor_dialogue()
 		h.message.text = "No one is outside. Just the wind in the trees."
@@ -2482,26 +2558,20 @@ func open_door_view() -> void:
 		# edge of the lens, half behind the frame. Look again and they're gone.
 		if h.day >= 4 and edge_day != h.day and (h.director.ok("edge",mini(6+h.day,24)/100.0) if h.get("director") != null else roll(mini(6+h.day,24))):
 			edge_day = h.day
-			var tex: Texture2D = h.stage.load_picture(["zombie_camp_hunched","passenger_older_man","passenger_beanie"][h.rng.randi()%3])
-			if tex != null:
-				figure.texture = tex
-				figure.offset_left = 250
-				figure.offset_right = 335
-				figure.offset_top = -95
-				figure.offset_bottom = 40
-				figure.modulate = Color(0.22,0.24,0.27) if h.night else Color(0.45,0.47,0.5)
+			if h.guest.edge():
 				h.message.text = "Just the wind in the trees."
 				if h.sound != null: h.sound.play_fx("steps",-20.0,0.8)
 				if h.nightfx != null: h.nightfx.head_up()
 		h.button("Back [Esc]",h.close_detail,h.choices)
 		return
-	figure.texture = visitor_texture(visitor)
-	figure.offset_left = -300
-	figure.offset_right = 130
-	# The wide coat and luggage shrink the trucker in the fixed lens crop.
-	var lift := 68.0 if visitor.sprite == "passenger_trucker" else 0.0
-	figure.offset_top = -95.0 - lift
-	figure.offset_bottom = 735.0 - lift
+	# v89: a figure that breathes and looks around. The few without a model
+	# are still painted.
+	if not h.guest.arrive(visitor):
+		figure.texture = visitor_texture(visitor)
+		figure.offset_left = -300
+		figure.offset_right = 130
+		figure.offset_top = -95.0
+		figure.offset_bottom = 735.0
 	var speaker: String = visitor.name if visitor.asked_who else "Stranger"
 	h.stage.show_visitor_dialogue(speaker,visitor.intro)
 	door_buttons()
@@ -2609,6 +2679,8 @@ func invite() -> void:
 	set_seat()
 	change_mood(6)
 	var name: String = passenger.name
+	# v89: the dog and the cat want to know who that is.
+	if h.get("pets") != null: h.pets.greet(h.pets.PLACES["door"])
 	note_turn(h.day,"you let %s in" % name)
 	var text := "You open the door and let %s in. %s Mood +6. Click them to talk." % [name,passenger.trait_text]
 	text += " " + boarding_gift()

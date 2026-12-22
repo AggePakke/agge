@@ -167,11 +167,12 @@ func card() -> bool:
 				s.change_mood(10)
 				return "You wash your hair for the first time in a week. You feel like a person."})
 		_:
-			s.show_card("A quiet morning","A doe and her fawn come out of the trees and cross the clearing. They don't hurry. They don't see you as anything at all.")
-			s.add_choice({"label":"Watch them go","win":func():
+			s.show_card("A quiet morning","A moose comes out of the trees and crosses the clearing. It doesn't hurry. Half way it stops and looks at the camper, and you hold your breath.")
+			s.road_animal("moose",13.0)
+			s.add_choice({"label":"Watch it go","win":func():
 				moment(Vector3(0.6,1.5,5.4),38.0,2.6)
 				s.change_mood(6)
-				return "You watch until the trees close behind them."})
+				return "You watch until the trees close behind it."})
 	return true
 
 # The night after: usually stars and nothing. Not always.

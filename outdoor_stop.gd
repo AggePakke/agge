@@ -36,8 +36,7 @@ var rng := RandomNumberGenerator.new()
 var root: Node3D
 var kind_roots := {}
 var kind := "lake"
-var wildlife: Array = []
-var wildlife_time:=0.
+var fauna := preload("res://fauna.gd").new()   # v89: the animals around the camp
 var built := false
 var active := false
 var camera: Camera3D
@@ -190,13 +189,7 @@ func build() -> void:
 		preload("res://verge.gd").dress(self,k)
 	hp.root = root
 	grove.flock(root)
-	# v63: now and then an animal stands far off at the edge of the clearing.
-	# Static, never close; it's just there, and then you're gone.
-	for pair in [["wildlife_fox",0.6],["wildlife_moose",2.1],["wildlife_crow",0.61]]:
-		var w := plant(pair[0],Vector3(0,0,0),pair[1])
-		if w != null:
-			w.visible = false
-			wildlife.append(w)
+	fauna.setup(self)
 	build_zombie()
 	build_rod()
 	root.add_child(line)
@@ -1058,8 +1051,7 @@ func particles(at: Vector3, amount: int, life: float, size: float, gravity: Vect
 	return p
 
 func build_zombie() -> void:
-	# v87: a real figure out here too (undead.gd). The painted camp zombie and
-	# the angular model stay as the fallbacks.
+	# v87: a real figure out here too (undead.gd). The angular model is the fallback.
 	var undead = preload("res://undead.gd")
 	var real: bool = undead.available()
 	var parts: Dictionary = undead.make(rng,0.9) if real else preload("res://zombie_model.gd").new(hp).build(rng.randi_range(0,2))
@@ -1069,21 +1061,6 @@ func build_zombie() -> void:
 	root.add_child(zombie)
 	zparts = parts
 	hp.zparts = parts
-	# v62: Codex' painted camp zombie, standing in for the 3D body.
-	var keys := ["zombie_camp","zombie_camp_hunched","zombie_camp_alt"]
-	var key: String = keys[rng.randi_range(0,2)]
-	if not real and ResourceLoader.exists("res://art/%s.png" % key):
-		for c in zombie.get_children():
-			if c is Node3D: (c as Node3D).visible = false
-		var tex: Texture2D = load("res://art/%s.png" % key)
-		var sp := Sprite3D.new()
-		sp.texture = tex
-		sp.pixel_size = 1.8/tex.get_height()
-		sp.offset = Vector2(0,tex.get_height()*0.5)
-		sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		zombie.add_child(sp)
 	zgroan = AudioStreamPlayer3D.new()
 	zgroan.stream = hp.groan_stream()
 	zgroan.unit_size = 4.0
@@ -1301,7 +1278,7 @@ func prepare_preview(k:String,stop_number:int,e:Environment,sky:ProceduralSkyMat
 	kind=k
 	for name_key in kind_roots: kind_roots[name_key].visible=name_key==kind
 	sync_berries()
-	for w in wildlife: w.hide()
+	fauna.hide_all()
 	dusk_woods.select_variant(self,stop_number)
 	pick_camp_variant(stop_number)
 	var shown:=0
@@ -1343,20 +1320,6 @@ func enter(fresh: bool = false) -> void:
 	for k in kind_roots: kind_roots[k].visible = k == kind
 	pick_camp_variant()
 	sync_berries()
-	var pending_animal:Sprite3D
-	var pending_foot:=Vector3.ZERO
-	for w in wildlife: w.visible = false
-	if not wildlife.is_empty() and rng.randf() < 0.3:
-		var w: Sprite3D = wildlife[rng.randi_range(0,wildlife.size()-1)]
-		var far := 15.0 if w.texture.resource_path.contains("moose") else 7.5
-		var foot := Vector3(rng.randf_range(-7,7),0,far+rng.randf_range(-1,1.2))
-		if kind == "lake":
-			foot.z = minf(foot.z,SHORE_Z-2.0)
-			if foot.x > DOCK_X.x-1.0 and foot.x < DOCK_X.y+1.0:
-				foot.x = DOCK_X.y+1.5
-		w.flip_h = rng.randf() < 0.5
-		pending_animal=w
-		pending_foot=foot
 	for area in spots:
 		var k: String = area.get_meta("kind","")
 		area.visible = k == "" or k == kind
@@ -1399,7 +1362,7 @@ func enter(fresh: bool = false) -> void:
 	saved.ground_horizon = sky.ground_horizon_color
 	light_camp()
 	dusk_woods.arrive(self)
-	if pending_animal: preload("res://verge.gd").animal(self,pending_animal,pending_foot)
+	fauna.arrive()
 	root.visible = true
 	# Clear the sill facing out along the actual door normal, then face the fire.
 	var pose:=parking_pose()
@@ -1632,8 +1595,7 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 		if child is Sprite3D:
 			child.shaded=false
 			child.modulate=living
-	for w in wildlife:
-		w.modulate=living.lerp(Color("d9d4c2"),.13 if not light_night else .025)
+	fauna.expose(living,light_night)
 	for holder in [rod,bobber,fire_node]:
 		for child in holder.get_children():
 			if child is Sprite3D and child != fire_sprite:
@@ -1730,17 +1692,7 @@ func _process(delta: float) -> void:
 	if last_light != h.energy or light_weather != h.survival.seasons.weather or light_winter != h.survival.seasons.winter or light_night != h.night: light_camp()
 	grove.tick(delta,kind if h.detail_mode=="camp" and not h.event_active and h.ambience.quiet_day!=h.day else "")
 	dusk_woods.tick(self,delta)
-	if h.detail_mode=="camp" and not h.event_active:
-		wildlife_time+=delta
-		for animal in wildlife:
-			if not animal.visible: continue
-			var w:Sprite3D=animal
-			var crow:bool=w==wildlife.back()
-			var beat:=fmod(wildlife_time,5.1)
-			var dip:=sin(PI*clampf(beat/.44,0.,1.)) if crow else 0.
-			var dy:float=.006*sin(wildlife_time*2.35)-dip*.11
-			w.scale.y=1.+dy
-			w.offset.y=w.texture.get_height()*.5*dy/(1.+dy)
+	if h.detail_mode=="camp": fauna.tick(delta)
 	animate_fire(delta)
 
 	update_zombie(delta)
@@ -2292,11 +2244,15 @@ func end_fishing() -> void:
 # Every action adds noise; past a hidden limit something comes out of the trees.
 func noise(amount: float) -> void:
 	threat += amount*(1.4 if fire_lit else 1.0)
+	fauna.spook()
 	if threat >= threat_limit and zstate == "hidden" and active: release_zombie.call_deferred()
 
 # v37: sometimes it isn't a person. Agge's sick wolf or bear comes instead,
 # more often as the days go on.
-var beast: Sprite3D
+# v89: the wolf is a figure; the bear is still painted.
+var beast: Node3D
+var painted_bear: Sprite3D
+var wolf: Node3D
 var beast_kind := ""
 
 func actor() -> Node3D:
@@ -2309,31 +2265,42 @@ func pick_beast() -> String:
 	var kind := "bear" if tier >= 1 and rng.randf() < 0.4 else "wolf"
 	if force_beast != "": kind = force_beast
 	elif rng.randf() > 0.25 + 0.12*tier: return ""
-	var tex := art("monster_" + kind)
+	if kind == "wolf":
+		if wolf == null:
+			wolf = preload("res://creatures.gd").make("wolf",1.06)
+			if wolf == null: return ""
+			root.add_child(wolf)
+		beast = wolf
+		return kind
+	var tex := art("monster_bear")
 	if tex == null: return ""
-	if beast == null:
-		beast = Sprite3D.new()
-		beast.shaded = false
-		beast.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		beast.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		beast.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		root.add_child(beast)
-	beast.texture = tex
-	var height := 1.25 if kind == "bear" else 0.85
-	beast.pixel_size = height/tex.get_height()
-	beast.offset = Vector2(0,tex.get_height()*0.5)
+	if painted_bear == null:
+		painted_bear = Sprite3D.new()
+		painted_bear.shaded = false
+		painted_bear.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		painted_bear.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		painted_bear.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		root.add_child(painted_bear)
+	beast = painted_bear
+	painted_bear.texture = tex
+	painted_bear.pixel_size = 1.25/tex.get_height()
+	painted_bear.offset = Vector2(0,tex.get_height()*0.5)
 	return kind
 
 func release_zombie() -> void:
 	if not active or zstate != "hidden": return
 	if fishing: finish_fishing("You hear something behind you and get off the dock, fast.")
 	var side := -1.0 if rng.randf() < 0.5 else 1.0
+	# Whatever stood in the clearing is gone before you see why.
+	fauna.spook(true)
+	if beast != null: beast.visible = false
 	beast_kind = pick_beast()
 	zombie.visible = false
-	if beast != null: beast.visible = false
 	var who := actor()
 	who.position = Vector3(side*rng.randf_range(6,9),0,rng.randf_range(12,16))
 	ztarget = Vector3(side*1.6,0,6.6)
+	# The wolf comes round the fire, right up to you, clear of chair and stump.
+	if beast_kind == "wolf": ztarget = Vector3(1.75,0,3.5) if side > 0.0 else Vector3(-2.5,0,3.3)
 	who.visible = true
 	zstate = "coming"
 	zclock = 0.0
@@ -2367,7 +2334,9 @@ func update_zombie(delta: float) -> void:
 		zstate = "hidden"
 
 func update_beast(delta: float) -> void:
-	beast.modulate = grove.palette(sin(PI*h.energy/maxi(2,h.survival.day_len)),false,light_weather,light_winter,light_night).lerp(Color.WHITE,0.13)
+	var living := grove.palette(sin(PI*h.energy/maxi(2,h.survival.day_len)),false,light_weather,light_winter,light_night).lerp(Color.WHITE,0.13)
+	if beast == wolf: wolf.shade(living*1.35,true)
+	else: painted_bear.modulate = living
 	var goal := ztarget if zstate == "coming" else beast.position+(beast.position-ztarget).normalized()*3.0
 	var dir := Vector2(goal.x-beast.position.x,goal.z-beast.position.z)
 	var dist := dir.length()
@@ -2375,11 +2344,21 @@ func update_beast(delta: float) -> void:
 		var speed := (1.5 if beast_kind == "wolf" else 0.9)*(1.0 if zstate == "coming" else 1.6)
 		var step := dir.normalized()*minf(speed*delta,dist)
 		beast.position += Vector3(step.x,0,step.y)
-		# The art faces left (wolf) or right (bear); seen from the fire, +x is screen left.
-		var going_screen_left := step.x > 0.0
-		beast.flip_h = going_screen_left if beast_kind == "bear" else not going_screen_left
-		beast.position.y = absf(sin(Time.get_ticks_msec()*0.012))*0.03
+		if beast == wolf:
+			wolf.rotation.y = lerp_angle(wolf.rotation.y,atan2(dir.x,dir.y),minf(1.0,delta*5.0))
+			wolf.watch(camera.global_position) if zstate == "coming" else wolf.look_away()
+			wolf.player.speed_scale = 1.0
+			wolf.drive(speed,zstate == "coming" and dist < 7.0)
+		else:
+			# The art faces right; seen from the fire, +x is screen left.
+			painted_bear.flip_h = step.x > 0.0
+			beast.position.y = absf(sin(Time.get_ticks_msec()*0.012))*0.03
 		zombie.position = beast.position   # the growl comes from where it is
+	elif beast == wolf and zstate == "coming":
+		# Right in front of you, low, and shaking with it.
+		wolf.rotation.y = lerp_angle(wolf.rotation.y,atan2(camera.global_position.x-wolf.global_position.x,camera.global_position.z-wolf.global_position.z),minf(1.0,delta*4.0))
+		wolf.bristle = 1.0
+		wolf.play("Prowl",0.2,0.0)
 	zclock -= delta
 	if zclock <= 0.0 and zstate == "coming":
 		zclock = rng.randf_range(2.5,5.0)

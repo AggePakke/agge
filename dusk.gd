@@ -11,13 +11,7 @@ var actors: Array[Sprite3D] = []
 var scuffs: Array[MeshInstance3D] = []
 var thaw_marks: MeshInstance3D
 var shadow: MeshInstance3D
-var face: Sprite3D
 var time := 0.0
-var cat_rest:Texture2D
-var cat_flick:Texture2D
-var listening:Texture2D
-var dog_open: Texture2D
-var dog_closed: Texture2D
 
 func plane(parent: Node3D, size: Vector2, at: Vector3, floor_plane := false) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
@@ -86,47 +80,10 @@ void fragment(){
 		pane.material_override = mat
 		pane.visible = false
 		panes.append(pane)
-	var picture: Texture2D = h.stage.load_picture("scare_face_glass")
-	if picture:
-		face = Sprite3D.new()
-		face.texture = picture
-		face.pixel_size = 0.77/picture.get_height()
-		face.position = Vector3(0,1.87,-4.535)
-		face.shaded = false
-		face.modulate = Color("c2d0db")
-		face.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		face.visible = false
-		h.world.add_child(face)
-	for holder in [h.companion,h.v4.dog,h.v4.cat]:
-		var actor: Sprite3D = holder.get_child(0)
-		actor.shaded = false
-		actors.append(actor)
-	cat_rest=actors[2].texture
-	if cat_rest and cat_rest.get_size()==Vector2(334,176):
-		var base:=cat_rest.get_image()
-		if base.is_compressed(): base.decompress()
-		var flick:=base.duplicate()
-		for y in range(0,68):
-			for x in range(65,148):
-				var weight:float=1.-smoothstep(15.,65.,y)
-				flick.set_pixel(x,y,base.get_pixel(x+roundi(13.*weight),maxi(0,y-roundi(5.*weight))))
-		cat_flick=ImageTexture.create_from_image(flick)
-	dog_open = actors[1].texture
-	if dog_open and dog_open.get_size() == Vector2(176,84):
-		var img := dog_open.get_image()
-		if img.is_compressed(): img.decompress()
-		# Fold only the far ear forward, leaving the skull and contact points fixed.
-		var perk:Image=img.duplicate()
-		for y in range(0,23):
-			for x in range(53,76):
-				var u:=smoothstep(53.,68.,x)*(1.-smoothstep(12.,23.,y))
-				perk.set_pixel(x,y,img.get_pixel(x+roundi(2.*u),y+roundi(6.*u)))
-		listening=ImageTexture.create_from_image(perk)
-		for eye in [Vector2i(39,15),Vector2i(52,17)]:
-			img.fill_rect(Rect2i(eye-Vector2i(2,1),Vector2i(5,2)),Color("795237"))
-			img.fill_rect(Rect2i(eye+Vector2i(-2,1),Vector2i(5,1)),Color("342720"))
-		dog_closed = ImageTexture.create_from_image(img)
+	# v89: only the passengers without a figure are still painted here.
+	var actor: Sprite3D = h.companion.get_child(0)
+	actor.shaded = false
+	actors.append(actor)
 	thaw_marks = plane(h.world,Vector2(0.62,1.32),Vector3(0.94,0.028,0.78),true)
 	thaw_marks.rotation.y = -0.75
 	thaw_marks.material_override = ink(h.stage.load_picture("ground_muddy_footprints"),Color(0.29,0.24,0.21,0.53))
@@ -150,7 +107,6 @@ void fragment(){
 func tick(h,delta: float) -> void:
 	time += delta
 	h.stage.frost.update(h)
-	if face and h.detail_mode != "rear": face.visible = false
 	if h.outdoor.active: return
 	var wet: bool = h.survival.seasons.weather in ["drizzle","storm"] or h.survival.current_event == "regn" or h.stage.rain_mesh.emitting
 	for pane in panes: pane.visible = wet and not h.survival.seasons.winter
@@ -216,18 +172,11 @@ func tick(h,delta: float) -> void:
 		if h.nightfall.active: light = h.nightfall.subject(h,a.global_position)
 		a.set_meta("dusk_base",light)
 		if h.interaction_visuals.highlighted_sprite != a: a.modulate = light
-		var breath := sin(time*[1.47,2.38,2.91][i]+i*2.6)
-		var dy: float = breath*[0.004,0.006,0.009][i]
+		var breath := sin(time*1.47)
+		var dy: float = breath*0.004
 		a.scale.y = 1.0+dy
 		a.offset.y = a.texture.get_height()*0.5*dy/(1.0+dy)
 		if i==0 and a.has_meta("blink"):
 			var blink:Array=a.get_meta("blink")
 			if a.texture==blink[0] or a.texture==blink[1]:
 				a.texture=blink[1] if fmod(time,blink[2])<.136 else blink[0]
-		if i==2 and cat_flick and a.texture in [cat_rest,cat_flick]:
-			var beat:=fmod(time,17.41)
-			a.texture=cat_flick if beat<.14 or (beat>.24 and beat<.35) else cat_rest
-		if i == 1 and dog_closed and a.texture in [dog_open,dog_closed,listening]:
-			var twitch:=fmod(time,13.71)
-			var listen:bool=(h.night and h.event_active) or twitch<.19 or (twitch>.36 and twitch<.63)
-			a.texture = listening if listen else (dog_closed if fmod(time,5.73)<.135 else dog_open)

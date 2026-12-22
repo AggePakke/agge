@@ -47,34 +47,31 @@ static func shoulders(c,a):
 				var keys:=["forest_fern_low","dry_grass","forest_grass_tall","forest_rocks_round"]
 				c.plant(keys[(j+i)%4],p,r.randf_range(.32,.85))
 
-static func animal(c,w:Sprite3D,foot:Vector3):
+# A free, visible spot near foot for an animal of this size, or INF.
+static func place(c,foot:Vector3,height:float,radius:float)->Vector3:
 	var taken:Array=[]
 	for obj in c.grove.sprites:
 		if c.kind_of(obj.get_parent())!=c.kind or not obj.visible: continue
 		taken.append(Vector3(obj.position.x,obj.position.z,G.radius(obj)))
-	var height:=w.texture.get_height()*w.pixel_size
-	var radius:=clampf(.36*w.texture.get_width()*w.pixel_size,.16,1.12)
 	for i in 160:
 		var at:=Vector2(foot.x,foot.z)+Vector2.from_angle(2.4*i)*.48*sqrt(i)
-		if height<1. and i>96:
+		if height<.9 and i>96:
 			at=Vector2((-1. if foot.x<0 else 1.)*2.1,7.3)+Vector2.from_angle(i*2.4)*.21*sqrt(i-96)
-		if height<1. and (absf(at.x)>4.4 or at.y>7.5): continue
-		if height<1. and at.distance_to(Vector2(-4.3,7.3))<1.15: continue
+		if height<.9 and (absf(at.x)>4.4 or at.y>7.5): continue
+		if height<.9 and at.distance_to(Vector2(-4.3,7.3))<1.15: continue
 		if c.kind=="lake": at.y=minf(at.y,9.3-radius)
 		if c.kind=="mountains" and absf(at.y-10.2)<1.9+radius: continue
 		if c.kind=="house": at.y=minf(at.y,9.5)
 		if at.y<5.2 or absf(at.x)>minf(8.,at.y*.93-radius): continue
 		if c.camp_variant==1 and at.distance_to(Vector2(3.6,6.7))<1.28+radius: continue
 		# A fox can have clear feet and still be hidden by foreground logs.
-		if height<1.:
+		if height<.9:
 			var ratio:=at.x/at.y
 			if absf(ratio)<.16 or absf(ratio+.39)<.12 or absf(ratio-.64)<.16: continue
-		if height<1. and sight_blocked(at,height,taken): continue
+		if height<2. and sight_blocked(at,height,taken): continue
 		if not G.clear(c,c.kind,at,radius,taken): continue
-		w.position=Vector3(at.x,G.surface(c,c.kind,at.x,at.y)+height*.5,at.y)
-		w.show()
-		return
-	w.hide()
+		return Vector3(at.x,G.surface(c,c.kind,at.x,at.y),at.y)
+	return Vector3.INF
 
 static func sight_blocked(at:Vector2,height:float,items:Array)->bool:
 	for item in items:

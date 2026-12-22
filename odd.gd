@@ -210,11 +210,17 @@ func stands_tonight(event: String) -> bool:
 #   closer  a shape against the back window. Halfway. In your face.
 #   back    their back is turned. Then it isn't.
 #   empty   the bench is empty. So is the aisle. Then you look up.
-const WAYS := ["closer","back","empty"]
+#   glass   v89: they are outside, at the back window, looking in. The door
+#           was locked. You blink, and there is nobody at the window.
+#   match   v89: no light at all, only somebody breathing. Then a match.
+const WAYS := ["closer","back","empty","glass","match"]
 const FAR := Vector3(0.10,0.0,-3.05)
 const MID := Vector3(0.12,0.0,-0.55)
+# Clear of the back wall and the glass, whoever it is.
+const OUTSIDE := Vector3(0.02,-0.12,-5.05)
 const BED := Vector3(-0.72,1.05,-1.62)
 var way := -1
+var standing := false     # someone is on their feet in the aisle right now
 var cold: OmniLight3D
 
 func eye() -> Vector3:
@@ -230,7 +236,10 @@ func get_up(which := "") -> void:
 	match WAYS[way]:
 		"closer": h.survival.cast.stand(eye(),FAR)
 		"back": h.survival.cast.stand(eye(),MID,true)
-		"empty": h.survival.cast.stand(eye(),Vector3(0.1,-9.0,2.0))
+		"empty","match": h.survival.cast.stand(eye(),Vector3(0.1,-9.0,2.0))
+		"glass":
+			h.set_rear_curtains(true)
+			h.survival.cast.stand(eye(),OUTSIDE)
 
 # What little there is to see by: from behind them, from behind you, all round.
 func light(behind: float, front: float, around: float) -> void:
@@ -258,6 +267,9 @@ func scene() -> void:
 	var here_from := eye()
 	if h.sound != null: h.sound.silence(15.0)
 	# With "Camera shake" off the head stays put; the rest is the same.
+	standing = true
+	h.pets.home_now()
+	h.pets.stare(FAR+Vector3(0,1.4,0),16.0)
 	var held: bool = pov.begin()
 	if held:
 		pov.hold_breath(11.0)
@@ -291,6 +303,33 @@ func scene() -> void:
 			t.tween_method(func(v): light(0.9*v,0.55*v,0.020*v),0.0,1.0,1.1)
 			await t.finished
 			await pov.wait(1.2)
+		"glass":
+			light(1.1,0.10,0.012)
+			cast.face_you(here_from,0.0,0.10)
+			if held: await pov.look(cast.face_now()-Vector3(0,0.05,0),2.6,24.0)
+			await pov.wait(0.8)
+			fx("glass",-7.0,0.7)
+			await pov.wait(1.9)
+			await eyes(true,0.10)
+			cast.stand(here_from,Vector3(0.1,-9.0,2.0))
+			await pov.wait(0.35)
+			await eyes(false,0.14)
+			await pov.wait(1.1)
+			# The lock. From the inside or the outside, you can't tell.
+			fx("lock",-6.0,0.8)
+			if held: await pov.look(Vector3(1.9,1.25,1.15),0.8,48.0)
+			await pov.wait(1.3)
+			fx("creak",-8.0,0.7)
+			h.set_rear_curtains(false)
+			await pov.wait(0.6)
+		"match":
+			light(0.0,0.0,0.0)
+			await pov.wait(1.2)
+			fx("breath",-9.0,0.8)
+			await pov.wait(2.2)
+			fx("breath",-3.0,0.76)
+			await pov.wait(1.8)
+			fx("strike",-2.0,0.9)
 		"empty":
 			light(0.5,0.9,0.030)
 			if held: await pov.look(BED,1.8,46.0)
@@ -304,6 +343,7 @@ func scene() -> void:
 	await near(here_from,held)
 	await eyes(true,0.12)
 	# Back on the bench. Their face is still turned this way.
+	standing = false
 	if is_instance_valid(cold): cold.queue_free()
 	cast.sit_down()
 	cast.face_you(here_from)
@@ -337,8 +377,9 @@ func near(from: Vector3, held: bool) -> void:
 	var face: Vector3 = cast.face_middle()
 	if held: h.pov.tunnel(0.12,0.05)
 	cold = OmniLight3D.new()
-	cold.light_color = Color("9db8d8")
-	cold.light_energy = 0.85
+	var flame: bool = WAYS[way] == "match"
+	cold.light_color = Color("ffab5c") if flame else Color("9db8d8")
+	cold.light_energy = 1.15 if flame else 0.85
 	cold.light_specular = 0.0
 	cold.omni_range = 1.5
 	h.world.add_child(cold)
@@ -352,6 +393,25 @@ func near(from: Vector3, held: bool) -> void:
 	h.nightfx.later(1.25,func(): fx("breath",0.0,0.66))
 	if held: await h.pov.look(face,2.3,37.0,lying)
 	else: await h.pov.wait(2.3)
+	# v89: you think that was it. One blink, and the head has gone over on one
+	# side, and there is less room between you.
+	if mask: return
+	await eyes(true,0.05)
+	cast.stand(from,Vector3(from.x+0.02,0.0,from.z-gap*0.84),false,8.0)
+	cast.face_you(from,0.0,-0.52)
+	cast.turn.eye = lying
+	await h.get_tree().process_frame
+	await h.get_tree().process_frame
+	face = cast.face_middle()
+	cold.global_position = face.lerp(lying,0.5)+Vector3(0.16,-0.10,0.0)
+	if held: await h.pov.look(face,0.02,40.0,lying)
+	fx("branch",-3.0,1.3)
+	await eyes(false,0.04)
+	if h.sound != null: h.sound.sting(-6.0)
+	if held:
+		h.pov.shake(0.5,0.05)
+		await h.pov.look(face,1.5,33.0,lying)
+	else: await h.pov.wait(1.5)
 
 # ---------- Raven ----------
 

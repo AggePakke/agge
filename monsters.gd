@@ -131,8 +131,9 @@ func at_window(key: String, height: float, hold: float, ghost := false, x := 0.1
 	out.tween_callback(sp.queue_free)
 	out.tween_callback(func(): h.set_rear_curtains(false))
 
-func shadow(key: String, height: float, speed: float, count := 1) -> void:
-	h.nightfx.shadows_pass(count,key,height,speed)
+# The bear and the antlered thing have no figure yet; their shadows are painted.
+func shadow(key: String, height: float, speed: float) -> void:
+	h.nightfx.painted_shadow(key,height,speed)
 
 # ---------- Sound (made in code, like the zombie groan) ----------
 
@@ -258,7 +259,7 @@ func thrown_out(n: int) -> void:
 # ---------- The sick wolf ----------
 
 func wolf(warned: bool) -> void:
-	shadow("monster_wolf",0.95,1.3)
+	h.nightfx.shadows_pass(1,"wolf",1.0,1.3)
 	h.nightfx.later(1.5,func(): h.nightfx.thumps("floor",4))
 	sound("growl",-4.0)
 	card("Digging at the door",dog_line(warned,"Something low runs along the camper, then claws at the ground under the door. Panting. Wet. A wolf, but the smell is rot, and it doesn't stop to breathe."))
@@ -494,7 +495,7 @@ func stag_three(warned: bool) -> void:
 
 func pointer(warned: bool) -> void:
 	at_window("monster_pointer",1.9,2.5,false,0.3,0.62)
-	h.nightfx.later(5.0,func(): shadow("passenger_older_man",1.75,0.8,2))
+	h.nightfx.later(5.0,func(): h.nightfx.shadows_pass(2,"dead",1.75,0.8,true))
 	sound("growl",-6.0)
 	card("The one who points",dog_line(warned,"A dead man in a flannel shirt stands behind the camper with one arm out, pointing at it. His mouth is open. Somewhere in the trees, something answers him."))
 	var hide = s.chance(55,[[not lit(),10,"it's dark inside"],[s.painted,10,"the windows are blacked out"],[warned,5,"the dog warned you"]])
@@ -526,7 +527,7 @@ func horde(warned: bool) -> void:
 	pointer_called = -1
 	var from_road: bool = s.horde.active and s.horde.dist <= 0
 	s.horde.after_attack()
-	shadow("passenger_older_man",1.75,0.8,5)
+	h.nightfx.shadows_pass(5,"dead",1.75,0.8)
 	h.nightfx.later(2.0,func(): h.play_door_rattle())
 	h.nightfx.later(3.5,func(): h.nightfx.thumps("roof",3))
 	sound("growl",0.0)

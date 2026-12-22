@@ -125,22 +125,29 @@ func drone() -> void:
 	hit.play()
 
 func sting(volume := -1.0) -> void:
+	told("sting",volume)
 	hit.stream = get_sound("sting")
 	hit.pitch_scale = rng.randf_range(0.95,1.05)
 	hit.volume_db = volume
 	hit.play()
+
+# v89: the dog and the cat hear it too.
+func told(kind: String, volume: float) -> void:
+	if h.get("pets") != null: h.pets.heard(kind,volume)
 
 # v54: the room goes quiet for a while; the crickets stop.
 func silence(seconds: float) -> void:
 	hush = seconds
 
 func slam(volume := 2.0) -> void:
+	told("slam",volume)
 	bang.stream = get_sound("slam")
 	bang.pitch_scale = rng.randf_range(0.85,1.1)
 	bang.volume_db = volume
 	bang.play()
 
 func shriek(volume := -2.0) -> void:
+	told("shriek",volume)
 	one.stream = get_sound("shriek")
 	one.pitch_scale = rng.randf_range(0.9,1.15)
 	one.volume_db = volume
@@ -159,6 +166,11 @@ func sfx(kind: String, volume := -4.0) -> void:
 # v65: a night sound on its own channel, so several can overlap
 # (knocking while the dog growls, a whistle over the rain).
 func play_fx(kind: String, volume := -6.0, pitch := 1.0) -> void:
+	told(kind,volume)
+	yours(kind,volume,pitch)
+
+# Something you do yourself: nobody's ears go up.
+func yours(kind: String, volume := -6.0, pitch := 1.0) -> void:
 	var p: AudioStreamPlayer = fx[0]
 	for q in fx:
 		if not q.playing:
@@ -170,6 +182,7 @@ func play_fx(kind: String, volume := -6.0, pitch := 1.0) -> void:
 	p.play()
 
 func cue(kind: String) -> void:
+	told(kind,-6.0)
 	one.stream = get_sound(kind)
 	one.pitch_scale = rng.randf_range(0.9,1.1)
 	one.volume_db = -6.0
@@ -206,7 +219,7 @@ const LOOPS := ["wind","crickets","birds","heart","rain","motor"]
 
 # v69 (G): sounds that have their own name, so a recording can replace
 # them, but borrow a synthesised one until it exists.
-const STAND_INS := {"swing":"whistle","hit":"thump","door":"creak","pickup":"tear","lock":"knock","bag":"tear","toast":"bell"}
+const STAND_INS := {"pat":"thump","swing":"whistle","hit":"thump","door":"creak","pickup":"tear","lock":"knock","bag":"tear","toast":"bell"}
 
 func get_sound(kind: String) -> AudioStream:
 	if not cache.has(kind):
@@ -233,7 +246,7 @@ func make(kind: String) -> AudioStreamWAV:
 	var length: float = {"wind":8.0,"crickets":6.0,"birds":9.0,"creak":0.9,"heart":0.95,"drone":4.5,"sting":1.6,"slam":1.1,"shriek":1.4,"breath":3.2,"steps":3.0,"scrape":2.2,"chop":1.8,"splash":1.6,"pour":1.4,"strike":0.9,"tear":0.7,
 		"knock":1.5,"growl":2.0,"howl":2.6,"thunder":3.0,"whistle":1.2,"hiss":2.2,"shutter":0.35,"glass":1.0,
 		"engine":3.4,"shot":1.4,"snore":2.4,"squeak":1.2,"yawn":2.0,"drip":1.6,"thump":0.6,"bell":2.0,"rain":6.0,"motor":4.0,
-		"frogs":6.0,"creek":6.0,"branch":0.8,"loose_door":1.4,"owl":2.2,"car_far":5.0,"loon":3.0,"tick":1.0,"powder":0.86,"lake_ice":1.7,"skid":1.5,"saw":2.4}[kind]
+		"frogs":6.0,"creek":6.0,"branch":0.8,"loose_door":1.4,"owl":2.2,"car_far":5.0,"loon":3.0,"tick":1.0,"powder":0.86,"lake_ice":1.7,"skid":1.5,"saw":2.4,"caw":0.5}[kind]
 	var n := int(RATE*length)
 	var data := PackedByteArray()
 	data.resize(n*2)
