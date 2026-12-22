@@ -45,6 +45,8 @@ that the pages still say CC0.
 - Evening_crickets.wav by adneonlux: https://freesound.org/people/adneonlux/sounds/195707/
 - file0306_pond_frog_bird_3.wav by maphill: https://freesound.org/people/maphill/sounds/187201/
 - fire burning.mp3 by SoundCollectah: https://freesound.org/people/SoundCollectah/sounds/158476/
+- Fire Crackling 01.wav by kingsrow: https://freesound.org/people/kingsrow/sounds/181563/
+- Fire Crackling 02.mp3 by kingsrow: https://freesound.org/people/kingsrow/sounds/182368/
 - footsteps - gravel pavement.wav by soundmary: https://freesound.org/people/soundmary/sounds/117627/
 - footsteps woodland.wav by soundmary: https://freesound.org/people/soundmary/sounds/117630/
 - Fotsteg p\xe5 grus.wav by Ryding: https://freesound.org/people/Ryding/sounds/94344/

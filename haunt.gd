@@ -174,10 +174,9 @@ func by_the_curtain(v) -> void:
 		await v.until(func(): return come[0] or v.view != "curtain",20.0)
 		if v.view != "curtain": return
 		shown[0] = true
-		var s: Node3D = h.nightfx.stand_shadow("someone",v.STAND,1.82,0.88)
-		v.standing.append(s)
+		# It doesn't mind being looked at.
 		await v.wait(rng.randf_range(3.0,5.0))
-		if v.view == "curtain" and is_instance_valid(s):
+		if v.view == "curtain" and v.waiting != null:
 			h.sound.put("rap",Vector3(-2.0,1.6,0.6),1.0)
 			h.sound.pulse = 0.7
 			h.pov.shake(0.25,0.03)
@@ -185,6 +184,8 @@ func by_the_curtain(v) -> void:
 	h.sound.walk("front",head,6,0.8,-8.0)
 	await v.beat(5.2)
 	come[0] = true
+	# There on the cloth, from your bed, for as long as it stays.
+	v.stand_there("someone",1.82,0.84)
 	await v.beat(1.2)
 	await raps(n,head,-1.0,1.0,true)
 	await v.until(func(): return v.knocked > 0 or v.asleep or v.shut_for > 6.0 or shown[0],16.0)
@@ -194,6 +195,7 @@ func by_the_curtain(v) -> void:
 		await raps(1,Vector3(-1.9,1.72,2.5),4.0)
 		h.sound.pulse = 1.0
 	await v.beat(3.0)
+	v.leave()
 	h.sound.walk(head,"woods",7,0.75,-11.0)
 	await v.beat(5.0)
 	note(["It came round to my side. It knocked by my head.","It knows which side I sleep on."])

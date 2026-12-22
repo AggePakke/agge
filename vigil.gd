@@ -103,6 +103,7 @@ func finish() -> void:
 	match_left = 0.0
 	if h.nightfx.black.color.a < 0.9: await h.odd.eyes(true,1.3)
 	flame.light_energy = 0.0
+	leave()
 	drop_figures()
 	h.set_rear_curtains(false)
 	h.sound.home(1.0)
@@ -258,6 +259,7 @@ func look(place: String) -> void:
 	if view != "" or turning or shut or asleep: return
 	if match_left > 0.0: match_left = 0.01
 	view = place
+	if place == "lens": h.nightfall.covered = 0.0
 	looks[place] = int(looks.get(place,0))+1
 	h.guest.clear()
 	match place:
@@ -281,7 +283,7 @@ func step_back() -> void:
 	var was := view
 	view = ""
 	if h.detail_mode != "": h.close_detail(was == "lens")
-	if was == "curtain": h.nightfx.moonlit(1.9)
+	if was == "curtain" and waiting == null: h.nightfx.moonlit(1.9)
 	drop_figures()
 	h.guest.clear()
 	h.guest.picture().texture = null
@@ -343,17 +345,52 @@ func now(place: String) -> void:
 		"lens": await h.jump_peephole()
 		"rear": await h.scares().rear()
 		"curtain":
-			var s: Node3D = h.nightfx.stand_shadow("dead",STAND,1.90,0.0)
+			var s: Node3D = waiting
+			waiting = null
+			if s == null or not is_instance_valid(s): s = h.nightfx.stand_shadow("dead",STAND,1.90,0.0)
 			standing.append(s)
 			await wait(rng.randf_range(1.0,3.6))
 			if view == "curtain" and is_instance_valid(s):
-				s.modulate.a = 0.92
+				# It was only standing there. Then it is the whole curtain.
+				s.modulate.a = 0.94
+				s.create_tween().tween_property(s,"scale",Vector3.ONE*1.55,0.07)
+				s.create_tween().tween_property(s,"position:y",s.position.y-0.16,0.07)
 				h.scares().hit(1.1,"wall","curtain")
 				h.anims.rattle(0.04)
 				await wait(0.55)
 				if is_instance_valid(s): s.modulate.a = 0.0
 	turning = false
 	if view != "": buttons()
+
+# v0.90, from the test: the attentive can see it from bed. Whoever stands right
+# at the door shuts out the light in the peephole; whoever stands at the wall
+# is a shadow on the cloth that wasn't there before. Nothing points it out.
+var waiting: Node3D
+func be_there(place: String, answer: String) -> void:
+	if answer == "now" and place == "lens": h.nightfall.covered = 60.0
+	if answer == "now" and place == "curtain":
+		stand_there("dead",1.90,0.72)
+	# And sometimes the thing that is wrong is in here, whatever is out there.
+	if rng.randf() > 0.4: return
+	match ["head","cat","shade"][rng.randi()%3]:
+		"head": if h.survival.cast.visible(): h.survival.cast.face_you(h.camera.global_position,9.0)
+		"cat": if h.has_cat: h.pets.stare(h.camera.global_position+Vector3(0.6,0.2,1.2),12.0)
+		"shade": h.nightfall.passes(h,0.5,6.0)
+
+func stand_there(who: String, height: float, dark: float) -> void:
+	h.nightfx.moonlit(45.0)
+	waiting = h.nightfx.stand_shadow(who,STAND,height,0.0)
+	waiting.create_tween().tween_property(waiting,"modulate:a",dark,2.5)
+
+func leave() -> void:
+	h.nightfall.covered = minf(h.nightfall.covered,0.0)
+	if waiting == null or not is_instance_valid(waiting): return
+	var t := waiting.create_tween()
+	t.tween_property(waiting,"position:z",-2.6,4.2)
+	t.parallel().tween_property(waiting,"modulate:a",0.0,3.6)
+	h.nightfx.moonlit(4.0)
+	t.tween_callback(waiting.queue_free)
+	waiting = null
 
 # ---------- a night on its own ----------
 
@@ -440,15 +477,17 @@ func random_night() -> void:
 	# The dog hears it, or it doesn't. It isn't always right.
 	if rng.randf() < 0.6: h.pets.notice(h.pets.PLACES[{"lens":"door","rear":"rear","curtain":"curtain"}[place]],rng.randi_range(0,1))
 	await play_lead(lead)
+	if not seen[0]: be_there(place,answer)
 	await until(func(): return seen[0] or asleep,rng.randf_range(13.0,20.0))
 	if seen[0]:
 		await until(func(): return view == "" and not turning,40.0)
 		await beat(rng.randf_range(4.0,8.0))
 	elif answer == "now":
 		# It was there. You never looked, and it knows that.
+		leave()
 		await beat(2.0)
 		if shut or asleep: h.sound.put("breath",h.camera.global_position+Vector3(-0.5,0.1,-0.2),-1.0,0.7,"Close")
-		else: h.sound.walk(LEADS[lead].replace("lens","door"),"woods",6,0.7,-10.0)
+		else: h.sound.walk({"lens":"door"}.get(place,place),"woods_right" if place == "lens" else "woods",6,0.7,-10.0)
 		await beat(5.0)
 	if answer == "later":
 		# Only once you have stopped listening for it.
@@ -473,7 +512,7 @@ const NOTES := {
 func outcome(answer: String, seen: bool) -> void:
 	var s = h.survival
 	var key := answer if seen or answer == "later" else "unseen"
-	s.night_notes.append(NOTES[key][rng.randi()%2])
+	s.night_notes.append(NOTES[key][rng.randi()%2 if key != "unseen" else (1 if shut_for > 3.0 else 0)])
 	var cost: int = {"nothing":-1,"harmless":1,"far":-2,"later":-3,"now":-4,"unseen":-1}[key]
 	s.change_mood(cost)
 	# Prints in the morning, sometimes, whatever you thought you knew.

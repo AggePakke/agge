@@ -1655,6 +1655,12 @@ func start_night() -> void:
 	var cue: Array = night_cue(event)
 	var scene: bool = not no_cues and not stands and h.get("pov") != null and h.pov.has_scene(event)
 	var scene_started := false
+	# v0.90: it always went sound, pause, sight, in the same time. Now and then
+	# there is no sound first, and now and then it is only the camper.
+	if not no_cues and not cue.is_empty() and h.day > 2:
+		var way: float = h.rng.randf()
+		if way < 0.22 and not talk_night(event): cue = []
+		elif way < 0.38: cue[0] = "creak"
 	if not cue.is_empty() and not no_cues:
 		if warn and h.nightfx != null:
 			h.nightfx.head_up()
@@ -1726,7 +1732,7 @@ var no_cues: bool = OS.has_environment("STILL_HERE_REVIEW_DIR") or DisplayServer
 var cue_wait := 3.0
 
 func night_cue(event: String) -> Array:
-	cue_wait = h.rng.randf_range(2.2,4.2)
+	cue_wait = h.rng.randf_range(1.3,6.2)
 	match event:
 		"tag","under","m_bear":
 			return ["scrape",["Something drags along the underside of the camper.","The roof creaks, once, then again, further along.","The whole camper leans, very slightly, toward the door side."][h.rng.randi()%3]]
