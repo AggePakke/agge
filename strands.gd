@@ -65,9 +65,10 @@ func taken(i: int) -> bool:
 
 func possible(id: String) -> bool:
 	match id:
-		"voice": return h.owns("Radio")
+		"voice": return h.owns("Radio") and (s.no_cues or preload("res://unlocks.gd").open("voice"))
 		"fox": return not s.seasons.winter and not h.has_dog
-		"car","tin": return face(id) >= 0
+		"tin": return (s.no_cues or preload("res://unlocks.gd").open("tin")) and face(id) >= 0
+		"car": return face(id) >= 0
 	return true
 
 # Somebody who isn't on the road for any other reason, now or later.
@@ -117,10 +118,22 @@ func card() -> bool:
 	return true
 
 func on(id: String, path: String, days := 0) -> void:
-	live[id] = {"part":int(live.get(id,{"part":1}).part)+1,"path":path,"due":h.day+(days if days > 0 else rng.randi_range(2,3))}
+	live[id] = {"part":mini(int(live.get(id,{"part":1}).part)+1,3),"path":path,"due":h.day+(days if days > 0 else rng.randi_range(2,3))}
 	sync()
 
+# What the last page says about it.
+const SAID := {
+	"fox:bad":"you made an enemy of a fox","fox:good":"you were good to a fox","nail:bad":"you said the cut was nothing",
+	"leak:bad":"you let the stain on the ceiling be","voice:good":"you left a light on for a man you never met",
+	"voice:bad":"you weren't honest with the man who counted lights","car:good":"you gave away what somebody else needed more",
+	"car:bad":"you said you had nothing","tin:good":"you kept somebody's tin dry","tin:bad":"you opened a tin that wasn't yours",
+}
+const EARNS := {"fox:good":"three_legs","voice:good":"one_light","tin:good":"kept_dry"}
+
 func finish(id: String, how: String) -> void:
+	var key := id+":"+how
+	if SAID.has(key): s.note_turn(h.day,SAID[key],3.0)
+	if EARNS.has(key) and not h.night: s.ach(EARNS[key])
 	live.erase(id)
 	ended[id] = how
 	sync()
@@ -546,6 +559,7 @@ func tin_3(p: String) -> void:
 	option("Ask who they cut out",func():
 		finish("tin","good" if p in ["kept","mended"] else "bad")
 		s.change_mood(-2 if p in ["kept","mended"] else -6)
+		s.ach("cut_out")
 		return "\"Me,\" they say, and take the tin.")
 
 # ------------------------------------------------ what stands in the camper

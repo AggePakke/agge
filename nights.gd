@@ -258,6 +258,7 @@ func version(event: String) -> void:
 			var c := answer("Stay inside")
 			if not c.is_empty(): c["win"] = func():
 				s.change_mood(-2)
+				s.ach("not_my_name")
 				return "It goes through all the names it has. Yours was only the first."
 		"raab:2":
 			title("Two voices in the woods","branch",-6.0)
@@ -294,6 +295,7 @@ func version(event: String) -> void:
 			tune("Stay under",30)
 			turn("Smoke it",30,null,func():
 				s.change_mood(-6)
+				s.ach("raccoon")
 				return "It cries like a baby all the way down the ladder. A raccoon, you tell yourself. You're nearly sure.")
 			turn("Push it off",30)
 		"tag:2":
@@ -331,6 +333,7 @@ func version(event: String) -> void:
 			title("A small hand at the window","glass",-14.0,1.3)
 			turn("Push a tin",96,func():
 				s.change_mood(5)
+				s.ach("small_hand")
 				return "The fingers count it, turn it round and find the ring. \"Thanks,\" says somebody very small.")
 			turn("Grab the arm",35,null,func():
 				s.change_mood(-8)

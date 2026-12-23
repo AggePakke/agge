@@ -193,6 +193,7 @@ var last_fire := "match"
 
 func light_fire() -> bool:
 	if s.matches > 0:
+		if s.matches == 1: s.ach("last_match")
 		s.give("matches",-1)
 		last_fire = "match"
 		return true

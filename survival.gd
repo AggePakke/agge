@@ -1645,6 +1645,7 @@ func streak_brake(weights: Dictionary) -> void:
 			elif k in CALM_EVENTS or k == "fred": weights[k] = maxi(1,int(weights[k]*0.6))
 		# v69: the long dark has more of the nights that come for you.
 		if hard() and hostile: weights[k] = int(weights[k]*1.8)
+		elif gentle() and hostile: weights[k] = maxi(1,int(weights[k]*0.6))
 
 # v57: across runs, nights you've seen a lot come a little less often, and
 # ones you've never seen a little more. Never by much.
@@ -1680,10 +1681,11 @@ func lie_awake(event: String) -> String:
 	return event
 
 func start_night() -> void:
+	if h.day >= 2 and h.energy >= 6: ach("idle_day")
 	# v37: staying at the same stop night after night draws them in.
 	if h.stop_number == last_stop: stay_nights += 1
 	else: stay_nights = 0
-	if stay_nights == 3: note_turn(h.day,"you stayed too long in one place")
+	if stay_nights == 3: note_turn(h.day,"you stayed too long in one place",2.5)
 	last_stop = h.stop_number
 	var event: String = monsters.override(tonight)
 	# v52: the horde decides at nightfall: if you didn't drive, it's here.
@@ -2569,6 +2571,7 @@ func neighbour_again() -> Dictionary:
 # v57: a person can only come to the door once there's a picture of them.
 func roster_ok(i: int) -> bool:
 	# v0.96: and nobody without a figure of their own is on the road any more.
+	if not odd_ones and str(ROSTER[i].id) in ["winnie","smiley","marina","vince"]: return false   # v0.98: unlocks.gd
 	if strands != null and strands.taken(i): return false   # v0.98: somebody in a story of their own
 	return i != walker_idx and has_picture(i) and cast.has_figure(ROSTER[i])   # v75: he walks; he never knocks as a stranger
 
@@ -2771,7 +2774,8 @@ func invite() -> void:
 	# v89: the dog and the cat want to know who that is.
 	if h.get("pets") != null: h.pets.greet(h.pets.PLACES["door"])
 	cast.climb()
-	note_turn(h.day,"you let %s in" % name)
+	note_turn(h.day,"you let %s in" % name,2.0)
+	if passenger.get("liar",false) and passenger.get("asked_who",false): ach("bad_company")
 	story.meet(passenger,"Came aboard.")
 	var text := "You open the door and let %s in. %s" % [name,talents.gift()]
 	if name == "Crystal" and not passenger.get("liar",false): painted = true
@@ -3413,6 +3417,7 @@ func begin_run(m: String) -> void:
 	if strands != null: strands.reset()
 	if nights != null: nights.reset()
 	h.rng.seed = RUNS.seed_for(m)
+	odd_ones = no_cues or m in ["daily","weekly"] or preload("res://unlocks.gd").open("odd_ones")
 	story.setup(self)
 	seasons.setup(self)
 	horde.setup(self)
@@ -3444,6 +3449,9 @@ func apply_start() -> String:
 		"hunter": h.food = maxi(0,h.food-2)
 	for p in RUNS.PASTS:
 		if p[0] == past: out.append(str(p[1]))
+	if not mode in ["daily","weekly"]:
+		var brought: String = preload("res://unlocks.gd").pack(self)
+		if brought != "": out.append(brought)
 	# v69 (Agge's idea 34): a different road now and then.
 	match mutation:
 		"early_snow": seasons.winter_day = maxi(12,seasons.winter_day - 10)
@@ -3479,6 +3487,7 @@ func week_alone() -> bool:
 	return mode == "weekly" and str(RUNS.week_rule()[0]) == "alone"
 
 func hard() -> bool: return mode == "hard"
+func gentle() -> bool: return mode == "story"
 
 # A quiet line in the corner, once per achievement, ever.
 func ach(id: String) -> void:
@@ -3565,6 +3574,8 @@ func toast_gone() -> void: toasts = maxi(0,toasts-1)
 
 func day_achievements() -> void:
 	if h.day >= 2: ach("first_night")
+	if h.has_dog and h.has_cat and not passenger.is_empty() and not away(): ach("full_house")
+	if h.day >= 3 and h.food == 0 and h.water == 0 and bottles_full == 0: ach("bare_shelves")
 	if h.day >= 7: ach("week")
 	if h.day >= 30: ach("month")
 	if h.day >= 60: ach("sixty")
@@ -3607,6 +3618,12 @@ func listen_radio() -> void:
 	var goal_line: String = goals.radio_line()
 	# v0.92: some evenings the news instead. It isn't always right.
 	var news_line: String = preload("res://signs.gd").radio(story) if goal_line == "" and h.day < JUNE_LAST+6 and (roll(30) or (story.tells_told < 2 and h.day >= 2+story.tells_told)) else ""
+	# v0.98: two stations that only somebody who has driven before can find.
+	if goal_line == "" and h.day >= 3 and roll(25):
+		var far: String = preload("res://unlocks.gd").station(h.day,h.night)
+		if far != "":
+			h.message.text = "Radio: "+far
+			return
 	# v69: the stations go quiet one by one.
 	var gone_note: String = keep.radio_note() if keep != null else ""
 	if goal_line == "" and keep != null and keep.stations() == 0:
@@ -3648,6 +3665,7 @@ var quiet                    # v75: quiet.gd, a quiet day or two
 var quiet_day := -20
 var quiet_count := 0
 var quiet_moment := ""
+var odd_ones := true          # v0.98: the four odd strangers are on this road
 var nights                   # v0.98: nights.gd, versions and no repeats
 var strands                  # v0.98: strands.gd, six stories in three parts
 var walker                   # v75: walker.gd, the man walking north
@@ -3953,10 +3971,10 @@ var last_ending := ""
 # v57: turning points, for the death report and the morning lines.
 var night_cond := {}
 var turns: Array = []
-func note_turn(day: int, text: String) -> void:
+func note_turn(day: int, text: String, weight := 1.0) -> void:
 	for t in turns:
 		if t.text == text and h.day - int(t.day) < 6: return
-	turns.append({"day":day,"text":text})
+	turns.append({"day":day,"text":text,"weight":weight})
 	if turns.size() > 20: turns.pop_front()
 
 # The morning after a bad night: why it went the way it did.
@@ -4066,6 +4084,7 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 		var last_text: String = str(diary[-1].get("text","")).split("\n")[0]
 		if last_text.length() > 180: last_text = last_text.substr(0,177) + "..."
 		preload("res://keepsakes.gd").save_last_run(h.day,reason,last_text)
+	if int(sg.records().runs) >= 10: ach("ten_ends")
 	if mode == "daily": RUNS.record_daily(h.day)
 	if mode == "weekly": RUNS.record_weekly(h.day)
 	if ending != "death":
@@ -4078,82 +4097,15 @@ func end_run(reason: String, ending: String = "death", title: String = "") -> vo
 	if DisplayServer.get_name() != "headless" and h.get_viewport() != null and ResourceLoader.exists("res://art/death_polaroid_frame.png"):
 		var vt: ViewportTexture = h.get_viewport().get_texture()
 		if vt != null: photo = vt.get_image()
-	# v42: a full-screen ending, faded in over the last view.
-	var layer := CanvasLayer.new()
-	layer.layer = 45
-	h.add_child(layer)
-	var dark := ColorRect.new()
-	dark.color = Color(0.01,0.008,0.012,0.0)
-	dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dark.theme = h.ui.base_theme
-	layer.add_child(dark)
-	var col := VBoxContainer.new()
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation",14)
-	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	col.modulate.a = 0.0
-	dark.add_child(col)
-	var mk := func(text_value: String, size: int, color: Color) -> Label:
-		var l := Label.new()
-		l.text = text_value
-		l.add_theme_font_override("font",h.ui.font)
-		l.add_theme_font_size_override("font_size",size)
-		l.add_theme_color_override("font_color",color)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(860,0)
-		l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		col.add_child(l)
-		return l
-	var dead := ending == "death"
-	if photo != null and not photo.is_empty():
-		var memory := polaroid(photo)
-		col.add_child(memory)
-		if dead:
-			var words := "Somewhere on 71"
-			if h.has_dog and dog_with=="": words = "The dog was with me"
-			elif not passenger.is_empty() and not away(): words = "With "+str(passenger.name)
-			elif h.has_cat: words = "The cat stayed close"
-			var pen := Label.new()
-			pen.text = words
-			pen.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			pen.position = Vector2(8,273)
-			pen.size = Vector2(270,32)
-			pen.add_theme_font_override("font",h.ui.font)
-			pen.add_theme_font_size_override("font_size",19)
-			pen.add_theme_color_override("font_color",Color("3c3028"))
-			memory.add_child(pen)
-	mk.call("THE JOURNEY IS OVER" if dead else "ENDING",18,Color("9b8b70"))
-	mk.call(("Day %d" % h.day) if dead else title.to_upper(),56,Color("c9563f") if dead else Color("e6d6aa"))
-	mk.call(reason,22,Color("e8dcc0"))
-	# v51: the death report: how it came to this, so the next run can learn.
-	if dead:
-		var line_up := timeline()
-		if line_up.size() >= 2: col.add_child(timeline_row(line_up))
-		var chain := death_chain(line_up.size() < 2)
-		if chain != "": mk.call(chain,17,Color("b8a888"))
-	mk.call(run_summary(),17,Color("b8a888"))
-	mk.call("You lasted %d days. %s Endings found: %d of %d." % [h.day,record,found,goals.ENDINGS.size()],18,Color("a89878"))
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation",16)
-	col.add_child(row)
-	var again := Button.new()
-	again.text = "Try again"
-	again.custom_minimum_size = Vector2(220,46)
-	again.pressed.connect(func():
-		preload("res://title_screen.gd").skip_once = true
-		h.get_tree().reload_current_scene())
-	row.add_child(again)
-	var to_title := Button.new()
-	to_title.text = "Title screen"
-	to_title.custom_minimum_size = Vector2(220,46)
-	to_title.pressed.connect(func(): h.get_tree().reload_current_scene())
-	row.add_child(to_title)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var t: Tween = h.create_tween()
-	t.tween_property(dark,"color:a",0.94,1.6)
-	t.tween_property(col,"modulate:a",1.0,1.0)
+	# v0.98: one page (last_page.gd) instead of a column of lines.
+	var last = preload("res://last_page.gd").new()
+	last.s = self
+	last.h = h
+	last.show_page(reason,ending,title,photo,"You lasted %d days. %s" % [h.day,record],"Endings found: %d of %d." % [found,goals.ENDINGS.size()])
+
+func list_names(names: Array) -> String:
+	if names.size() < 2: return "" if names.is_empty() else str(names[0])
+	return ", ".join(names.slice(0,-1))+" and "+str(names[-1])
 
 # RefCounted cannot collect cycles between the run and its event handlers.
 # Release the owning links once the host leaves the scene tree.
@@ -4187,52 +4139,3 @@ func release_run() -> void:
 	keep = null
 	outing = null
 
-func timeline_row(line_up: Array) -> Control:
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_theme_constant_override("separation",6)
-	var head := Label.new()
-	head.text = "HOW IT ENDED"
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.add_theme_font_override("font",h.ui.font)
-	head.add_theme_font_size_override("font_size",15)
-	head.add_theme_color_override("font_color",Color("9b8b70"))
-	box.add_child(head)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation",8)
-	box.add_child(row)
-	var steps := line_up.duplicate()
-	steps.append({"day":h.day,"text":"the end of the road","last":true})
-	for i in steps.size():
-		var st: Dictionary = steps[i]
-		if i > 0:
-			var arrow := Label.new()
-			arrow.text = ">"
-			arrow.add_theme_font_override("font",h.ui.font)
-			arrow.add_theme_font_size_override("font_size",18)
-			arrow.add_theme_color_override("font_color",Color("6e604c"))
-			arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			row.add_child(arrow)
-		var cell := VBoxContainer.new()
-		cell.custom_minimum_size = Vector2(150,0)
-		cell.add_theme_constant_override("separation",2)
-		var d := Label.new()
-		d.text = "DAY %d" % int(st.day)
-		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		d.add_theme_font_override("font",h.ui.font)
-		d.add_theme_font_size_override("font_size",16)
-		d.add_theme_color_override("font_color",Color("c9563f") if st.get("last",false) else Color("e6d6aa"))
-		cell.add_child(d)
-		var tx := Label.new()
-		var words := str(st.text)
-		tx.text = words.substr(0,1).to_upper() + words.substr(1)
-		tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tx.custom_minimum_size = Vector2(150,0)
-		tx.add_theme_font_override("font",h.ui.font)
-		tx.add_theme_font_size_override("font_size",14)
-		tx.add_theme_color_override("font_color",Color("b8a888"))
-		cell.add_child(tx)
-		row.add_child(cell)
-	return box

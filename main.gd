@@ -210,6 +210,7 @@ func _ready() -> void:
 	audio = AudioStreamPlayer.new()
 	add_child(audio)
 	update_status()
+	preload("res://unlocks.gd").hang(self)
 	show_title.call_deferred()
 	await get_tree().process_frame
 	await get_tree().process_frame

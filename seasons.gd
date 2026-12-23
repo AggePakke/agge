@@ -17,7 +17,7 @@ func setup(survival) -> void:
 	s = survival
 	h = survival.h
 	# v69: on the long dark the winter comes early.
-	winter_day = h.rng.randi_range(12,18) if s.hard() else h.rng.randi_range(18,30)
+	winter_day = h.rng.randi_range(12,18) if s.hard() else h.rng.randi_range(26,36) if s.gentle() else h.rng.randi_range(18,30)
 
 # Called from overnight(), before the morning text is built.
 func morning(lines: Array) -> void:

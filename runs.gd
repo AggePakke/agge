@@ -17,6 +17,7 @@ const MODES := {
 	"daily":"Today's road",
 	"weekly":"This week's road",
 	"hard":"The long dark",
+	"story":"The easy road",
 }
 
 # [id, title, description]
@@ -42,6 +43,20 @@ const ACH := [
 	["faces","Faces on the door","Five photos taped to the inside of the door."],
 	["untouched","Nobody touched it","Find a room nobody got to first."],
 	["warm_ashes","Warm ashes","Find a fire Cal left that morning."],
+	["three_legs","Three legs","Stay friends with a fox."],
+	["one_light","One light on 71","Be honest with the man who counts."],
+	["kept_dry","Not yours","Hand something back the way you got it."],
+	["cut_out","Scissors","Ask who was cut out of the photographs."],
+	["full_house","Full house","A dog, a cat and a passenger, all at once."],
+	["bare_shelves","Nothing in the fridge","Wake up with no food and no water, and go on."],
+	["not_my_name","That isn't my name","Stay inside when something in the woods knows what you're called."],
+	["raccoon","It was a raccoon","Smoke something small off your own roof."],
+	["last_match","The last match","Light a fire with the only one you have."],
+	["idle_day","A day off","End a day without having done a single thing."],
+	["third_cup","Third cup","Sit still for three quiet moments in one run."],
+	["small_hand","Small change","Put a tin in a small hand."],
+	["bad_company","Bad company","Let somebody in who you knew was lying."],
+	["ten_ends","Ten roads","Drive ten roads to their end."],
 ]
 
 static func today() -> String:

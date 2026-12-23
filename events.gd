@@ -68,6 +68,7 @@ func hurt(lo: int, hi: int) -> int:
 		"zombie": dmg = s.zombie_fight(dmg)
 	# v69: the long dark hits harder; it's meant to kill by violence, not by want.
 	if s.hard(): dmg = int(round(dmg*1.3))
+	elif s.gentle(): dmg = maxi(1,int(round(dmg*0.7)))
 	h.anims.rattle(0.03 + 0.002*dmg)
 	if h.get("pov") != null: h.pov.flinch()
 	if dmg >= 7: s.maybe_sprain(15)

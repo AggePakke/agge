@@ -7,7 +7,7 @@ extends Node
 #
 # At most one every third day, never the same one twice in a row, a little
 # oftener the morning after a night that got under the skin.
-const KEYS := ["last_day","last","missing","missing_day","count"]
+const KEYS := ["last_day","last","missing","missing_day","count","sat"]
 const RADIO := Vector3(1.42,1.20,0.08)
 const SILL := Vector3(0.16,1.625,-4.33)
 
@@ -15,6 +15,7 @@ var h
 var last_day := -9
 var last := ""
 var count := 0
+var sat := 0              # how many you sat through
 var missing := ""         # who sat on the bench until not long ago
 var missing_day := -9
 var kit: Node3D
@@ -28,6 +29,7 @@ func reset() -> void:
 	last_day = -9
 	last = ""
 	count = 0
+	sat = 0
 	missing = ""
 	missing_day = -9
 
@@ -134,6 +136,8 @@ func play(what: String) -> void:
 		"song": await song()
 		"cat": await birds()
 		"seat": await bench()
+	sat += 1
+	if sat >= 3: h.survival.ach("third_cup")
 	await h.pov.end()
 	if is_instance_valid(kit): kit.queue_free()
 	kit = null

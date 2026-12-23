@@ -204,8 +204,31 @@ func pick_start() -> void:
 	box.add_child(label("The evening it started.",16,Color("8a7a60")))
 	row(button("From the beginning",leave_for.bind(true)))
 	box.add_child(label("The day before, by the lake.",16,Color("8a7a60")))
+	yours()
 	back_button()
 	first.grab_focus.call_deferred()
+
+# v0.98: what earlier roads have left you. A click takes the next one.
+func yours() -> void:
+	var un = preload("res://unlocks.gd")
+	for one in [["curtain","Curtains"],["bring","Bring along"]]:
+		var what: String = one[0]
+		var list: Array = un.choices(what)
+		if list.size() < 2: continue
+		var b := []
+		var name := func() -> String:
+			for c in list:
+				if c[0] == un.chosen(what): return "%s:  %s" % [one[1],c[1]]
+			return "%s:  %s" % [one[1],list[0][1]]
+		b.append(button(name.call(),func():
+			var at := 0
+			for i in list.size():
+				if list[i][0] == un.chosen(what): at = i
+			un.choose(what,list[(at+1)%list.size()][0])
+			(b[0] as Button).text = name.call()
+			if what == "curtain": un.hang(h)))
+		row(b[0])
+		if what == "bring": box.add_child(label("It takes the place of one tin of food.",16,Color("8a7a60")))
 
 # v69 (E): a page in place of the main buttons.
 func clear_page() -> void:
@@ -240,6 +263,14 @@ func pick_road() -> void:
 	var first := button(runs.MODES.normal,new_run.bind("normal"))
 	row(first)
 	box.add_child(label("A road nobody has driven before.",16,Color("8a7a60")))
+	# v0.98: the same road, easier or harder.
+	row(button(runs.MODES.story,new_run.bind("story")))
+	box.add_child(label("The same road, kinder. For the people on it more than for the danger.",16,Color("8a7a60")))
+	var hard := button(runs.MODES.hard,new_run.bind("hard"))
+	hard.disabled = not runs.hard_open()
+	hard.visible = not h.survival.demo()
+	row(hard)
+	if hard.visible: box.add_child(label("Less food, an early winter, more of them." if not hard.disabled else "Opens once you have lasted a while.",16,Color("8a7a60")))
 	row(button(runs.MODES.daily,new_run.bind("daily")))
 	var best: int = runs.daily_best()
 	var mood: String = runs.START_MOOD.get(runs.start_for(runs.seed_for("daily")),"")
@@ -253,11 +284,6 @@ func pick_road() -> void:
 	if weekly.visible:
 		var wbest: int = runs.weekly_best()
 		box.add_child(label(str(runs.week_rule()[1]) + ("   Your best this week: day %d" % wbest if wbest > 0 else ""),16,Color("8a7a60")))
-	var hard := button(runs.MODES.hard,new_run.bind("hard"))
-	hard.disabled = not runs.hard_open()
-	hard.visible = not h.survival.demo()
-	row(hard)
-	if hard.visible: box.add_child(label("Less food, an early winter, more of them." if not hard.disabled else "Opens once you have lasted a while.",16,Color("8a7a60")))
 	back_button()
 	first.grab_focus.call_deferred()
 
