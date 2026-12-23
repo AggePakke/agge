@@ -33,6 +33,9 @@ func _initialize() -> void:
 	g.food = 6
 	s.bottles_full = 4
 	# 1. The packing card lists what you have, on the things themselves.
+	# v0.98: only the two you have least of are offered, so be well off for the rest.
+	s.medicine = 6
+	s.jobs.fuel = 100
 	s.jobs.forest_card()
 	await create_timer(0.2).timeout
 	var food = choice_named(s,"Food")

@@ -43,6 +43,12 @@ func run() -> void:
 				g.v4.fade.color.a = 0.0
 				g.animation_busy = false
 				g.stage.cinematic = false
+			"grab","grabcamp":
+				g.ambush.force = "grab"
+				if w == "grabcamp":
+					g.outdoor.enter()
+					await create_timer(1.5).timeout
+				await g.ambush.grab("It sits up.")
 			"door":
 				g.outdoor.step_outside()
 				await create_timer(4.5).timeout

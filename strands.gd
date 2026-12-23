@@ -460,12 +460,11 @@ func car_2(p: String) -> void:
 	option("Believe it",func():
 		if s.horde.active: s.horde.dist = mini(6,int(s.horde.dist)+1)
 		on("car",p)
-		return "You go round. It costs you an hour, and in that hour you hear them, a long way off to the left.")
-	option("Drive the way you were going",func():
-		harm(5)
-		s.jobs.wear = mini(100,s.jobs.wear+6)
+		return "You cross the mill off in your head. Around noon you hear them, a long way off, down where that road goes.")
+	option("Go and see the mill for yourself",func():
+		harm(9)
 		on("car",p)
-		return "They were sleeping in it. You find out how fast this thing goes.")
+		return "You walk as far as the mill gate. They were sleeping in it. You find out how fast you can run.")
 
 func car_3(p: String) -> void:
 	var one := who("car")

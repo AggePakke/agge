@@ -189,6 +189,8 @@ func plunder() -> void:
 
 func left(key: String) -> int:
 	if key == "rooms": return (stock.get("rooms",[]) as Array).size()
+	# v0.99: the frost takes what is still on the bushes, also where you already stand.
+	if key == "forage" and s.seasons != null and s.seasons.winter: return 0
 	return int(stock.get(key,0))
 
 func take(key: String, amount: int = 1) -> int:

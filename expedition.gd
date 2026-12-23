@@ -286,7 +286,6 @@ func set_out():
 		var go: Dictionary = odds()
 		var win: bool = s.roll(go.pct)
 		text = s.jobs.forest_win(4,target,"Dog" in pack,pack) if win else s.jobs.forest_lose(4,"Dog" in pack,pack)
-		if not win: text = "Bad luck. " + text
 	await come_back_sound()
 	h.animation_busy = false
 	packed.clear()

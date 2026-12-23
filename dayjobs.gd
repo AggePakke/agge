@@ -399,6 +399,7 @@ func strip_wreck() -> void:
 		text += " Something was still belted in on the back seat. You notice too late. Health -%d." % s.ev.hurt(6,14)
 		if s.roll(30): s.wound = maxi(s.wound,1)
 	h.update_status()
+	if h.ambush != null: await h.ambush.grab(text)
 	h.message.text = text
 	h.button("Close",h.clear_choices,h.choices)
 

@@ -1713,7 +1713,7 @@ func forage_menu() -> void:
 	camp_buttons()
 	var place = h.survival.place
 	if place.left("forage") <= 0:
-		h.message.text = "Bare twigs. Whatever grew here has been picked, by you or by something else."
+		h.message.text = "Black twigs in the snow. The frost took what was left." if h.survival.seasons.winter else "Bare twigs. Whatever grew here has been picked, by you or by something else."
 		return
 	h.message.text = "Low bushes heavy with dark berries. Some of them you know. Some of them you don't."
 	var b: Button = h.button("Pick berries · 1 daylight",func():

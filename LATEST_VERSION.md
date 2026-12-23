@@ -10,7 +10,13 @@
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
-## In Claude's copy since v0.83 (v0.98, not in `main` yet)
+## In Claude's copy since v0.83 (v0.99, not in `main` yet)
+- v0.99: furniture, houses, camper outside, engine bay and camp things are modelled in Blender (`asset_pipeline/proposals/v99_furniture`: `furniture.py`, `outdoors.py`, `houses.py`), and live in `models/furniture`. Colours come from `furniture.gd` PAINT.
+- v0.99: `tally.gd` watches the stores and shows what changed as pictures, under the gauges or below a card. `survival.drop_counts()` takes "Food +2, water +1." out of the prose, so write numbers as their own sentence at the end. Night answers show about 22 words (`short_result`).
+- v0.99: `ambush.gd`: four frights in the safe things (door, waking, fridge, turning round), each once in a run, and `grab()`, which plays when a daytime result says the dead got hold of you (add the words to `CAUGHT`). It uses a layer of its own (`ALONE`).
+- v0.99: fixed: `pov.end()` could put `animation_busy` back after its owner had let go, and the game was locked for good. `main.unstick()` lets go after a minute as a safety net.
+- v0.99: a message leaves when it has been read (`ui.put_away`), not in `--script` runs. After five empty days a visitor becomes more likely. American English everywhere.
+- Tests: `review/v99_look.gd` (one model), `v99_people.gd` (everybody in a row), `v99_tally.gd`, `v99_ambush.gd` (`ONLY=dawn,door,fridge,turn,grab`, `WHO=`).
 - v0.98: a drive is one road in one world, from backing out to the next turn-off (`north_drive.gd`). The land moves under the camps; `skyline()` changes the horizon while the nose swings, `road_type()` decides dirt or asphalt for a whole stretch, and `plant()` keeps branches out of the lane. The window, side and rear views draw every frame while you drive.
 - v0.98: `strands.gd` has six stories in three parts that come back days later. `nights.gd` gives the common nights several versions and always a third answer; `COUNT` says how many. A new answer must use a thing that is still in the game (`gear.REMOVED`).
 - v0.98: `last_page.gd` is the last page of a run. `unlocks.gd` holds what one road leaves for the next (nothing that makes it easier to stay alive), with three difficulties and 14 odd achievements in `runs.gd`.

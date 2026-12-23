@@ -194,3 +194,86 @@ func behind() -> void:
 	await h.pov.end(true)
 	await h.odd.eyes(false,0.25)
 	h.survival.change_mood(-2)
+
+# ---------- caught ----------
+
+# v0.99: the day had a dozen ways to be grabbed by the dead, and all of them
+# were one line on a piece of paper. Now it happens to you before you read it.
+const CAUGHT := "(?i)still in it\\. it lunges|it sits up|belted in|grabs your (ankle|wrist)|teeth on your sleeve|still strapped in, and still|isn't dead enough|isn't as dead|in the grass around it|full of the dead|come out of the ferns, three of them\\. you (run|swing)|pulling at the straps|so do the drivers|hand closes on your wrist|carrying the lamp"
+var caught_rx: RegEx
+const ALONE := 1 << 19   # a layer nothing else is on
+
+func catches(text: String) -> bool:
+	if h.survival.no_cues and force != "grab": return false
+	if caught_rx == null:
+		caught_rx = RegEx.new()
+		caught_rx.compile(CAUGHT)
+	return caught_rx.search(text) != null
+
+func grab(text: String) -> void:
+	if not catches(text) or (h.pause_menu != null and h.pause_menu.fright == 0): return
+	var cam: Camera3D = h.camera
+	var was_busy: bool = h.animation_busy
+	h.animation_busy = true
+	var card_was: bool = h.survival.card.visible
+	h.survival.card.hide()
+	h.message.text = ""
+	var cine: bool = h.stage.cinematic
+	h.stage.cinematic = true
+	h.choices.hide()
+	var basis := cam.global_transform.basis.orthonormalized()
+	var ahead := -basis.z
+	# Nothing behind it: you don't see where you are any more, only this.
+	var wall := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(9,6)
+	wall.mesh = quad
+	var dark := StandardMaterial3D.new()
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.albedo_color = Color("07090a")
+	dark.disable_fog = true
+	wall.material_override = dark
+	h.world.add_child(wall)
+	wall.global_transform = Transform3D(basis,cam.global_position+ahead*2.3)
+	var sc = h.scares()
+	var p: Dictionary = sc.figure(h.world)
+	var who: Node3D = p.holder
+	var flat_yaw := atan2(-ahead.x,-ahead.z)
+	who.rotation.y = flat_yaw+PI
+	if p.has("body"):
+		p.body.shade(Color(0.80,0.80,0.82))
+		p.body.play("Reach",0.0,1.6)
+	for m in who.find_children("*","VisualInstance3D",true,false): m.layers = ALONE
+	wall.layers = ALONE
+	var lamp: OmniLight3D = sc.flash(h.world,Vector3.ZERO,Color("b9c6cf"))
+	lamp.global_position = cam.global_position+ahead*0.25+Vector3(0.35,0.35,0)
+	lamp.light_energy = 2.6
+	lamp.light_cull_mask = 0xFFFFFFFF
+	var sees: int = cam.cull_mask
+	cam.cull_mask = ALONE
+	await h.get_tree().process_frame
+	var eye: Vector3 = p.body.eye() if p.has("body") else who.global_position+Vector3(0,1.6,0)
+	var off := who.global_position-eye
+	var low := ahead*1.5-basis.y*0.55
+	who.global_position = cam.global_position+low+off
+	sc.hit(1.1,"scream")
+	var home := cam.fov
+	var t: Tween = h.create_tween()
+	t.tween_property(who,"global_position",cam.global_position+ahead*0.60+basis.y*0.13+off,0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	for i in 6:
+		t.tween_property(who,"global_position",cam.global_position+ahead*h.rng.randf_range(0.54,0.68)+basis.x*h.rng.randf_range(-0.06,0.06)+basis.y*h.rng.randf_range(0.09,0.17)+off,0.08)
+		t.parallel().tween_property(lamp,"light_energy",h.rng.randf_range(1.4,3.0),0.06)
+	t.tween_property(who,"global_position",cam.global_position+ahead*1.6-basis.y*1.2+off,0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(lamp,"light_energy",0.0,0.16)
+	await t.finished
+	h.sound.play_fx("thump",-3.0,0.8)
+	await wait(0.35)
+	who.queue_free()
+	lamp.queue_free()
+	wall.queue_free()
+	cam.fov = home
+	cam.cull_mask = sees
+	h.stage.cinematic = cine
+	h.choices.show()
+	h.survival.card.visible = card_was
+	h.animation_busy = was_busy and h.animation_busy

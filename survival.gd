@@ -1395,9 +1395,9 @@ func pick(choice: Dictionary) -> void:
 		if item != "": await h.anims.use_item(item)
 		elif cost.has("food") or cost.has("raw_meat") or cost.has("dog_food"): await h.anims.throw_out()
 		elif h.anims.item_for_cost(cost) != "": await h.anims.use_item(h.anims.item_for_cost(cost))
-	var roll_text := "" if pct < 0 or at_night else ("" if success else "Bad luck. ")
 	var result = await callback.call()
 	if result == null: return
+	if not at_night and h.ambush != null: await h.ambush.grab(str(result))
 	night_short = false
 	if at_night and night_phase == "choose":
 		night_phase = "result"
@@ -1421,7 +1421,7 @@ func pick(choice: Dictionary) -> void:
 	if h.health <= 0:
 		end_run(str(result))
 		return
-	show_result(roll_text + str(result))
+	show_result(str(result))
 
 const ITEM_RELIABILITY := {"Binoculars":90,"Notebook":95,"Cassette player":85,"Pocket watch":80,
 	"Hand saw":82,"Wool socks":92,"Lightsticks":85,"Disposable camera":60,"Flare":88,"Rope":85,"Paracord":88,
@@ -2389,9 +2389,15 @@ func overnight() -> String:
 	if wound > 0:
 		wound += 1
 		if wound >= 3:
-			harm += 8
+			# v0.99: it gets worse night by night, and says so. It was the full 8
+			# from the first bad morning, in the same words every time.
+			var ache: int = 5 if wound <= 4 else (6 if wound <= 6 else 8)
+			harm += ache
 			change_mood(-4)
-			lines.append("The wound on your arm is hot and red. Health -8. It needs a clean dressing.")
+			lines.append((["The wound on your arm is hot and red. Health -%d. It needs a clean dressing.",
+				"The cut has gone hard around the edges. Health -%d. It wants cleaning.",
+				"Your sleeve has stuck to the wound. Health -%d. It needs a clean dressing.",
+				"The wound smells this morning. Health -%d. It can't wait much longer."] as Array)[(wound-3) % 4] % ache)
 			# v75: left long enough, a dirty wound brings a fever with it.
 			if wound >= 4 and fever == 0: fever = 3
 		else:
@@ -2479,7 +2485,7 @@ func overnight() -> String:
 # goes last, and what there isn't room for is in the book.
 const PLAIN := ["Your stomach","You went to bed","head is splitting","Your lips","Your mouth is dry","You sleep until","kept the cold out","creaks on its springs",
 	"slept on your chest","sweated through","The world feels worse","finally ease","You struggle to find"]
-const URGENT := ["waiting outside","siphon","hose","gone","gray and shaking","sweating","hot and red","dangerous","behind you","close now","Right behind","tank","No sign of","is back","comes back","sky to the west"]
+const URGENT := ["waiting outside","siphon","hose","gone","gray and shaking","sweating","hot and red","gone hard","has stuck","smells this","dangerous","behind you","close now","Right behind","tank","No sign of","is back","comes back","sky to the west"]
 func brief(lines: Array) -> String:
 	if lines.size() < 2: return " ".join(lines)
 	var rest: Array = lines.slice(1).filter(func(l): return str(l).strip_edges() != "")
