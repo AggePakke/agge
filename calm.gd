@@ -121,7 +121,7 @@ func card() -> bool:
 			s.add_choice({"label":"Turn the cushion over","win":func():
 				s.change_mood(-2)
 				missing = ""
-				return "The other side is the same colour it was when it was new."})
+				return "The other side is the same color it was when it was new."})
 	return true
 
 # ---------------------------------------------------------------- the scenes

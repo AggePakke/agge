@@ -122,8 +122,8 @@ func more(event: String) -> void:
 					return "It lights up the trees. There are a good many of them, and none of them is calling.")
 		"skud":
 			spend({"blankets":1},"Cover the rear window",93,
-				func(): return "A torch goes along the side of the camper and finds nothing worth stopping for.",
-				func(): return "They see it move. Health -%d from the glass." % hurt(3,6))
+				func(): return "A flashlight goes along the side of the camper and finds nothing worth stopping for.",
+				func(): return "They see it move. The window comes in over you. Health -%d." % hurt(3,6))
 			with("Binoculars","Find out where it came from",72,
 				func():
 					s.stop_bonus = 1
@@ -175,7 +175,7 @@ func more(event: String) -> void:
 		"vindue":
 			spend({"raw_meat":1},"Throw raw meat out the door",74,
 				func(): return "The face goes, sideways. You hear it eat for longer than there was meat.",
-				func(): return "It eats and comes back to the same place on the glass, wetter. Health -%d before it's over." % hurt(6,10))
+				func(): return "It eats and comes back to the same place on the glass, wetter. This time it gets in as far as the shoulder. Health -%d." % hurt(6,10))
 			with("Flare","Hold a flare up to the glass",86,
 				func():
 					s.gear.use_up("Flare")
@@ -191,7 +191,7 @@ func more(event: String) -> void:
 				func(): return "You read what you've written. You wish you hadn't.")
 			if h.has_cat: s.ev.choice({"label":"Let the cat lie on your chest","pct":80,"win":func():
 				s.change_mood(5)
-				return "Four kilos, exactly where it's heavy. You sleep like that until it wants breakfast.",
+				return "Nine pounds, exactly where it's heavy. You sleep like that until it wants breakfast.",
 				"lose":func(): return "It has other plans tonight. You lie there and listen to them."})
 		"m_woman2":
 			with("Radio","Play her the same song",85,

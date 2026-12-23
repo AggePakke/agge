@@ -302,6 +302,7 @@ var after_card: Callable
 var event_bias := {}
 var peace_weight := 0
 var visitor_rate := 12
+var last_company := 1
 var day_rate := 50
 # v51: water you can carry or hand over. Bottles are filled from the tank.
 var bottles_full := 0
@@ -669,7 +670,7 @@ func resource_words(text: String) -> String:
 		zero_rx = RegEx.new()
 		zero_rx.compile("(?i),?\\s*\\b(dog food|raw meat|firewood|food|water|scrap|fuel|bandages|batteries|tape|matches|medicine) 0\\b")
 		count_rx = RegEx.new()
-		count_rx.compile("\\b(\\d{1,2}) (?=[a-z])")
+		count_rx.compile("(?<!on )(?<!Highway )\\b(\\d|1[0-2]) (?=[a-z])")
 	text = zero_rx.sub(text,"",true)
 	m = count_rx.search(text)
 	guard = 0
@@ -695,7 +696,28 @@ func ground(text: String) -> String:
 	for w in ["in the wet grass","in the dry grass","in dry grass","in the grass","in the mud","in the dirt"]: text = text.replace(w,"in the snow")
 	return text
 
+# v0.99: a sentence that only counts ("Food +2, water +1. Health -4.") is not
+# prose. The strip of pictures under the gauges shows it (tally.gd).
+var bare_rx: RegEx
+func drop_counts(text: String) -> String:
+	if bare_rx == null:
+		bare_rx = RegEx.new()
+		var one := "(?:some |a little )?(?:dog food|raw meat|firewood|food|water|scrap|fuel|bandages?|batteries|tape|matches|medicine|wood|daylight|emergency blanket|blankets?|health|mood|trust|hunger|thirst) [+-]?\\d+(?: \\(\\d+\\))?(?: now| more)?"
+		bare_rx.compile("(?i)(^|(?<=[.!?\"\u2026\\)])\\s+)"+one+"(?:(?:, and |, | and )"+one+")*(?:\\.|$)")
+	var out := ""
+	var at := 0
+	for m in bare_rx.search_all(text):
+		out += text.substr(at,m.get_start()-at)
+		at = m.get_end()
+		# Nothing fitted: that is worth saying.
+		if m.get_string().contains(" +0"):
+			for part in m.get_string().split(","):
+				if part.contains(" +0"): out += " No room for more %s." % part.replace("+0","").replace(".","").replace(" and "," ").strip_edges().to_lower()
+	out = (out+text.substr(at)).strip_edges()
+	return out if out != "" else text
+
 func words_inner(text: String) -> String:
+	text = drop_counts(text)
 	text = resource_words(text)
 	if num_rx == null:
 		num_rx = RegEx.new()
@@ -1436,7 +1458,7 @@ func item_failed(item: String) -> String:
 	return lines[h.rng.randi() % lines.size()] + " Mood -2."
 
 func show_result(text: String) -> void:
-	var title: String = result_title if result_title != "" else EVENT_TITLES.get(current_event,"The night")
+	var title: String = result_title if result_title != "" else str(EVENT_TITLES.get(current_event,card_title.text if card.visible or not h.night else "The night"))
 	if night_short: text = first_sentence(words(text))
 	show_card(title,text)
 	sleep_pill.text = "Sleep" if current_event != "" else "Continue"
@@ -1983,7 +2005,7 @@ func night_walkers(warned: bool) -> void:
 				noise += 1
 				if roll(4) and not seasons.winter and not seasons.weather in ["drizzle","storm"]:
 					energy_debt += 1
-					return "The flare lands in dry grass. The walkers scatter from the flames, and so do you: you drive until the glow is gone. You'll sleep late tomorrow."
+					return "The flare lands in dry grass. The dead scatter from the flames, and so do you: you drive until the glow is gone. You'll sleep late tomorrow."
 				return "Red light floods the clearing. The figures stagger away from it, into the trees. The noise will carry, though.",
 			"lose":func():
 				gear.use_up("Flare")
@@ -2013,7 +2035,7 @@ func walkers_break_in() -> String:
 	if not passenger.is_empty() and roll(35):
 		passenger.trust = clampi(passenger.trust-10,0,100)
 		extra = " %s is shaken and blames you." % passenger.name
-	return "The door gives. You shove and hit until they pull back. Health -%d, mood -12, and the jug lost %d liters.%s" % [dmg,-lost,extra]
+	return "The door gives. You shove and hit until they pull back. Somebody kicked the jug over in the dark. Health -%d, mood -12, water -%d.%s" % [dmg,-lost,extra]
 
 func night_animal(warned: bool) -> void:
 	var outside := "the bucket and boxes" if h.owns("Bucket") else "the boxes by the step"
@@ -2128,7 +2150,7 @@ func night_turned(warned: bool) -> void:
 		h.health = maxi(0,h.health-10)
 		change_mood(-12)
 		energy_debt += 1
-		return "You wait in the cold by the road. By morning the camper is empty. Health -10, mood -12, you'll sleep late tomorrow."})
+		return "You wait in the cold by the road. By morning the camper is empty and everything in it has been turned over. You'll sleep late tomorrow. Health -10, mood -12."})
 
 # ---------- Overnight bookkeeping ----------
 
@@ -2367,7 +2389,7 @@ func overnight() -> String:
 		harm += 4
 		hydration = maxi(0,hydration-12)
 		satiety = maxi(0,satiety-8)
-		lines.append("Your stomach cramps all night. Health -4, extra thirst and hunger." if sick > 0 else "The stomach cramps finally ease.")
+		lines.append("Your stomach cramps all night. Nothing you drink stays down. Health -4." if sick > 0 else "The stomach cramps finally ease.")
 	if h.get("haunt") != null: h.haunt.morning(lines)
 	if h.get("tales") != null: h.tales.morning(lines)
 	overnight_hurts(lines)
@@ -2422,7 +2444,10 @@ func overnight() -> String:
 	horde.morning(lines)
 	rival.morning(lines)
 	up.morning(lines,night_event)
-	if passenger.is_empty() and visitor.is_empty() and h.day >= 3 and roll(visitor_rate):
+	# v0.99: rare, but nobody drives alone for weeks: after five empty days
+	# somebody is a little more likely every morning.
+	if not passenger.is_empty() or not visitor.is_empty(): last_company = h.day
+	if passenger.is_empty() and visitor.is_empty() and h.day >= 3 and roll(visitor_rate+7*maxi(0,h.day-last_company-5)):
 		visitor = new_visitor()
 		lines.append("Someone is waiting outside the door.")
 	h.update_status()
@@ -3757,7 +3782,7 @@ func cook_meal() -> void:
 		extra = " %s eats with you. Trust +6." % passenger.name
 		if p_want("hot_meal"): extra += " It was what they wanted."
 	h.update_status()
-	h.message.text = "The pot simmers and the camper smells of soup. Hunger filled, mood +12, health +5.%s" % extra
+	h.message.text = "The pot simmers and the camper smells of soup. You eat until you are full, for once. Mood +12, health +5.%s" % extra
 	if h.detail_mode == "kitchen": h.button("Back [Esc]",h.close_detail,h.choices)
 
 func stove_menu() -> void:

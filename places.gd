@@ -15,7 +15,7 @@ var stock := {}
 var arrived_day := 0
 var boost := 0.0
 
-const KIND_NAMES := {"lake":"a lake","mountains":"a creek under the mountains","house":"an empty farm","woods":"a logging road in the woods","roadside":"a lay-by on the old highway","campground":"an old campground"}
+const KIND_NAMES := {"lake":"a lake","mountains":"a creek under the mountains","house":"an empty farm","woods":"a logging road in the woods","roadside":"a pull-off on the old highway","campground":"an old campground"}
 # What you see from the driver's seat when you pull in.
 const PLATES := ["woods","lake","mountains","house","roadside","campground"]
 
@@ -214,7 +214,7 @@ func describe() -> String:
 		"woods":
 			bits.append("A logging road into the spruce. Dead wood everywhere." if left("wood") > 2 else "A logging road into the spruce.")
 		"roadside":
-			bits.append("A lay-by on the old highway. Nobody has driven it for a while.")
+			bits.append("A pull-off on the old highway. Nobody has driven it for a while.")
 		"campground":
 			bits.append("A campground, closed for the season. Two tents are still up." if left("tents") > 0 else "A campground, closed for the season.")
 	if kind != "woods" and left("wood") <= 0: bits.append("You've burned all the dry wood here.")
@@ -224,6 +224,10 @@ func describe() -> String:
 # How picked-over it feels, for the morning: tells you when to move on.
 func worn_line() -> String:
 	var total := left("wood") + left("fish") + left("game") + left("forage") + left("rooms")*2 + left("barrel") + left("tents")
+	# You can't have worn out a place you've only just reached.
+	if s.stay_nights == 0 and s.last_stop != h.stop_number:
+		if total <= 1: return "Somebody has been through here and taken everything."
+		return "Somebody has been through here before you." if total <= 4 else ""
 	if total <= 1: return "There's nothing left for you here."
 	if total <= 4: return "This place is running thin."
 	return ""

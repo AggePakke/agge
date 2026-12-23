@@ -255,7 +255,9 @@ func odds() -> Dictionary:
 
 func go_choice() -> void:
 	var n := need()
-	var b: Button = s.add_choice({"label":"Set out · %d daylight" % n,"no_home":true,"win":func(): return await set_out()})
+	var b: Button = s.add_choice({"label":"Set out · %d daylight" % n,"no_home":true,"win":func():
+		s.result_title = "Back before dark"
+		return await set_out()})
 	if h.energy < n:
 		b.disabled = true
 		b.text = "Set out · %d daylight · not enough daylight" % n
@@ -408,6 +410,7 @@ func lose_some(pack: Array, chance: int) -> Array:
 
 func send_passenger():
 	hide_slots()
+	s.result_title = "Gone for now"
 	var p: Dictionary = s.passenger
 	var pack := packed.duplicate()
 	var dog := "Dog" in pack

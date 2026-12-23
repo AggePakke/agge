@@ -346,4 +346,4 @@ func cook_meat() -> void:
 	s.change_mood(5)
 	s.feed(15)
 	var extra := (" (" + ", ".join(notes) + ")") if not notes.is_empty() else ""
-	done("The meat stews in the pot until it falls apart. %d raw meat becomes %d portions of food%s. Mood +5." % [n,got,extra])
+	done("The meat stews in the pot until it falls apart%s. It will keep for days now. Mood +5." % extra)

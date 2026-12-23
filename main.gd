@@ -1644,7 +1644,8 @@ func turn_seat() -> void:
 	tween.tween_property(camera,"rotation_degrees",Vector3(-2 if looking_forward else -6,180 if looking_forward else 0,0),0.65)
 	tween.parallel().tween_property(camera,"fov",55.0 if looking_forward else 68.0,0.65)
 	tween.tween_callback(func(): turning = false)
-	message.text = "You turn to face the windshield. Space turns you back." if looking_forward else "You turn back towards the camper, still in the driver's seat."
+	# Told on the first two days. After that you know where you sit.
+	message.text = "" if night or day > 2 else ("You turn to face the windshield. Space turns you back." if looking_forward else "You turn back towards the camper, still in the driver's seat.")
 
 func fill_bottles(n: int) -> void:
 	var done := 0
@@ -2416,6 +2417,18 @@ func autosave() -> void:
 	save_day = day
 
 var phone
+var tally
+var busy_for := 0.0
+
+# v0.99: a safety net. No scene in the camper holds you for a minute; if
+# nothing is playing and the game still says "wait", it lets go.
+func unstick(delta: float) -> void:
+	var held: bool = animation_busy and not v4.driving and not intro_active and not before() and (pov == null or not pov.playing) and (chores == null or chores.running == "")
+	busy_for = busy_for+delta if held else 0.0
+	if busy_for > 60.0:
+		busy_for = 0.0
+		animation_busy = false
+		push_warning("Still Here: let go of a scene that never ended (day %d)" % day)
 func phone_up():
 	if phone == null:
 		phone = preload("res://phone.gd").new()
@@ -2468,6 +2481,11 @@ func _process(delta: float) -> void:
 		message.text = survival.words(message.text)
 		last_message = message.text
 		survival.log_text("MSG",message.text)
+	if tally == null and survival != null and ui != null:
+		tally = preload("res://tally.gd").new()
+		tally.setup(self)
+	if tally != null: tally.tick(delta)
+	unstick(delta)
 	if camera == null or not is_instance_valid(companion): return
 	ticks += delta
 	nightfall.tick(self,delta)

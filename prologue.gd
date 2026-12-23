@@ -8,7 +8,7 @@ const RECORDS := "user://records.cfg"
 const LEAK_Y := 0.21
 const CITY := "The police ask people to stay at home tonight."
 const RADIO := [
-	[2.5,"Radio: \"... and a wet Thursday all over the north. Drive carefully.\""],
+	[2.0,"Radio: \"... third month of the quarantine down south. Officials say the line is holding. Up here, a wet Thursday. Drive carefully.\""],
 	[8.5,"Radio: \"Duluth General has closed its doors to visitors. No reason was given.\""],
 	[15.5,"Radio: \"... a woman bit two nurses, a witness says. Police call it a private matter.\""],
 	[23.5,"Two police cars, very fast. Neither of them had its siren on until it saw you."],
@@ -416,7 +416,7 @@ func message() -> void:
 	await pause(1.4)
 	var pick: int = await phone.ask("Cal",[
 		["cal","Whitefish this weekend? Island's empty. Just us and the old fire tower."],
-		["cal","I'm going up ahead tonight. You bring the camper."]],
+		["cal","They say it's only down south, but I'm going up ahead tonight. You bring the camper."]],
 		["I'll be there.","Are there fish?"])
 	await pause(1.3)
 	var reply := [["Good.","Knew it."],["There's beer.","Fish are your problem."]][pick] as Array

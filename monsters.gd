@@ -362,7 +362,7 @@ func woman() -> void:
 			woman_day = h.day
 			s.change_mood(-12)
 			s.energy_debt += 1
-			return "She leans in until her face fills the glass. You can't look away until the sky goes gray. Mood -12, you'll sleep late tomorrow."})
+			return "She leans in until her face fills the glass. You can't look away until the sky goes gray. You'll sleep late tomorrow. Mood -12."})
 	if h.owns("Cassette player") or h.owns("Radio"):
 		var item := "Cassette player" if h.owns("Cassette player") else "Radio"
 		s.gear.offer(item)
@@ -473,7 +473,7 @@ func stag_three(warned: bool) -> void:
 			return "The moss catches. It shrieks and crashes off into the trees, burning. You don't see it again. Mood +6.",
 			"lose":func():
 				s.gear.use_up("Flare")
-				return "The flare falls in the wet grass. Health -%d before you get the door shut." % hurt(12,18)})
+				return "The flare falls in the wet grass and dies. It has you by the coat before the door is shut. Health -%d." % hurt(12,18)})
 	if s.gear.offer_any(["Hatchet","Crowbar","Hand saw","Pocketknife"]):
 		var fight = s.chance(30,[[s.has_trait("guard"),15,"Marcus fights with you"]])
 		choice({"label":"Fight it at the door","pct":fight.pct,"reasons":fight.reasons,

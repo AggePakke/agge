@@ -213,7 +213,7 @@ func fox_2(p: String) -> void:
 func fox_3(p: String) -> void:
 	match p:
 		"friend":
-			show("The fox","Scratching at the step, before light. When you open, the fox walks ten metres, stops, and looks back at you.")
+			show("The fox","Scratching at the step, before light. When you open, the fox walks ten yards, stops, and looks back at you.")
 			fox_picture("Look")
 			work("Follow it",1,func():
 				finish("fox","good")
@@ -258,7 +258,7 @@ func nail_1(_p: String) -> void:
 		return "You bite on your sleeve. It smells of supper.",{"matches":1})
 	option("It's nothing",func():
 		on("nail","left",2)
-		return "You wipe it on your trousers.")
+		return "You wipe it on your jeans.")
 
 func nail_2(p: String) -> void:
 	if p == "burned":
@@ -399,7 +399,7 @@ func voice_3(p: String) -> void:
 			option("Take it in",func():
 				s.change_mood(7)
 				finish("voice","good")
-				return "He has packed it as if it were going in the post. "+get_two("food",2,"batteries",2))
+				return "He has packed it as if it were going in the mail. "+get_two("food",2,"batteries",2))
 		"lied":
 			show("The box","Two crates by the road, under a lamp. FOR THE FIVE OF YOU. On the radio he says he's down to tins of peas himself.")
 			option("Take both",func():
@@ -427,13 +427,13 @@ func voice_3(p: String) -> void:
 
 func car_1(_p: String) -> void:
 	var p := who("car")
-	show("Out of petrol","A car across the road, bonnet up. \"My brother's at the next crossing, and he's hurt. I only need enough to get there.\"")
+	show("Out of gas","A car across the road, hood up. \"My brother's at the next crossing, and he's hurt. I only need enough to get there.\"")
 	s.card_person(p)
 	var b = s.add_choice({"label":"Give some of your fuel","no_home":true,"win":func():
 		s.jobs.add_fuel(-12)
 		s.change_mood(4)
 		on("car","fuel")
-		return "The engine catches on the fourth try. They forget to close the bonnet."})
+		return "The engine catches on the fourth try. They forget to close the hood."})
 	if b is Button and s.jobs.fuel < 24:
 		b.disabled = true
 		b.text = "Give some of your fuel  · you need it yourself"
@@ -494,13 +494,13 @@ func car_3(p: String) -> void:
 		s.jobs.wear = mini(100,s.jobs.wear+10)
 		s.jobs.add_fuel(-10)
 		finish("car","bad")
-		return "You hear them walk round the camper once. In the afternoon you smell the petrol.")
+		return "You hear them walk round the camper once. In the afternoon you smell the gas.")
 
 # ---------------------------------------------------------------- the tin
 
 func tin_1(_p: String) -> void:
 	sync()
-	show("A biscuit tin","A biscuit tin on your step, tied with string. On the lid: NOT YOURS. PLEASE KEEP IT DRY. Something slides when you lift it.",LID,34.0)
+	show("A cookie tin","A cookie tin on your step, tied with string. On the lid: NOT YOURS. PLEASE KEEP IT DRY. Something slides when you lift it.",LID,34.0)
 	option("Keep it dry",func():
 		on("tin","kept")
 		return "You put it on the dashboard. You turn it so you can't read the lid.")

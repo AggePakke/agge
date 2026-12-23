@@ -64,8 +64,9 @@ func run() -> void:
 		last = sig
 		if still > 60.0:
 			say("STUCK busy %s event %s morning %s night %s detail %s phase %s" % [g.animation_busy,g.event_active,s.morning_active,g.night,g.detail_mode,s.night_phase])
+			say("  anim %s pov %s kind %s buttons %s" % [g.chores.running if g.chores != null else "",g.pov.active,s.current_event,g.choices.get_children().filter(func(c): return c is Button and c.visible).map(func(c): return c.text)])
 			break
-		if g.animation_busy or g.turning or g.v4.driving or (g.chores != null and g.chores.running != ""):
+		if (g.animation_busy or g.turning or g.v4.driving) and not (s.card.visible and still > 4.0 and (s.sleep_pill.visible or not open_choices().is_empty())) or (g.chores != null and g.chores.running != ""):
 			if still > 6.0 and int(still) % 4 == 0: space()
 			await wait(1.0)
 			continue
@@ -82,6 +83,12 @@ func run() -> void:
 				say("  picks "+str(c.get("label",c.get("item","?"))))
 				s.pick(c)
 			await wait(1.0)
+			continue
+		if (g.night or g.event_active) and still > 5.0 and not buttons(g.choices).is_empty():
+			var b = buttons(g.choices).pick_random()
+			say("  presses "+b.text)
+			b.pressed.emit()
+			await wait(1.5)
 			continue
 		if g.night or g.event_active:
 			if still > 8.0 and int(still) % 4 == 0: space()

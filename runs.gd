@@ -158,7 +158,7 @@ static func start_for(seed_value: int) -> String:
 	r.seed = seed_value + 7
 	return str(STARTS[r.randi() % STARTS.size()][0])
 
-const START_MOOD := {"plain":"A grey morning.","frost":"Frost this morning.","cut":"Broken glass on the floor.","low":"The needle near empty.","dry":"A dry morning."}
+const START_MOOD := {"plain":"A gray morning.","frost":"Frost this morning.","cut":"Broken glass on the floor.","low":"The needle near empty.","dry":"A dry morning."}
 
 # Ways each run begins. [id, first line for the diary]
 const STARTS := [

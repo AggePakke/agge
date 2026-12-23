@@ -68,7 +68,7 @@ func show(kind: String) -> void:
 			decided = "clear"
 			if tool != "": s.gear.wear(tool)
 			h.update_status()
-			if kind == "tree": return "It takes most of the afternoon. You cut the top free and drag it into the ditch. The road is open."
+			if kind == "tree": return "It takes a long, sweaty hour. You cut the top free and drag it into the ditch. The road is open."
 			return "You get the first car rolling and it tips into the ditch. The second one you push with the camper's bumper. The road is open.",
 		"lose":func():
 			h.energy = maxi(0,h.energy-1)

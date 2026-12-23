@@ -59,7 +59,7 @@ func morning(lines: Array) -> void:
 	if ahead >= 2:
 		lines.append(["The birds are gone from the trees this morning. All of them.","A high, thin haze from the west, and a ring round the sun.","The barometer needle on the dash has dropped further than you have ever seen it."][h.rng.randi() % 3])
 	elif ahead == 1:
-		lines.append("The sky to the west is the colour of a bruise. The air is heavy and too still." if not winter else "A yellow-grey sky to the west, and no wind at all. Snow light.")
+		lines.append("The sky to the west is the color of a bruise. The air is heavy and too still." if not winter else "A yellow-gray sky to the west, and no wind at all. Snow light.")
 		if h.sound != null: h.sound.play_fx("thunder",-20.0,0.7)
 	else:
 		lines.append("The wind came up before dawn and hasn't stopped. By evening it will be here." if not winter else "Fine snow hisses along the road. By evening it will be a white wall.")

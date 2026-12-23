@@ -326,7 +326,7 @@ func storm() -> void:
 			s.energy_debt += 1
 			var lost = s.give("water",-2)
 			s.change_mood(-4)
-			return "The jug tips over in the dark and nobody sleeps. Water %d, mood -4, you'll sleep late tomorrow." % lost})
+			return "The jug tips over in the dark and nobody sleeps. You'll sleep late tomorrow. Water %d, mood -4." % lost})
 
 func boar(warned: bool) -> void:
 	card("Wild boar","Grunting and snapping branches. A wild boar is tearing up the ground by the wheels. It's enormous.")
@@ -616,7 +616,7 @@ func abandoned_car() -> void:
 		choice({"label":"Go and check it","pct":go.pct,"reasons":go.reasons,
 			"win":func():
 				spend_light(kind)
-				if s.roll(4): return "In the boot: a sealed first aid kit. Bandages +%d, medicine +%d." % [s.give("bandages",2),s.give("medicine",1)]
+				if s.roll(4): return "In the trunk: a sealed first aid kit. Bandages +%d, medicine +%d." % [s.give("bandages",2),s.give("medicine",1)]
 				return "The car is empty. A short circuit. You take what's in the glovebox: %s." % random_loot(1),
 			"lose":func():
 				spend_light(kind)
@@ -764,7 +764,7 @@ func mushrooms() -> void:
 	choice({"label":"Pick and eat them","pct":pick.pct,"reasons":pick.reasons,
 		"win":func():
 			s.feed(20)
-			return "Earthy and good. Hunger eased, and food +%d for later." % s.give("food",1),
+			return "Earthy and good. You eat until it stops hurting and keep the rest. Food +%d." % s.give("food",1),
 		"lose":func():
 			s.sick = 2
 			return "An hour later your stomach turns over. Some of them were the wrong kind. Health -%d. You're sick for a couple of days." % hurt(5,7)})
@@ -804,7 +804,7 @@ func stream() -> void:
 		"lose":func():
 			s.give("water",amount)
 			s.sick = 2
-			return "Something in the water disagrees with you. Water +%d, but you're sick." % amount})
+			return "Something in the water disagrees with you. By dawn you know it. Water +%d." % amount})
 
 func flat_tyre() -> void:
 	card("A flat tire","The camper leans to one side. The front left tire is flat, a nail in the tread.")
@@ -878,7 +878,7 @@ func note() -> void:
 		return "Someone out here is still looking out for strangers. Next time you drive, you'll know where to go. Mood +3."})
 
 func tracks() -> void:
-	card("Tracks","Paw prints in the frost circle the camper twice, then lead into the trees. Big ones.")
+	card("Tracks","Paw prints in the wet ground circle the camper twice, then lead into the trees. Big ones.")
 	choice({"label":"Keep something to throw tonight","win":func():
 		if s.roll(50): s.tonight = "ulv"
 		return "You set a portion aside by the door, just in case."})
@@ -895,7 +895,7 @@ func dog_find() -> void:
 		if r < 55.0: return "A rabbit. Good dog. Raw meat +%d." % s.give("raw_meat",1)
 		if r < 85.0:
 			s.change_mood(3)
-			return "An old trainer, chewed to bits. You laugh anyway. Mood +3."
+			return "An old sneaker, chewed to bits. You laugh anyway. Mood +3."
 		return "A torn first aid bag with one clean roll inside. Bandages +%d." % s.give("bandages",1)})
 
 # ---------- v32: more nights ----------
@@ -909,7 +909,7 @@ func flash_choice(base: int, what: String) -> void:
 			return "The flash bursts white. %s reels back, blinded, and blunders off into the dark." % what,
 		"lose":func():
 			s.gear.use_up("Disposable camera")
-			return "The flash barely makes it blink. Health -%d before you get the door shut." % hurt(5,9)})
+			return "The flash barely makes it blink. It gets one good swing in before the door is shut. Health -%d." % hurt(5,9)})
 
 func roof() -> void:
 	card("Something on the roof","Footsteps on the roof. Slow, heavy, right above your head. The roof hatch creaks under the weight.")
@@ -919,7 +919,7 @@ func roof() -> void:
 		"lose":func():
 			s.change_mood(-6)
 			s.energy_debt += 1
-			return "It paces up there until dawn. Nobody sleeps. Mood -6, you'll sleep late tomorrow."})
+			return "It paces up there until dawn. Nobody sleeps. You'll sleep late tomorrow. Mood -6."})
 	choice({"label":"Tape the hatch shut","cost":{"tape":1},"pct":85,"win":func(): return "You tape the hatch frame from below. It tests it once, then gives up.",
 		"lose":func():
 			var dmg := hurt(6,10)
@@ -964,7 +964,7 @@ func gunshots() -> void:
 		"lose":func():
 			h.stage.set_lantern(false)
 			var lost := lose_random(2)
-			return "A torch beam sweeps the windows. Somebody tries the side door, takes %s from under the camper and leaves laughing." % lost})
+			return "A flashlight beam sweeps the windows. Somebody tries the side door, takes %s from under the camper and leaves laughing." % lost})
 
 func lost_dog() -> void:
 	card("A dog barking","A dog is barking outside the door. Not growling: whining, scratching, like it wants in.")
@@ -992,7 +992,7 @@ func lost_dog() -> void:
 		return "Eventually it stops. You hope it found someone. Mood -3."})
 
 func flicker() -> void:
-	card("The lights die","Every light in the camper flickers and goes out. The leisure battery is dead. It is very, very dark.")
+	card("The lights die","Every light in the camper flickers and goes out. The house battery is dead. It is very, very dark.")
 	if h.batteries > 0:
 		choice({"label":"Swap in fresh batteries","cost":{"batteries":1},"win":func(): return "Click. Light. You breathe again."})
 	choice({"label":"Sit in the dark","sleep":true,"pct":60,"win":func(): return "Your eyes adjust. It's only dark.",
@@ -1065,12 +1065,12 @@ func road() -> bool:
 func roadblock() -> void:
 	card("A roadblock","Cars parked nose to tail across the road. Doors open, luggage on the asphalt. Nobody in sight.")
 	var tool: bool = h.owns("Tool roll") or s.gear.has("Pocketknife")
-	var search = s.chance(55,[[tool,15,"you can force the boots"],[s.gear.has("Binoculars"),10,"you checked first with the binoculars"]])
+	var search = s.chance(55,[[tool,15,"you can force the trunks"],[s.gear.has("Binoculars"),10,"you checked first with the binoculars"]])
 	choice({"label":"Search the cars","hint":"Takes 1 daylight","pct":search.pct,"reasons":search.reasons,
 		"win":func():
 			h.spend_energy()
 			if s.roll(4): return "In the last car, a cool box nobody opened. Food +%d, water +%d." % [s.give("food",3),s.give("water",4)]
-			return "Glove boxes and boots: %s." % random_loot(2),
+			return "Glove boxes and trunks: %s." % random_loot(2),
 		"lose":func():
 			h.spend_energy()
 			if s.roll(25): s.wound = maxi(s.wound,1)
@@ -1086,7 +1086,7 @@ func roadblock() -> void:
 			return "You get bogged down and dig for an hour. You'll sleep late tomorrow."})
 
 func hitchhiker() -> void:
-	card("A hitchhiker","Someone stands at the verge with a thumb out and a sign: ANYWHERE.")
+	card("A hitchhiker","Someone stands on the shoulder with a thumb out and a sign: ANYWHERE.")
 	choice({"label":"Stop and talk","win":func():
 		if s.passenger.is_empty() and s.visitor.is_empty():
 			s.visitor = s.new_visitor()
@@ -1110,14 +1110,14 @@ func herd() -> void:
 	choice({"label":"Push through","pct":60,"win":func(): return "Thuds against the bumper. You don't stop.",
 		"lose":func():
 			s.energy_debt += 1
-			return "The wheels slip on what's under them. You get through, shaking. Health -%d, you'll sleep late tomorrow." % hurt(4,8)})
+			return "The wheels slip on what's under them. You get through, shaking, and you'll sleep late tomorrow. Health -%d." % hurt(4,8)})
 	if s.gear.offer("Flare"):
 		choice({"label":"Throw a flare to lead them off","pct":90,"win":func():
 			s.gear.use_up("Flare")
 			return "They turn, every one of them, and follow the red light into the field.",
 			"lose":func():
 				s.gear.use_up("Flare")
-				return "Only half of them follow. Health -%d getting through the rest." % hurt(4,8)})
+				return "Only half of them follow. You have to go through the rest. Health -%d." % hurt(4,8)})
 
 func truck() -> void:
 	card("A crashed supply truck","A semi on its side in the ditch. The cargo door is jammed, and something is moving inside.")
@@ -1126,7 +1126,7 @@ func truck() -> void:
 		"win":func():
 			h.spend_energy()
 			if s.roll(4): return "Pallets of bottled water and ration packs. You take all you can fit. Water +%d, food +%d." % [s.give("water",10),s.give("food",4)]
-			return "Crates of tinned food and a few walkers in hi-vis that you get past. Food +%d." % s.give("food",3),
+			return "Crates of canned food, and two of the dead in orange vests that you get past. Food +%d." % s.give("food",3),
 		"lose":func():
 			h.spend_energy()
 			s.wound = maxi(s.wound,1)
@@ -1166,7 +1166,7 @@ func bridge() -> void:
 			s.change_mood(-3)
 			return "Two hours of dead ends. You'll sleep late tomorrow, mood -3."})
 	choice({"label":"Ford the river","pct":55,"win":func(): return "Water to the wheel arches. The engine coughs, but holds.",
-		"lose":func(): return "Water pours in under the door. Food %d and the floor is soaked." % s.give("food",-1)})
+		"lose":func(): return "Water pours in under the door, and the bottom of the fridge stands in it. Food %d." % s.give("food",-1)})
 
 func lake() -> void:
 	card("A lake","A still lake right by the road. Fish rising in the reeds.")
@@ -1196,7 +1196,7 @@ func farm() -> void:
 	choice({"label":"Search the barn","hint":"Takes 1 daylight","pct":go.pct,"reasons":go.reasons,
 		"win":func():
 			h.spend_energy()
-			if s.roll(4): return "A chicken coop, untouched. Food +%d, and a dozen eggs." % s.give("food",4)
+			if s.roll(4): return "A chicken coop nobody has found. A dozen eggs, and one hen too old to run. Food +%d." % s.give("food",4)
 			return "Feed sacks, a tarp, tools: %s." % random_loot(2),
 		"lose":func():
 			h.spend_energy()

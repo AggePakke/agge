@@ -12,6 +12,8 @@ var s
 var h
 
 var hunt_day := -1
+var trail_stop := -1   # where you have learned how the animals move
+var last_miss := ""
 var wear := 10          # 0 = runs like new, 100 = won't start
 # v74: the camper wears in three places you can see and hear.
 var tyre := 0           # a soft tire: the camper pulls, and drives cost more
@@ -415,17 +417,26 @@ func hunt() -> String:
 	hunt_day = h.day
 	if h.anims != null: h.anims.held_use(tool,2)
 	var dog: bool = h.has_dog and s.dog_hurt == 0
-	var odds: Dictionary = s.chance(int(HUNTING[tool]),[[dog,14,"the dog"],[s.has_trait("trapper"),12,"a hunter"],[s.gear.has("Binoculars"),5,"binoculars"]]+s.seasons.mods())
+	var odds: Dictionary = s.chance(int(HUNTING[tool]),[[trail_stop == h.stop_number,18,"you know the trail"],[dog,14,"the dog"],[s.has_trait("trapper"),12,"a hunter"],[s.gear.has("Binoculars"),5,"binoculars"]]+s.seasons.mods())
 	var worn: String = s.gear.wear(tool)
 	var text := ""
 	if s.roll(odds.pct):
 		s.place.take("game")
 		var got: int = s.give("raw_meat",s.rng_int(3,4))
-		text = "Two hours on your stomach in wet ferns. Then a young deer, close enough. You carry back what you can. Raw meat +%d." % got
+		text = "Two hours flat on your stomach on the cold ground. Then a young deer, close enough. You carry back what you can. Raw meat +%d." % got
 	elif s.roll(35):
 		text = "You follow the blood. So does a boar, from the other side. Health -%d." % s.ev.hurt(8,16)
 		if s.roll(40): s.wound = maxi(s.wound,1)
-	else: text = "You follow the tracks until they stop in the middle of a clearing. Just stop. You go home with nothing."
+	else:
+		# Nothing in the bag, but you know the woods here better tomorrow.
+		var misses := ["You follow the tracks until they stop in the middle of a clearing. Just stop.",
+			"You have it in front of you, side on, and a branch goes under your boot.",
+			"You lie still until your legs are gone. What comes down to drink is a fox, and it looks straight at you.",
+			"Every trail you follow ends at the same bones."]
+		misses.erase(last_miss)
+		last_miss = misses[h.rng.randi() % misses.size()]
+		text = last_miss + (" You know where they cross now." if trail_stop != h.stop_number else " Nothing to carry home.")
+		trail_stop = h.stop_number
 	return (text + " " + worn).strip_edges()
 
 func forest_card() -> void:

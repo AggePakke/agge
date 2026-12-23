@@ -13,7 +13,7 @@ const ALL := [
 	["green","curtain","Green curtains","Drive one road to its end.","runs:1"],
 	["notebook","bring","A notebook","Wake up on the fourth day.","best:4"],
 	["late_host","radio","A station that only plays at night","Wake up on the seventh day.","best:7"],
-	["tin","story","A story: the biscuit tin","Wake up on the seventh day.","best:7"],
+	["tin","story","A story: the cookie tin","Wake up on the seventh day.","best:7"],
 	["blue","curtain","Blue curtains","Three achievements.","ach:3"],
 	["socks","bring","Wool socks","Wake up on the twelfth day.","best:12"],
 	["voice","story","A story: somebody counting lights","Drive two roads to their end.","runs:2"],

@@ -52,7 +52,7 @@ static var OWN := {
 		["Tell him nobody","He sets the hammer down very gently, like it might break."]],
 	"tove":["The studio","Ruth is drawing on the inside of the curtain with charcoal. A bakery. A window above it. \"I could smell the bread from my studio.\"",
 		["Let her finish it","By morning there's a whole street on the curtain. It makes the camper feel bigger."],
-		["Ask her to wipe it off","She wipes it off. Grey smudges stay on the cloth for days."]],
+		["Ask her to wipe it off","She wipes it off. Gray smudges stay on the cloth for days."]],
 	"dale":["The truck","Dale is looking at the road behind. \"I left the truck on the highway with the engine running. Paper for Thunder Bay. It's probably still there.\"",
 		["Ask him where he was going after","\"Home. Fort William. Mom's.\" He doesn't say more, but he sleeps."],
 		["Tell him to stop looking back","He turns away from the window. His jaw stays tight."]],

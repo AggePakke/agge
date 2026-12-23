@@ -75,7 +75,7 @@ const DEEDS := {
 		["There's a set of teeth in the sink. They aren't Winnie's. \"It coughs things up,\" she says.",{"scrap":1,"mood":-3}]],
 	"smiley":[
 		["Somebody has drawn a smile on every tin in the fridge. And on the cat's bowl. And, when you look in the mirror, on you.",{"mood":-3}],
-		["There's a party hat on the table, and a slice of cake on a plate. It's fresh. There hasn't been a bakery since spring.",{"food":1,"mood":-2}],
+		["There's a party hat on the table, and a slice of cake on a plate. It's fresh. You haven't passed a bakery that still had glass in it.",{"food":1,"mood":-2}],
 		["The tape is gone. All four corners of your blanket are stuck to the seat. \"You kept moving,\" says Smiley.",{"tape":-1,"mood":-3}]],
 	"marina":[
 		["Your boots are full of water, right to the top. There's a minnow in the left one.",{"mood":-2}],

@@ -108,4 +108,4 @@ func drift(warned: bool) -> void:
 		if buried and s.roll(35):
 			var dmg: int = ev.hurt(5,10)
 			return "In the morning the drift has a hole in it, and the scratching is inside the step. It gets your ankle before you see it. Health -%d." % dmg
-		return "In the morning the drift is smooth again, and quiet. You use the other door."})
+		return "In the morning the drift is smooth again, and quiet. You climb out through the cab."})

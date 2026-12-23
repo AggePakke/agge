@@ -46,6 +46,7 @@ func expose(living: Color, night: bool) -> void:
 
 # The small ones are dark against the grass; a little lift keeps them readable.
 func coat(kind: String) -> Color:
+	if kind == "moose": return tone*Color(1.02,0.82,0.64)   # brown, not ash
 	return tone*{"fox":1.45,"wolf":1.35,"crow":1.25,"moose":1.1}[kind]
 
 # Called when you step out, after the camp is dressed.

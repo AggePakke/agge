@@ -241,7 +241,9 @@ func end(fast := false) -> void:
 	tt.tween_property(cam,"fov",home_fov,0.25 if fast else 0.7)
 	await tt.finished
 	roll = 0.0
-	h.animation_busy = was_busy
+	# v0.99: whoever held the camera before may have let go while this played.
+	# Putting "busy" back then locked the whole game for good.
+	h.animation_busy = was_busy and h.animation_busy
 	if h.stage != null: h.stage.cinematic = false
 	playing = false
 	finished.emit()
