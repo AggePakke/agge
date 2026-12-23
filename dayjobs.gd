@@ -432,9 +432,12 @@ func forest_card() -> void:
 	if forest_day == h.day:
 		h.message.text = "You've been out today. Your legs won't take it again."
 		return
-	open_card("Go out yourself","An old track leads away from the road. Farms and cabins further in. People left things behind. Things also live there.\nIt takes most of the day, and you may not come back whole. What do you look for?",back_to_stop())
+	open_card("Go out yourself","An old track, farms and cabins further in. It takes most of the day, and you may not come back whole. What do you look for?",back_to_stop())
 	# v69 (Agge): first what you look for, then what you take along.
-	for target in ["food","water","medicine","fuel","anything"]:
+	# v0.98: the two you have least of, and anything. Three ways to go, or stay.
+	var short := [["food",h.food/6.0],["water",h.water/12.0],["medicine",(s.medicine+h.bandages)/3.0],["fuel",s.jobs.fuel/60.0]]
+	short.sort_custom(func(a,b): return a[1] < b[1])
+	for target in [short[0][0],short[1][0],"anything"]:
 		s.add_choice({"label":target.capitalize(),"no_home":true,"win":func():
 			s.outing.pack_card("me",target)
 			return null})

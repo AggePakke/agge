@@ -242,6 +242,7 @@ func setup(host) -> void:
 	m.add_theme_font_size_override("font_size",20)
 	m.add_theme_font_override("font",font)
 	m.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	RenderingServer.frame_pre_draw.connect(before_draw)
 	note_box = paper(Color("d9c79c"),Color("8a6f48"),4)
 	m.add_theme_stylebox_override("normal",note_box)
 	m.add_theme_color_override("font_color",PENCIL)
@@ -408,6 +409,13 @@ func tape_style() -> StyleBoxTexture:
 
 # The note at the bottom is only as wide as what is written on it.
 var fitted := ""
+var hush := 0
+func before_draw() -> void:
+	if not is_instance_valid(h) or not is_instance_valid(h.message): return
+	fit_message()
+	if hush > 0:
+		hush -= 1
+		if hush == 0: h.message.self_modulate.a = 1.0
 func fit_message() -> void:
 	var m: Label = h.message
 	m.visible = m.text.strip_edges() != ""
@@ -418,6 +426,9 @@ func fit_message() -> void:
 	var key := "%d|%s" % [size_now,m.text]
 	if key == fitted: return
 	fitted = key
+	# v0.98: a new sheet takes two frames to find its size. Nobody sees them.
+	hush = 3
+	h.message.self_modulate.a = 0.0
 	var f: Font = m.get_theme_font("font")
 	var widest := 0.0
 	for line in m.text.split("\n"): widest = maxf(widest,f.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,size_now).x)

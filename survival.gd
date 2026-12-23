@@ -727,6 +727,11 @@ func words_inner(text: String) -> String:
 	out = mood_rx2.sub(out,"",true)
 	out = out.replace("  "," ").replace(" .",".").replace("()","").replace("( )","").replace("..",".").strip_edges()
 	if out.length() > 0: out = out[0].to_upper() + out.substr(1)
+	for dot in [". ","! ","? "]:
+		var at := out.find(dot)
+		while at >= 0 and at+2 < out.length():
+			if at < 1 or out[at-1] != ".": out = out.substr(0,at+2) + out[at+2].to_upper() + out.substr(at+3)
+			at = out.find(dot,at+2)
 	return out
 
 # v68: review only. With STILL_HERE_TEXTLOG set, every card and message is
@@ -2429,8 +2434,34 @@ func overnight() -> String:
 	if h.food == 0 and int(night_snap.get("food",1)) > 0: note_turn(h.day,"the fridge ran empty")
 	if h.water == 0 and bottles_full == 0: note_turn(h.day,"the last of the water was gone")
 	if wound > 0 and int(night_snap.get("health",0)) > 0 and not turns.any(func(t): return "wound" in t.text and h.day - int(t.day) < 8): note_turn(h.day,"a wound that wasn't cleaned")
+	var shown := brief(lines)
 	write_diary()
-	return " ".join(lines)
+	return shown
+
+# v0.98: what you wake up to, in about 25 words. What the gauges already show
+# goes last, and what there isn't room for is in the book.
+const PLAIN := ["Your stomach","You went to bed","head is splitting","Your lips","Your mouth is dry","You sleep until","kept the cold out","creaks on its springs",
+	"slept on your chest","sweated through","The world feels worse","finally ease","You struggle to find"]
+const URGENT := ["waiting outside","siphon","hose","gone","gray and shaking","sweating","hot and red","dangerous","behind you","close now","Right behind","tank","No sign of","is back","comes back","sky to the west"]
+func brief(lines: Array) -> String:
+	if lines.size() < 2: return " ".join(lines)
+	var rest: Array = lines.slice(1).filter(func(l): return str(l).strip_edges() != "")
+	var rank := func(l: String) -> int:
+		if PLAIN.any(func(w): return w in l): return 2
+		return 0 if URGENT.any(func(w): return w in l) else 1
+	var order := []
+	for r in 3:
+		for l in rest:
+			if rank.call(str(l)) == r: order.append(str(l))
+	var room := 27 - str(lines[0]).split(" ",false).size()
+	var keep_ := []
+	for l in order:
+		var n: int = words(l).split(" ",false).size()
+		if n <= room or (keep_.is_empty() and rank.call(l) == 0):
+			keep_.append(l)
+			room -= n
+		elif rank.call(l) < 2: morning_notes.append(diary_voice(words(l)))
+	return " ".join([lines[0]]+rest.filter(func(l): return str(l) in keep_))
 
 func overnight_passenger(lines: Array) -> void:
 	var p := passenger

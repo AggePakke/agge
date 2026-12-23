@@ -109,18 +109,23 @@ const OPEN_ENDS := {"fox":"Two eyes by the tree line, low down. The same two.","
 	"leak":"The ceiling ticks. Drop, drop, and then it waits.","voice":"You catch yourself listening for that man on the radio.",
 	"car":"You think of the ones at the roadside. Whether it started.","tin":"The tin on the dashboard is still where you left it."}
 var hook_of := -1
+var told := []             # one evening for each story, no more
 var hook_text := ""
 func hook() -> String:
 	if hook_of == h.day: return hook_text
 	hook_of = h.day
+	if h.day <= 2: told.clear()
 	hook_text = ""
 	if s.away():
 		hook_text = "The bench is empty. You leave the step light where %s can find it." % str(s.passenger.get("name","they"))
 		return hook_text
 	var open := []
 	for id in s.strands.live:
-		if int(s.strands.live[id].part) > 1 and OPEN_ENDS.has(id): open.append(OPEN_ENDS[id])
-	if not open.is_empty() and s.roll(60): hook_text = open.pick_random()
+		if int(s.strands.live[id].part) > 1 and OPEN_ENDS.has(id) and not id in told: open.append(id)
+	if not open.is_empty() and s.roll(60):
+		var one: String = open.pick_random()
+		told.append(one)
+		hook_text = OPEN_ENDS[one]
 	elif s.roll(55): hook_text = LOOSE[(h.day*3+int(s.run_salt)) % LOOSE.size()]
 	return hook_text
 

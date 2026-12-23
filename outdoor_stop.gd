@@ -1535,8 +1535,8 @@ func foot_print(at: Vector3, yaw: float, mud: Material) -> void:
 func camp_buttons() -> void:
 	h.clear_choices()
 	if station != "camp":
-		h.button("Back to the camper",func(): walk_to("camp"),h.choices)
-	h.button("Back inside [Esc]",go_in,h.choices)
+		h.button("Step back",func(): walk_to("camp"),h.choices)
+	else: h.button("Back inside [Esc]",go_in,h.choices)
 
 # ---------------------------------------------------------------- stations
 # v64 (Agge): no free roaming, but you can go where you click. Each place
@@ -1806,6 +1806,9 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 func on_close() -> void:
 	if not active: return
 	active = false
+	if carrying > 0:
+		h.survival.jobs.pour(carrying,"raw",false,h.survival.roll(25))
+		carrying = 0
 	company_at_fire()
 	if entry_tween and entry_tween.is_valid(): entry_tween.kill()
 	walking=false
@@ -2103,7 +2106,9 @@ func fill(label: String, v: Array) -> void:
 	if not active: return
 	noise(0.5)
 	var n: int = j.carry_all()
-	camp_buttons()
+	# v0.98: only what you can do with it. Leave now, and it goes in as it is.
+	h.clear_choices()
+	carrying = n
 	var filled: Array = [str(v[1])]
 	for w in j.owned_vessels():
 		if filled.size() < 2 and str(w[1]) != filled[0]: filled.append(str(w[1]))
@@ -2124,8 +2129,10 @@ func fill(label: String, v: Array) -> void:
 	h.button("Drink your fill, keep the rest as it is",func(): treated(n,"raw",true),h.choices)
 	h.button("Keep it as it is",func(): treated(n,"raw"),h.choices)
 
+var carrying := 0
 func treated(n: int, how: String, drink: bool = false) -> void:
 	var j = h.survival.jobs
+	carrying = 0
 	if how == "fire":
 		steam_puff()
 	# v81: the filter, the tablet or the drink itself is seen.

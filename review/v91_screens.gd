@@ -55,6 +55,26 @@ func _initialize() -> void:
 		g.event_active = false
 		await create_timer(1.0).timeout
 		g.close_detail(true)
+	# v0.98: what you wake up to.
+	for k in 40:
+		g.day = 4 + k
+		g.health = 100
+		s.game_over = false
+		g.food = k % 3
+		g.water = k % 4
+		s.satiety = [90,50,20,4][k % 4]
+		s.hydration = [80,20,50,3][(k/2) % 4]
+		s.warmth = 30 if k % 5 == 0 else 80
+		s.wound = 1 if k % 6 == 0 else 0
+		s.passenger = s.person(k % 9) if k % 2 == 0 else {}
+		if not s.passenger.is_empty(): s.passenger.merge({"trust":60},true)
+		s.night_event = "regn"
+		var t: String = s.words(s.overnight())
+		if k % 8 == 0: print("WAKE ",t)
+		note("waking",t,0)
+	s.passenger = {}
+	s.visitor = {}
+	g.health = 100
 	# v0.98: the card before you sleep, in every kind of evening.
 	for k in 80:
 		g.day = 3 + k % 30
