@@ -625,6 +625,31 @@ func spawn_zombies() -> void:
 		# Most of them only stand there. One in three walks about.
 		z.brain.setup(self,node,i,"wary" if rng.randf() < 0.34 else "doze")
 		zombies.append(z)
+		if z.brain.state == "doze" and parts.has("body") and rng.randf() < 0.45: sit_down(z,cell)
+
+# Against a wall, in a corner where there is room for the legs.
+func sit_down(z: Dictionary, cell: Vector2i) -> void:
+	var o := cell_origin(cell)
+	var tries := []
+	for along in [0.7,1.0,3.2,3.5]:
+		tries.append([Vector2(o.x+along,o.z+0.42),0.0])
+		tries.append([Vector2(o.x+along,o.z+RW-0.42),PI])
+		tries.append([Vector2(o.x+0.42,o.z+along),PI*0.5])
+		tries.append([Vector2(o.x+RW-0.42,o.z+along),-PI*0.5])
+	while not tries.is_empty():
+		var one: Array = tries.pop_at(rng.randi()%tries.size())
+		var ahead := Vector2(sin(one[1]),cos(one[1]))
+		var room_ := true
+		for k in [0.0,0.3,0.6,0.9]:
+			for side in [-0.2,0.2]:
+				if not free_at(one[0]+ahead*k+ahead.orthogonal()*side): room_ = false
+		if not room_: continue
+		z.node.position = Vector3(one[0].x,0,one[0].y)
+		z.node.rotation.y = one[1]+PI
+		z.brain.seated = true
+		z.brain.was = one[0]
+		z.brain.known = one[0]
+		return
 
 func stalkers() -> Array:
 	return zombies.filter(func(z): return z.stun <= 0.0).map(func(z): return z.brain)
@@ -640,7 +665,13 @@ func groan_of(who) -> AudioStreamPlayer3D: return of(who).get("groan")
 func bangs(who) -> void:
 	var z := of(who)
 	if z.is_empty(): return
-	if z.parts.has("body"): z.parts.body.bang()
+	if z.parts.has("body"):
+		z.parts.body.pane = true
+		z.parts.body.bang()
+func gets_up(who) -> float:
+	voice(who,"wake")
+	var z := of(who)
+	return z.parts.body.rise() if z.parts.has("body") else 0.0
 func caught(who) -> void:
 	if not of(who).is_empty(): grabbed(of(who))
 func found(who) -> void:
@@ -663,6 +694,8 @@ func update_zombies(delta: float) -> void:
 		var node: Node3D = z.node
 		if z.stun > 0.0:
 			z.stun -= delta
+			z.brain.seated = false
+			z.brain.rising = 0.0
 			if z.parts.has("body"):
 				var it = z.parts.body
 				if z.down and not it.down: it.fall()
@@ -698,6 +731,8 @@ func animate(z: Dictionary, delta: float, moving: bool) -> void:
 	var p: Dictionary = z.parts
 	if p.has("body"):
 		if z.lunge > 0.0: p.body.lunge()
+		p.body.mood = z.brain.mood()
+		p.body.lift = z.brain.seated and z.brain.signed
 		p.body.drive(delta,z.brain.speed if moving else 0.0,z.reach,z.brain.look)
 		return
 	(p.hips as Node3D).position.y = 0.92-absf(s)*0.03*w

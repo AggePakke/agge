@@ -605,6 +605,8 @@ class Fig:
     def hand(self, sg, W0, dv, yc, wrist, L, wp):
         """Palm, closed fingers with painted gaps, and a thumb: the back of the
         hand looks outward and the thumb points forward."""
+        if self.key in UNDEAD and "paw" not in self.d:
+            return self.claw(sg, W0, dv, yc, wrist, L, wp)
         H = self.H
         d_ = self.d
         side = ".L" if sg > 0 else ".R"
@@ -633,6 +635,51 @@ class Fig:
         T.append([(sg * c[0], yc + .037 * H * big, c[1])] * 7)
         self.grid(T, lambda r, c: {"hand" + side: 1.0}, dict(xf=0, rf=np.tile(np.linspace(.2, .95, 5)[:, None], (1, 7)), ys=0, phi=0), (20, 20), closed=True,
                   pole=4, mode="thumb", flip=sg < 0)
+
+    def claw(self, sg, W0, dv, yc, wrist, L, wp):
+        """A hand with real fingers: a palm, four fingers and a thumb, each with
+        two joints of its own. Bony, and a little too long."""
+        H = self.H
+        side = ".L" if sg > 0 else ".R"
+        u = np.array([dv[1], -dv[0]])                   # the back of the hand
+        def at(f, out, fwd):
+            c = W0 + dv * L * f + u * out * H
+            return np.array([sg * c[0], yc + fwd * H, c[1]])
+        alpha = np.radians(np.arange(11) * 36.0)
+        P = [wp]
+        prof = [(0.14, .0115, .0190, 0), (0.34, .0125, .0245, 0), (0.50, .0105, .0262, 0), (0.56, .0070, .0240, 0)]
+        for f, th, wd, _ in prof:
+            P.append([at(f, th * math.copysign(abs(math.cos(a)) ** .75, math.cos(a)), wd * math.copysign(abs(math.sin(a)) ** .85, math.sin(a))) for a in alpha])
+        P.append([at(0.58, 0, 0)] * 11)
+        v = np.array([0.0] + [p[0] for p in prof] + [0.58])
+        w = lambda r, c: {"forearm" + side: .5, "hand" + side: .5} if r == 0 else {"hand" + side: 1.0}
+        self.grid(P, w, dict(xf=np.tile(np.degrees(alpha), (len(P), 1)), rf=np.tile(v[:, None], (1, 11)), ys=0, phi=0), (56, 30), closed=True,
+                  ids=[list(map(int, wrist))] + [[None] * 11] * (len(P) - 1), pole=len(P) - 1, mode="palm", flip=sg < 0)
+        beta = np.radians(np.arange(7) * 60.0)
+        self.fingers = getattr(self, "fingers", {})
+        # name: across the hand (front is the thumb's side), knuckle, length, thickness
+        for name, y0, y1, k0, ln, rr in (("index", .0190, .0225, .53, .60, .0062), ("middle", .0064, .0075, .56, .68, .0064),
+                                         ("ring", -.0064, -.0075, .55, .62, .0061), ("little", -.0186, -.0225, .50, .48, .0053)):
+            T, ws = [], []
+            a, b = name + "1" + side, name + "2" + side
+            for q, rk, wt in ((-.12, .92, {a: 1.0}), (.10, 1.0, {a: 1.0}), (.40, .84, {a: .85, b: .15}), (.50, .98, {a: .5, b: .5}),
+                              (.60, .82, {a: .15, b: .85}), (.86, .74, {b: 1.0}), (.97, .46, {b: 1.0})):
+                f, y = k0 + ln * q, y0 + (y1 - y0) * max(q, 0)
+                T.append([at(f, .001 + rr * rk * math.cos(t), y + rr * rk * math.sin(t)) for t in beta]); ws.append(wt)
+            T.append([at(k0 + ln, 0, y1)] * 7); ws.append({b: 1.0})
+            self.grid(T, lambda r, c: ws[r], dict(xf=np.tile(np.degrees(beta), (8, 1)), rf=np.tile(np.array([0, .1, .4, .5, .6, .86, .95, 1.0])[:, None], (1, 7)), ys=0, phi=0),
+                      (20, 30), closed=True, pole=7, mode="finger", flip=sg < 0)
+            self.fingers[name + side] = (at(k0, .001, y0), at(k0 + ln * .5, .001, .5 * (y0 + y1)), at(k0 + ln, 0, y1))
+        way = [(0.06, -.003, .011), (0.20, -.006, .024), (0.42, -.008, .0355), (0.50, -.0085, .0385), (0.58, -.009, .0405), (0.74, -.010, .0425), (0.80, -.010, .043)]
+        T, ws = [], []
+        a, b = "thumb1" + side, "thumb2" + side
+        for (f, o, y), rk, wt in zip(way, (.0085, .0092, .0070, .0076, .0066, .0056, .0036),
+                                     ({"hand" + side: .5, a: .5}, {a: 1.0}, {a: .85, b: .15}, {a: .5, b: .5}, {a: .15, b: .85}, {b: 1.0}, {b: 1.0})):
+            T.append([at(f - .10 * math.sin(t) * rk / .009, o + rk * math.cos(t), y + rk * .9 * math.sin(t)) for t in beta]); ws.append(wt)
+        T.append([at(.84, -.010, .043)] * 7); ws.append({b: 1.0})
+        self.grid(T, lambda r, c: ws[r], dict(xf=np.tile(np.degrees(beta), (8, 1)), rf=np.tile(np.array([0, .1, .4, .5, .6, .86, .95, 1.0])[:, None], (1, 7)), ys=0, phi=0),
+                  (20, 30), closed=True, pole=7, mode="finger", flip=sg < 0)
+        self.fingers["thumb" + side] = tuple(at(*way[i]) for i in (0, 3, 6))
 
     def leg(self, sg):
         d, H, F, S = self.d, self.H, self.F, self.S
@@ -1263,7 +1310,7 @@ class Fig:
             up = lambda a: ndimage.map_coordinates(a, [vv, uu], order=1, mode="nearest")
             s = {k_: up(a) for k_, a in g["src"].items()}
             t = up(g["tint"])[..., None]
-            if g["mode"] in ("hand", "thumb"):
+            if g["mode"] in ("hand", "thumb", "palm", "finger"):
                 col = self.paint_hand(s, skin, g["mode"], rng)
             elif g["mode"] == "patch":
                 v_, x0, x1, r0, r1 = g["patch"]
@@ -1331,6 +1378,22 @@ class Fig:
             lo, hi = self.F.get(self.cx + x, t_ + (b_ - t_) * (0.5 + 0.36 * np.sin(a)))
             return (lo + hi) * (1.0 - 0.18 * (np.cos(a) < 0))[..., None]
         n = ndimage.gaussian_filter(rng.normal(size=(h, w)), 0.7) * 0.10
+        if mode in ("palm", "finger"):
+            a = np.radians(s["xf"])
+            outer = np.cos(a)
+            k = 0.96 + 0.12 * outer + n * 1.3
+            if mode == "palm":
+                for q in (-0.62, -0.2, 0.2, 0.62):      # the tendons stand out on the back
+                    k += 0.12 * np.exp(-((np.sin(a) - q) / 0.09) ** 2) * (outer > .2) * ss(v / 0.3)
+                k -= 0.12 * np.exp(-((v - 0.52) / 0.05) ** 2) * (outer > 0)
+                return skin * k[..., None]
+            k -= 0.20 * np.exp(-((v - 0.50) / 0.05) ** 2) * (outer > 0) + 0.10 * np.exp(-((v - 0.10) / 0.06) ** 2)
+            dirt = ss((v - 0.45) / 0.5)[..., None]      # the tips have gone dark
+            col = skin * k[..., None] * (1 - dirt * np.array([.42, .52, .52]))
+            nail = (v > .82) & (outer > .35)
+            col[nail] = skin * 0.5 + np.array([44, 38, 26])
+            col[nail & (v > .96)] *= 0.5
+            return col
         if mode == "thumb":
             k = 1.02 + n - 0.10 * v
             k = np.where(v > .80, k * 1.10, k)
@@ -1411,6 +1474,10 @@ class Fig:
             bone("upperarm" + s, V(*J), V(*E), "shoulder" + s, True)
             bone("forearm" + s, V(*E), V(*Wr), "upperarm" + s, True)
             bone("hand" + s, V(*Wr), V(*T), "forearm" + s, True)
+            for name in ("index", "middle", "ring", "little", "thumb"):
+                if name + s not in getattr(self, "fingers", {}): continue
+                p0, p1, p2 = self.fingers[name + s]
+                bone(name + "1" + s, V(*p0), V(*p1), "hand" + s); bone(name + "2" + s, V(*p1), V(*p2), name + "1" + s, True)
             a, k, n, t = self.legj[s]
             bone("thigh" + s, V(*a), V(*k), "hips"); bone("shin" + s, V(*k), V(*n), "thigh" + s, True); bone("foot" + s, V(*n), V(*t), "shin" + s, True)
         if hasattr(self, "tailj"):
@@ -1436,7 +1503,7 @@ def main():
         front = max(f.lohi(r)[1] for r in np.linspace(chest - 0.03 * f.H, chest + 0.09 * f.H, 8))
         meet = Vector(f.world((0, front + 0.045 * f.H, chest)))
         rig_anim.animate(rig, f.hang, meet, hasattr(f, "tailj"), key in UNDEAD)
-        rig_anim.export(rig, ob, os.path.join(out, "%s.glb" % key))
+        rig_anim.export(rig, ob, os.path.join(out, "%s.glb" % key), key in UNDEAD)
         tip = f.joints[".L"][3][2]
         print("%-13s tris %d tex %.2f arm x%.2f hang %.0f body forward %.1f px, fingertips at %.2f, crotch %.2f of height" % (
             key, sum(len(p.vertices) - 2 for p in ob.data.polygons), f.texscale, f.arm_scale, f.hang, f.shift,

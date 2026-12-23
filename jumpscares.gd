@@ -81,7 +81,7 @@ func darken(node: Node, k: float) -> void:
 func pose_at_glass(p: Dictionary, reach: float) -> void:
 	if p.has("body"):
 		if reach >= 60: p.body.press()
-		elif reach >= 30: p.body.play("Reach",0.0)
+		elif reach >= 30: p.body.play("Listen",0.0)
 		else: p.body.play("Idle",0.0)
 		p.head.rotation_degrees.z = rng.randf_range(-14,14)
 		return

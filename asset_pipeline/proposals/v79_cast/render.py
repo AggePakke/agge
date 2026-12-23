@@ -50,7 +50,7 @@ for f in files:
             a = next(a for a in bpy.data.actions if a.name.startswith(n)); rig.animation_data_create(); rig.animation_data.action = a
             if hasattr(rig.animation_data, "action_slot") and a.slots: rig.animation_data.action_slot = a.slots[0]
             sc.frame_set(int(fr))
-        sofa.hide_render = wood.hide_render = not act.startswith("Sit")
+        sofa.hide_render = wood.hide_render = not act.startswith("Sit") or bool(os.environ.get("FLOOR"))   # the dead sit on the floor
         a = math.radians(float(ang))
         d = Vector((math.sin(a), -math.cos(a), 0))      # 0 = face on
         c = Vector((0, 0, hz + .10 * H * .8)) if head else Vector((0, 0, H * .70)) if v0.startswith("t") else Vector((0, 0, H * .5))
@@ -59,7 +59,7 @@ for f in files:
         cam.data.ortho_scale = H * (.36 if head else .5 if v0.startswith("t") else 1.12)
         s = Vector((math.sin(a - .6), -math.cos(a - .6), .75)); sun.rotation_euler = (-s).to_track_quat("-Z", "Y").to_euler()
         sc.render.resolution_x = SZ if v0[0] in "ht" else int(SZ * .62); sc.render.resolution_y = SZ
-        sc.render.filepath = "/tmp/_r.png"; bpy.ops.render.render(write_still=True)
-        cells.append(np.array(Image.open("/tmp/_r.png").convert("RGB")))
+        sc.render.filepath = "/tmp/_r%d.png" % os.getpid(); bpy.ops.render.render(write_still=True)
+        cells.append(np.array(Image.open("/tmp/_r%d.png" % os.getpid()).convert("RGB")))
     rows.append(np.concatenate(cells, 1))
 Image.fromarray(np.concatenate(rows, 0)).save(out)

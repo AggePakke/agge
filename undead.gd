@@ -1,8 +1,9 @@
 extends Node3D
 # Still Here v87: the dead as full 3D figures (models/undead, built from the
 # sheets Agge sent 2026-12-22, asset_pipeline/proposals/v87_undead). Fourteen
-# people, one skeleton, eight clips: Idle, Walk, Chase, Reach, Bang, Press,
-# Attack, Fall.
+# people, one skeleton: Idle, Walk, Chase, Reach, Bang, Press, Attack, Fall.
+# v0.95 (Agge): hands with real fingers, and what they do when nobody is there:
+# Doze, Sit, Rise, Listen, Scratch and Slap.
 # This node faces -Z with its feet at y 0, like the old block zombie did.
 const KINDS := ["undertaker","parka","scrubs","tourist","student","attendant","fisherman","office","bluetop",
 	"plaid","oldtimer","nightgown","varsity","roadcrew"]
@@ -23,8 +24,12 @@ var busy := 0.0           # a hit or a lunge plays out before anything else
 var down := false
 var parts: Dictionary     # stand-ins for the joints the old code still turns
 var look := 0.0           # degrees the head is turned towards something
+var pane := false          # right up against glass or wood: Slap instead of Bang, or the fists go through
+var lift := false          # sitting, and something made it raise its head
+var lifted := 0.0
 var twitch := 0.0
 var next_twitch := 2.0
+var mood := ""            # what it does when it stands still: Doze, Sit, Listen, Scratch
 
 static func available() -> bool:
 	return ResourceLoader.exists("res://models/undead/%s.glb" % KINDS[0])
@@ -99,7 +104,7 @@ func play(name_: String, blend := 0.25, speed := 1.0) -> void:
 		return
 	clip = name_
 	var full := name_ if player.has_animation(name_) else name_+"-loop"
-	player.get_animation(full).loop_mode = Animation.LOOP_NONE if name_ in ["Attack","Fall"] else Animation.LOOP_LINEAR
+	player.get_animation(full).loop_mode = Animation.LOOP_NONE if name_ in ["Attack","Fall","Rise"] else Animation.LOOP_LINEAR
 	player.play(full,blend)
 	player.speed_scale = speed
 
@@ -114,7 +119,15 @@ func drive(delta: float, speed: float, reach := 0.0, turn := 0.0) -> void:
 		var pace := speed/(STRIDE*scale.y)
 		if reach > 0.45: play("Chase",0.25,clampf(pace*1.25,0.5,2.2))
 		else: play("Walk",0.3,clampf(pace*1.96,0.4,2.2))
-	else: play("Reach" if reach > 0.45 else "Idle",0.35)
+	elif reach > 0.45: play("Reach",0.3)
+	else: play(mood if mood != "" else "Idle",0.3 if mood == "Listen" else 0.6)
+
+# Up from the floor. Says how long that takes.
+func rise() -> float:
+	clip = ""
+	play("Rise",0.2,1.15)
+	busy = player.get_animation("Rise").length/1.15
+	return busy
 
 func lunge() -> void:
 	if down or clip == "Attack" and busy > 0.0: return
@@ -125,6 +138,10 @@ func lunge() -> void:
 # A fist lands on the pane or the door this very moment.
 func bang() -> void:
 	if down: return
+	if pane:
+		play("Slap",0.05)
+		player.seek((4.0 if randf() < 0.5 else 11.0)/24.0,true)
+		return
 	play("Bang",0.05)
 	player.seek((7.0 if randf() < 0.5 else 17.0)/24.0,true)
 
@@ -166,6 +183,7 @@ func facing() -> Vector3:
 
 # How far head and hands reach in front of the feet with the hands on a pane.
 func press_reach() -> float:
+	pane = true
 	press()
 	var far := 0.0
 	var least := 0.0
@@ -177,7 +195,7 @@ func press_reach() -> float:
 			far = maxf(far,z)
 			if i == head_bone: least = maxf(least,z+0.17)
 	player.seek(0.0,true)
-	far = maxf(far+0.06,least)
+	far = maxf(far+0.035,least)     # v0.95: the last joint of a finger is that long
 	return far*scale.z
 
 func _process(delta: float) -> void:
@@ -189,8 +207,9 @@ func _process(delta: float) -> void:
 	if down or head_bone < 0 or not player.is_playing(): return
 	var roll: float = deg_to_rad(twitch*16.0)+parts.head.rotation.z
 	var turn := deg_to_rad(clampf(look,-55.0,55.0))
-	if absf(roll)+absf(turn) < 0.002: return
+	lifted = move_toward(lifted,1.0 if lift else 0.0,delta*2.6)
+	if absf(roll)+absf(turn)+lifted < 0.002: return
 	var above := bones.get_bone_global_pose(bones.get_bone_parent(head_bone)).basis.orthonormalized()
-	var add := Basis(Vector3.UP,turn)*Basis(Vector3.BACK,roll)
+	var add := Basis(Vector3.UP,turn)*Basis(Vector3.RIGHT,deg_to_rad(-44.0)*lifted)*Basis(Vector3.BACK,roll)
 	var now := bones.get_bone_pose_rotation(head_bone)
 	bones.set_bone_pose_rotation(head_bone,((above.inverse()*add*above).get_rotation_quaternion()*now).normalized())

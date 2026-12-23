@@ -453,7 +453,7 @@ func rear_face() -> void:
 		z.rotation_degrees.y = 180
 		z.unlit(Color(0.56,0.63,0.6))
 		var off: float = z.press_reach()
-		z.play("Reach",0.0)
+		# v95: the fingers come up over the sill first. Reaching, they went through it.
 		var top: float = 1.93-(z.eye().y-z.position.y)
 		z.position = Vector3(0.1,top-1.3,-4.6-off)
 		h.set_rear_curtains(true)

@@ -147,7 +147,7 @@ def animate(rig, rest, meet, has_tail=False, undead=False):
         (84, sit(16, 4, 0), so.loc), (96, sit(38), so.loc)])
 
 
-def export(rig, ob, path):
+def export(rig, ob, path, undead=False):
     bpy.ops.object.select_all(action="DESELECT")
     rig.select_set(True)
     ob.select_set(True)
@@ -156,7 +156,7 @@ def export(rig, ob, path):
                               export_apply=False, export_yup=True, export_animations=True,
                               export_animation_mode="ACTIONS", export_skins=True,
                               export_def_bones=False, export_force_sampling=True,
-                              export_optimize_animation_size=False, export_optimize_animation_keep_anim_armature=True)
+                              export_optimize_animation_size=undead, export_optimize_animation_keep_anim_armature=True)
     tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
     print("wrote", os.path.basename(path), "tris", tris, "bones", len(rig.data.bones),
           "actions", [a.name for a in bpy.data.actions])

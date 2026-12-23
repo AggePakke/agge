@@ -2,7 +2,7 @@ extends RefCounted
 # Still Here v0.95 (Agge): how one of the dead thinks inside a house. The same
 # head for the opening night and for every house on the way.
 #
-#   doze         stands and sways. Sees badly, hears a little.
+#   doze         stands and sways, or sits against a wall. Sees badly, hears a little.
 #   listen       something made a sound: the head turns towards it.
 #   investigate  walks to where the sound came from.
 #   chase        has seen you and follows the sight of you.
@@ -50,6 +50,8 @@ var pace := 1.0            # nobody walks quite alike
 var turned_to := Vector2.ZERO
 var snaps := 0             # how often it had to be put back on the grid
 var next_sound := 3.0
+var seated := false        # on the floor, back to the wall
+var rising := 0.0          # getting up: it can do nothing else
 var fresh := false         # only just began to hunt
 
 func setup(house, body: Node3D, number: int, mood := "doze") -> void:
@@ -85,9 +87,10 @@ func can_see(me: Vector2) -> bool:
 	if gap > 1.0:
 		var turn := absf(rad_to_deg(front().rotated(-deg_to_rad(look)).angle_to(me-at())))
 		if turn > HALF_VIEW: return false
-	return c.clear_sight(node.position+Vector3(0,1.5,0),c.body.position+Vector3(0,c.eye_now-0.25,0))
+	return c.clear_sight(node.position+Vector3(0,0.8 if seated else 1.5,0),c.body.position+Vector3(0,c.eye_now-0.25,0))
 
 func view_length(me: Vector2) -> float:
+	if seated: return lerpf(2.6,5.5,c.light_at(me))
 	return lerpf(4.2,9.5,c.light_at(me))*(1.0 if state != "doze" else 0.8)
 
 # Something was heard at p. Walls and shut doors swallow part of it.
@@ -221,7 +224,9 @@ func update(delta: float) -> void:
 					else: pick_search_spot()
 			else:
 				goal = target
-				if arrived(target,0.4) and clock > 0.2: wait = c.rng.randf_range(1.1,2.0) if hide == null else 2.2
+				if arrived(target,0.4) and clock > 0.2: 
+					wait = c.rng.randf_range(1.1,2.0) if hide == null else 2.2
+					if hide != null and not hide.low: c.scratches(self)
 		"wary":
 			if wait > 0.0:
 				wait -= delta
@@ -233,6 +238,17 @@ func update(delta: float) -> void:
 				if clock < 0.1: target = c.random_spot_near(known,4.5)
 				goal = target
 				if arrived(target,0.4) and clock > 0.2: wait = c.rng.randf_range(1.4,3.4)
+	# First it has to get up.
+	if seated and state != "doze" and state != "listen":
+		seated = false
+		rising = c.gets_up(self)
+	if rising > 0.0:
+		rising -= delta
+		clock = 0.0
+		turn(delta,me,0.0)
+		was = at()
+		speed = 0.0
+		return
 	# It lunges, and then has to catch itself: your moment to get away.
 	if lunge > 0.0:
 		lunge -= delta
@@ -256,6 +272,16 @@ func update(delta: float) -> void:
 		c.voice(self,state)
 		next_sound = c.rng.randf_range(2.2,4.5) if state == "chase" else c.rng.randf_range(4.5,9.0)
 	if c.hidden_in == null and gap < GRAB and state == "chase" and recover <= 0.0 and c.clear_line(at(),me): c.caught(self)
+
+# How it stands when it stands: the name of a clip in undead.gd.
+func mood() -> String:
+	if seated: return "Sit"
+	if state == "listen" or signed and state in ["doze","wary"]: return "Listen"
+	if state == "doze": return "Doze"
+	if state == "search" and wait > 0.0:
+		# At a cupboard it feels along the door. Under a bed it only listens.
+		return "Scratch" if hide != null and hide.low == false else "Listen"
+	return ""
 
 func begin_search() -> void:
 	go("search")
@@ -326,7 +352,7 @@ func turn(delta: float, me: Vector2, fast: float) -> void:
 	# The body follows the feet; the head goes first.
 	var off := 0.0
 	if way.length() > 0.05: off = rad_to_deg(front().angle_to(way))
-	var body_turns: bool = state != "doze" and (fast > 0.0 or state in ["listen","chase"] or hide != null)
+	var body_turns: bool = not seated and state != "doze" and (fast > 0.0 or state in ["listen","chase"] or hide != null)
 	if body_turns and way.length() > 0.05:
 		node.rotation.y = lerp_angle(node.rotation.y,atan2(-way.x,-way.y),minf(1.0,delta*(5.5 if state == "chase" else 3.0 if fast > 0.0 else 1.1)))
 	var head := 0.0

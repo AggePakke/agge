@@ -1384,6 +1384,8 @@ func animate_zombie(delta: float, moving: bool) -> void:
 		zwas = it.position
 		zpace = lerpf(zpace,minf(went/maxf(delta,0.001),4.0) if moving else 0.0,minf(1.0,delta*8.0))
 		if zlunge > 0.0: it.lunge()
+		it.mood = brain.mood() if brain != null else ""
+		it.lift = brain != null and brain.seated and brain.signed
 		it.drive(delta,zpace,zreach,clampf(zlook,-50.0,50.0))
 		return
 	znext_twitch -= delta
@@ -1631,15 +1633,19 @@ func voice(z, what: String) -> void:
 
 var gasp: AudioStreamPlayer3D
 # It has not seen you yet, but it is about to: a breath drawn in.
-func sign_of(z) -> void:
+func sign_of(z) -> void: near_sound(z,"breath",0.8)
+# Nails on the door of the cupboard it is standing at.
+func scratches(z) -> void: near_sound(z,"m_scratch",1.0)
+
+func near_sound(z, kind: String, pitch: float) -> void:
 	if gasp == null or not is_instance_valid(gasp):
 		gasp = AudioStreamPlayer3D.new()
-		gasp.stream = recorded_or("breath",groan_stream())
 		gasp.unit_size = 5.0
 		gasp.max_distance = 16.0
 		root.add_child(gasp)
 	gasp.position = z.node.position+Vector3(0,1.5,0)
-	gasp.pitch_scale = 0.8
+	gasp.stream = recorded_or(kind,groan_stream())
+	gasp.pitch_scale = pitch
 	gasp.volume_db = 2.0
 	gasp.play()
 
@@ -1647,8 +1653,15 @@ func found(z) -> void:
 	if h.sound != null: h.sound.sting(-7.0)
 	voice(z,"found")
 
+# One of them was sitting. Seconds until it stands.
+func gets_up(z) -> float:
+	voice(z,"wake")
+	return zparts.body.rise() if zparts.has("body") else 0.0
+
 func bangs(z) -> void:
-	if zparts.has("body") and z == brain: zparts.body.bang()
+	if zparts.has("body") and z == brain: 
+		zparts.body.pane = true
+		zparts.body.bang()
 
 func caught(_z) -> void: die()
 
@@ -1659,7 +1672,7 @@ func dragged_out(z) -> void:
 # ---------------------------------------------------------------- hiding
 
 func hiding_place(front: Vector3, eye: Vector3, yaw: float, name_value: String) -> void:
-	hideouts.append({"front":Vector2(front.x,front.z),"at":Vector2(eye.x,eye.z),"eye":eye,"yaw":yaw,"name":name_value})
+	hideouts.append({"front":Vector2(front.x,front.z),"at":Vector2(eye.x,eye.z),"eye":eye,"yaw":yaw,"name":name_value,"low":name_value.contains("bed")})
 
 func near_hideout():
 	var way := -camera.global_basis.z
