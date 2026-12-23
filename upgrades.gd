@@ -68,15 +68,6 @@ func menu() -> void:
 				s.give("scrap",1)
 				return "It won't fit. You've cut the wrong piece and wasted half the scrap. Some of it can be saved."})
 		if h.energy < need_e: b.disabled = true
-		# v69 (Agge): Gus was a carpenter for fifty years. He builds it.
-		var gus: String = s.helper("carpenter")
-		if gus != "":
-			s.add_choice({"label":"Get %s to build the %s" % [gus,str(u.name).to_lower()],"cost":cost_of(id),"hint":u.text,
-				"win":func():
-					s.use_helper()
-					s.upgrades[id] = true
-					apply(id)
-					return "%s works all day and won't let you help. \"Hold this. No, not like that.\" %s" % [gus,u.text]})
 	s.add_choice({"label":"Not now","win":func():
 		s.continue_night()
 		return null})

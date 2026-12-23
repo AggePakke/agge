@@ -60,7 +60,13 @@ func arrive(v: Dictionary) -> bool:
 	who.rotation_degrees.y = rng.randf_range(-16,16)
 	who.watch(aside(),0.01)
 	next = rng.randf_range(0.5,1.1)
+	# v0.96: what there is to notice, from the first look (people.gd SIGNS).
+	if shows("breath"): who.player.speed_scale = 2.7
+	if shows("arm"): who.pose = "hold"
 	return true
+
+func shows(what: String) -> bool:
+	return what in guest.get("signs",[])
 
 func aside() -> Vector3:
 	return Vector3((1.0 if rng.randf() < 0.5 else -1.0)*rng.randf_range(1.6,3.0),rng.randf_range(1.1,1.7),1.0)
@@ -119,6 +125,12 @@ func _process(delta: float) -> void:
 		return
 	if mode == "still": return
 	clock += delta
+	if mode == "guest":
+		if shows("sway") and not leaned:
+			who.rotation_degrees.z = 3.6*sin(clock*1.05)+1.2*sin(clock*2.3)
+			who.position.x = -0.05*sin(clock*1.05)
+		# Shoulders that work for every breath.
+		if shows("breath"): who.position.y = 0.012*sin(clock*7.4)
 	next -= delta
 	if mode == "edge":
 		if next < 1.6 and next > 0.0: who.look = move_toward(who.look,-55.0,delta*50.0)
@@ -134,10 +146,14 @@ func _process(delta: float) -> void:
 	next = rng.randf_range(2.4,5.5)
 	var calm: bool = guest.get("pose","stand") != "sad"
 	var roll := rng.randf()
-	if guest.get("bitten",false) and roll < 0.22:
-		# Down at the sleeve, quickly, and up again.
-		who.watch(who.position+Vector3(0.28,0.75,0.45),0.35)
+	if shows("arm") and roll < 0.30:
+		# Down at the arm, quickly, and up again.
+		who.watch(who.position+Vector3(0.22,0.95,0.40),0.35)
 		next = rng.randf_range(0.7,1.2)
+	elif shows("light") and roll < 0.85:
+		# Anywhere but the lens and what little light there is.
+		who.watch(who.position+Vector3((1.0 if rng.randf() < 0.5 else -1.0)*rng.randf_range(0.7,1.5),rng.randf_range(0.5,0.9),0.7),rng.randf_range(0.2,0.5))
+		next = rng.randf_range(1.2,2.6)
 	elif not calm and roll < 0.5:
 		who.watch(who.position+Vector3(rng.randf_range(-0.2,0.2),0.35,0.9),0.9)
 	elif roll < 0.72: who.watch(lens_at(),rng.randf_range(0.25,0.7),rng.randf_range(-0.10,0.10))

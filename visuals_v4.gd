@@ -406,7 +406,7 @@ func engine_sound() -> void:
 func drive() -> void:
 	if h.animation_busy or h.turning or h.event_active: return
 	if not h.survival.jobs.can_drive(): return
-	if h.energy <= 0:
+	if h.energy <= 0 and not h.survival.talents.free_drive:
 		h.spend_energy()
 		return
 	# v69 (C): every drive starts at a fork. You see what lies down each
@@ -417,7 +417,8 @@ func drive() -> void:
 	drive_now()
 
 func drive_now() -> void:
-	if not h.spend_energy(): return
+	# v0.96: with Dale at the wheel the leg is on him.
+	if not h.survival.talents.free_drive and not h.spend_energy(): return
 	if h.detail_mode != "": h.close_detail()
 	if not h.looking_forward:
 		h.turn_seat()
@@ -426,6 +427,7 @@ func drive_now() -> void:
 	driving = true
 	drive_clock = 0.0
 	h.message.text = "The engine starts. You follow the road, away from what's behind you ..."
+	if h.survival.talents.free_drive: h.message.text = "\"Eyes shut,\" says Dale. You sit up front anyway. For once you don't have to watch the road ..."
 	highway.start(h,25.0)
 	ride_start()
 	engine_sound()

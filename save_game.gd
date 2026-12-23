@@ -25,6 +25,7 @@ const SKIP := {
 	"fortune":[],
 	"seasons":["snow"],
 	"story":[],
+	"talents":[],
 	"scars":["nodes"],
 	"rival":[],
 	"people":["cache"],
@@ -130,6 +131,7 @@ func save() -> void:
 		"story":grab(s.story,SKIP.story),
 		"scars":grab(s.scars,SKIP.scars),
 		"rival":grab(s.rival,SKIP.rival),
+		"talents":grab(s.talents,SKIP.talents),
 		"people":grab(s.people,SKIP.people),
 		"place":grab(s.place,SKIP.place),
 		"keep":s.keep.to_save() if s.keep != null else {},
@@ -174,6 +176,7 @@ func load_run() -> bool:
 	put(s.story,data.get("story",{}))
 	put(s.scars,data.get("scars",{}))
 	put(s.rival,data.get("rival",{}))
+	put(s.talents,data.get("talents",{}))
 	put(s.people,data.get("people",{}))
 	s.replace_removed_people()
 	put(s.place,data.get("place",{}))

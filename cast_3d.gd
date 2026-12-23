@@ -1,7 +1,7 @@
 extends RefCounted
 # v82: passengers who have a full 3D figure (asset_pipeline/proposals/v79_cast,
 # approved by Agge 2026-12-21) sit on the bench as that figure. The nine who
-# have no model yet keep the painting. v89: wounds are on the figure too.
+# have no model yet keep the painting.
 const FIGURES := {"asha":"asha","mira":"mira","henning":"older_man","dale":"trucker","kenzie":"teen",
 	"casey":"mechanic","dewey":"beanie_kid","lenny":"lenny","billy":"billy","mortimer":"thin_man","crystal":"leopard_lady",
 	"pearl":"grandma","brock":"bodybuilder","hank":"hunter","raven":"goth","tiny":"biker","joyce":"nurse",
@@ -13,7 +13,6 @@ const SOFA_EDGE := Vector3(-0.62,0.0,-1.62)
 var h
 var node: Node3D
 var shown := ""
-var worn := ""       # the wound the figure shows right now
 
 func setup(host) -> void:
 	h = host
@@ -44,17 +43,12 @@ func seat(passenger: Dictionary) -> bool:
 		node.rotation_degrees.y = 90.0
 		for m in node.find_children("*","MeshInstance3D",true,false): pixel_look(m)
 		shown = key
-		worn = ""
 		var player: AnimationPlayer = node.find_children("*","AnimationPlayer",true,false)[0]
 		# The importer drops the "-loop" from the clip's name and loops it.
 		var clip := "Sit" if player.has_animation("Sit") else "Sit-loop"
 		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 		player.play(clip)
 		player.seek(randf()*player.current_animation_length,true)
-	var wound := str(passenger.get("wound",""))+"|"+str(passenger.get("wound_style","bandage"))
-	if wound != worn:
-		worn = wound
-		load("res://person.gd").dress_wound(node,str(passenger.get("wound","")),str(passenger.get("wound_style","bandage")),key)
 	return true
 
 func pixel_look(m: MeshInstance3D) -> void:
@@ -129,6 +123,108 @@ func face_middle() -> Vector3:
 	var bones: Skeleton3D = node.find_children("*","Skeleton3D",true,false)[0]
 	var head := bones.find_bone("head")
 	return bones.global_transform*(bones.get_bone_global_pose(head)*Vector3(0,face_up(),0))
+
+# ---------- v0.96: something in an outstretched hand ----------
+# Whoever rides with you can hold a thing out in the night. The arm reaches,
+# the thing hangs in the hand, and it is a thing you can click like any other.
+const Arms := preload("res://arms.gd")
+class Reach extends Node:
+	var bones: Skeleton3D
+	var thing: Node3D
+	var grip := 0.0
+	func _ready() -> void: process_priority = 101
+	func _process(_d: float) -> void:
+		if not is_instance_valid(bones): return
+		var up := bones.find_bone("upperarm.R")
+		var fore := bones.find_bone("forearm.R")
+		var hand := bones.find_bone("hand.R")
+		if up < 0 or fore < 0 or hand < 0: return
+		var was := [bones.get_bone_pose_rotation(up),bones.get_bone_pose_rotation(fore)]
+		var from := bones.get_bone_global_pose(up).origin
+		var a := bones.get_bone_rest(fore).origin.length()
+		var b := bones.get_bone_rest(hand).origin.length()
+		var sway := sin(Time.get_ticks_msec()*0.0013)*0.008
+		Arms.bend(bones,up,fore,hand,from+Vector3(-0.10,-0.02+sway,0.94*(a+b)),Vector3(-0.5,-1.0,0.0))
+		bones.set_bone_pose_rotation(up,was[0].slerp(bones.get_bone_pose_rotation(up),grip))
+		bones.set_bone_pose_rotation(fore,was[1].slerp(bones.get_bone_pose_rotation(fore),grip))
+		if is_instance_valid(thing):
+			var palm := bones.get_bone_global_pose(hand)
+			thing.global_position = bones.global_transform*(palm.origin+(palm.origin-bones.get_bone_global_pose(fore).origin).normalized()*0.10+Vector3(0,0.05,0))
+
+# Stock has no picture of its own name everywhere; two of them are elsewhere.
+func picture_of(id: String) -> Texture2D:
+	if id == "food": return h.survival.item_texture("Canned food")
+	if id == "raw_meat": return cut_of_meat()
+	var notes = preload("res://diary.gd").new()
+	notes.h = h
+	return notes.icon_for(id)
+
+var meat: ImageTexture
+func cut_of_meat() -> Texture2D:
+	if meat != null: return meat
+	var img := Image.create(24,16,false,Image.FORMAT_RGBA8)
+	for y in 16:
+		for x in 24:
+			var d := Vector2((x-11.5)/11.0,(y-7.5)/7.0).length()+0.07*sin(x*0.9)
+			if d > 1.0: continue
+			var c := Color("7d2a25") if d < 0.78 else Color("c9b08e")
+			if d < 0.78 and (x*3+y*5) % 11 == 0: c = Color("a5534a")
+			if Vector2(x-7,y-7).length() < 2.6: c = Color("d8cdb4")
+			img.set_pixel(x,y,c.darkened(0.03*(y-7)))
+	meat = ImageTexture.create_from_image(img)
+	return meat
+
+var reach: Reach
+var held: Node3D             # the thing in the hand, clickable
+var left_home: Node3D        # where that thing lives, empty for now
+
+# what: gear name or stock id. home: the place it was a choice at.
+func hold_out(what: String, home: Node3D, choice: Dictionary, words: String) -> void:
+	take_back()
+	if not visible(): return
+	var gear: bool = not h.survival.ITEM_NAMES.has(what)
+	var tex: Texture2D = h.survival.item_texture(what) if gear else picture_of(what)
+	if tex == null: return
+	held = h.hotspot("Held",node.global_position+Vector3(0.5,1.2,0),Vector3.ONE*0.3)
+	var sp := Sprite3D.new()
+	sp.texture = tex
+	sp.pixel_size = 0.34/maxf(tex.get_width(),tex.get_height())
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	# A little light of its own, or nobody finds it in the dark.
+	sp.shaded = false
+	sp.modulate = Color(0.50,0.49,0.52)
+	held.add_child(sp)
+	held.set_meta("prepared_label",words)
+	h.survival.prepared[held] = [choice]
+	if gear and home != null:
+		h.survival.prepared.erase(home)
+		home.remove_meta("prepared_label")
+		left_home = home
+		for c in home.get_children():
+			if c is VisualInstance3D: c.visible = false
+	reach = Reach.new()
+	reach.bones = node.find_children("*","Skeleton3D",true,false)[0]
+	reach.thing = held
+	node.add_child(reach)
+	face_you(h.camera.global_position,1.2)
+	reach.create_tween().tween_property(reach,"grip",1.0,0.9).set_trans(Tween.TRANS_SINE)
+
+func take_back() -> void:
+	if left_home != null and is_instance_valid(left_home):
+		for c in left_home.get_children():
+			if c is VisualInstance3D: c.visible = true
+	left_home = null
+	if held != null and is_instance_valid(held):
+		h.interaction_visuals.forget(held)
+		h.interactables.erase(held)
+		held.queue_free()
+	held = null
+	if reach != null and is_instance_valid(reach):
+		reach.queue_free()
+		face_away()
+	reach = null
 
 func face_away() -> void:
 	if turn != null and is_instance_valid(turn): turn.queue_free()

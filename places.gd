@@ -113,7 +113,7 @@ func fork_card(go: Callable) -> void:
 		map_side = gen.randi_range(0,1)
 		if map_side == 0: left_seen += ", the road circled on the map"
 		else: right_seen += ", the road circled on the map"
-	s.jobs.open_card("The road splits","To the left, %s. To the right, %s." % [left_seen,right_seen],func(): pass)
+	s.jobs.open_card("The road splits","To the left, %s. To the right, %s." % [left_seen,right_seen]+s.talents.fork(pair),func(): pass)
 	for i in 2:
 		var k: String = pair[i]
 		s.add_choice({"label":"Take the left road" if i == 0 else "Take the right road","no_home":true,"win":func():

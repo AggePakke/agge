@@ -1919,9 +1919,6 @@ func take_branch(area: Node3D) -> void:
 	if tool == "" or h.survival.wood >= 6 or h.survival.place.left("wood") <= 0: return
 	var b: Button = h.button("Chop firewood with the %s · 2 daylight" % tool.to_lower(),func(): cut_wood(area,tool),h.choices)
 	b.disabled = h.energy < 2
-	# v69 (Agge): Earl farmed for forty years; he cuts it for you.
-	var earl: String = h.survival.helper("farmer")
-	if earl != "": h.button("Get %s to cut it" % earl,func(): cut_wood(area,tool,true),h.choices)
 
 func gather_sticks(area: Node3D) -> void:
 	if not h.spend_energy(): return
@@ -1939,10 +1936,9 @@ func gather_sticks(area: Node3D) -> void:
 		h.interaction_visuals.hover(null)
 	camp_buttons()
 
-func cut_wood(area: Node3D, tool: String, helped := false) -> void:
-	if helped: h.survival.use_helper()
-	elif h.energy < 2: return
-	else: h.survival.jobs.spend(2)
+func cut_wood(area: Node3D, tool: String) -> void:
+	if h.energy < 2: return
+	h.survival.jobs.spend(2)
 	var want := 4 if tool == "Hatchet" else (3 if tool == "Hand saw" else 2)
 	var got: int = h.survival.place.take("wood",want)
 	got = h.survival.give("wood",got)
@@ -1950,13 +1946,13 @@ func cut_wood(area: Node3D, tool: String, helped := false) -> void:
 	area.visible = false
 	h.interaction_visuals.hover(null)
 	# v0.94 (Agge): on the block, with the axe, and the pile stays.
-	if not helped and h.chores.on(): await h.chores.chop(got,tool)
+	if h.chores.on(): await h.chores.chop(got,tool)
 	else:
 		h.survival.sfx("chop")
 		h.chores.add_to_pile(got)
 	if not active: return
 	noise(0.4)
-	var text := ("%s cuts and stacks it by the door. " % h.survival.passenger.name if helped else "You cut and stack it by the door. ") + "%s" % ("Plenty for tonight." if got >= 3 else ("Enough for the stove." if got >= 2 else "Not much, but it'll burn."))
+	var text := "You cut and stack it by the door. " + "%s" % ("Plenty for tonight." if got >= 3 else ("Enough for the stove." if got >= 2 else "Not much, but it'll burn."))
 	var worn: String = h.survival.gear.wear(tool)
 	if worn != "": text += " " + worn
 	h.message.text = text
@@ -2410,7 +2406,7 @@ func start_fishing() -> void:
 	fish_clock = 0.0
 	var s = h.survival
 	var jobs = h.survival.jobs
-	var odds: Dictionary = s.chance(76-jobs.fished_today*8,[[s.gear.has("Paracord"),4,"good line"],[s.has_trait("trapper"),10,"trapper"],[s.has_weakness("loud"),-8,"loud"]])
+	var odds: Dictionary = s.chance(76-jobs.fished_today*8,[[s.gear.has("Paracord"),4,"good line"],[s.has_trait("trapper"),10,"trapper"]])
 	bites_left = 2 if s.roll(odds.pct) and s.place.left("fish") > 0 else 0
 	bite_at = rng.randf_range(3.0,6.0) if bites_left > 0 else -1.0
 	bite_window = 0.0

@@ -1,12 +1,12 @@
 extends Node
 # v72 (Agge 2026-12-18): the passenger should be a much bigger part of the
 # game. There should always be something going on around them: a story that
-# moves, real use, a bonus and a downside you can feel.
+# moves, real use, and somebody you can get tired of.
 #
 # During a calm day in the camper the passenger now and then does something
 # you can see in the message line and on the HUD. Some moments are their trait
-# helping (a dressed cut, a liter found, a rabbit cleaned), some are their
-# weakness costing you (a tin eaten at the fridge, a spilled cup), and some are
+# helping (a dressed cut, a liter found, a rabbit cleaned), some are what they
+# are like to live with (v0.96: that never costs you anything), and some are
 # simply them: their story, their fear, what they remember. How often each kind
 # comes depends on trust. A passenger who has ridden with you long enough and
 # trusts you fully becomes bonded once: a gift, and they won't walk out.
@@ -58,6 +58,8 @@ func _process(delta: float) -> void:
 	s = h.survival
 	if not present() or not calm(): return
 	clock += delta
+	# v0.96: when there's something they can do for you, they say so.
+	if clock > 6.0 and clock < next_at-4.0 and s.talents.asked_day != h.day and s.talents.bring_up(): return
 	if clock < next_at: return
 	clock = 0.0
 	next_at = randf_range(GAP_MIN,GAP_MAX)
@@ -172,7 +174,8 @@ func gift() -> String:
 	if h.sound != null: h.sound.sfx("pour" if t in ["scout"] else "tear",-14.0)
 	return line
 
-# The weakness at work.
+# What they are like to live with. v0.96 (Agge): it can get on your nerves,
+# it never costs you anything off the shelves.
 func flaw() -> String:
 	var p: Dictionary = s.passenger
 	var n := name_of()
@@ -180,59 +183,26 @@ func flaw() -> String:
 	var w: String = str(p.get("weak",""))
 	var line := ""
 	match w:
-		"hungry":
-			if s.give("food",-1) >= 0: return mood_line()
-			line = "You catch %s at the fridge, eating out of a tin with two fingers, and doesn't stop." % n
-		"frail":
-			if s.give("water",-1) >= 0: return mood_line()
-			line = "%s drinks straight from the jug, hands shaking, a long time." % n
-		"clumsy":
-			if s.give("water",-1) >= 0: return mood_line()
-			line = "%s knocks the cup off the table. Water runs into the floor seams." % n
-		"impatient":
-			s.trust_change(-3)
-			line = "%s drums on the window. \"Are we just going to sit here all day?\"" % n
-		"temper":
-			s.change_mood(-4)
-			line = "%s slams the cupboard so hard the plates jump. Nobody says anything for a while." % n
-		"worrier":
-			s.change_mood(-3)
-			line = "%s asks you again if the door is locked. Then again." % n
-		"grief":
-			if s.talk_topics_day == h.day: return mood_line()
-			s.change_mood(-3)
-			line = "%s holds an old photo up to the light and puts it back without a word." % n
-		"cough":
-			s.change_mood(-2)
-			line = "%s coughs into a sleeve, long and wet. The dog lifts its head and watches." % n
-		"loud":
-			s.noise += 1
-			line = "%s laughs at something, loud, and the sound goes a long way out there." % n
-		"snorer":
-			s.change_mood(-2)
-			line = "%s dozes off sitting up, and the snoring rattles the window." % n
-		"knees":
-			s.change_mood(-1)
-			line = "%s tries to stand, gives up, and rubs both knees. \"Give me a minute.\"" % n
-		"feeds":
-			if s.give("food",-1) >= 0: return mood_line()
-			line = "%s is throwing your food out of the door, a handful at a time." % n
-		"masked":
-			s.change_mood(-3)
-			line = "%s is looking at you. Or asleep. There's no way to know." % n
-		"damp":
-			if s.give("matches",-1) >= 0: return mood_line()
-			line = "%s has dripped on the matches." % n
-		"pills":
-			if s.give("medicine",-1) >= 0: return mood_line()
-			line = "%s has a hand in the medicine and a smile for you." % n
-		"wanderer":
-			s.trust_change(-1)
-			line = "The seat is empty. Then %s is back, wet to the shins. \"Just walking.\"" % n
+		"hungry": line = "You catch %s at the fridge, reading the back of a tin, moving both lips." % n
+		"frail": line = "%s sits down in the middle of saying something, and finishes it from there." % n
+		"clumsy": line = "%s knocks the cup off the table. It bounces. It was empty." % n
+		"impatient": line = "%s drums on the window. \"Are we just going to sit here all day?\"" % n
+		"temper": line = "%s slams the cupboard so hard the plates jump. Nobody says anything for a while." % n
+		"worrier": line = "%s asks you again if the door is locked. Then again." % n
+		"grief": line = "%s holds an old photo up to the light and puts it back without a word." % n
+		"cough": line = "%s coughs into a sleeve, long and wet. The dog lifts its head and watches." % n
+		"loud": line = "%s laughs at something, loud, and then looks at the door." % n
+		"snorer": line = "%s dozes off sitting up, and the snoring rattles the window." % n
+		"knees": line = "%s tries to stand, gives up, and rubs both knees. \"Give me a minute.\"" % n
+		"feeds": line = "%s is tearing up a page and dropping it out of the door, a bit at a time. Something outside is eating it." % n
+		"masked": line = "%s is looking at you. Or asleep. There's no way to know." % n
+		"damp": line = "%s is sitting in a puddle that wasn't there a minute ago." % n
+		"pills": line = "%s has talked for forty minutes without breathing in." % n
+		"wanderer": line = "The seat is empty. Then %s is back, wet to the shins. \"Just walking.\"" % n
 		_:
-			s.change_mood(-2)
 			line = "%s won't stop pacing. Three steps, turn, three steps." % n
 	line = Who.line(p,"flaw",line)
+	if randf() < 0.5: s.change_mood(-2)
 	p.flaw_day = h.day
 	return line
 
@@ -517,9 +487,8 @@ func evening_line() -> String:
 	var p: Dictionary = s.passenger
 	var n := name_of()
 	var trust: int = int(p.trust)
-	var portions := 2 if s.has_weakness("hungry") else 1
-	if h.food < portions and Who.has(str(p.id),"empty_fridge"): return Who.line(p,"empty_fridge","")
-	if h.food < portions:
+	if h.food < 1 and Who.has(str(p.id),"empty_fridge"): return Who.line(p,"empty_fridge","")
+	if h.food < 1:
 		return "%s opens the fridge, looks for a long time and closes it again without a word." % n
 	if h.water < 1:
 		return "%s shakes the jug next to their ear and sets it down very gently." % n

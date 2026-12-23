@@ -30,6 +30,9 @@ var signs_seen := 0
 var letters_used := []
 var traces_used := []
 var news_used := []
+var tells := ["breath","arm"]   # the two signs that mean something this run (people.gd)
+var false_tell := "light"       # and the one a caller swears by
+var tells_told := 0
 
 const BEATS := [
 	# [min day, max day, kind]
@@ -61,6 +64,15 @@ func setup(survival) -> void:
 	letters_used.clear()
 	traces_used.clear()
 	news_used.clear()
+	var signs: Array = preload("res://people.gd").SIGNS.duplicate()
+	for i in range(signs.size()-1,0,-1):
+		var j: int = h.rng.randi() % (i+1)
+		var t = signs[i]
+		signs[i] = signs[j]
+		signs[j] = t
+	tells = signs.slice(0,2)
+	false_tell = signs[2]
+	tells_told = 0
 	folk = before.get("folk",[]).duplicate(true)
 	fresh = ""
 
@@ -111,7 +123,13 @@ func morning_phone() -> void:
 	p.clock_text = m[3]
 	p.signal_bars = 1 if h.day < 4 else 0
 	await p.buzz(2)
-	await p.read(m[0],m[1])
+	var words: Array = m[1].duplicate()
+	if h.day == 2 and tells_told == 0:
+		var t: Array = preload("res://signs.gd").TELLS[tells[0]]
+		tells_told = 1
+		words.append(["alert",str(t[1])])
+		clip("the phone",str(t[0]),str(t[1]))
+	await p.read(m[0],words)
 	h.event_active = false
 	if h.day == 4: h.message.text = "Three percent. Whitefish. Look for the C."
 

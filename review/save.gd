@@ -38,6 +38,10 @@ func run() -> void:
 	game.survival.ev.side.owed_day = 9
 	game.survival.keep.letters = 3
 	game.survival.rival.signed = true
+	# v0.96: what the people on board are owed and have done.
+	game.survival.talents.braced_until = 8
+	game.survival.talents.offers = {"tape":[2,1]}
+	game.survival.story.tells.assign(["breath"])
 	var hidden_label := ""
 	for a in game.interactables:
 		if a.visible and a.get_meta("label","") == "Radio":
@@ -60,6 +64,7 @@ func run() -> void:
 	var s2 = g2.survival
 	assert(s2.past == "hunter" and s2.mutation == "many" and s2.mode == "weekly")
 	assert(s2.goals.final_step == 2 and s2.ev.side.map_lead and s2.ev.side.owed_day == 9 and s2.keep.letters == 3)
+	assert(s2.talents.braced_until == 8 and s2.talents.offers.has("tape") and s2.story.tells == ["breath"])
 	await shot("s02_fortsat_dag5")
 	# Title screen over the camper.
 	var ts = preload("res://title_screen.gd").new()

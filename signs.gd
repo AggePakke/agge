@@ -53,6 +53,38 @@ const NEWS := [
 	[18,40,"Boats only","No ferry goes to Whitefish. You bring your own boat, or you wave from the beach."],
 ]
 
+# v0.96 (Agge): what the news teaches you to look for at the door. Two of these
+# are true in any one run (story.tells); the phone brings the first, the radio
+# or a notice by the road the second. Later a caller swears by a wrong one, and
+# a few days after that June takes it back.
+# [name in the book, on the phone, on the radio, on a pole]
+const TELLS := {
+	"breath":["How they breathe","Early signs: rapid, shallow breathing at rest. Do not let them in.","It goes for the lungs first, says a doctor. Watch the shoulders. If they breathe like they've been running, and they haven't, keep it shut.","IT STARTS IN THE LUNGS. WATCH HOW THEY BREATHE."],
+	"arm":["What they hold on to","Early signs: guarding or hiding one arm. Do not let them in.","They look after the place where it got them, says a nurse from Duluth. Nobody holds on to a healthy arm.","ASK YOURSELF WHY THEY'RE HOLDING THAT ARM."],
+	"light":["Where they look","Early signs: turning away from light. Do not let them in.","It gets into the eyes, the station says. They can't take light. They won't look at you for long either.","THEY CAN'T STAND THE LIGHT. SEE WHERE THEY LOOK."],
+	"sway":["How they stand","Early signs: loss of balance. Do not let them in.","The balance goes before anything else, says a medic. Like somebody on a boat. Give them a minute and see if they stand still.","CAN THEY STAND STILL? LOOK TWICE."]}
+
+# The second true sign, the wrong one, and June about the wrong one.
+static func tell(st, on_pole := false) -> String:
+	var d: int = st.h.day
+	if st.tells_told < 2 and d >= 2+st.tells_told:
+		var t: Array = TELLS[st.tells[st.tells_told]]
+		st.tells_told += 1
+		st.clip("on a pole" if on_pole else "on the radio",str(t[0]),str(t[3 if on_pole else 2]))
+		return ("A notice on a pole, from somebody official. %s" % t[3]) if on_pole else str(t[2])
+	if on_pole: return ""
+	if st.tells_told == 2 and d >= 7:
+		st.tells_told = 3
+		var words := "A caller swears by his own rule. %s He's certain, he says. He sounds certain." % {"breath":"It's the breathing, he says, quick and shallow.","arm":"It's the ones who hold an arm.","light":"It's the ones who won't look at you.","sway":"It's the ones who can't stand still."}[st.false_tell]
+		st.clip("on the radio","A caller's rule",words)
+		return words
+	if st.tells_told == 3 and d >= 13:
+		st.tells_told = 4
+		var words := "June, about that caller's rule. People are cold and tired and scared, she says. It doesn't mean a thing. Forget it."
+		st.clip("on the radio","Forget the caller",words)
+		return words
+	return ""
+
 # Up to the shore he is alive as far as anybody knows; after that his own
 # story takes over (story.gd BEATS).
 static func open_road(st) -> bool: return st.step >= 1 and st.step <= 4
@@ -61,6 +93,7 @@ static func open_road(st) -> bool: return st.step >= 1 and st.step <= 4
 static func on_drive(st) -> String:
 	var s = st.s
 	var h = st.h
+	if h.day >= 4 and st.tells_told < 2: return tell(st,true)
 	if not open_road(st) or h.day < st.next_sign: return ""
 	if h.day < st.next_sign+2 and not s.roll(60): return ""
 	st.next_sign = h.day+h.rng.randi_range(2,3)
@@ -90,6 +123,8 @@ static func on_drive(st) -> String:
 
 # A line of news you haven't heard, or "".
 static func radio(st) -> String:
+	var known := tell(st)
+	if known != "": return known
 	var fits := []
 	for i in NEWS.size():
 		if not i in st.news_used and st.h.day >= int(NEWS[i][0]) and st.h.day <= int(NEWS[i][1]): fits.append(i)

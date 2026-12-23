@@ -1,7 +1,7 @@
 extends RefCounted
 # Still Here v57: people are the hardest choices (Agge). You never knowingly
-# take a bitten person, but you can see a wound through the peephole and not
-# know what made it. Some visitors lie about who they are. And some nights
+# take a bitten person, but you can see that something is off and not know
+# what it means. Some visitors lie about who they are. And some nights
 # ask you to choose between people: a mother and her sick boy, a passenger
 # who has been hiding tins, a passenger with a fever and your last pills.
 
@@ -69,156 +69,48 @@ func setup(survival) -> void:
 	h = survival.h
 	ev = survival.ev
 	OWN.merge(Who.OWN)
-	s.GIFTS.merge(Who.GIFTS)
 
 func handles(event: String) -> bool:
 	return event.begins_with("p_")
 
 # ---------- visitors: wounds and lies ----------
 
-const WOUND_SPOTS := ["arm","shoulder","neck","head","face"]
+# v0.96 (Agge): a wound can't be drawn well enough to be read, so nobody
+# wears one. What you go by is how they answer, how they stand and breathe and
+# what they avoid. Each run two of these four really mean something; which two
+# is on the news (signs.gd TELLS). Healthy people do the other things too.
+const SIGNS := ["breath","arm","light","sway"]
+const SEEN := {
+	"breath":["The shoulders go up and down, fast, like after a run. Nobody's been running.","Short breaths, through the mouth. You can hear them through the door."],
+	"arm":["One hand is closed around the other arm and it stays there.","The left arm never moves. The other hand is looking after it."],
+	"light":["Every time you find the eyes, they're somewhere else.","The face keeps turning out of the light, as if it stings."],
+	"sway":["They're not standing quite still. A little left. A little right.","They lean, and catch it, and lean again. Like somebody on a boat."]}
+const NOTHING_SEEN := ["Tired. Dirty. Standing the way anybody would.","Nothing you could put a finger on. Cold feet, mostly.","They look back at you and wait. That's all."]
 
-# Called when a visitor is made. A bite is often visible, but so are cuts,
-# burns and scrapes: the wound tells you something, never everything.
+func tells() -> Array:
+	return s.story.tells if s.story != null else ["breath","arm"]
+
+# Called when a visitor is made.
 func dress(v: Dictionary) -> void:
-	v.wound = ""
-	if v.bitten:
-		if s.roll(70): v.wound = ["arm","arm","shoulder","neck","neck"][h.rng.randi() % 5]
-	elif s.roll(25):
-		v.wound = WOUND_SPOTS[h.rng.randi() % WOUND_SPOTS.size()]
-	v.wound_style = "bandage" if h.rng.randf() < 0.6 else "blood"
-	v.wound_checked = false
+	v.signs = []
+	for t in SIGNS:
+		var odds := 18
+		if t in tells(): odds = 75 if v.bitten else 7
+		if s.roll(odds): v.signs.append(t)
 	v.confessed = false
 	# A few claim to be what they aren't, to get a seat.
-	v.liar = not v.bitten and s.roll(15)
+	v.liar = not v.bitten and s.roll(12)
 	v.liar_known = false
 
-const WOUND_SEEN := {
-	"arm":["A strip of shirt is tied around one upper arm, dark in the middle.","There's blood on one sleeve, dried brown at the edges."],
-	"shoulder":["Something is packed under the jacket at the shoulder. It's soaked through.","The jacket is torn at the shoulder, and the shirt under it is dark."],
-	"face":["Three scratches run down one cheek, fresh and swollen.","There's a raw scrape across one cheek, and blood dried into the collar."],
-	"neck":["A scarf is wound high around the neck, and there's a stain on it.","A dressing is taped under one ear."],
-	"head":["A cut runs along the hairline, black with dried blood.","There's a bandage around the head, clean on one side."]}
-const WOUND_STORY_TRUE := {
-	"arm":"\"Barbed wire. I went over a fence too fast.\"","shoulder":"\"Broke a window to get into a store. Stupid.\"",
-	"face":"\"I fell in a ditch in the dark. Branches.\"","neck":"\"A branch. I walked into it.\"","head":"\"Hit my head getting out of a car.\""}
-const WOUND_STORY_LIE := ["\"It's nothing. A dog. A normal dog.\"","\"Glass. It's glass.\" They don't meet your eye.","\"I don't remember. Does it matter?\""]
-
-func wound_line(v: Dictionary) -> String:
-	if str(v.get("wound","")) == "": return ""
-	var l: Array = WOUND_SEEN[v.wound]
-	return l[1 if v.wound_style == "blood" else 0]
-
-func wound_story(v: Dictionary) -> String:
-	if v.bitten:
-		if s.roll(45): return WOUND_STORY_TRUE[v.wound]  # a practiced lie sounds true
-		return WOUND_STORY_LIE[h.rng.randi() % WOUND_STORY_LIE.size()]
-	if s.roll(20): return WOUND_STORY_LIE[h.rng.randi() % WOUND_STORY_LIE.size()]  # some are just ashamed
-	return WOUND_STORY_TRUE[v.wound]
-
-# Ask them to show it through the gap. Costs a bandage: they need one either
-# way. You learn more, but never for certain.
-func check_wound() -> void:
-	var v: Dictionary = s.visitor
-	if v.is_empty(): return
-	# v69 (Agge): Asha checks it with her own ER kit; no bandage of yours.
-	if not (s.has_trait("nurse") and not s.away()): s.give("bandages",-1)
-	v.wound_checked = true
-	var see: int = 70 + (15 if s.has_trait("nurse") else 0) - (25 if h.night and not h.flashlight.visible else 0)
-	var note := ""
-	if v.bitten:
-		if s.roll(see):
-			v.clue = true
-			v.confessed = true
-			note = "You pass a bandage through the gap and watch them unwrap it. The edges are a curve of small, deep marks. Teeth. They see you see it."
-		else:
-			v.clue = true
-			note = "They turn away to change the dressing. You see red, swollen skin and nothing else. It could be anything."
-	else:
-		if s.roll(see + 10): note = "They unwrap it for you: a long, straight cut, clean edges. Not teeth. They wrap it again with your bandage, grateful."
-		else: note = "In this light it's just dark skin and a darker line. You can't tell."
-	s.door_buttons()
-	h.message.text = note
-
-# The wound is painted onto the visitor's own picture, so you can see it
-# before anyone says a word. Painted only where the sprite has pixels.
-var cache := {}
-
-func wound_texture(tex: Texture2D, v: Dictionary) -> Texture2D:
-	var w: String = str(v.get("wound",""))
-	if tex == null or w == "": return tex
-	var key := "%s|%s|%s|%s" % [str(tex.resource_path),str(tex.get_rid()),w,v.get("wound_style","")]
-	if cache.has(key): return cache[key]
-	var img: Image = tex.get_image()
-	if img == null: return tex
-	img = img.duplicate()
-	if img.is_compressed(): img.decompress()
-	img.convert(Image.FORMAT_RGBA8)
-	var at := spot(img,w)
-	if at.x >= 0: paint(img,at,str(v.get("wound_style","bandage")),w)
-	var out := ImageTexture.create_from_image(img)
-	cache[key] = out
-	return out
-
-# Where on the body: the peephole shows head to chest, so wounds sit there.
-# A row at that height, then a point along its span.
-func spot(img: Image, w: String) -> Vector2i:
-	var hgt := img.get_height()
-	var fy: float = {"arm":0.255,"shoulder":0.2,"neck":0.15,"head":0.045,"face":0.09}.get(w,0.25)
-	var y := int(hgt*fy)
-	var left := -1
-	var right := -1
-	for x in img.get_width():
-		if img.get_pixel(x,y).a > 0.5:
-			if left < 0: left = x
-			right = x
-	if left < 0: return Vector2i(-1,-1)
-	var span := right - left
-	var fx: float = {"arm":0.1,"shoulder":0.8,"neck":0.5,"head":0.6,"face":0.78}.get(w,0.5)
-	return Vector2i(left + int(span*fx),y)
-
-# Painted over the sprite's own pixels and blended with them, with ragged
-# edges, so it reads as part of the figure rather than a sticker.
-func paint(img: Image, at: Vector2i, style: String, w: String) -> void:
-	var r := RandomNumberGenerator.new()
-	r.seed = hash(w + style) + img.get_width()
-	var cloth := Color(0.72,0.67,0.56)
-	var blood := Color(0.33,0.06,0.04)
-	var wet := Color(0.5,0.09,0.06)
-	if w == "face":
-		# Scratches: three short slanted lines.
-		for k in 3:
-			for t in 5:
-				blot(img,at.x - 2 + k*2 + t/3,at.y - 2 + t,blood if t % 2 else wet,0.7)
-		return
-	var bw := 9 if w in ["arm","shoulder"] else (10 if w == "neck" else 8)
-	var bh := 4 if w != "shoulder" else 5
-	var x0 := at.x - bw/2
-	var y0 := at.y - bh/2
-	if style == "bandage":
-		for yy in range(y0,y0+bh):
-			for xx in range(x0,x0+bw):
-				if (xx == x0 or xx == x0+bw-1) and r.randf() < 0.5: continue
-				var c := cloth.darkened(0.18) if (yy == y0 or yy == y0+bh-1 or (xx+yy) % 3 == 0) else cloth
-				blot(img,xx,yy,c,0.8)
-	# The stain: an uneven blob, soaked darkest in the middle.
-	var rad := 2.2 if style == "bandage" else 3.2
-	for yy in range(at.y-4,at.y+5):
-		for xx in range(at.x-5,at.x+6):
-			var d: float = Vector2(xx-at.x,(yy-at.y)*1.4).length() + r.randf_range(-0.8,0.8)
-			if d <= rad: blot(img,xx,yy,wet if d < rad*0.5 else blood,0.9)
-	for k in range(1,3 + r.randi() % 3):
-		blot(img,at.x + (1 if style == "blood" else 0),y0 + bh - 1 + k,blood,0.85)
-
-func blot(img: Image, x: int, y: int, c: Color, amount: float) -> void:
-	if not inside(img,x,y): return
-	var under := img.get_pixel(x,y)
-	var m := under.lerp(c,amount)
-	m.a = under.a
-	img.set_pixel(x,y,m)
-
-func inside(img: Image, x: int, y: int) -> bool:
-	return x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height() and img.get_pixel(x,y).a > 0.5
+# What you notice if you take your time. In the dark you miss some of it.
+func watch(v: Dictionary, see: int) -> String:
+	var out := []
+	for t in v.get("signs",[]):
+		if out.size() < 2 and s.roll(see):
+			out.append(SEEN[t][h.rng.randi() % 2])
+			if v.bitten and t in tells(): v.clue = true
+	if out.is_empty(): return NOTHING_SEEN[h.rng.randi() % NOTHING_SEEN.size()] if see > 50 else "It's too dark to see how they're standing."
+	return " ".join(out)
 
 # What gives a liar away, if you look closely enough.
 const LIAR_TELLS := {
@@ -258,8 +150,8 @@ func overnight(lines: Array) -> void:
 
 # ---------- v69 (F): what they need, and what became of them ----------
 
-# What a visitor says they need. It comes from their weakness, so a careful
-# player starts to hear who will cost what. A liar borrows someone else's.
+# What a visitor says they need. It comes from what they are like to live
+# with. A liar borrows someone else's.
 const NEED_LINES := {
 	"worrier":["\"A door that locks. Just one night where I'm not listening.\"","\"Somewhere quiet. I can't sleep out here, I keep hearing things.\""],
 	"hungry":["\"Food. Anything. I haven't eaten since Tuesday.\"","\"I'd kill for a hot meal. Not literally. You know what I mean.\""],
@@ -330,7 +222,7 @@ func add_weights(w: Dictionary) -> void:
 	if not p.is_empty() and not s.away():
 		if p.trust < 60 and h.food >= 2 and int(p.get("aboard",0)) >= 2 and not p.get("hoarded",false): w["p_hoard"] = 5
 		if not p.bitten and int(p.get("aboard",0)) >= 2 and not p.get("fevered",false): w["p_fever"] = 3
-		if int(p.get("aboard",0)) >= 3 and not p.get("own_done",false) and OWN.has(str(p.get("id",""))): w["p_own"] = 7
+		if int(p.get("story_step",0)) >= 2 and not p.get("own_done",false) and OWN.has(str(p.get("id",""))): w["p_own"] = 60
 		if int(p.get("aboard",0)) >= 7 and p.trust >= 55 and not p.get("arc_done",false) and s.is_lift(p) == false: w["p_arc"] = 6
 
 func card(title: String, body: String) -> void:
@@ -401,7 +293,7 @@ func fever() -> void:
 		s.trust_change(15)
 		s.remember("the night you gave them your medicine",5)
 		return "By morning the fever breaks. %s eats a little and looks at you differently. Trust +15." % p.name})
-	var cool = s.chance(55,[[h.water >= 6,10,"there's water to spare"],[s.has_weakness("frail"),-20,"they're frail"]])
+	var cool = s.chance(55,[[h.water >= 6,10,"there's water to spare"]])
 	s.add_choice({"label":"Cool them with wet cloths","cost":{"water":2},"pct":cool.pct,"reasons":cool.reasons,"hint":"Water instead of pills.","win":func():
 		s.trust_change(6)
 		return "You sit up all night wringing out cloths. Near dawn the fever lets go. Trust +6.",
@@ -433,6 +325,8 @@ func own() -> void:
 		s.trust_change(10)
 		s.change_mood(4)
 		s.remember("the night you sat up with them",3)
+		# The good end of it: what they can do for you comes round a day sooner.
+		p.told_all = true
 		return str(o[2][1])})
 	s.add_choice({"label":str(o[3][0]),"sleep":true,"win":func():
 		s.trust_change(-8)

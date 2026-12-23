@@ -66,7 +66,6 @@ func sync_box() -> void:
 # ---------- Card helpers ----------
 
 func open_card(title: String, body: String, after: Callable = Callable()) -> void:
-	perk_shown = false
 	h.clear_choices()
 	s.morning_active = true
 	h.event_active = true
@@ -75,29 +74,7 @@ func open_card(title: String, body: String, after: Callable = Callable()) -> voi
 	s.result_title = title
 
 # A choice that costs energy. "energy": n (or -1 for all of it).
-# v69 (Agge): a passenger who knows the work can do it for you, once a day,
-# so it costs you no daylight. One offer per card.
-var perk_shown := false
-
 func job(d: Dictionary) -> void:
-	if d.has("perk") and not perk_shown:
-		var who: String = s.helper(str(d.perk))
-		if who != "":
-			perk_shown = true
-			var w0: Callable = d.win
-			var l0: Callable = d.get("lose",d.win)
-			var p := d.duplicate()
-			p.erase("perk")
-			p.erase("energy")
-			p.label = "Get %s to do it" % who
-			p.hint = "%s knows this work. It costs you nothing but the asking." % who
-			p.win = func():
-				s.use_helper()
-				return await w0.call(0)
-			p.lose = func():
-				s.use_helper()
-				return await l0.call(0)
-			s.add_choice(p)
 	var need: int = d.get("energy",1)
 	var all_of_it := need < 0
 	if all_of_it: need = 2
@@ -173,14 +150,13 @@ func fish_card() -> void:
 	var knife_bonus := [s.gear.has("Pocketknife"),4,"a sharp knife for bait"]
 	var tide := [s.has_trait("tide"),14,"%s has asked them to come" % pname_or("someone")]
 	var trapper := [s.has_trait("trapper"),10,"%s reads the water" % pname_or("someone")]
-	var quiet := [s.has_weakness("loud"),-8,"%s won't keep quiet" % pname_or("someone")]
-	var plain: Dictionary = s.chance(42-tired,[line_bonus,knife_bonus,tide,trapper,quiet]+s.seasons.mods())
-	job({"label":"Fish without bait","pct":plain.pct,"reasons":plain.reasons,"perk":"trapper",
+	var plain: Dictionary = s.chance(42-tired,[line_bonus,knife_bonus,tide,trapper]+s.seasons.mods())
+	job({"label":"Fish without bait","pct":plain.pct,"reasons":plain.reasons,
 		"hint":"Patience.",
 		"win":func(_n): return catch(false) + rod_wear() + ice_wear(),"lose":func(_n): return miss() + rod_wear() + ice_wear()})
 	if s.raw_meat > 0 or h.food > 0:
 		var bait_cost := {"raw_meat":1} if s.raw_meat > 0 else {"food":1}
-		var baited: Dictionary = s.chance(70-tired,[line_bonus,knife_bonus,tide,trapper,quiet]+s.seasons.mods())
+		var baited: Dictionary = s.chance(70-tired,[line_bonus,knife_bonus,tide,trapper]+s.seasons.mods())
 		job({"label":"Fish with bait","cost":bait_cost,"pct":baited.pct,"reasons":baited.reasons,
 			"hint":"Bait brings the bigger ones.",
 			"win":func(_n): return catch(true) + rod_wear() + ice_wear(),"lose":func(_n): return miss() + rod_wear() + ice_wear()})
@@ -246,7 +222,7 @@ func water_jobs() -> void:
 		shown += 1
 		s.gear.pending_item = v[0]
 		var liters := vessel_liters(v)
-		job({"label":"Fill %s" % v[1],"energy":1,"perk":"scout",
+		job({"label":"Fill %s" % v[1],"energy":1,
 			"hint":"%s. Then boil it, filter it or drink it as it is." % ("A lot of water, heavy going" if liters >= 5 else ("A few liters" if liters >= 2 else "Not much, but it's something")),
 			"win":func(_n): return fetched(v,liters),
 			"lose":func(_n): return fetched(v,maxi(1,liters/2),true)})
@@ -664,7 +640,6 @@ func repair_card() -> void:
 	for r in REPAIRS:
 		var d := {"label":r[0],"energy":r[1],"pct":mini(95,int(fix.pct)+(0 if r[1] > 1 else 10)),"reasons":fix.reasons,"no_home":true,
 			"win":func(_n): return await repaired(r,true),"lose":func(_n): return await repaired(r,false)}
-		if r[1] == 2: d["perk"] = "mechanic"
 		job(d)
 	back_choice("Later")
 
@@ -695,6 +670,7 @@ func reinforce() -> void:
 # Called after every drive: the road wears the camper down.
 # v37: fuel. One drive burns about a sixth of the tank, more if the engine is worn.
 func drive_cost() -> int:
+	if s.talents != null and s.talents.free_drive: return 0
 	var c := 14 + (6 if wear >= 50 else 0)
 	if s.up != null and s.up.has("engine"): c = int(c*0.75)
 	# v69 (Agge's idea 15): driving in a storm costs.
@@ -731,7 +707,8 @@ func add_fuel(n: int) -> int:
 	return fuel-before
 
 func after_drive() -> void:
-	fuel = maxi(0,fuel - drive_cost() - h.rng.randi_range(0,4))
+	if not s.talents.free_drive: fuel = maxi(0,fuel - drive_cost() - h.rng.randi_range(0,4))
+	s.talents.free_drive = false
 	h.update_fuel_gauge()
 	if fuel < 15: pending_note = "The fuel light came on as you pulled in."
 	wear = mini(100,wear + h.rng.randi_range(8,14) + (2 if s.seasons.winter else 0) - (4 if s.up.has("engine") else 0) - (4 if s.past == "mechanic" else 0))
@@ -766,7 +743,7 @@ func after_drive() -> void:
 	elif tyre >= 60: pending_note = "The camper pulls to the right the whole way. A tire is going soft."
 
 func can_drive() -> bool:
-	if fuel < 8:
+	if fuel < 8 and not s.talents.free_drive:
 		h.message.text = "The engine turns over and dies. The tank is dry."
 		return false
 	if wear >= 100:
