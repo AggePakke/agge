@@ -1627,7 +1627,7 @@ func eat_from_fridge(item: Node3D = null) -> void:
 		update_status()
 		fridge_food.visible = food > 0
 		# v66: words, not numbers.
-		message.text = "You eat. You're %s now. The fridge is %s." % [survival.need_word(survival.satiety,"food").to_lower(),amount_word("Fridge")]
+		message.text = "You eat. You're %s now. The fridge is %s." % [survival.need_word(survival.satiety,"food").to_lower(),"empty" if food <= 0 else ("nearly empty" if food <= 2 else ("getting low" if food <= 5 else "well stocked"))]
 	else: message.text = "The fridge is empty."
 
 func turn_seat() -> void:
@@ -1780,7 +1780,7 @@ func drink_water() -> void:
 		anims.held_use("Enamel mug")
 		var got: int = survival.hydrate(40)
 		update_status()
-		message.text = "You drink. You're %s now. The jug is %s." % [survival.need_word(survival.hydration,"water").to_lower(),amount_word("Water jug")]
+		message.text = "You drink. You're %s now. The jug is %s." % [survival.need_word(survival.hydration,"water").to_lower(),survival.tank_word()]
 	else: message.text = "The water jug is empty."
 	clear_choices()
 	if detail_mode == "kitchen": button("Back [Esc]",close_detail,choices)

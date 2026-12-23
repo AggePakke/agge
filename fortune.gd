@@ -255,7 +255,7 @@ func morning() -> bool:
 			var w: int = s.give("bottle",1)
 			if s.roll(10):
 				s.sick = maxi(s.sick,2)
-				return "One of the tins is blown. You find out after eating it. Food +%d. Sick." % f
+				return "One of the tins was blown. You find out after eating it, and spend the morning on the step. Food +%d." % f
 			return "Food +%d.%s" % [f," A bottle of water, too." if w > 0 else ""]})
 	elif s.place.left("forage") > 0 and not s.seasons.winter:
 		# v68: the place's own bushes, and picking takes time.

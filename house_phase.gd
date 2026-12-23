@@ -2253,27 +2253,14 @@ func build_overlay() -> void:
 	vig.size = Vector2(1280,720)
 	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(vig)
-	timer_label = make_label("",34,Color("f2e6c4"))
-	timer_label.position = Vector2(540,16)
-	timer_label.size = Vector2(200,44)
-	title_label = make_label("",24,Color("f2e6c4"))
-	title_label.position = Vector2(140,66)
-	title_label.size = Vector2(1000,40)
-	prompt_label = make_label("",20,Color("ffe08a"))
-	prompt_label.position = Vector2(240,540)
-	prompt_label.size = Vector2(800,30)
-	stowed_label = make_label("",18,Color("e8dcc0"))
-	stowed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	stowed_label.position = Vector2(950,660)
-	stowed_label.size = Vector2(300,30)
-	warn_label = make_label("",36,Color("ff4b3e"))
-	warn_label.position = Vector2(340,392)
-	warn_label.size = Vector2(600,36)
+	timer_label = preload("res://paper_label.gd").make(h,layer,font,30,Vector2(640,14),"tape")
+	title_label = preload("res://paper_label.gd").make(h,layer,font,22,Vector2(640,70))
+	prompt_label = preload("res://paper_label.gd").make(h,layer,font,20,Vector2(640,536))
+	stowed_label = preload("res://paper_label.gd").make(h,layer,font,18,Vector2(1256,664),"note",1)
+	warn_label = preload("res://paper_label.gd").make(h,layer,font,30,Vector2(640,392),"tape")
 	warn_label.modulate.a = 0.0
-	help_label = make_label(help_words(),14,Color(0.9,0.86,0.75,0.75))
-	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	help_label.position = Vector2(24,676)
-	help_label.size = Vector2(600,24)
+	help_label = preload("res://paper_label.gd").make(h,layer,font,16,Vector2(24,670),"tape",-1)
+	help_label.text = help_words()
 	# Three hand slots at the bottom.
 	for i in HANDS:
 		var panel := Panel.new()
@@ -2745,7 +2732,7 @@ func update_hud() -> void:
 		var what := house_prompt()
 		if what != "": prompt = "[%s] %s" % [preload("res://keys.gd").name_of("use"),what]
 	prompt_label.text = prompt
-	prompt_label.add_theme_color_override("font_color",Color("ff6a5a") if prompt.ends_with("no space") else Color("ffe08a"))
+	prompt_label.add_theme_color_override("font_color",Color("9c1f16") if prompt.ends_with("no space") else Color("2c2018"))
 	for i in HANDS:
 		slot_icons[i].texture = null
 		slot_icons[i].modulate = Color.WHITE

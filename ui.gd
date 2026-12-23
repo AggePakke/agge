@@ -410,9 +410,10 @@ func tape_style() -> StyleBoxTexture:
 # The note at the bottom is only as wide as what is written on it.
 var fitted := ""
 var hush := 0
+var hover_frame := -1      # in a house the note is put away, and stays so
 func before_draw() -> void:
 	if not is_instance_valid(h) or not is_instance_valid(h.message): return
-	fit_message()
+	if Engine.get_process_frames() == hover_frame: fit_message()
 	if hush > 0:
 		hush -= 1
 		if hush == 0: h.message.self_modulate.a = 1.0
@@ -858,6 +859,7 @@ func update() -> void:
 	if h.has_method("sync_wood"): h.sync_wood()
 
 func process_hover() -> void:
+	hover_frame = Engine.get_process_frames()
 	fit_message()
 	if gauge_shown != "":
 		if Time.get_ticks_msec() >= gauge_until: gauge_shown = ""
