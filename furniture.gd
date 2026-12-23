@@ -1,0 +1,79 @@
+extends RefCounted
+# Still Here v0.99: real furniture. The models come from
+# asset_pipeline/proposals/v99_furniture (kit.py, build_furniture.py, paint.py)
+# and carry only names for their materials; the paint is put on here, so the
+# same sofa can stand in ten houses in ten colours. Shade in the corners is in
+# the vertex colours. Fronts face +z and everything stands on y = 0.
+
+const DIR := "res://models/furniture/"
+# name: picture, colour, how many times it repeats on a metre
+const PAINT := {
+	"wood":["wood","ffffff",1.4],"trim":["trim","ffffff",1.4],"pine":["pine","ffffff",1.4],"bark":["bark","ffffff",1.0],"rings":["rings","ffffff",1.0],
+	"cloth":["cloth","76876f",2.2],"cloth2":["knit","a4604a",2.6],"sheet":["sheet","ffffff",1.0],"ticking":["ticking","ffffff",2.0],"quilt":["quilt","ffffff",0.9],
+	"towel":["knit","b8674f",3.0],"curtain":["cloth","8fa3a8",1.6],"burlap":["burlap","ffffff",2.4],
+	"canvas":["canvas","6f8892",1.0],"canvas2":["canvas","b9743f",1.0],"rope":["burlap","d8c8a0",4.0],
+	"paint":["paint","ffffff",1.0],"enamel":["enamel","ffffff",1.0],"counter":["counter","ffffff",1.6],
+	"metal":["metal","ffffff",1.2],"chrome":["metal","dfe6e8",0.8],"brass":["metal","c79a4c",1.6],"copper":["metal","c0764c",1.4],"coil":["metal","6d6461",2.0],"vice":["metal","5d7a86",1.4],
+	"black":["black","ffffff",1.4],"rubber":["rubber","ffffff",1.6],"leather":["leather","ffffff",1.8],
+	"card":["card","ffffff",1.2],"tape":["paint","c8a468",1.0],"paper":["paper","ffffff",3.0],"straw":["straw","ffffff",2.0],
+	"stone":["stone","ffffff",0.9],"moss":["moss","ffffff",1.4],"ash":["ash","ffffff",1.2],"char":["black","6a5f58",1.4],
+	"red":["paint","a83c30",1.0],"blue":["paint","41698a",1.0],"green":["paint","57743f",1.0],"drum":["metal","547f9c",1.0],
+	"glaze":["enamel","7f9a94",1.4],"grime":["rust","ffffff",2.0],
+	"coat1":["cloth","4d5f73",2.6],"coat2":["cloth","8a7446",2.6],"coat3":["cloth","5a3a35",2.6],
+	"rag":["knit","8a4438",3.0],"rag2":["knit","b59c6a",3.0],"rag3":["knit","4c5d5e",3.0],
+	"book0":["leather","b04a3c",1.6],"book1":["leather","5b7fa0",1.6],"book2":["leather","7a8a50",1.6],"book3":["leather","d0a860",1.6],"book4":["leather","6a4a5e",1.6],
+	"jam0":["enamel","7a2f28",1.0],"jam1":["enamel","6f7f4a",1.0],"jam2":["enamel","b5803a",1.0],
+}
+static var made := {}
+
+static func material(name: String, colour := "") -> StandardMaterial3D:
+	var key := name+colour
+	if made.has(key): return made[key]
+	var m := StandardMaterial3D.new()
+	m.roughness = 0.92
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.vertex_color_use_as_albedo = true
+	match name:
+		"screen":
+			m.albedo_color = Color("27332f")
+			m.roughness = 0.18
+			m.metallic_specular = 0.7
+		"mirror":
+			m.albedo_color = Color("8fa3a6")
+			m.roughness = 0.12
+			m.metallic = 0.35
+		"shade":
+			m.albedo_color = Color("d9c08c")
+			m.emission_enabled = true
+			m.emission = Color("6a4a20")
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_:
+			var p: Array = PAINT.get(name,["paint","ff00ff",1.0])
+			m.albedo_texture = load(DIR+"tex/%s.png" % p[0])
+			m.albedo_color = Color(colour if colour != "" else str(p[1]))
+			m.uv1_scale = Vector3.ONE*float(p[2])
+			if name in ["enamel","counter","glaze"]: m.roughness = 0.4
+			if name in ["chrome","brass","copper"]:
+				m.roughness = 0.35
+				m.metallic_specular = 0.8
+	made[key] = m
+	return m
+
+# colours: {"cloth":"5d6f62", ...} for this house only.
+static func make(name: String, colours := {}) -> Node3D:
+	var scene: PackedScene = load(DIR+name+".glb")
+	var node: Node3D = scene.instantiate()
+	for one in node.find_children("*","MeshInstance3D",true,false):
+		var mi: MeshInstance3D = one
+		for i in mi.mesh.get_surface_count():
+			var what: String = mi.mesh.surface_get_material(i).resource_name if mi.mesh.surface_get_material(i) != null else ""
+			mi.set_surface_override_material(i,material(what,str(colours.get(what,""))))
+	return node
+
+static func put(parent: Node3D, name: String, at: Vector3, yaw := 0.0, colours := {}, size := Vector3.ONE) -> Node3D:
+	var node := make(name,colours)
+	node.position = at
+	node.rotation_degrees.y = yaw
+	node.scale = size
+	parent.add_child(node)
+	return node
