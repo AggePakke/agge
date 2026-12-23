@@ -10,7 +10,13 @@
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
-## In Claude's copy since v0.83 (v0.93, not in `main` yet)
+## In Claude's copy since v0.83 (v0.94, not in `main` yet)
+- v0.94: the camps have real ground (`terrain.gd`: height, paths, mud, leaves, shore; `stand()` gives the height, `wet()` the water) and six kinds: lake, creek (`mountains`), farm (`house`), woods, `roadside`, `campground` (`camps_more.gd`). The camper stands in the camp and is seen from almost everywhere. You stand a few steps out from the door (`outdoor_stop.CAMP_EYE`) and walk between at most four spots in one movement (`way()` goes round logs and fire, `in_the_way()` lists them).
+- v0.94: `chores.gd` plays every job as a scene: the thing comes forward, the work is done, you see the result, the thing goes back. Hold Space or the mouse to hurry; "Shorter scenes" in Settings. `keep()` marks things that must stay in the picture. Headless tests skip the scenes unless `STILL_HERE_CHORES=1`.
+- v0.94: sticks (`survival.sticks`, max 4) light a stove or a fire, firewood keeps it going. Sticks need no tool.
+- v0.94: what comes out of the trees walks round the fire and stops a few steps from where you stand, and the view turns towards it (`face_it`). In winter the lake is ice.
+- Codex could paint: a farm sign, a camp sign and a caravan for the campground. They are built in code now.
+- Tests: `review/v94_camps.gd` (each camp, `KINDS=`, `WINTER=1`), `review/v94_chores.gd` (each scene; fails if a thing vanishes), `review/v94_threat.gd`, `review/v94_film.gd`.
 - v0.93: a drive is one movement (`north_drive.gd`, `visuals_v4.ride`). You back off the parking spot (`BACK`), roll down the track (`approach_road.leaving`), pick up speed on the road (`along`), pass a sign with a name, turn in and stop. Gears (`revs`), nose dive, lean and holes in the road (`bumps`) are all driven by the speed.
 - v0.93: `outlook.gd` gives every stop something on the horizon (`FAR`) and something right behind the camper (`BEHIND`), picked from the run and the stop number, so every window agrees. The thing on the horizon already shows over the road before you arrive. A dead city is the rarest (4 in 100, from day 6).
 - v0.93: the peephole is a small round hole and only shows a few metres (`PEEPHOLE_SHADER`, and the murk shader in `main.gd`). The back window is dirty, half covered by the curtains and dark early (`spatial_stage.grime`).

@@ -36,7 +36,6 @@ var held_speed := 1.0
 func setup(host) -> void:
 	h = host
 	o = h.outdoor
-	Engine.time_scale = 1.0
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hint_layer = CanvasLayer.new()
 	hint_layer.layer = 7
@@ -55,7 +54,7 @@ func setup(host) -> void:
 	hint_layer.add_child(hint)
 
 func _exit_tree() -> void:
-	Engine.time_scale = 1.0
+	if held_speed != 1.0: Engine.time_scale = 1.0
 
 # Tests without a screen skip the pictures and keep the rules.
 func on() -> bool:
@@ -233,7 +232,7 @@ func twig(length := 0.5) -> Node3D:
 	bark_mat()
 	if pale_bark == null:
 		pale_bark = bark.duplicate()
-		pale_bark.albedo_color = Color(1.55,1.45,1.3)
+		pale_bark.albedo_color = Color(1.2,1.16,1.1)
 	rod(0.023,length,pale_bark,6,0.014,n).rotation_degrees.z = 90
 	var side := rod(0.012,length*0.28,pale_bark,5,0.006,n)
 	side.position = Vector3(-length*0.18,0.03,0.02)
@@ -308,6 +307,14 @@ func arc(n: Node3D, to: Vector3, time: float, lift := 0.18) -> Tween:
 	t.tween_method(func(k: float): if is_instance_valid(n): n.global_position = h.anims.bezier(from,mid,to,k),0.0,1.0,time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	return t
 
+# A black grip and dark steel are only a shadow against trees and ice.
+func lighten(m: Node3D, by: float) -> void:
+	for v in m.find_children("*","MeshInstance3D",true,false):
+		var mat := v.material_override as ShaderMaterial
+		if mat == null: continue
+		mat.set_shader_parameter("albedo",Color(by,by,by*0.97))
+		mat.set_shader_parameter("metal",0.0)
+
 # The thing itself, from where you keep it to where the work is. Its grip is at
 # the node, its business end along `aim` (see swing()).
 func bring(item: String, at: Vector3, yaw: float, size := 1.5, tilt := Vector3.ZERO, time := 0.6) -> Node3D:
@@ -320,6 +327,7 @@ func bring(item: String, at: Vector3, yaw: float, size := 1.5, tilt := Vector3.Z
 	hold.add_child(m)
 	m.scale = Vector3.ONE*size
 	for v in m.find_children("*","VisualInstance3D",true,false): (v as VisualInstance3D).layers = 3
+	if item == "Hand saw": lighten(m,3.2)
 	var key := OmniLight3D.new()
 	key.light_color = Color("ffe2b8")
 	key.omni_range = 1.3
@@ -415,14 +423,14 @@ func clear_side(at: Vector2, home: Vector2, dist: float) -> Vector2:
 	var best := straight
 	var least := INF
 	var things: Array = o.in_the_way()
-	for i in 13:
+	for i in 21:
 		var turn := deg_to_rad(((i+1)/2)*13.0*(1 if i%2 else -1))
 		var d := straight.rotated(turn)
 		var cost := absf(turn)*0.35
 		for k in [0.25,0.5,0.75,1.0]:
 			for t in things:
 				var gap: float = (at+d*dist*k).distance_to(t[0])-t[1]
-				if gap < 0.15: cost += 0.15-gap
+				if gap < 0.7: cost += (0.7-gap)*0.8
 		if cost < least:
 			least = cost
 			best = d
@@ -1169,14 +1177,20 @@ func ice(at: Vector3) -> void:
 	o.root.add_child(water)
 	water.global_position = at
 	ice_hole = water
-	var saw: Node3D = await bring("Hand saw",at+Vector3(0.21,0.42,0),yaw,1.3,Vector3(180,30,0),0.5)
+	var saw: Node3D = await bring("Hand saw",at+Vector3(0.21,0.54,0),yaw,1.5,Vector3(205,75,0),0.5)
+	var shine := OmniLight3D.new()
+	shine.light_color = Color("f2f0e6")
+	shine.omni_range = 1.6
+	shine.light_energy = 1.4
+	saw.add_child(shine)
+	shine.position = Vector3(0,0.75,0.55)
 	var parts := 10
 	for k in parts:
 		var a := TAU*k/parts
 		var p := at+Vector3(cos(a)*0.21,0,sin(a)*0.21)
 		var t := create_tween()
-		t.tween_property(saw,"global_position",p+Vector3(0,0.26,0),0.09).set_trans(Tween.TRANS_SINE)
-		t.tween_property(saw,"global_position",p+Vector3(0,0.42,0),0.09).set_trans(Tween.TRANS_SINE)
+		t.tween_property(saw,"global_position",p+Vector3(0,0.36,0),0.09).set_trans(Tween.TRANS_SINE)
+		t.tween_property(saw,"global_position",p+Vector3(0,0.54,0),0.09).set_trans(Tween.TRANS_SINE)
 		if k%4 == 0: fx("saw",-8.0,1.4)
 		await t.finished
 		spray(p,"eef5f7",4,0.012,0.7,0.5)
@@ -1334,7 +1348,7 @@ func repair(how: int, well: bool) -> void:
 			tight.tween_property(parts.belt,"position:y",parts.belt.position.y+0.035,0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			fx("squeak",-14.0,1.3)
 			await tight.finished
-	else: leak.amount_ratio = 0.35
+	else: leak.color = Color(leak.color,leak.color.a*0.4)
 	step = "result"
 	await arc(key,roll.global_position,0.28,0.1).finished
 	release("spanner")

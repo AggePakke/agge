@@ -1431,9 +1431,9 @@ func enter(fresh: bool = false) -> void:
 		camera.global_position=start_at.lerp(finish.origin,k)+Vector3.DOWN*.05*sin(k*PI*3.0)*(1.0-k)
 		camera.global_basis=Basis(turn.slerp(Quaternion(finish.basis),smoothstep(.12,1.,k))),0.,1.,1.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	entry_tween.chain().tween_callback(func(): walking=false)
-	if kind == "lake" or kind == "mountains": lapping.play()
+	if kind == "mountains" or (kind == "lake" and not h.survival.seasons.winter): lapping.play()
 	if fire_lit: crackle.play()
-	h.message.text = KIND_TEXT[kind] if fresh else "Back out at the camp."
+	h.message.text = ("Cold air. The ice creaks, far out." if kind == "lake" and h.survival.seasons.winter else KIND_TEXT[kind]) if fresh else "Back out at the camp."
 	show_traces()
 	if fresh and kind == "woods" and h.survival.gear.has("Snare") and snare_set_day == h.day-1:
 		h.message.text += " " + check_snare()

@@ -70,6 +70,7 @@ void fragment() {
 	float dist = length(wpos - CAMERA_POSITION_WORLD);
 	float near = clamp(7.0 / max(dist, 0.1), 0.12, 1.0);
 	vec3 nw = normalize(vec3((n - nx) * chop * calm * near * 9.0, 1.0, (n - nz) * chop * calm * near * 9.0));
+	if (ice > .5) nw = vec3(0.0, 1.0, 0.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	vec3 col = mix(deep.rgb, shallow.rgb, smoothstep(0.25, 0.75, n));
@@ -108,9 +109,17 @@ void fragment() {
 		col = mix(col,foam_color.rgb,drop*.24*(1.0-smoothstep(12.,23.,dist)));
 	}
 	if (ice > .5) {
-		float seam = abs(vnoise(p*.7+vec2(vnoise(p*4.)*.11))-.47);
-		col = mix(col,vec3(.48,.54,.56),.27);
-		col *= 1.0-.17*(1.0-smoothstep(.002,.016,seam))*smoothstep(.2,.6,n);
+		// v0.94: it reads as ice, not as still water: pale and flat, long dark
+		// cracks, and snow that the wind has left in low drifts.
+		vec2 q = floor(p*14.0)/14.0;
+		float seam = abs(vnoise(p*.45+vec2(vnoise(p*3.)*.09))-.47);
+		float vein = abs(vnoise(p*1.3+vec2(7.,vnoise(p*5.)*.12))-.52);
+		col = mix(vec3(.30,.40,.44),vec3(.42,.51,.54),fbm(q*.8));
+		col = mix(col,sky.rgb,clamp(fres*.5,0.,.45));
+		col += vec3(.10,.12,.13)*(1.0-smoothstep(.0,.012,vein))*.6;
+		col *= 1.0-.45*(1.0-smoothstep(.001,.010,seam));
+		float drift = fbm(vec2(q.x*.35,q.y*1.05)+vec2(3.));
+		col = mix(col,vec3(.72,.78,.82),smoothstep(.50,.56,drift)*.85);
 	}
 	ALBEDO = col;
 	ROUGHNESS = mix(mix(0.65, 0.08, near), 0.4, ice);

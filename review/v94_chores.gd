@@ -101,13 +101,14 @@ func _initialize() -> void:
 	if OS.get_environment("WINTER") == "1":
 		s.seasons.winter = true
 		s.seasons.winter_day = 1
-	for t in ["Hatchet","Hand saw","Pocketknife","Pot","Bucket","Fishing rod","Tool roll","Snare","Water bladder","Enamel mug"]: if not s.gear.has(t): s.gear.items.append(t)
+	for t in ["Hatchet","Hand saw","Pocketknife","Pot","Bucket","Fishing rod","Tool roll","Snare","Water bladder","Enamel mug"]: if not s.gear.has(t): s.gear.area_for(t).visible = true
 	s.matches = 4; g.tape = 3; g.bandages = 2; s.medicine = 2; g.food = 6; g.water = 12; s.wood = 2; s.sticks = 2
 	g.update_status()
 	# ---- inside
 	if want("cook"): await play("cook",func(): await s.cook_meal())
 	if want("meat"):
-		s.raw_meat = 2; s.matches = 0; s.gear.items.append("Storm lighter")
+		s.raw_meat = 2
+		if s.gear.area_for("Storm lighter") != null: s.gear.area_for("Storm lighter").visible = true
 		await play("meat",func(): await s.gear.cook_meat())
 		s.matches = 4
 	if want("stove"):

@@ -273,6 +273,10 @@ func play_run(i: int) -> Dictionary:
 				place.take("forage")
 				s.give("food",1 if randf() < 0.6 else 2)
 				if randf() < 0.18: s.sick = maxi(s.sick,1)
+			elif s.sticks < 1 and place.left("sticks") > 0:
+				g.spend_energy()
+				place.take("sticks")
+				s.give("sticks",2)
 			elif s.wood < 3 and o.cutting_tool() != "" and g.energy > 1 and place.left("wood") > 0:
 				jobs.spend(2)
 				var tool: String = o.cutting_tool()
@@ -282,10 +286,12 @@ func play_run(i: int) -> Dictionary:
 		if s.raw_meat > 0:
 			if s.gear.has("Pot") and g.water > 0 and s.gear.can_light():
 				s.gear.cook_meat()
-			elif s.wood >= 2 and s.gear.can_light() and g.energy > 0:
+			elif o.enough_to_burn() and s.gear.can_light() and g.energy > 0:
 				g.spend_energy()
-				s.give("wood",-2)
-				s.camp_fire_day = g.day
+				if s.wood >= 1:
+					s.give("wood",-1)
+					s.camp_fire_day = g.day
+				s.give("sticks",-1)
 				s.fire_warm_day = g.day
 				s.noise += 1
 				var n: int = s.raw_meat
