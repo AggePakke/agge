@@ -94,15 +94,12 @@ var zombie: Node3D
 var zparts := {}
 var zstate := "waiting"
 var zclock := 0.0
-var zpath: PackedVector2Array = PackedVector2Array()
-var zrepath := 0.0
 var zstep := 0.0
 var zvariant := 0
 var zreach := 0.0
 var zstumble := 0.0
-var znext_stumble := 5.0
+var zlunge := 0.0
 var zgroan: AudioStreamPlayer3D
-var znext_groan := 1.5
 var zlook := 0.0
 var grid: AStarGrid2D
 var scare
@@ -326,6 +323,7 @@ func split_z(x: float, z1: float, z2: float, gaps: Array, west: Material, east: 
 	wall_z(x+0.035,z1,z2,gaps,east,0.07)
 	for g in gaps: jambs_z(x,g,0.14)
 
+var pane_tint := Color(0.26,0.31,0.46)   # what the glass lets through: night at home
 # Window on an outer wall: a view of the outside, sill, frame, curtains.
 # normal points into the room.
 func window(at: Vector3, normal: Vector3, width: float = 1.1, curtains: Material = null) -> void:
@@ -336,7 +334,7 @@ func window(at: Vector3, normal: Vector3, width: float = 1.1, curtains: Material
 	elif normal.x > 0.5: yaw = 90.0
 	else: yaw = -90.0
 	var region := Rect2(rng.randf_range(0.0,0.55),0.18,0.4,0.42)
-	picture(at+normal*0.004,Vector2(width,1.0),yaw,region,Color(0.26,0.31,0.46))
+	picture(at+normal*0.004,Vector2(width,1.0),yaw,region,pane_tint)
 	var side := Vector3(1,0,0) if along_x else Vector3(0,0,1)
 	var depth := Vector3(0,0,1) if along_x else Vector3(1,0,0)
 	var f := 0.07
@@ -437,10 +435,17 @@ func build_house() -> void:
 		bx(Vector3(5.53,1.6,0.55),Vector3(0.02,0.5,0.6),mats.glass),
 		bx(Vector3(5.54,1.0,0.92),Vector3(0.05,0.05,0.14),mats.metal)]
 	# Interior doors stand open against the wall.
-	door_leaf(Vector3(1.62,0,5.05),Vector3(0,0,1))
-	door_leaf(Vector3(5.52,0,5.05),Vector3(0,0,1))
-	door_leaf(Vector3(9.42,0,5.05),Vector3(0,0,1))
-	door_leaf(Vector3(12.05,0,6.02),Vector3(1,0,0))
+	# v0.95: and they can be shut.
+	doors.setup(self)
+	doors.add(Vector3(1.62,0,5.0),Vector3(1,0,0),Vector3(0,0,1),1.06,true)
+	doors.add(Vector3(5.52,0,5.0),Vector3(1,0,0),Vector3(0,0,1),0.96,true)
+	doors.add(Vector3(9.42,0,5.0),Vector3(1,0,0),Vector3(0,0,1),1.06,true)
+	doors.add(Vector3(12.0,0,6.02),Vector3(0,0,1),Vector3(1,0,0),0.91,true)
+	doors.add(Vector3(4.5,0,5.32),Vector3(0,0,1),Vector3(-1,0,0),0.96,true)
+	hiding_place(Vector3(3.4,0,7.5),Vector3(3.95,1.42,7.5),90.0,"the wardrobe")
+	hiding_place(Vector3(8.6,0,4.1),Vector3(8.02,1.42,4.1),-90.0,"the pantry cupboard")
+	soft = [Rect2(5.5,0.7,1.0,3.6),Rect2(1.0,1.1,2.0,2.6),Rect2(2.2,5.7,1.4,1.0),Rect2(5.6,7.65,0.8,0.5)]
+	hard = [Rect2(7.5,0,4.5,9),Rect2(4.5,5,3,4),Rect2(12,0,5,7)]
 	build_hall()
 	build_living()
 	build_kitchen()
@@ -448,6 +453,9 @@ func build_house() -> void:
 	build_bedroom()
 	build_utility()
 	build_details()
+	preload("res://house_dress.gd").home(self)
+	stand_bottles(Vector3(8.35,0.01,1.35))
+	stand_bottles(Vector3(3.25,0.01,1.35),true)
 	# v40: not every room is lit. The living room, bedroom and bathroom are dark;
 	# only the TV, the moon through the windows and a night light show them.
 	for spot in [[Vector3(2.25,2.55,2.5),"ead2ae",0.0],[Vector3(6,2.55,2.5),"ead2ae",0.32],[Vector3(9.75,2.55,2.5),"e8dcc4",0.34],[Vector3(2.25,2.55,7),"ead2ae",0.0],[Vector3(6,2.55,7),"dfe6e6",0.0],[Vector3(9.75,2.55,7),"dfe6e6",0.42]]:
@@ -553,14 +561,6 @@ func build_details() -> void:
 	bx(mower+Vector3(0,0.86,-0.63),Vector3(0.4,0.03,0.03),mats.black)
 	blocker(mower+Vector3(0,0.25,-0.1),Vector3(0.52,0.5,0.8))
 	for i in 3: cyl(Vector3(12.9+i*0.2,0.12,6.7),0.085,0.24,[mats.metal,mats.red,mats.blue][i])
-
-# An open door leaf: hinge at the given point, the leaf runs along dir.
-func door_leaf(hinge: Vector3, dir: Vector3) -> void:
-	var across := Vector3(dir.z,0,dir.x)
-	var mid := hinge+dir*0.46+Vector3(0,1.08,0)
-	bx(mid,dir*0.9+Vector3(0,2.14,0)+across*0.04,mats.door)
-	for y in [0.55,1.55]: bx(mid+Vector3(0,y-1.08,0),dir*0.66+Vector3(0,0.66,0)+across*0.05,mats.door)
-	bx(hinge+dir*0.82+Vector3(0,1.0,0),dir*0.03+Vector3(0,0.03,0)+across*0.12,mats.metal)
 
 func build_hall() -> void:
 	# Runner, bench, coat hooks, mirror, shoe rack and a small chest.
@@ -1452,12 +1452,16 @@ func build_grid() -> void:
 	q.shape = probe
 	q.collision_mask = 2
 	q.collide_with_areas = false
-	if back_block != null and is_instance_valid(back_block): q.exclude = [back_block.get_rid()]
+	var not_these: Array[RID] = []
+	if back_block != null and is_instance_valid(back_block): not_these.append(back_block.get_rid())
+	for d in doors.all: not_these.append(d.body.get_rid())
+	q.exclude = not_these
 	for x in size.x:
 		for y in size.y:
 			var c := cell_pos(Vector2i(x,y))
 			q.transform = Transform3D(Basis.IDENTITY,root.global_position+Vector3(c.x,0.6,c.y))
 			if not space.intersect_shape(q,1).is_empty(): grid.set_point_solid(Vector2i(x,y),true)
+	doors.learn_cells()
 
 func release_zombie() -> void:
 	# v34: it was at the window beside the door; now it comes through the door.
@@ -1468,58 +1472,320 @@ func release_zombie() -> void:
 	zclock = ZOMBIE_DELAY
 	if grid == null: build_grid()
 
-# v39: it hunts with its senses instead of always knowing where you are.
-#   sees you   - in front of it (about 75 degrees each side), nothing in between,
-#                closer than 13 m (9 m at night); or anything right next to it
-#   hears you  - running (Shift) carries 8 m, through walls; picking up or
-#                dropping things carries 5 m
-#   chasing    - paths straight to you, a bit faster; lunges when close
-#   investigate- walks to where it last saw or heard you
-#   search     - looks around there, then wanders nearby rooms
-var zknown := Vector2.ZERO      # last place it saw or heard you
-var zsee_time := 0.0            # seconds since it last saw you
-var zsearch := 0.0
-var zlunge := 0.0               # > 0 while lunging
-var zrecover := 0.0             # > 0 while catching itself after a lunge
-var zheard := 0.0               # a sound just reached it (for the head turn)
-var znoise_at := Vector2.ZERO
-var znoise_r := 0.0
+# v0.95 (Agge): the head sits in stalker.gd now, one for every zombie in every
+# house. This is what the house tells it, and what it does to you.
+const Stalker := preload("res://stalker.gd")
+var brain
+var doors = preload("res://house_doors.gd").new()
+var hideouts: Array = []        # {front, at, eye, yaw, name}: a cupboard, under a bed
+var hidden_in = null
+var hide_veil: Control
+var hide_moving := false
+var soft: Array = []            # rugs: Rect2 on the floor plan, no footsteps there
+var hard: Array = []            # tiles and concrete, louder
+var tipping: Array = []         # things on the floor that fall over when you walk into them
+var eye_now := EYE
+var walked := 0.0
+var sneaking := false
 
-# The house calls this for anything loud the player does.
+func stalkers() -> Array: return [brain] if brain != null and zombie != null and zombie.visible else []
+func crowd() -> Array: return stalkers().map(func(z): return z.node.position)
+func me() -> Vector2: return Vector2(body.position.x,body.position.z)
+
+# How loud the floor is under you.
+func floor_at(p: Vector2) -> float:
+	for r in soft:
+		if r.has_point(p): return 0.5
+	for r in hard:
+		if r.has_point(p): return 1.25
+	return 1.0
+
+# How well you can be seen where you stand, 0 to 1.
+func light_at(p: Vector2) -> float:
+	var total := 0.12
+	for e in scare.lights:
+		var l: OmniLight3D = e[0]
+		if not is_instance_valid(l): continue
+		var far := Vector2(l.position.x,l.position.z).distance_to(p)
+		if far < l.omni_range: total += (1.0-far/l.omni_range)*l.light_energy*2.6
+	return clampf(total,0.0,1.0)
+
+# Standing still or sneaking gives you away later than running does.
+func showing() -> float:
+	var v := Vector2(body.velocity.x,body.velocity.z).length()
+	return 0.55 if v < 0.3 else (0.65 if sneaking else (1.35 if v > WALK+0.4 else 1.0))
+
+func clear_sight(from: Vector3, to: Vector3) -> bool:
+	var base := root.global_position
+	return root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(base+from,base+to,2)).is_empty()
+
+# Free floor all the way between two points.
+func clear_line(a: Vector2, b: Vector2) -> bool:
+	var n := int(ceil(a.distance_to(b)/0.1))
+	for i in range(1,n):
+		if not free_at(a.lerp(b,float(i)/n)): return false
+	return true
+
+func free_at(p: Vector2) -> bool: return not grid.is_point_solid(cell_of(Vector3(p.x,0,p.y)))
+
+func free_cell(p: Vector2) -> Vector2i:
+	var id := cell_of(Vector3(p.x,0,p.y))
+	if not grid.is_point_solid(id): return id
+	var best := id
+	var near := 1e9
+	for r in range(1,9):
+		for x in range(-r,r+1):
+			for y in range(-r,r+1):
+				if maxi(absi(x),absi(y)) != r: continue
+				var other := id+Vector2i(x,y)
+				if not grid.is_in_boundsv(other) or grid.is_point_solid(other): continue
+				var gap := cell_pos(other).distance_to(p)
+				if gap < near:
+					near = gap
+					best = other
+		if near < 1e8: return best
+	return best
+
+func random_spot_near(p: Vector2, r: float) -> Vector2:
+	for i in 24:
+		var q := p+Vector2(rng.randf_range(-r,r),rng.randf_range(-r,r))
+		var id := cell_of(Vector3(q.x,0,q.y))
+		if indoors(q) and grid.is_in_boundsv(id) and not grid.is_point_solid(id): return cell_pos(id)
+	return cell_pos(free_cell(p))
+
+func indoors(p: Vector2) -> bool: return p.x > 0.2 and p.x < 16.8 and p.y > 0.2 and p.y < (8.8 if p.x < 12.0 else 6.8)
+
+func taken_ways(asking) -> Array:
+	var out := []
+	for z in stalkers():
+		if z == asking or z.state != "chase" or z.order > asking.order: continue
+		for p in z.path: out.append(cell_of(Vector3(p.x,0,p.y)))
+	return out
+
+# The house calls this for anything loud. Everybody in reach hears it.
+func noise_at(p: Vector2, radius: float) -> void:
+	for z in stalkers(): z.hear(p,radius)
+
 func make_noise(radius: float) -> void:
-	if body == null: return
-	znoise_at = Vector2(body.position.x,body.position.z)
-	znoise_r = maxf(znoise_r,radius)
+	if body != null: noise_at(me(),radius)
 
-func zombie_sees(me: Vector2, target: Vector2) -> bool:
-	var dist := me.distance_to(target)
-	if dist < 1.6: return true
-	var reach := 9.0 if night_on() else 13.0
-	if dist > reach: return false
-	var face_dir := Vector2(-sin(zombie.rotation.y),-cos(zombie.rotation.y))
-	if absf(rad_to_deg(face_dir.angle_to(target-me))) > 75.0: return false
-	var space := root.get_world_3d().direct_space_state
-	var from := zombie.global_position+Vector3(0,1.55,0)
-	var to := body.global_position+Vector3(0,1.3,0)
-	var q := PhysicsRayQueryParameters3D.create(from,to,2)
-	if back_block != null and is_instance_valid(back_block): q.exclude = [back_block.get_rid()]
-	return space.intersect_ray(q).is_empty()
+# Your own feet: on a rug hardly at all, on tiles far, and running further.
+func footsteps(speed: float, delta: float) -> void:
+	if speed < 0.4: return
+	walked += speed*delta
+	if walked < 0.72: return
+	walked = 0.0
+	var carries := (0.7 if sneaking else (8.0 if speed > WALK+0.4 else 3.0))*floor_at(me())
+	make_noise(carries)
+	for t in tipping:
+		if t.done or sneaking or t.at.distance_to(me()) > 0.42: continue
+		t.done = true
+		tip_over(t)
 
-func night_on() -> bool:
-	return not saved_env.is_empty()
+# Bottles and tins somebody left on the floor.
+func stand_bottles(at_floor: Vector3, tins := false) -> void:
+	var group := Node3D.new()
+	group.position = at_floor
+	root.add_child(group)
+	for i in 3:
+		var p := Vector3(rng.randf_range(-0.03,0.03)+(i-1)*0.11,0,rng.randf_range(-0.05,0.05))
+		var one := Node3D.new()
+		one.position = p
+		group.add_child(one)
+		var tall := 0.13 if tins else 0.25
+		var c := MeshInstance3D.new()
+		var m := CylinderMesh.new()
+		m.top_radius = 0.042 if tins else 0.014
+		m.bottom_radius = 0.042
+		m.height = tall
+		m.radial_segments = 8
+		c.mesh = m
+		c.position.y = tall*0.5
+		c.material_override = mats.metal if tins else [flat("5a7a4a"),flat("8a5a2c"),flat("a8b4a8")][i]
+		one.add_child(c)
+	tipping.append({"node":group,"at":Vector2(at_floor.x,at_floor.z),"done":false,"tins":tins})
 
-func path_to(goal: Vector2) -> void:
-	var ids := grid.get_id_path(cell_of(zombie.position),cell_of(Vector3(goal.x,0,goal.y)),true)
-	zpath = PackedVector2Array()
-	for id in ids: zpath.append(cell_pos(id))
-	if zpath.size() > 0: zpath.remove_at(0)
+func tip_over(t: Dictionary) -> void:
+	for one in t.node.get_children():
+		var way := rng.randf()*TAU
+		var fall := create_tween()
+		fall.tween_property(one,"rotation",Vector3(cos(way)*1.5,0,sin(way)*1.5),0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		fall.parallel().tween_property(one,"position",one.position+Vector3(sin(way)*-0.16,0.04,cos(way)*0.16),0.4)
+	if h.sound != null: h.sound.yours("glass" if not t.tins else "hit",-12.0,1.3)
+	noise_at(t.at,7.0)
 
-func random_spot_near(c: Vector2, r: float) -> Vector2:
-	for i in 12:
-		var p := c + Vector2(rng.randf_range(-r,r),rng.randf_range(-r,r))
-		var cell := cell_of(Vector3(p.x,0,p.y))
-		if grid.is_in_boundsv(cell) and not grid.is_point_solid(cell): return cell_pos(cell)
-	return c
+# ---------------------------------------------------------------- what they say back
+
+func groan_of(z) -> AudioStreamPlayer3D: return zgroan
+
+func voice(z, what: String) -> void:
+	var g := groan_of(z)
+	if g == null: return
+	match what:
+		"lunge": g.pitch_scale = 1.22
+		"wake","found": g.pitch_scale = rng.randf_range(1.0,1.12)
+		"doze": g.pitch_scale = rng.randf_range(0.66,0.74)
+		_: g.pitch_scale = rng.randf_range(0.8,1.02)
+	g.volume_db = -14.0 if what == "doze" else -5.0
+	g.play()
+
+var gasp: AudioStreamPlayer3D
+# It has not seen you yet, but it is about to: a breath drawn in.
+func sign_of(z) -> void:
+	if gasp == null or not is_instance_valid(gasp):
+		gasp = AudioStreamPlayer3D.new()
+		gasp.stream = recorded_or("breath",groan_stream())
+		gasp.unit_size = 5.0
+		gasp.max_distance = 16.0
+		root.add_child(gasp)
+	gasp.position = z.node.position+Vector3(0,1.5,0)
+	gasp.pitch_scale = 0.8
+	gasp.volume_db = 2.0
+	gasp.play()
+
+func found(z) -> void:
+	if h.sound != null: h.sound.sting(-7.0)
+	voice(z,"found")
+
+func bangs(z) -> void:
+	if zparts.has("body") and z == brain: zparts.body.bang()
+
+func caught(_z) -> void: die()
+
+func dragged_out(z) -> void:
+	come_out(true)
+	caught(z)
+
+# ---------------------------------------------------------------- hiding
+
+func hiding_place(front: Vector3, eye: Vector3, yaw: float, name_value: String) -> void:
+	hideouts.append({"front":Vector2(front.x,front.z),"at":Vector2(eye.x,eye.z),"eye":eye,"yaw":yaw,"name":name_value})
+
+func near_hideout():
+	var way := -camera.global_basis.z
+	for spot in hideouts:
+		if spot.front.distance_to(me()) > 1.15: continue
+		if absf(rad_to_deg(Vector2(way.x,way.z).angle_to(spot.at-me()))) < 50.0: return spot
+	return null
+
+func go_in(spot: Dictionary) -> void:
+	if hide_moving or hidden_in != null: return
+	hide_moving = true
+	# Whoever sees you crawl in knows where to look.
+	for z in stalkers():
+		if z.sees or (z.state == "chase" and z.unseen < 1.0): z.knows_hide = spot
+	hidden_in = spot
+	body.velocity = Vector3.ZERO
+	if h.sound != null: h.sound.yours("creak",-15.0,1.2)
+	make_noise(2.2)
+	var t := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_property(camera,"global_transform",Transform3D(Basis(Vector3.UP,deg_to_rad(spot.yaw)),root.global_position+spot.eye),0.45)
+	t.tween_callback(func():
+		look_yaw = spot.yaw
+		look_pitch = 0.0
+		hide_moving = false
+		show_veil(spot))
+
+func come_out(pulled := false) -> void:
+	if hidden_in == null: return
+	var spot: Dictionary = hidden_in
+	body.position = Vector3(spot.front.x,0.02,spot.front.y)
+	hidden_in = null
+	hide_moving = false
+	if hide_veil != null: hide_veil.hide()
+	look_yaw = spot.yaw
+	if not pulled:
+		make_noise(1.8)
+		if h.sound != null: h.sound.yours("creak",-17.0,1.1)
+
+# What you see out through: the slats of a cupboard door, or the gap below a bed.
+func show_veil(spot: Dictionary) -> void:
+	if hide_veil == null:
+		hide_veil = Control.new()
+		hide_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(hide_veil)
+		layer.move_child(hide_veil,0)
+	for old in hide_veil.get_children(): old.queue_free()
+	var bars := []
+	if spot.name == "under the bed": bars = [[0.0,250.0],[560.0,160.0]]
+	else: bars = [[0.0,170.0],[226.0,62.0],[344.0,62.0],[462.0,258.0]]
+	for b in bars:
+		var bar := ColorRect.new()
+		bar.color = Color(0.035,0.028,0.022,1.0)
+		bar.position = Vector2(-20,b[0])
+		bar.size = Vector2(1320,b[1])
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hide_veil.add_child(bar)
+		for edge in [b[0],b[0]+b[1]-4.0]:
+			var line := ColorRect.new()
+			line.color = Color(0.16,0.12,0.08,1.0)
+			line.position = Vector2(-20,edge)
+			line.size = Vector2(1320,4)
+			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hide_veil.add_child(line)
+	hide_veil.show()
+
+# Your eyes while you are in there. Says whether you are.
+func in_hiding() -> bool:
+	if hidden_in == null: return false
+	if not hide_moving:
+		look_yaw = clampf(look_yaw,hidden_in.yaw-26.0,hidden_in.yaw+26.0)
+		look_pitch = clampf(look_pitch,-9.0,9.0)
+		camera.global_position = root.global_position+hidden_in.eye+Vector3(0,0.006*sin(Time.get_ticks_msec()*0.0019),0)
+		camera.rotation_degrees = Vector3(look_pitch,look_yaw,0)
+	return true
+
+# What the use key does with the house itself, if anything.
+func house_prompt() -> String:
+	if hidden_in != null: return "Climb out"
+	var spot = near_hideout()
+	if spot != null and focus == null: return "Hide "+("under the bed" if spot.name == "under the bed" else "in "+spot.name)
+	if focus != null: return ""
+	var d = doors.looked_at(camera.global_position-root.global_position,-camera.global_basis.z)
+	if d != null: return "Close the door" if d.open else "Open the door"
+	return ""
+
+func house_use() -> bool:
+	if hide_moving: return true
+	if hidden_in != null:
+		come_out()
+		return true
+	if focus != null: return false
+	var spot = near_hideout()
+	if spot != null:
+		go_in(spot)
+		return true
+	var d = doors.looked_at(camera.global_position-root.global_position,-camera.global_basis.z)
+	if d == null: return false
+	if doors.toggle(d,sneaking): make_noise(1.5 if sneaking else 4.0)
+	return true
+
+# What you let go of flies a few steps and lands with a sound. They go and look.
+func toss() -> Vector3:
+	var way := -Basis(Vector3.UP,deg_to_rad(look_yaw)).z
+	var from := body.position+Vector3(0,1.1,0)
+	var far := 3.4 if look_pitch > -32.0 else 0.8
+	var base := root.global_position
+	var hit := root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(base+from,base+from+way*(far+0.25),2))
+	if not hit.is_empty(): far = maxf(0.25,(hit.position-(base+from)).length()-0.3)
+	var spot := body.position+way*far
+	var free := cell_pos(free_cell(Vector2(spot.x,spot.z)))
+	if far > 1.0: spot = Vector3(free.x,0,free.y)
+	spot.y = 0.0
+	get_tree().create_timer(0.35).timeout.connect(func():
+		if root != null and is_instance_valid(root) and body != null:
+			if h.sound != null: h.sound.yours("thump",-14.0,1.3)
+			noise_at(Vector2(spot.x,spot.z),7.0 if far > 1.0 else 3.0))
+	return spot
+
+func fly_in(area: Area3D) -> void:
+	var to := area.position
+	area.position = body.position+Vector3(0,1.1,0)
+	var t := create_tween()
+	t.tween_method(func(k: float):
+		if is_instance_valid(area): area.position = (body.position+Vector3(0,1.1,0)).lerp(to,k)+Vector3(0,sin(k*PI)*0.35,0),0.0,1.0,0.35)
+
+func night_on() -> bool: return not saved_env.is_empty()
 
 func update_zombie(delta: float) -> void:
 	if zombie == null or not zombie.visible: return
@@ -1528,116 +1794,20 @@ func update_zombie(delta: float) -> void:
 		zclock -= delta
 		zlook = 25.0*sin(zclock*7.0)*(1.0 if fmod(zclock,0.6) < 0.3 else 0.0)
 		if zclock <= 0.0:
-			zstate = "chasing"
-			zknown = Vector2(body.position.x,body.position.z)
-			if zgroan != null: zgroan.play()
-	elif zstate in ["chasing","investigate","search"] and phase == "pack":
-		if grid == null: build_grid()
-		var me := Vector2(zombie.position.x,zombie.position.z)
-		var target := Vector2(body.position.x,body.position.z)
-		var dist := me.distance_to(target)
-		# Senses
-		if preload("res://keys.gd").down("run") and body.velocity.length() > 0.5: make_noise(8.0)
-		var sees := zombie_sees(me,target)
-		if sees:
-			zknown = target
-			zsee_time = 0.0
-			if zstate != "chasing":
-				# v43: it has found you again.
-				if h.sound != null: h.sound.sting(-7.0)
-				zstate = "chasing"
-				zrepath = 0.0
-				if zgroan != null:
-					zgroan.pitch_scale = rng.randf_range(0.9,1.1)
-					zgroan.play()
-		else:
-			zsee_time += delta
-		if znoise_r > 0.0:
-			if me.distance_to(znoise_at) <= znoise_r and not sees:
-				zknown = znoise_at
-				zheard = 0.6
-				if zstate == "search" or (zstate == "chasing" and zsee_time > 1.5):
-					zstate = "investigate"
-					zrepath = 0.0
-			znoise_r = 0.0
-		if zstate == "chasing" and zsee_time > 1.5:
+			if grid == null: build_grid()
+			brain = Stalker.new()
+			brain.setup(self,zombie,0,"doze")
+			brain.known = Vector2(9.9,6.6)
+			brain.go("investigate")   # it heard the door; it knows someone is home
 			zstate = "investigate"
-			zrepath = 0.0
-		# Where to walk
-		zrepath -= delta
-		var goal_point := zknown
-		if zstate == "search": goal_point = zpath[zpath.size()-1] if zpath.size() > 0 else me
-		if zrepath <= 0.0:
-			zrepath = 0.35 if zstate == "chasing" else 0.8
-			if zstate == "search":
-				if zpath.size() == 0: path_to(random_spot_near(zknown,5.0))
-			else:
-				path_to(goal_point)
-		var goal := goal_point
-		if not (zstate == "chasing" and dist < 1.2):
-			while zpath.size() > 0 and me.distance_to(zpath[0]) < 0.12: zpath.remove_at(0)
-			if zpath.size() > 0: goal = zpath[0]
-		if zstate == "investigate" and me.distance_to(zknown) < 0.5:
-			zstate = "search"
-			zsearch = rng.randf_range(6.0,10.0)
-			zpath = PackedVector2Array()
-			zclock = 1.6   # stands and listens first
-		if zstate == "search":
-			zsearch -= delta
-			if zsearch <= 0.0:
-				# Gives up on this spot; drifts towards where it thinks you went.
-				zknown = target.lerp(zknown,0.5)
-				zstate = "investigate"
-				zrepath = 0.0
-		zreach = move_toward(zreach,1.0 if zstate == "chasing" and dist < 2.6 else 0.0,delta*2.5)
-		# Head: towards you when it sees you, sweeping when it searches.
-		var face_dir := Vector2(-sin(zombie.rotation.y),-cos(zombie.rotation.y))
-		if sees: zlook = rad_to_deg(face_dir.angle_to(target-me))
-		elif zstate == "search": zlook = 40.0*sin(Time.get_ticks_msec()*0.0021)
-		else: zlook = move_toward(zlook,0.0,delta*60.0)
-		zheard = maxf(0.0,zheard-delta)
-		znext_groan -= delta
-		if znext_groan <= 0.0 and zgroan != null:
-			zgroan.pitch_scale = rng.randf_range(0.78,1.08)
-			zgroan.play()
-			znext_groan = rng.randf_range(2.0,4.5) if dist < 6.0 else rng.randf_range(4.5,8.0)
-		# Stumbles now and then; when it sees you close it lunges, then has to
-		# catch itself, which is your moment to get away.
-		znext_stumble -= delta
-		if znext_stumble <= 0.0:
-			zstumble = 0.55
-			znext_stumble = rng.randf_range(5.0,10.0)
-		zstumble = maxf(0.0,zstumble-delta)
-		if zlunge <= 0.0 and zrecover <= 0.0 and sees and dist < 1.9 and dist > 0.7:
-			zlunge = 0.45
-			if zgroan != null:
-				zgroan.pitch_scale = 1.2
-				zgroan.play()
-		var speed := ZOMBIE_SPEED
-		match zstate:
-			"chasing": speed *= 1.35
-			"investigate": speed *= 1.0
-			"search": speed *= 0.55
-		if zlunge > 0.0:
-			zlunge -= delta
-			speed = 3.2
-			zreach = 1.0
-			if zlunge <= 0.0: zrecover = 0.9
-		elif zrecover > 0.0:
-			zrecover -= delta
-			speed *= 0.15
-		elif zstumble > 0.0: speed *= 0.3
-		if zstate == "search" and zclock > 0.0:
-			zclock -= delta
-			speed = 0.0
-		var dir := goal-me
-		if dir.length() > 0.02 and speed > 0.0:
-			var step := dir.normalized()*minf(speed*delta,dir.length())
-			zombie.position += Vector3(step.x,0,step.y)
-			var want := atan2(-dir.x,-dir.y)
-			zombie.rotation.y = lerp_angle(zombie.rotation.y,want,minf(1.0,delta*5.0))
-			moving = true
-		if dist < (0.75 if zlunge > 0.0 else 0.62): die()
+			voice(brain,"wake")
+	elif brain != null and phase == "pack":
+		brain.update(delta)
+		zstate = brain.state
+		zlook = brain.look
+		zreach = brain.reach
+		zlunge = brain.lunge
+		moving = brain.speed > 0.05
 	animate_zombie(delta,moving)
 
 var immortal := false   # review scripts only
@@ -2367,14 +2537,18 @@ func move(delta: float) -> void:
 	if keys.down("back") or Input.is_key_pressed(KEY_DOWN): input.y += 1
 	if keys.down("left") or Input.is_key_pressed(KEY_LEFT): input.x -= 1
 	if keys.down("right") or Input.is_key_pressed(KEY_RIGHT): input.x += 1
-	var speed := RUN if keys.down("run") else WALK
+	if in_hiding(): return
+	sneaking = keys.down("sneak")
+	var speed := 1.9 if sneaking else (RUN if keys.down("run") else WALK)
 	if slots_used() >= HANDS: speed *= 0.85
 	var dir := Basis(Vector3.UP,deg_to_rad(look_yaw)) * Vector3(input.x,0,input.y)
 	if dir.length() > 0.01: dir = dir.normalized()
 	body.velocity = Vector3(dir.x*speed,0,dir.z*speed)
 	body.move_and_slide()
 	if dir.length() > 0.01: bob += delta*speed*2.6
-	camera.global_position = body.global_position+Vector3(0,EYE+sin(bob)*0.022,0)
+	eye_now = move_toward(eye_now,EYE-(0.42 if sneaking else 0.0),delta*2.2)
+	if phase in ["pack","raid"]: footsteps(Vector2(body.velocity.x,body.velocity.z).length(),delta)
+	camera.global_position = body.global_position+Vector3(0,eye_now+sin(bob)*0.022,0)
 	camera.rotation_degrees = Vector3(look_pitch,look_yaw,0)
 
 # ---------------------------------------------------------------- survivor
@@ -2553,6 +2727,9 @@ func update_hud() -> void:
 		elif phase == "look": prompt = name_value
 		elif slots_used() + int(focus.get_meta("slots")) > HANDS: prompt = name_value + "  -  no space"
 		else: prompt = "[%s] Take " % preload("res://keys.gd").name_of("use") + ("the " if name_value in ["Dog","Cat","Radio"] else "") + name_value.to_lower()
+	if phase == "pack" and prompt == "":
+		var what := house_prompt()
+		if what != "": prompt = "[%s] %s" % [preload("res://keys.gd").name_of("use"),what]
 	prompt_label.text = prompt
 	prompt_label.add_theme_color_override("font_color",Color("ff6a5a") if prompt.ends_with("no space") else Color("ffe08a"))
 	for i in HANDS:
@@ -2604,7 +2781,7 @@ func recorded_or(kind: String, synth: AudioStream) -> AudioStream:
 
 func help_words() -> String:
 	var k = preload("res://keys.gd")
-	return "%s move   %s run   Mouse look   %s take / load   %s drop" % [k.move_words(),k.name_of("run"),k.name_of("use"),k.name_of("drop")]
+	return "%s move   %s run   %s sneak   Mouse look   %s take / load   %s throw" % [k.move_words(),k.name_of("run"),k.name_of("sneak"),k.name_of("use"),k.name_of("drop")]
 
 func interact() -> void:
 	if phase == "look":
@@ -2624,6 +2801,7 @@ func interact() -> void:
 		if phase == "gravel": title_label.text = "That's all of it. The key is in your pocket." if on_gravel() == 0 else "In the camper. There's more on the ground."
 		get_tree().create_timer(2.0).timeout.connect(clear_title.bind("Loaded"))
 		return
+	if phase == "pack" and house_use(): return
 	if focus == null: return
 	var name_value: String = focus.get_meta("label")
 	if name_value == "Survivor":
@@ -2635,7 +2813,7 @@ func interact() -> void:
 		return
 	held.append([name_value,slots,focus.get_meta("texture")])
 	if phase == "gravel": title_label.text = "You can carry three things. The marked spot by the camper takes them." if held.size() == 1 else title_label.text
-	make_noise(5.0)
+	make_noise(1.2 if sneaking else 3.5)
 	pickups.erase(focus)
 	focus.queue_free()
 	focus = null
@@ -2660,9 +2838,12 @@ func warn(text_value: String) -> void:
 
 # Put the last thing you picked up back down in front of you.
 func drop() -> void:
-	make_noise(5.0)
-	if held.is_empty() or not phase in ["pack","gravel"]: return
+	if held.is_empty() or hidden_in != null or not phase in ["pack","gravel"]: return
 	var item: Array = held.pop_back()
+	if phase == "pack":
+		add_pickup(item[0],toss())
+		fly_in(pickups.back())
+		return
 	var forward := -Basis(Vector3.UP,deg_to_rad(look_yaw)).z
 	var spot := body.position+forward*0.7
 	spot.y = 0.0

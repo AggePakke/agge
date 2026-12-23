@@ -10,6 +10,7 @@ const ACTIONS := [
 	["left","Move left / look left",KEY_A],
 	["right","Move right / look right",KEY_D],
 	["run","Run",KEY_SHIFT],
+	["sneak","Sneak (house)",KEY_CTRL],
 	["use","Take / use (house)",KEY_E],
 	["drop","Drop (house)",KEY_Q],
 	["drive","Drive off (house)",KEY_F],

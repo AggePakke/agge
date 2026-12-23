@@ -11,10 +11,7 @@ extends "res://house_phase.gd"
 
 const RAID_ORIGIN := Vector3(-400,0,0)
 const RW := 4.2            # room size
-const RAID_TIME := 30.0
-const Z_WALK := 1.55
-const Z_LUNGE := 4.4
-const GRAB_DIST := 0.72
+const RAID_TIME := 42.0     # v0.95: there is time to hide, and no more than that
 const BASE_SLOTS := 3
 
 var pack: Array = []
@@ -22,14 +19,17 @@ var slots := BASE_SLOTS
 var cols := 3
 var rows := 2
 var rooms := {}            # Vector2i -> type
-var doors := {}            # "a|b" -> true (open passage between cells)
+var ways := {}            # "a|b" -> true (open passage between cells)
 var locked := ""           # edge key of the one locked door, if any
 var locked_body: StaticBody3D
 var locked_leaf: MeshInstance3D
 var entry := Vector2i.ZERO
 var exit_at := Vector3.ZERO
 var zombies: Array = []
-var raid_grid: AStarGrid2D
+const Dress := preload("res://house_dress.gd")
+var panes: Array = []     # [middle, normal] of every window
+var tale := ""            # who lived here (house_dress.STORIES)
+var dim := {}              # rooms without a window: Vector2i -> true
 var gmin := Vector2(-0.5,-0.5)
 var gsize := Vector2i.ZERO
 var held_model: Node3D
@@ -78,10 +78,21 @@ func clear_house() -> void:
 	zombies.clear()
 	surfaces.clear()
 	rooms.clear()
-	doors.clear()
+	ways.clear()
 	locked = ""
 	locked_body = null
 	focus = null
+	hideouts.clear()
+	hidden_in = null
+	hide_moving = false
+	soft.clear()
+	hard.clear()
+	tipping.clear()
+	dim.clear()
+	panes.clear()
+	gasp = null
+	eye_now = EYE
+	doors.setup(self)
 
 # ---------------------------------------------------------------- layout
 
@@ -110,6 +121,12 @@ func plan_rooms() -> void:
 			if cell != entry:
 				rooms[cell] = "kitchen"
 				break
+	# And a bedroom: a bed to crawl under when they come.
+	if not "bedroom" in rooms.values():
+		for cell in rooms:
+			if cell != entry and rooms[cell] != "kitchen":
+				rooms[cell] = "bedroom"
+				break
 	# Doors: a random tree from the entry, plus one extra loop now and then.
 	var seen := {entry:true}
 	var edge_list := []
@@ -124,7 +141,7 @@ func plan_rooms() -> void:
 			if rooms.has(to) and not seen.has(to):
 				seen[to] = true
 				frontier.append(to)
-				doors[key_of(from,to)] = true
+				ways[key_of(from,to)] = true
 				edge_list.append([from,to])
 				grew = true
 				break
@@ -135,17 +152,20 @@ func plan_rooms() -> void:
 				var a := Vector2i(c,r)
 				for d in [Vector2i(1,0),Vector2i(0,1)]:
 					var b: Vector2i = a+d
-					if rooms.has(b) and not doors.has(key_of(a,b)) and rng.randf() < 0.3:
-						doors[key_of(a,b)] = true
+					if rooms.has(b) and not ways.has(key_of(a,b)) and rng.randf() < 0.3:
+						ways[key_of(a,b)] = true
 	# One room behind a locked door (a leaf room, never the hall): the
 	# pantry with the good stuff. A crowbar or a hatchet opens it.
 	for cell in rooms:
 		if cell == entry: continue
 		var links := []
-		for k in doors:
+		for k in ways:
 			if k.contains("%d,%d" % [cell.x,cell.y]): links.append(k)
 		if links.size() == 1 and rng.randf() < 0.55:
 			locked = links[0]
+			if rooms[cell] == "bedroom" and rooms.values().count("bedroom") < 2 or rooms[cell] == "kitchen": 
+				locked = ""
+				continue
 			rooms[cell] = "pantry"
 			break
 
@@ -162,6 +182,9 @@ func cell_origin(c: Vector2i) -> Vector3:
 	return Vector3(c.x*RW,0,c.y*RW)
 
 func build_raid_house() -> void:
+	Dress.colours(self)
+	tale = Dress.STORIES[rng.randi()%Dress.STORIES.size()]
+	pane_tint = Color(0.92,0.96,1.0) if not h.night else Color(0.26,0.31,0.46)
 	var w := cols*RW
 	var d := rows*RW
 	bx(Vector3(w*0.5,-0.05,d*0.5),Vector3(w+0.4,0.1,d+0.4),mats.floor)
@@ -170,6 +193,7 @@ func build_raid_house() -> void:
 		var o := cell_origin(cell)
 		var kind: String = rooms[cell]
 		var mat := room_mat(kind)
+		dim[cell] = true
 		if kind == "bath" or kind == "pantry":
 			bx(o+Vector3(RW*0.5,-0.04,RW*0.5),Vector3(RW-0.1,0.1,RW-0.1),mats.tile_floor if kind == "bath" else mats.concrete)
 		# Each room builds its own face of every wall; shared walls end up
@@ -178,7 +202,7 @@ func build_raid_house() -> void:
 			var nb: Vector2i = cell + {"s":Vector2i(0,-1),"n":Vector2i(0,1),"w":Vector2i(-1,0),"e":Vector2i(1,0)}[side]
 			var outer := not rooms.has(nb)
 			var gaps := []
-			if not outer and doors.has(key_of(cell,nb)): gaps = [[1.6,2.6]]
+			if not outer and ways.has(key_of(cell,nb)): gaps = [[1.6,2.6]]
 			if outer and side == "s" and cell == entry: gaps = [[1.6,2.6]]
 			var t := 0.14 if outer else 0.07
 			var inset := t*0.5 if not outer else -0.0
@@ -191,20 +215,23 @@ func build_raid_house() -> void:
 				if side == "s": jambs_x(o.z,[o.x+1.6,o.x+2.6],0.14)
 				else: jambs_z(o.x,[o.z+1.6,o.z+2.6],0.14)
 			# A window on outer walls, except the bath and the pantry.
-			if outer and kind != "bath" and kind != "pantry" and gaps.is_empty() and rng.randf() < 0.55:
+			if outer and kind != "bath" and kind != "pantry" and gaps.is_empty() and rng.randf() < 0.85:
 				var wspec: Array = {"n":[Vector3(o.x+RW*0.5,1.45,o.z+RW-0.08),Vector3(0,0,-1)],"w":[Vector3(o.x+0.08,1.45,o.z+RW*0.5),Vector3(1,0,0)],"e":[Vector3(o.x+RW-0.08,1.45,o.z+RW*0.5),Vector3(-1,0,0)]}.get(side,[])
 				if not wspec.is_empty():
 					window(wspec[0],wspec[1],1.1,mats.towel)
 					light_shaft(wspec[0],wspec[1])
+					dim.erase(cell)
+					panes.append(wspec)
 		skirting(o.x+0.07,o.z+0.07,o.x+RW-0.07,o.z+RW-0.07)
 		furnish(cell,kind)
 		clutter(cell,kind)
+		Dress.room(self,cell,kind)
 		room_life(cell,kind)
 		# Gray daylight through dirty glass; no power.
 		var l := OmniLight3D.new()
 		l.position = o+Vector3(RW*0.5,2.3,RW*0.5)
-		l.light_color = Color("aab4c4") if kind != "pantry" else Color("8a8670")
-		l.light_energy = 0.55 if kind in ["bath","pantry"] else 0.85
+		l.light_color = Color("c2c4b8") if not dim.has(cell) else Color("7f8aa0")
+		l.light_energy = 0.42 if dim.has(cell) else 1.15
 		l.omni_range = 4.4
 		l.shadow_enabled = false
 		root.add_child(l)
@@ -217,6 +244,22 @@ func build_raid_house() -> void:
 	bx(eo+Vector3(2.1,DOOR_H*0.5,-0.12),Vector3(1.0,DOOR_H,0.02),glow)
 	door_leaf_open(eo+Vector3(1.6,0,0.0))
 	if locked != "": build_locked_door()
+	hang_doors()
+	Dress.story(self,tale)
+
+# v0.95: most ways between the rooms have a door, and some of them are shut.
+# The leaf always opens towards the empty side of the wall.
+func hang_doors() -> void:
+	for k in ways:
+		if k == locked or rng.randf() < 0.2: continue
+		var two: PackedStringArray = k.split("|")
+		var a := Vector2i(int(two[0].split(",")[0]),int(two[0].split(",")[1]))
+		var b := Vector2i(int(two[1].split(",")[0]),int(two[1].split(",")[1]))
+		var open: bool = rng.randf() < 0.6
+		if a.x != b.x: doors.add(Vector3(maxi(a.x,b.x)*RW,0,a.y*RW+1.6),Vector3(0,0,1),Vector3(1,0,0) if rooms[Vector2i(maxi(a.x,b.x),a.y)] != "pantry" else Vector3(-1,0,0),1.0,open)
+		else: doors.add(Vector3(a.x*RW+1.6,0,maxi(a.y,b.y)*RW),Vector3(1,0,0),Vector3(0,0,1),1.0,open)
+
+func has_way(cell: Vector2i, to: Vector2i) -> bool: return ways.has(key_of(cell,cell+to))
 
 # v69 (Agge: Codex' look in the new scenes too). Cold light falls through the
 # dirty glass as a pale shaft with dust turning in it, a dead lamp hangs from
@@ -224,10 +267,10 @@ func build_raid_house() -> void:
 # except the dust.
 func light_shaft(at: Vector3, normal: Vector3) -> void:
 	var spot := SpotLight3D.new()
-	spot.light_color = Color("9fb2cc")
-	spot.light_energy = 1.6
-	spot.spot_range = 4.5
-	spot.spot_angle = 34.0
+	spot.light_color = Color("d9dccb")
+	spot.light_energy = 4.2
+	spot.spot_range = 5.5
+	spot.spot_angle = 40.0
 	spot.shadow_enabled = false
 	root.add_child(spot)
 	spot.global_position = at + normal*0.1 + Vector3(0,0.35,0)
@@ -238,7 +281,7 @@ func light_shaft(at: Vector3, normal: Vector3) -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(0.55,0.62,0.75,0.07)
+	mat.albedo_color = Color(0.80,0.80,0.68,0.10)
 	var holder := Node3D.new()
 	root.add_child(holder)
 	holder.global_position = at + normal*1.0 + Vector3(0,-0.55,0)
@@ -283,11 +326,12 @@ func room_life(cell: Vector2i, kind: String) -> void:
 	bx(o+Vector3(RW*0.5,WALL_H-0.1,RW*0.5),Vector3(0.02,0.2,0.02),mats.metal)
 	var shade := cyl(o+Vector3(RW*0.5,WALL_H-0.24,RW*0.5),0.15,0.12,flat_mat(Color("8f8672")))
 	(shade.mesh as CylinderMesh).top_radius = 0.06
-	if kind in ["bath","pantry"]: return
+	if kind in ["bath","pantry","kitchen"]: return
+	var corner := func() -> float: return rng.randf_range(0.45,1.15) if rng.randf() < 0.5 else rng.randf_range(3.0,3.6)
 	# Pictures on the walls, crooked, some fallen.
 	for i in rng.randi_range(1,2):
 		var wall := rng.randi_range(0,1)
-		var pos := o + (Vector3(rng.randf_range(0.7,RW-0.7),1.5,RW-0.09) if wall == 0 else Vector3(0.09,1.5,rng.randf_range(0.7,RW-0.7)))
+		var pos := o + (Vector3(corner.call(),1.6,RW-0.09) if wall == 0 else Vector3(0.09,1.6,corner.call()))
 		var fw := rng.randf_range(0.28,0.5)
 		var fh := rng.randf_range(0.3,0.45)
 		var size := Vector3(fw,fh,0.03) if wall == 0 else Vector3(0.03,fh,fw)
@@ -320,6 +364,7 @@ func clutter(cell: Vector2i, kind: String) -> void:
 	if kind in ["living","bedroom","hall"] and rng.randf() < 0.6:
 		var rug := bx(mid+off.call()*0.4+Vector3(0,0.006,0),Vector3(rng.randf_range(1.1,1.6),0.01,rng.randf_range(0.8,1.2)),flat_mat([Color("6b3b2e"),Color("3f5446"),Color("5a4a6a"),Color("7a6440")][rng.randi()%4]))
 		rug.rotation.y = rng.randf_range(-0.3,0.3)
+		soft.append(Rect2(rug.position.x-0.6,rug.position.z-0.45,1.2,0.9))
 	# A chair knocked over.
 	if kind in ["kitchen","living","hall"] and rng.randf() < 0.55:
 		var chair := Node3D.new()
@@ -338,6 +383,9 @@ func clutter(cell: Vector2i, kind: String) -> void:
 		for i in n:
 			var b := bx(at+Vector3(rng.randf_range(-0.08,0.08),0.16+i*0.3,rng.randf_range(-0.08,0.08)),Vector3(0.45,0.3,0.36),card)
 			b.rotation.y = rng.randf_range(-0.4,0.4)
+	if kind in ["bath","pantry","kitchen"]: hard.append(Rect2(o.x,o.z,RW,RW))
+	# Bottles and tins on the floor, just where you would rather walk.
+	if kind != "hall" and rng.randf() < 0.42: stand_bottles(mid+off.call()*0.8+Vector3(0,0.01,0),rng.randf() < 0.5)
 	# Papers on the floor.
 	if rng.randf() < 0.7:
 		var paper := flat_mat(Color("d8d2c0"))
@@ -392,14 +440,21 @@ func furnish(cell: Vector2i, kind: String) -> void:
 			surface(tag+"_counter",o+Vector3(0.75,0.94,RW-0.38),1.3,0.5)
 			solid(o+Vector3(RW-0.45,0.9,RW-0.42),Vector3(0.72,1.8,0.66),mats.enamel)
 			surface(tag+"_fridge",o+Vector3(RW-0.45,1.81,RW-0.42),0.6,0.5)
-			solid(o+Vector3(0.45,0.38,0.75),Vector3(0.8,0.04,0.8),mats.wood)
+			solid(o+Vector3(0.45,0.74,0.75),Vector3(0.8,0.04,0.8),mats.wood)
+			blocker(o+Vector3(0.45,0.37,0.75),Vector3(0.8,0.74,0.8))
 			for p in [Vector2(0.12,0.42),Vector2(0.78,0.42),Vector2(0.12,1.08),Vector2(0.78,1.08)]:
-				bx(o+Vector3(p.x,0.18,p.y),Vector3(0.05,0.36,0.05),mats.wood)
-			surface(tag+"_table",o+Vector3(0.45,0.40,0.75),0.7,0.7)
+				bx(o+Vector3(p.x,0.36,p.y),Vector3(0.05,0.72,0.05),mats.wood)
+			surface(tag+"_table",o+Vector3(0.45,0.765,0.75),0.7,0.7)
 		"living":
-			solid(o+Vector3(0.45,0.25,RW-1.05),Vector3(0.8,0.5,1.7),mats.sofa)
-			bx(o+Vector3(0.18,0.55,RW-1.05),Vector3(0.2,0.6,1.7),mats.sofa)
-			surface(tag+"_sofa",o+Vector3(0.5,0.51,RW-1.05),0.5,1.4)
+			# Along the wall without a door, so nothing stands in a doorway.
+			var up := not has_way(cell,Vector2i(0,1))
+			var sz := RW-0.5 if up else 0.5
+			var fw := -1.0 if up else 1.0
+			solid(o+Vector3(1.0,0.25,sz),Vector3(1.7,0.5,0.8),mats.sofa)
+			bx(o+Vector3(1.0,0.60,sz-0.30*fw),Vector3(1.7,0.7,0.2),mats.sofa)
+			for ax in [0.22,1.78]: bx(o+Vector3(ax,0.40,sz),Vector3(0.16,0.72,0.8),mats.sofa)
+			for cx in [0.66,1.34]: bx(o+Vector3(cx,0.53,sz+0.06*fw),Vector3(0.64,0.10,0.6),mats.armchair)
+			surface(tag+"_sofa",o+Vector3(1.0,0.59,sz+0.06*fw),1.2,0.4)
 			solid(o+Vector3(RW-0.28,0.9,0.85),Vector3(0.4,1.8,1.3),mats.wood)
 			for y in [0.45,1.05,1.6]:
 				bx(o+Vector3(RW-0.28,y,0.85),Vector3(0.42,0.03,1.32),mats.trim)
@@ -407,15 +462,29 @@ func furnish(cell: Vector2i, kind: String) -> void:
 			solid(o+Vector3(RW-1.2,0.2,RW-1.1),Vector3(0.9,0.4,0.6),mats.wood)
 			surface(tag+"_coffee",o+Vector3(RW-1.2,0.41,RW-1.1),0.8,0.5)
 		"bedroom":
-			solid(o+Vector3(0.8,0.25,RW-1.1),Vector3(1.4,0.5,2.0),mats.duvet)
-			bx(o+Vector3(0.8,0.55,RW-0.2),Vector3(1.4,0.6,0.08),mats.wood)
-			surface(tag+"_bed",o+Vector3(0.8,0.51,RW-1.4),1.2,1.0)
+			# The bed stands along the wall without a door, on legs: there is
+			# room for you under it.
+			var north := not has_way(cell,Vector2i(0,1))
+			var bz := RW-0.78 if north else 0.78
+			var face := -1.0 if north else 1.0
+			blocker(o+Vector3(1.1,0.3,bz),Vector3(2.0,0.6,1.36))
+			bx(o+Vector3(1.1,0.40,bz),Vector3(2.0,0.10,1.36),mats.wood)
+			bx(o+Vector3(1.1,0.53,bz),Vector3(1.94,0.18,1.30),mats.white)
+			bx(o+Vector3(1.35,0.60,bz+0.02*face),Vector3(1.4,0.10,1.36),mats.duvet)
+			bx(o+Vector3(0.38,0.66,bz),Vector3(0.36,0.10,0.9),mats.white)
+			bx(o+Vector3(0.11,0.62,bz),Vector3(0.07,0.9,1.36),mats.wood)
+			for lx in [0.2,2.0]:
+				for lz in [-0.6,0.6]: bx(o+Vector3(lx,0.18,bz+lz),Vector3(0.08,0.36,0.08),mats.wood)
+			surface(tag+"_bed",o+Vector3(1.4,0.66,bz),1.1,0.9)
+			hiding_place(o+Vector3(1.2,0,bz+1.03*face),o+Vector3(1.2,0.20,bz+0.1*face),0.0 if north else 180.0,"under the bed")
+			solid(o+Vector3(2.36,0.28,RW-0.3 if north else 0.3),Vector3(0.4,0.56,0.4),mats.wood)
+			surface(tag+"_stand",o+Vector3(2.36,0.57,RW-0.3 if north else 0.3),0.3,0.3)
 			solid(o+Vector3(RW-0.35,0.45,0.75),Vector3(0.5,0.9,1.1),mats.wood)
 			surface(tag+"_dresser",o+Vector3(RW-0.35,0.91,0.75),0.4,1.0)
-			solid(o+Vector3(1.85,0.28,RW-0.3),Vector3(0.4,0.56,0.4),mats.wood)
-			surface(tag+"_stand",o+Vector3(1.85,0.57,RW-0.3),0.3,0.3)
 		"bath":
-			solid(o+Vector3(0.45,0.3,RW-0.95),Vector3(0.75,0.6,1.7),mats.enamel)
+			var far := not has_way(cell,Vector2i(0,1))
+			solid(o+Vector3(0.96,0.3,RW-0.46 if far else 0.46),Vector3(1.7,0.6,0.75),mats.enamel)
+			bx(o+Vector3(0.96,0.605,RW-0.46 if far else 0.46),Vector3(1.5,0.01,0.55),mats.black)
 			solid(o+Vector3(RW-0.35,0.42,RW-0.6),Vector3(0.5,0.84,0.8),mats.white)
 			surface(tag+"_sink",o+Vector3(RW-0.35,0.85,RW-0.6),0.4,0.7)
 			solid(o+Vector3(RW-0.25,1.5,0.7),Vector3(0.18,0.6,0.6),mats.white)
@@ -433,6 +502,11 @@ func furnish(cell: Vector2i, kind: String) -> void:
 			solid(o+Vector3(0.35,0.4,RW-0.7),Vector3(0.45,0.8,0.9),mats.wood)
 			surface(tag+"_bench",o+Vector3(0.35,0.81,RW-0.7),0.35,0.8)
 			bx(o+Vector3(RW-0.2,1.6,RW-0.6),Vector3(0.06,0.06,0.8),mats.metal)
+			# The coat cupboard by the front door: slats, and room for one.
+			solid(o+Vector3(RW-0.38,1.05,0.72),Vector3(0.6,2.1,1.0),mats.wood)
+			bx(o+Vector3(RW-0.69,1.05,0.72),Vector3(0.02,1.96,0.02),mats.trim)
+			for y in 9: bx(o+Vector3(RW-0.69,0.4+y*0.19,0.72),Vector3(0.015,0.03,0.84),mats.trim)
+			hiding_place(o+Vector3(RW-1.1,0,0.72),o+Vector3(RW-0.5,1.42,0.72),90.0,"the coat cupboard")
 
 # ---------------------------------------------------------------- what lies around
 
@@ -483,30 +557,37 @@ func measure_light(area: Area3D) -> void:
 
 # ---------------------------------------------------------------- the dead in the house
 
-func raid_cell(p: Vector3) -> Vector2i:
+func cell_of(p: Vector3) -> Vector2i:
 	return Vector2i(clampi(int((p.x-gmin.x)/CELL),0,gsize.x-1),clampi(int((p.z-gmin.y)/CELL),0,gsize.y-1))
 
-func raid_pos(c: Vector2i) -> Vector2:
+func cell_pos(c: Vector2i) -> Vector2:
 	return Vector2(gmin.x+(c.x+0.5)*CELL,gmin.y+(c.y+0.5)*CELL)
 
-func build_raid_grid() -> void:
-	raid_grid = AStarGrid2D.new()
+func indoors(p: Vector2) -> bool: return p.x > 0.1 and p.y > 0.1 and p.x < cols*RW-0.1 and p.y < rows*RW-0.1
+
+func build_grid() -> void:
+	grid = AStarGrid2D.new()
 	gsize = Vector2i(int((cols*RW+1.0)/CELL),int((rows*RW+1.0)/CELL))
-	raid_grid.region = Rect2i(Vector2i.ZERO,gsize)
-	raid_grid.cell_size = Vector2.ONE
-	raid_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	raid_grid.update()
+	grid.region = Rect2i(Vector2i.ZERO,gsize)
+	grid.cell_size = Vector2.ONE
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
 	var space := root.get_world_3d().direct_space_state
 	var probe := BoxShape3D.new()
 	probe.size = Vector3(0.4,0.8,0.4)
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = probe
 	q.collision_mask = 2
+	var not_these: Array[RID] = []
+	for d in doors.all:
+		if is_instance_valid(d.body): not_these.append(d.body.get_rid())
+	q.exclude = not_these
 	for x in gsize.x:
 		for y in gsize.y:
-			var c := raid_pos(Vector2i(x,y))
+			var c := cell_pos(Vector2i(x,y))
 			q.transform = Transform3D(Basis.IDENTITY,root.global_position+Vector3(c.x,0.6,c.y))
-			if not space.intersect_shape(q,1).is_empty(): raid_grid.set_point_solid(Vector2i(x,y),true)
+			if not indoors(c) or not space.intersect_shape(q,1).is_empty(): grid.set_point_solid(Vector2i(x,y),true)
+	doors.learn_cells()
 
 func spawn_zombies() -> void:
 	var n := 1
@@ -528,7 +609,7 @@ func spawn_zombies() -> void:
 		var node: Node3D = parts.root
 		parts.erase("root")
 		var spot := cell_origin(cell)+Vector3(rng.randf_range(1.4,2.8),0,rng.randf_range(1.4,2.8))
-		var c := raid_pos(raid_cell(spot))
+		var c := cell_pos(free_cell(Vector2(spot.x,spot.z)))
 		node.position = Vector3(c.x,0,c.y)
 		node.rotation.y = rng.randf()*TAU
 		root.add_child(node)
@@ -539,24 +620,47 @@ func spawn_zombies() -> void:
 		groan.volume_db = -6.0
 		groan.position = Vector3(0,1.6,0)
 		node.add_child(groan)
-		zombies.append({"node":node,"parts":parts,"state":"idle","wake":rng.randf_range(3.0,8.0),
-			"path":PackedVector2Array(),"repath":0.0,"stun":0.0,"down":false,"lunge":0.0,"recover":0.0,
-			"step":rng.randf()*TAU,"groan":groan,"next_groan":rng.randf_range(1.0,3.0),"reach":0.0})
+		var z := {"node":node,"parts":parts,"stun":0.0,"down":false,"lunge":0.0,"recover":0.0,"step":rng.randf()*TAU,"groan":groan,"reach":0.0}
+		z.brain = Stalker.new()
+		# Most of them only stand there. One in three walks about.
+		z.brain.setup(self,node,i,"wary" if rng.randf() < 0.34 else "doze")
+		zombies.append(z)
 
-func wake_all_near(at: Vector3, radius: float) -> void:
+func stalkers() -> Array:
+	return zombies.filter(func(z): return z.stun <= 0.0).map(func(z): return z.brain)
+
+func crowd() -> Array: return zombies.map(func(z): return z.node.position)
+
+func of(brain_value) -> Dictionary:
 	for z in zombies:
-		if z.state == "idle" and (z.node.position as Vector3).distance_to(at) < radius: z.state = "hunt"
+		if z.brain == brain_value: return z
+	return {}
 
-func make_noise(radius: float) -> void:
-	if body == null: return
-	wake_all_near(body.position,radius)
+func groan_of(who) -> AudioStreamPlayer3D: return of(who).get("groan")
+func bangs(who) -> void:
+	var z := of(who)
+	if z.is_empty(): return
+	if z.parts.has("body"): z.parts.body.bang()
+func caught(who) -> void:
+	if not of(who).is_empty(): grabbed(of(who))
+func found(who) -> void:
+	if h.sound != null: h.sound.sting(-9.0)
+	voice(who,"found")
+
+func light_at(p: Vector2) -> float:
+	var cell := Vector2i(clampi(int(p.x/RW),0,cols-1),clampi(int(p.y/RW),0,rows-1))
+	return (0.32 if dim.has(cell) else 0.74)+(0.2 if "Flashlight" in pack else 0.0)
+
+# Knocked back, but never into a wall or a table.
+func shove(node: Node3D, way: Vector3, far: float) -> void:
+	for i in int(far/0.1):
+		var p: Vector3 = node.position+way*0.1
+		if not free_at(Vector2(p.x,p.z)): return
+		node.position = p
 
 func update_zombies(delta: float) -> void:
-	var me := Vector2(body.position.x,body.position.z)
 	for z in zombies:
 		var node: Node3D = z.node
-		var pos := Vector2(node.position.x,node.position.z)
-		var moving := false
 		if z.stun > 0.0:
 			z.stun -= delta
 			if z.parts.has("body"):
@@ -566,58 +670,25 @@ func update_zombies(delta: float) -> void:
 					z.down = false
 					z.stun = it.get_up()
 				else: it.drive(delta,0.0)
-				continue
-			if z.down:
-				node.rotation_degrees.x = lerpf(node.rotation_degrees.x,-82.0,minf(1.0,delta*10.0))
-				if z.stun <= 0.0: z.down = false
 			else:
-				node.rotation_degrees.x = lerpf(node.rotation_degrees.x,-12.0,minf(1.0,delta*8.0))
-			animate(z,delta,false)
+				node.rotation_degrees.x = lerpf(node.rotation_degrees.x,-82.0 if z.down else -12.0,minf(1.0,delta*9.0))
+				if z.stun <= 0.0: z.down = false
+				animate(z,delta,false)
+			if z.stun <= 0.0:
+				# On its feet again, and it goes to where you were.
+				z.brain.was = z.brain.at()
+				z.brain.lunge = 0.0
+				z.brain.recover = 0.0
+				if hidden_in == null: z.brain.known = me()
+				z.brain.go("investigate")
 			continue
 		node.rotation_degrees.x = lerpf(node.rotation_degrees.x,0.0,minf(1.0,delta*5.0))
-		if z.state == "idle":
-			z.wake -= delta
-			if z.wake <= 0.0 or pos.distance_to(me) < 4.0: z.state = "hunt"
-			animate(z,delta,false)
-			continue
-		z.next_groan -= delta
-		if z.next_groan <= 0.0:
-			z.groan.pitch_scale = rng.randf_range(0.8,1.1)
-			z.groan.play()
-			z.next_groan = rng.randf_range(2.5,5.0)
-		var dist := pos.distance_to(me)
-		var speed := Z_WALK
-		if z.recover > 0.0:
-			z.recover -= delta
-			speed = 0.4
-		elif z.lunge > 0.0:
-			z.lunge -= delta
-			speed = Z_LUNGE
-			if z.lunge <= 0.0: z.recover = 0.7
-		elif dist < 2.0 and dist > 0.9:
-			z.lunge = 0.35
-		z.repath -= delta
-		if z.repath <= 0.0:
-			z.repath = 0.35
-			var ids := raid_grid.get_id_path(raid_cell(node.position),raid_cell(body.position),true)
-			var path := PackedVector2Array()
-			for id in ids: path.append(raid_pos(id))
-			if path.size() > 0: path.remove_at(0)
-			z.path = path
-		var goal := me
-		if dist > 1.4 and z.path.size() > 0:
-			goal = z.path[0]
-			if pos.distance_to(goal) < 0.12: z.path.remove_at(0)
-		var step := goal-pos
-		if step.length() > 0.05 and dist > GRAB_DIST*0.8:
-			var mv := step.normalized()*minf(speed*delta,step.length())
-			node.position += Vector3(mv.x,0,mv.y)
-			moving = true
-		var face := me-pos
-		node.rotation.y = lerp_angle(node.rotation.y,atan2(-face.x,-face.y),minf(1.0,delta*6.0))
-		z.reach = move_toward(z.reach,1.0 if dist < 2.2 else 0.0,delta*3.0)
-		animate(z,delta,moving)
-		if dist < GRAB_DIST: grabbed(z)
+		z.brain.update(delta)
+		if phase == "leaving": return
+		z.lunge = z.brain.lunge
+		z.recover = z.brain.recover
+		z.reach = z.brain.reach
+		animate(z,delta,z.brain.speed > 0.05)
 
 func animate(z: Dictionary, delta: float, moving: bool) -> void:
 	z.step += delta*(3.4 if moving else 0.9)
@@ -627,7 +698,7 @@ func animate(z: Dictionary, delta: float, moving: bool) -> void:
 	var p: Dictionary = z.parts
 	if p.has("body"):
 		if z.lunge > 0.0: p.body.lunge()
-		p.body.drive(delta,(Z_WALK if z.recover <= 0.0 else 0.4) if moving else 0.0,z.reach)
+		p.body.drive(delta,z.brain.speed if moving else 0.0,z.reach,z.brain.look)
 		return
 	(p.hips as Node3D).position.y = 0.92-absf(s)*0.03*w
 	(p.torso as Node3D).rotation_degrees = Vector3(-20-3*absf(s)*w,-6*s*w,-6)
@@ -652,7 +723,7 @@ func grabbed(z: Dictionary) -> void:
 	z.lunge = 0.0
 	var back := (z.node.position as Vector3)-body.position
 	back.y = 0
-	if back.length() > 0.01: z.node.position += back.normalized()*0.9
+	if back.length() > 0.01: shove(z.node,back.normalized(),0.9)
 	grabs += 1
 	hurt += rng.randi_range(5,9)
 	if rng.randf() < 0.35: wound = true
@@ -670,7 +741,7 @@ func grabbed(z: Dictionary) -> void:
 func dog_guard() -> void:
 	if dog_used or not "Dog" in pack: return
 	for z in zombies:
-		if z.state == "hunt" and (z.node.position as Vector3).distance_to(body.position) < 5.0:
+		if z.brain.state == "chase" and (z.node.position as Vector3).distance_to(body.position) < 5.0:
 			dog_used = true
 			z.stun = 3.5
 			if h.sound != null: h.sound.play_fx("growl",-2.0,1.15)
@@ -713,7 +784,7 @@ func pick_weapon() -> void:
 		light_model.add_child(beam)
 
 func strike() -> void:
-	if swing_cd > 0.0 or phase != "raid": return
+	if swing_cd > 0.0 or phase != "raid" or hidden_in != null: return
 	swing_cd = 0.75
 	swing = 0.32
 	make_noise(6.0)
@@ -746,7 +817,7 @@ func strike() -> void:
 		else: best.parts.body.stagger()
 	var back := (best.node.position as Vector3)-body.position
 	back.y = 0
-	if back.length() > 0.01: best.node.position += back.normalized()*(0.7 if info.down else 0.45)
+	if back.length() > 0.01: shove(best.node,back.normalized(),0.7 if info.down else 0.45)
 	if info.down: downed += 1
 	if weapon_label != "": weapon_hits += 1
 
@@ -894,7 +965,7 @@ func run(packed_items: Array) -> Dictionary:
 	body.position = cell_origin(entry)+Vector3(2.1,0.02,0.7)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	build_raid_grid()
+	build_grid()
 	spread_items()
 	spawn_zombies()
 	build_slots()
@@ -933,7 +1004,7 @@ func enter_view() -> void:
 	var e: Environment = h.env.environment
 	env_saved = {"amb":e.ambient_light_color,"amb_e":e.ambient_light_energy,"fog":e.fog_light_color,"fog_d":e.fog_density,"bg":e.background_color,"sun":h.sun.visible}
 	e.ambient_light_color = Color("6a7280")
-	e.ambient_light_energy = 0.35 if not "Flashlight" in pack else 0.26
+	e.ambient_light_energy = 0.62 if not "Flashlight" in pack else 0.5
 	e.fog_light_color = Color("1a1e24")
 	e.fog_density = 0.02
 	e.background_color = Color("101418")
@@ -1001,8 +1072,8 @@ func _process(delta: float) -> void:
 		leave("time")
 		return
 	move(delta)
-	if preload("res://keys.gd").down("run"): make_noise(7.0)
 	update_zombies(delta)
+	if phase != "raid": return
 	dog_guard()
 	update_focus()
 	pulse_items()
@@ -1010,10 +1081,13 @@ func _process(delta: float) -> void:
 	timer_label.add_theme_color_override("font_color",Color("ff6a5a") if clock < 8.0 else Color("f2e6c4"))
 	var near_exit := Vector2(body.position.x-exit_at.x,body.position.z-exit_at.z).length() < 1.1
 	var near_lock := locked_body != null and is_instance_valid(locked_body) and body.position.distance_to(locked_body.position) < 1.4
-	if near_exit: prompt_label.text = preload("res://keys.gd").name_of("use") + "  leave"
+	if near_exit and hidden_in == null: prompt_label.text = preload("res://keys.gd").name_of("use") + "  leave"
 	elif near_lock: prompt_label.text = preload("res://keys.gd").name_of("use") + "  pry it open" if can_pry() else "Locked"
+	elif hidden_in != null: prompt_label.text = preload("res://keys.gd").name_of("use") + "  climb out"
 	elif focus != null: prompt_label.text = preload("res://keys.gd").name_of("use") + "  " + str(focus.get_meta("label")).to_lower()
-	else: prompt_label.text = ""
+	else:
+		var what := house_prompt()
+		prompt_label.text = preload("res://keys.gd").name_of("use")+"  "+what.to_lower() if what != "" else ""
 	# The swing.
 	if held_model != null and not prying:
 		if swing > 0.0:
@@ -1054,6 +1128,10 @@ func pry_open() -> void:
 	if locked_leaf != null:
 		var d: Tween = h.create_tween()
 		d.tween_property(locked_leaf,"rotation_degrees:y",70.0,0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# They can get in there now, too.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if root != null and phase == "raid": build_grid()
 	prying = false
 
 func can_pry() -> bool:
@@ -1081,9 +1159,12 @@ func _input(event: InputEvent) -> void:
 
 func raid_help() -> String:
 	var k = preload("res://keys.gd")
-	return "%s move   %s run   Mouse look   %s take   Click strike   %s drop" % [k.move_words(),k.name_of("run"),k.name_of("use"),k.name_of("drop")]
+	return "%s move   %s run   %s sneak   %s take   Click strike   %s throw" % [k.move_words(),k.name_of("run"),k.name_of("sneak"),k.name_of("use"),k.name_of("drop")]
 
 func raid_interact() -> void:
+	if hidden_in != null:
+		house_use()
+		return
 	if Vector2(body.position.x-exit_at.x,body.position.z-exit_at.z).length() < 1.1:
 		leave("door")
 		return
@@ -1094,26 +1175,24 @@ func raid_interact() -> void:
 		else:
 			warn("LOCKED")
 		return
+	if house_use(): return
 	if focus == null: return
 	var slots_needed: int = focus.get_meta("slots")
 	if slots_used() + slots_needed > slots:
 		warn("NO MORE SPACE")
 		return
 	held.append([focus.get_meta("label"),slots_needed,focus.get_meta("texture")])
-	make_noise(4.0)
+	make_noise(1.0 if sneaking else 3.0)
 	pickups.erase(focus)
 	focus.queue_free()
 	focus = null
 	update_slots()
 
 func raid_drop() -> void:
-	if held.is_empty(): return
+	if held.is_empty() or hidden_in != null: return
 	var item: Array = held.pop_back()
-	var forward := -Basis(Vector3.UP,deg_to_rad(look_yaw)).z
-	var spot := body.position+forward*0.6
-	spot.y = 0.0
-	add_pickup(item[0],spot)
-	make_noise(4.0)
+	add_pickup(item[0],toss())
+	fly_in(pickups.back())
 	update_slots()
 
 func warn(text_value: String) -> void:
