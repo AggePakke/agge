@@ -649,6 +649,7 @@ func morning() -> bool:
 	if s.fortune.morning(): return true
 	if s.quiet != null and s.quiet.card(): return true
 	if s.walker != null and s.walker.door(): return true
+	if s.strands != null and s.strands.card(): return true
 	if s.quiet != null and s.quiet.today(): return false
 	if h.get("calm") != null and h.calm.card(): return true
 	if s.snare_set:

@@ -379,6 +379,10 @@ func setup(host) -> void:
 	quiet.setup(self)
 	walker = preload("res://walker.gd").new()
 	walker.setup(self)
+	nights = preload("res://nights.gd").new()
+	nights.setup(self)
+	strands = preload("res://strands.gd").new()
+	strands.setup(self)
 
 # ---------- Item pipeline ----------
 
@@ -862,7 +866,7 @@ func finalize_night() -> void:
 	sleep_pill.text = "Go back to sleep"
 	talents.night(current_event)
 	var calm: bool = current_event in CALM_EVENTS or current_event == "fred"
-	night_unprepared = prepared.is_empty() and not (calm and night_hidden.is_empty())
+	night_unprepared = not armed_with_something() and not (calm and night_hidden.is_empty() and prepared.is_empty())
 	if night_unprepared: night_missing = gear.missing.duplicate()
 	refresh_prepared()
 
@@ -905,6 +909,27 @@ func card_person(p: Dictionary) -> void:
 	card_live.night(h.night)
 	card_live.lens(who.eye().y-0.12,1.5,30.0)
 	who.watch(card_live.cam.position,1.2)
+	card_pic.texture = card_live.get_texture()
+	card_pic.show()
+
+# v0.98: and so is an animal.
+func card_animal(kind: String, clip: String) -> void:
+	drop_card_live()
+	var one: Node3D = preload("res://creatures.gd").make(kind,1.0)
+	if one == null or card_pic == null: return
+	card_live = preload("res://live.gd").new()
+	h.add_child(card_live)
+	card_live.stage(one,Vector2i(150,100))
+	card_live.night(h.night)
+	var tall: float = preload("res://creatures.gd").HEIGHT.get(kind,0.6)
+	card_live.lens(tall*0.60,tall*2.5,30.0)
+	if clip == "Walk":
+		one.rotation_degrees.y = 72
+		one.play("Walk",0.0)
+	else:
+		one.rotation_degrees.y = 24
+		one.settle("Sit") if clip == "Sit" else one.play("Idle",0.0)
+		one.watch(card_live.cam.position)
 	card_pic.texture = card_live.get_texture()
 	card_pic.show()
 
@@ -1028,7 +1053,16 @@ func add_choice(choice: Dictionary) -> Button:
 				var a: Node3D = gear.area_for(name)
 				if text.containsn(name) and a != null and a.visible: home = a
 		if home != null and (not dswtf() or can_pay(cost)): return register_prepared(home,choice,text)
-	if dswtf() and not choice.get("sleep",false):
+	# v0.98: a good many answers could never be given, because nothing in the
+	# camper stood for them. The door, the window, the keys and the animals do.
+	# The wheel is behind you, so driving off is a button next to the sleep one.
+	var wheel: bool = dswtf() and cost.is_empty() and (text.to_lower().contains("drive") or text.to_lower().contains("engine"))
+	if dswtf() and not wheel and not choice.get("sleep",false) and can_pay(cost):
+		var stands := place_for(text)
+		if stands != null:
+			choice["_bare"] = str(stands.get_meta("label","")) in BARE
+			return register_prepared(stands,choice,text)
+	if dswtf() and not wheel and not choice.get("sleep",false):
 		# v65: at night you don't get a list. What you could have done stays
 		# unsaid; going back to sleep picks the passive one of these.
 		choice["_hidden"] = true
@@ -1104,7 +1138,7 @@ func outdoors() -> bool:
 	return h.detail_mode == "camp" or (h.get("outdoor") != null and h.outdoor.active)
 
 const HOMES := {"food":"Fridge","raw_meat":"Fridge","matches":"Matches","bottle":"Bottles","bandages":"Bandages","medkit":"First aid","dog_food":"Dog food",
-	"tape":"Tape","batteries":"Batteries","medicine":"Medicine"}
+	"tape":"Tape","batteries":"Batteries","medicine":"Medicine","blankets":"Emergency blanket"}
 func resource_home(cost: Dictionary) -> Node3D:
 	if cost.size() != 1 or outdoors() or card == null or not card.visible: return null
 	var id: String = cost.keys()[0]
@@ -1112,6 +1146,33 @@ func resource_home(cost: Dictionary) -> Node3D:
 	var area: Node3D = gear.area_for(HOMES[id])
 	if area == null or not area.visible: return null
 	return area
+
+const PLACES := [
+	[["flashlight"],"Flashlight"],[["lantern"],"Lantern"],[["hand saw"],"Hand saw"],[["crowbar","pry bar"],"Crowbar"],[["pocketknife"],"Pocketknife"],[["hatchet"],"Hatchet"],
+	[["the pot"],"Pot"],[["the cat"],"Cat"],[["the dog","your dog"],"Dog"],
+	[["peephole"],"Peephole"],
+	[["stove"],"Wood stove"],[["the jug"],"Water jug"],
+	[["hatch","off the roof"],"Roof hatch"],
+	[["window","the arm","she points","watch it","at the glass","answer her"],"Rear window"],
+	[["barricade","door","go out","go and","go get","walk over","fetch","butcher","siphon","battery","fill up","reach under","look closer","coax"],"Door"],
+]
+const BARE := ["Peephole","Wood stove","Water jug","Roof hatch","Rear window","Door"]
+func place_for(text: String) -> Node3D:
+	var low := text.to_lower()
+	if low.contains("take it down") and weapon() != "": low = weapon().to_lower()
+	for one in PLACES:
+		for w in one[0]:
+			if low.contains(w):
+				var area: Node3D = gear.area_for(one[1])
+				if area != null and area.visible: return area
+	return null
+
+# Something in your hands, not only a door.
+func armed_with_something() -> bool:
+	for area in prepared:
+		for c in prepared[area]:
+			if not c.get("_bare",false): return true
+	return false
 
 # Give proxy buttons the same lifetime as the rest of the choices.
 func silent_choice() -> Button:
@@ -1168,7 +1229,7 @@ func clear_prepared() -> void:
 func refresh_prepared() -> void:
 	prepared_row.visible = false
 	prepared_title.visible = not prepared.is_empty() or night_unprepared
-	if prepared.is_empty():
+	if not armed_with_something():
 		prepared_title.text = "YOU ARE NOT PREPARED"
 		prepared_title.add_theme_color_override("font_color",Color("c98b7a"))
 	else:
@@ -1549,6 +1610,7 @@ func pick_tonight() -> String:
 	# v0.90: never the same night twice running.
 	if not night_history.is_empty() and night_history[0] != "fred" and weights.size() > 6: weights.erase(night_history[0])
 	streak_brake(weights)
+	nights.fresh(weights)
 	freshen(weights)
 	var total := 0
 	for k in weights: total += weights[k]
@@ -1650,6 +1712,7 @@ func start_night() -> void:
 	result_title = ""
 	if event in HOSTILE_EVENTS or event.begins_with("m_"): run_stats.bad_nights = int(run_stats.bad_nights) + 1
 	elif event in CALM_EVENTS: run_stats.quiet_nights = int(run_stats.quiet_nights) + 1
+	if nights != null: nights.note(event)
 	night_history.push_front(event)
 	if night_history.size() > 8: night_history.resize(8)
 	last_events.push_front(event)
@@ -1732,6 +1795,7 @@ func start_night() -> void:
 	if event == "m_horde" and h.get("pov") != null: h.pov.rumble(0.35,9.0)
 	if monsters.handles(event):
 		monsters.start(event,warn)
+		if nights != null and night_phase == "choose": nights.apply(event)
 		return
 	if fortune.handles(event):
 		fortune.start(event,warn)
@@ -1744,6 +1808,7 @@ func start_night() -> void:
 		return
 	if late.handles(event):
 		late.start(event,warn)
+		if nights != null and night_phase == "choose": nights.apply(event)
 		return
 	match event:
 		"regn": night_rain()
@@ -1757,6 +1822,7 @@ func start_night() -> void:
 		"forvandling": night_turned(warn)
 		"gale": gale.start(warn)
 		_: ev.start(event,warn)
+	if nights != null and night_phase == "choose": nights.apply(event)
 
 # Review scripts and the headless simulator skip the pause (they can turn it back on).
 var no_cues: bool = OS.has_environment("STILL_HERE_REVIEW_DIR") or DisplayServer.get_name() == "headless"
@@ -2503,6 +2569,7 @@ func neighbour_again() -> Dictionary:
 # v57: a person can only come to the door once there's a picture of them.
 func roster_ok(i: int) -> bool:
 	# v0.96: and nobody without a figure of their own is on the road any more.
+	if strands != null and strands.taken(i): return false   # v0.98: somebody in a story of their own
 	return i != walker_idx and has_picture(i) and cast.has_figure(ROSTER[i])   # v75: he walks; he never knocks as a stranger
 
 func has_picture(i: int) -> bool:
@@ -3343,6 +3410,8 @@ func begin_run(m: String) -> void:
 	if h.get("calm") != null: h.calm.reset()
 	if gale != null: gale.reset()
 	if walker != null: walker.reset()
+	if strands != null: strands.reset()
+	if nights != null: nights.reset()
 	h.rng.seed = RUNS.seed_for(m)
 	story.setup(self)
 	seasons.setup(self)
@@ -3579,6 +3648,8 @@ var quiet                    # v75: quiet.gd, a quiet day or two
 var quiet_day := -20
 var quiet_count := 0
 var quiet_moment := ""
+var nights                   # v0.98: nights.gd, versions and no repeats
+var strands                  # v0.98: strands.gd, six stories in three parts
 var walker                   # v75: walker.gd, the man walking north
 var walker_idx := -1
 var walker_step := 0

@@ -419,6 +419,7 @@ func hold_out(event: String) -> void:
 	for area in s.prepared:
 		for c in s.prepared[area]:
 			var b: Button = c.get("_button")
+			if c.get("_bare",false): continue
 			if b == null or not b.disabled: real.append([worth(c),area,c])
 	if real.is_empty(): return
 	real.sort_custom(func(a,b): return a[0] > b[0])
