@@ -2445,7 +2445,7 @@ func _process(delta: float) -> void:
 	if not before(): autosave()
 	small_things()
 	# v61 (Agge): when the daylight is used up, the evening comes by itself.
-	if survival != null and not before() and energy <= 0 and not night and auto_evening_day != day and detail_mode == "" \
+	if survival != null and not before() and energy <= 0 and not survival.talents.free_drive and not night and auto_evening_day != day and detail_mode == "" \
 		and not event_active and not animation_busy and not turning and not survival.morning_active and survival.evening.wanted():
 		auto_evening_day = day
 		message.text = "The light is going."

@@ -179,7 +179,7 @@ func use() -> void:
 		h.message.text = "%s stands there for a while and then sits down again. \"I can't,\" they say. \"I never could. I needed the seat.\"" % p.name
 		s.menu_back()
 		return
-	if not ready() or not useful(): return
+	if not ready() or not useful() or h.animation_busy or h.turning or h.event_active: return
 	var id := str(p.id)
 	if id == "tiny":
 		trade_menu()
@@ -464,9 +464,11 @@ func taken(c: Dictionary, success: bool) -> void:
 # passes. near: right beside you.
 func scene(kind: String, sound := "") -> void:
 	if s.no_cues or h.nightfx == null or h.odd == null: return
+	# begin() remembers whether the camper was busy and puts that back at the
+	# end, so it has to come before anything here says that it is.
+	h.pov.begin()
 	h.animation_busy = true
 	h.message.text = ""
-	h.pov.begin()
 	var seat: Vector3 = s.cast.SOFA_EDGE+Vector3(0,1.25,0)
 	await h.pov.look(seat,0.7,52.0)
 	await h.odd.eyes(true,0.45)

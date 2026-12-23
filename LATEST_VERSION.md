@@ -10,7 +10,13 @@
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
-## In Claude's copy since v0.83 (v0.95, not in `main` yet)
+## In Claude's copy since v0.83 (v0.96, not in `main` yet)
+- v0.96: `talents.gd` holds everything a passenger can do for you: one ability each without a downside, how many days between, three possible gifts (`gift()`, 80 in 100), the item held out at night (`hold_out()`, usually right, Vince always) and the first talk. The nine painted passengers can't knock any more: only people with a 3D figure do.
+- v0.96: no wounds at the door. Four signs instead (`people.SIGNS`: breath, arm, light, sway; played by `door_guest.gd`). Two of them mean something in this run (`story.tells`), and the phone, the news and the road signs teach which (`signs.TELLS`).
+- v0.96: `cast_3d.hold_out()` puts a thing in the passenger's hand and bends the arm to it (`arms.gd`, two-bone reach). `person.pose = "hold"` holds one arm with the other hand.
+- v0.96: call `pov.begin()` before you set `h.animation_busy`: it puts back what it found when it ends.
+- Codex could paint: a piece of raw meat (drawn in code now, `cast_3d.cut_of_meat()`).
+- Tests: `review/v96_people.gd` (pool, gifts, signs, nights), `review/v96_free.gd` (every ability gives the camper back), `review/v96_views.gd` (pictures), `review/v96_film.gd`.
 - v0.95: `stalker.gd` is the head of every zombie in every house: doze, listen, investigate, chase, search, wary. It only knows what it saw or heard. `notice` has to fill up before it sees you, and on the way there it gives a sign (raises or turns its head, draws a breath). The house answers its questions (`clear_sight`, `light_at`, `floor_at`, `taken_ways`).
 - v0.95: `house_doors.gd`: doors you can shut. A shut door blocks sight and sound; one that hunts you breaks it down in six blows, and every blow shows. Hiding places (`hiding_place()`): cupboards and under beds. Ctrl sneaks, Q throws what you hold and makes a noise there.
 - v0.95: `house_dress.gd` furnishes the rooms, gives each house its own wallpaper and one of six stories about who lived there, and puts the photos, the height marks and Cal's things in your own house. Keep the middle third of every wall free: doors and windows go there.

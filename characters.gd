@@ -343,7 +343,7 @@ const LINES := {
 		"bite_yes":"Yes. I've set aside a few days for it. One should be punctual.",
 		"bite_lie":"No. No, I... no. Nothing of that kind.",
 		"refused":"\"I'll wait,\" says Mortimer. \"I'm very good at it.\" He's still standing there when you look back.",
-		"gift":"Mortimer hands you %s, still in an envelope marked PERSONAL EFFECTS. The name is crossed out.",
+		"gift":"Mortimer hands you %s, with a paper tag still tied to it. PERSONAL EFFECTS, it says. The name is crossed out.",
 		"fine":"Perfectly well. And you? No, don't tell me. I can see.",
 		"fever":"Warm. How unusual. I haven't been warm since the seventies.",
 		"distrust":"You flinch when I come near. Most people don't get the chance.",
