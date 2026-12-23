@@ -83,45 +83,45 @@ func card() -> bool:
 	match what:
 		"coffee":
 			s.result_title = "Rain"
-			s.show_card("Rain","It has rained since before you woke. There's nowhere to be. At the bottom of the tin there's coffee for one more pot.")
+			s.show_card("Rain","It has rained since before you woke. You stay inside. There is coffee for one more pot.")
 			s.add_choice({"label":"Put the water on","win":func():
-				if not s.gear.light_fire(): return "The flame won't take. You drink it cold, and it's still coffee."
+				if not s.gear.light_fire(): return "The stove won't light, so you drink the coffee cold."
 				s.give("water",-1)
 				s.change_mood(8)
 				if other != "": s.trust_change(4)
 				await play("coffee")
 				return "You drink it slowly and watch the rain." if other == "" else "You split it with %s. Neither of you says anything until it's gone." % other})
-			s.add_choice({"label":"Save it","win":func(): return "Another day, then."})
+			s.add_choice({"label":"Save it","win":func(): return "You save the coffee for another day."})
 		"song":
 			s.result_title = "The radio"
-			s.show_card("The radio","Between two stretches of nothing there is a waltz. Somebody, somewhere, still has a record player and power to run it.")
+			s.show_card("The radio","You find music on the radio. Somebody out there still has power and a record player.")
 			s.add_choice({"label":"Leave it on","win":func():
 				s.music_day = h.day
 				s.change_mood(7)
 				if other != "": s.trust_change(4)
 				await play("song")
-				return "You don't know the song. By the end of it you do."})
-			s.add_choice({"label":"Save the batteries","win":func(): return "You turn it off in the middle of a note."})
+				return "You listen to the whole song, and for a moment you forget where you are."})
+			s.add_choice({"label":"Save the batteries","win":func(): return "You turn the radio off to save the batteries."})
 		"cat":
 			s.result_title = "The cat"
-			s.show_card("The cat","The cat has found out that the rear window has birds in it.")
+			s.show_card("The cat","The cat is sitting at the rear window and looking at the birds outside.")
 			s.add_choice({"label":"Watch with it","win":func():
 				s.change_mood(7)
 				await play("cat")
-				return "Its jaw trembles at every bird. It never once looks at you."})
-			s.add_choice({"label":"Get on with the day","win":func(): return "It's still sitting there at noon."})
+				return "You sit next to the cat and look at the birds. It makes you feel better."})
+			s.add_choice({"label":"Get on with the day","win":func(): return "You have things to do. The cat stays at the window all morning."})
 		_:
 			s.result_title = "The bench"
-			s.show_card("The bench","There's a dent in the cushion where %s sat. You have been walking round it for days." % missing)
+			s.show_card("The bench","You can still see where %s used to sit. You haven't used that seat since." % missing)
 			s.add_choice({"label":"Sit there for a while","win":func():
 				s.change_mood(4)
 				missing = ""
 				await play("seat")
-				return "It's a good place. You can see the whole camper from it."})
+				return "You sit there for a while and think about them."})
 			s.add_choice({"label":"Turn the cushion over","win":func():
 				s.change_mood(-2)
 				missing = ""
-				return "The other side is the same color it was when it was new."})
+				return "You turn the cushion over. Now the seat looks like nobody ever sat there."})
 	return true
 
 # ---------------------------------------------------------------- the scenes

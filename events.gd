@@ -183,9 +183,9 @@ func wolf_attack() -> String:
 
 func cold() -> void:
 	if s.up.has("insulation"):
-		card("The cold comes in","Frost on the outside of the windows. The insulated walls hold some of the warmth, but not all of it. It's still going to be a cold night.")
+		card("A freezing night","Frost on the outside of the windows. The insulated walls hold some of the warmth, but not all of it. It's still going to be a cold night.")
 	else:
-		card("The cold comes in","Frost creeps across the inside of the windows. Your breath clouds. It's going to be a long, cold night.")
+		card("A freezing night","Frost creeps across the inside of the windows. Your breath clouds. It's going to be a long, cold night.")
 	if s.gear.can_light() and s.kindling():
 		var with_wood: bool = s.wood > 0
 		choice({"label":"Light the stove" + (" with firewood" if with_wood else ""),"hint":"Uses a match (or the lighter, or the fire steel)",
@@ -241,7 +241,7 @@ func rats() -> void:
 	if s.gear.offer("Snare"):
 		var snare = s.chance(65,[[s.has_trait("trapper"),20,"Walt sets it"]])
 		choice({"label":"Set the snare by the fridge","pct":snare.pct,"reasons":snare.reasons,
-			"win":func(): return "Snap. Ugh. But the food is safe.",
+			"win":func(): return "The snare catches the rat. The food is safe.",
 			"lose":func(): return "They're too clever for the snare. Food %d." % s.give("food",-1)})
 	if h.has_flashlight and h.flashlight_uses > 0:
 		choice({"label":"Shine the light and bang the floor","cost":{"flashlight":1},"pct":60,
@@ -622,7 +622,7 @@ func abandoned_car() -> void:
 				spend_light(kind)
 				var dmg := hurt(8,12)
 				if s.roll(25): s.wound = maxi(s.wound,1)
-				return "Someone is still in the back seat. Was someone. Health -%d." % dmg})
+				return "One of the dead is sitting in the back seat, and it gets hold of you. Health -%d." % dmg})
 	if h.owns("Tool roll") or s.gear.has("Jumper cables"):
 		choice({"label":"Pull the battery","hint":"Batteries for the lantern and flashlight","pct":80,
 			"win":func(): return "You get the battery out and rig it to charge your cells. Batteries +%d." % s.give("batteries",2),
@@ -638,7 +638,7 @@ func abandoned_car() -> void:
 				return "The hose sucks air, then something grabs your ankle from under the car. Health -%d." % hurt(6,10)})
 	choice({"label":"Leave it blinking","sleep":true,"win":func():
 		s.change_mood(-2)
-		return "Orange, dark. Orange, dark. All night. Mood -2."})
+		return "The orange light keeps blinking all night, and you hardly sleep. Mood -2."})
 
 # ---------- morning events ----------
 
@@ -735,7 +735,7 @@ func trade_buttons() -> void:
 		var deal: Array = d
 		choice({"label":deal[0],"cost":deal[1],"win":func():
 			var got = s.give(deal[2],deal[3])
-			card("A trader","A handshake. %s +%d. \"Anything else?\"" % [s.ITEM_NAMES[deal[2]],got])
+			card("A trader","You shake hands on the trade. %s +%d. \"Anything else?\"" % [s.ITEM_NAMES[deal[2]],got])
 			trade_buttons()
 			return null})
 	choice({"label":"Wave goodbye","win":func(): return "She pedals off down the road, jars clinking."})
@@ -764,7 +764,7 @@ func mushrooms() -> void:
 	choice({"label":"Pick and eat them","pct":pick.pct,"reasons":pick.reasons,
 		"win":func():
 			s.feed(20)
-			return "Earthy and good. You eat until it stops hurting and keep the rest. Food +%d." % s.give("food",1),
+			return "The mushrooms are good. You eat some and keep the rest. Food +%d." % s.give("food",1),
 		"lose":func():
 			s.sick = 2
 			return "An hour later your stomach turns over. Some of them were the wrong kind. Health -%d. You're sick for a couple of days." % hurt(5,7)})
@@ -813,10 +813,10 @@ func flat_tyre() -> void:
 		choice({"label":"Use the patch kit","pct":patch.pct,"reasons":patch.reasons,
 			"win":func():
 				s.gear.use_up("Patch kit")
-				return "Plug, glue, pump. Good as new, and it cost you nothing but a plug." + (" The pressure gauge says it's perfect." if s.gear.has("Pressure gauge") else ""),
+				return "You repair the tire with the patch kit. It is as good as new." + (" The pressure gauge says it's perfect." if s.gear.has("Pressure gauge") else ""),
 			"lose":func():
 				s.gear.use_up("Patch kit")
-				return "The first plug won't hold. The second does. It costs you the morning. %s" % ("Daylight -1." if h.spend_energy() else "")})
+				return "You repair the tire, but it takes most of the morning. %s" % ("Daylight -1." if h.spend_energy() else "")})
 	var fix = s.chance(60,[[h.owns("Tool roll"),15,"you have tools"],[s.has_trait("mechanic"),20,"Dale knows how"]])
 	choice({"label":"Change it by hand","hint":"Takes 1 daylight","pct":fix.pct,"reasons":fix.reasons,
 		"win":func():
@@ -892,7 +892,7 @@ func dog_find() -> void:
 			s.next_kind = "house"
 			s.pharmacy_keys = true
 			return "A ring of keys with a tag: PHARMACY - BACK DOOR. The next place you stop will be a lot better."
-		if r < 55.0: return "A rabbit. Good dog. Raw meat +%d." % s.give("raw_meat",1)
+		if r < 55.0: return "The dog has caught a rabbit for you. Raw meat +%d." % s.give("raw_meat",1)
 		if r < 85.0:
 			s.change_mood(3)
 			return "An old sneaker, chewed to bits. You laugh anyway. Mood +3."
@@ -951,7 +951,7 @@ func smoke() -> void:
 		choice({"label":"Look at the fire with the binoculars","pct":40,"win":func():
 			s.stop_bonus = 2
 			return "The barn is burning, but the house isn't. It looks lived-in, and now abandoned. Tomorrow's stop will be rich.",
-			"lose":func(): return "Only smoke. Your eyes sting."})
+			"lose":func(): return "Through the binoculars you only see smoke. Your eyes hurt."})
 
 func gunshots() -> void:
 	card("Gunshots","Three shots, far off. Then two more, closer. Then nothing. Somebody out there has a gun and is using it.")
@@ -994,11 +994,11 @@ func lost_dog() -> void:
 func flicker() -> void:
 	card("The lights die","Every light in the camper flickers and goes out. The house battery is dead. It is very, very dark.")
 	if h.batteries > 0:
-		choice({"label":"Swap in fresh batteries","cost":{"batteries":1},"win":func(): return "Click. Light. You breathe again."})
-	choice({"label":"Sit in the dark","sleep":true,"pct":60,"win":func(): return "Your eyes adjust. It's only dark.",
+		choice({"label":"Swap in fresh batteries","cost":{"batteries":1},"win":func(): return "You put in new batteries, and the lights come on again."})
+	choice({"label":"Sit in the dark","sleep":true,"pct":60,"win":func(): return "You sit in the dark until morning. Nothing happens.",
 		"lose":func():
 			s.change_mood(-6)
-			return "Every sound is a footstep. Mood -6."})
+			return "You sit in the dark all night, and every sound frightens you. Mood -6."})
 
 func under() -> void:
 	card("Something under the camper","A scraping sound right under the floor. Something is dragging itself along beneath the camper, bumping the pipes.")
@@ -1132,7 +1132,7 @@ func truck() -> void:
 			s.wound = maxi(s.wound,1)
 			return "The door gives all at once and so do the drivers. Health -%d." % hurt(10,16)})
 	choice({"label":"Take only what spilled","win":func(): return "Dented tins in the grass. Food +%d." % s.give("food",1)})
-	choice({"label":"Keep driving","win":func(): return "Not worth it. Probably."})
+	choice({"label":"Keep driving","win":func(): return "You drive on. It is too dangerous."})
 
 func pharmacy() -> void:
 	card("A pharmacy sign","A green cross on a sign, pointing down a side road. A mile.")

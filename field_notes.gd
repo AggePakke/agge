@@ -16,7 +16,7 @@ func setup(parent: Node, cinematic: bool, on_return := Callable()) -> void:
 	layer = 81
 	parent.add_child(self)
 	var f := FontFile.new()
-	f.data = load("res://fonts/PixelifySans.ttf").data
+	f.data = load("res://fonts/StillHereText.ttf").data
 	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
 	f.hinting = TextServer.HINTING_NONE
@@ -123,7 +123,7 @@ func show_page(which: int):
 		for key in ["use","drive","run","drop","turn","light"]:
 			words = words.replace("{"+key+"}",Keys.name_of(key))
 		var lines := words.split("\n")
-		for j in lines.size(): ink(lines[j],pos+Vector2(59,48+j*16),12)
+		for j in lines.size(): ink(lines[j],pos+Vector2(59,44+j*14),12)
 	if auto and page==0: memory_page()
 	ink("CAL'S ROAD BOOK" if auto else "FIELD NOTES",Vector2(41,82),13,"72533b")
 	ink((["In case we split up","Before we leave","At the camper"][page] if auto else HEADINGS[page]),Vector2(345,82),13,"72533b")

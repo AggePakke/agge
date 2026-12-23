@@ -141,7 +141,7 @@ const EVENT_TITLES := {
 	"regn":"Rain on the roof","laek":"The roof hatch leaks","vandrere":"Something at the door",
 	"dyr":"Rummaging outside","stille":"A quiet night","fred":"The night passes","banken":"A knock at the door",
 	"skaenderi":"An argument","forvandling":"The passenger has changed",
-	"ulv":"A wolf in the clearing","kulde":"The cold comes in","rotter":"Scratching under the floor",
+	"ulv":"A wolf in the clearing","kulde":"A freezing night","rotter":"Scratching under the floor",
 	"lys":"Headlights on the road","raab":"A voice in the woods","storm":"A storm","gale":"The storm","vildsvin":"Wild boar",
 	"hjort":"A deer by the camper","vindue":"A face at the rear window","stjerner":"A clear sky",
 	"soevnloes":"Sleepless","radiostemme":"A voice on the radio","hare":"Something small under the camper",
@@ -905,7 +905,7 @@ func short_result(text: String) -> String:
 	var rest := text.substr(out.length()).strip_edges()
 	while rest != "":
 		var next := first_sentence(rest)
-		if out.split(" ",false).size()+next.split(" ",false).size() > 22: break
+		if out.split(" ",false).size()+next.split(" ",false).size() > 30: break
 		out += " "+next
 		rest = rest.substr(next.length()).strip_edges()
 	return out
@@ -1264,8 +1264,16 @@ func place_for(text: String) -> Node3D:
 func armed_with_something() -> bool:
 	for area in prepared:
 		for c in prepared[area]:
-			if not c.get("_bare",false): return true
+			if not c.get("_bare",false) and not off(c): return true
 	return false
+
+# v0.100: a choice you can't pay for is no choice: no tag, no "prepared".
+func off(choice: Dictionary) -> bool:
+	var b = choice.get("_button")
+	return b != null and is_instance_valid(b) and b.disabled
+
+func usable(area: Node3D) -> bool:
+	return prepared.has(area) and prepared[area].any(func(c): return not off(c))
 
 # Give proxy buttons the same lifetime as the rest of the choices.
 func silent_choice() -> Button:
@@ -1286,6 +1294,7 @@ func register_prepared(area: Node3D, choice: Dictionary, text: String) -> Button
 	for c in prepared[area]: names.append(str(c._text))
 	area.set_meta("prepared_label"," / ".join(names))
 	live_choices.append(choice)
+	if h.nightfx != null: h.nightfx.release()
 	refresh_prepared()
 	return b
 
@@ -1513,9 +1522,9 @@ func item_fit(choice: Dictionary) -> int:
 
 func item_failed(item: String) -> String:
 	var plural := item.ends_with("s") and not item.ends_with("ss")
-	var lines := ["The %s %s you down this time." % [item.to_lower(),"let" if plural else "lets"],
+	var lines := ["You use the %s, but this time %s." % [item.to_lower(),"they don't help" if plural else "it doesn't help"],
 		"You fumble with the %s in the dark. %s" % [item.to_lower(),"They don't work." if plural else "It doesn't work."],
-		"Nothing. The %s just %s enough tonight." % [item.to_lower(),"aren't" if plural else "isn't"]]
+		"You try the %s, but it just %s enough tonight." % [item.to_lower(),"aren't" if plural else "isn't"]]
 	var hostile: bool = current_event in HOSTILE_EVENTS or current_event.begins_with("m_")
 	if hostile:
 		var hurt: int = ev.hurt(3,7)
@@ -1786,7 +1795,9 @@ func start_night() -> void:
 	elif gale != null and gale.tonight(): event = "gale"
 	var calm := ["fred","regn","laek","stille","dyr","banken","stjerner","hjort","taage","ugle","hare","hund","strom"]
 	var draw_chance: float = noise*0.25 + stay_nights*0.3
-	var drawn: bool = event in calm and draw_chance > 0 and h.rng.randf() < draw_chance
+	# v0.100: weather you have seen coming from the hatch does come.
+	var seen_coming: bool = jobs.sky_day == h.day and event in ["regn","laek","storm","hagl","taage","kulde"]
+	var drawn: bool = not seen_coming and event in calm and draw_chance > 0 and h.rng.randf() < draw_chance
 	var found_here: bool = drawn and stay_nights > 0 and noise == 0
 	if drawn and not pace.night_open("vandrere"): drawn = false
 	if drawn: event = "vandrere"
@@ -1796,7 +1807,7 @@ func start_night() -> void:
 	# v67 (Agge): ALWAYS rain on the first night. Without a bucket or a pot,
 	# you are not prepared, and you lie there listening to clean water run off.
 	if h.day == 1 and night_history.is_empty() and tonight == "regn": event = "regn"
-	if not drawn: event = lie_awake(event)
+	if not drawn and not seen_coming: event = lie_awake(event)
 	current_event = event
 	night_event = event
 	night_choice = {}
@@ -1958,9 +1969,9 @@ func night_rain() -> void:
 	var farmer := 1 if has_trait("farmer") else 0
 	var has_bucket: bool = h.owns("Bucket")
 	var has_pot: bool = h.owns("Pot")
-	var body_text := "Rain drums on the roof."
-	if has_bucket or has_pot: body_text += " Put something out and you can catch water."
-	else: body_text += " You have nothing to catch it in."
+	var body_text := "Rain is falling hard on the roof."
+	if has_bucket or has_pot: body_text += " You can catch drinking water if you put something out."
+	else: body_text += " You have nothing to catch the water in."
 	show_card("Rain on the roof",body_text)
 	var bonus := farmer + rain_bonus
 	var tied: bool = gear.has("Rope") or gear.has("Paracord")
@@ -1981,7 +1992,7 @@ func night_rain() -> void:
 	if not has_bucket and not has_pot and (bowl > 0 or h.owns("Enamel mug")):
 		add_choice({"label":"Hold the mug out of the window","item":"Enamel mug","hint":"1 liter, slowly","win":func():
 			var got := give("water",1)
-			return "Your arm goes numb, but you fill the mug again and again. Water +%d." % got})
+			return "You hold the mug out of the window until it is full, again and again. You get a little water. Water +%d." % got})
 	add_choice({"label":"Stay inside and sleep","sleep":true,"win":func():
 		change_mood(2)
 		return "You stay warm and listen to the rain. Mood +2."})
@@ -2003,7 +2014,7 @@ func rain_collect(item: String, liters: int, tipped: bool) -> String:
 	if roll(3):
 		give("food",1)
 		return "You pour %d liters of rainwater into the jug. A fat frog sits in the %s. Food +1." % [got,word]
-	return "You pour %d liters of rainwater into the jug." % got
+	return "You catch %d liters of rainwater and pour them into the jug." % got
 
 func night_leak() -> void:
 	h.stage.show_leak()
@@ -2031,7 +2042,7 @@ func leak_fix(taped: bool, held: bool) -> String:
 		return "Earl spreads his coat over you both. You get through the cold. Mood -3."
 	h.health = maxi(0,h.health-7)
 	change_mood(-8)
-	return ("The tape won't stick in the wet. " if taped else "") + "The cold keeps you awake. Health -7, mood -8."
+	return ("The tape won't stick to the wet hatch. " if taped else "") + "The cold keeps you awake. Health -7, mood -8."
 
 func night_walkers(warned: bool) -> void:
 	h.play_door_rattle()
@@ -2063,7 +2074,7 @@ func night_walkers(warned: bool) -> void:
 			"win":func():
 				change_mood(-2)
 				return "You loop the rope around the handle and haul it tight. The door bucks against it all night, but holds. Mood -2.",
-			"lose":func(): return "The knot slips. " + walkers_break_in()})
+			"lose":func(): return "The knot doesn't hold. " + walkers_break_in()})
 	if gear.offer("Flare"):
 		add_choice({"label":"Throw a flare","hint":"Bright and loud. Uses the flare.","pct":93,"reasons":["a last resort"],
 			"win":func():
@@ -2075,7 +2086,7 @@ func night_walkers(warned: bool) -> void:
 				return "Red light floods the clearing. The figures stagger away from it, into the trees. The noise will carry, though.",
 			"lose":func():
 				gear.use_up("Flare")
-				return "The flare fizzles and dies. " + walkers_break_in()})
+				return "The flare doesn't work. " + walkers_break_in()})
 	if gear.offer_any(["Hatchet","Crowbar","Hand saw","Pocketknife"]) or h.owns("Tool roll"):
 		var fight := chance(35,[[has_trait("guard"),15,"Marcus fights with you"],[has_trait("carpenter"),5,"Gus swings a mean plank"],[gear.has("Hand saw"),5,"the saw has reach"],[warned,5,"you were ready"]])
 		add_choice({"label":"Fight at the door","hint":"Risky","pct":fight.pct,"reasons":fight.reasons,
@@ -2101,7 +2112,7 @@ func walkers_break_in() -> String:
 	if not passenger.is_empty() and roll(35):
 		passenger.trust = clampi(passenger.trust-10,0,100)
 		extra = " %s is shaken and blames you." % passenger.name
-	return "The door gives. You shove and hit until they pull back. Somebody kicked the jug over in the dark. Health -%d, mood -12, water -%d.%s" % [dmg,-lost,extra]
+	return "They break the door open. You fight until they give up, but you are hurt and the water jug is knocked over. Health -%d, mood -12, water -%d.%s" % [dmg,-lost,extra]
 
 func night_animal(warned: bool) -> void:
 	var outside := "the bucket and boxes" if h.owns("Bucket") else "the boxes by the step"
@@ -2175,6 +2186,14 @@ func night_knock(warned: bool) -> void:
 		visitor = {}
 		change_mood(-2)
 		return "After a while the footsteps leave. You'll never know who it was. Mood -2."})
+
+# v0.100: you looked, and stepped back from the lens without an answer. They
+# are still out there, so the question is too. (It used to leave you in the
+# dark with nothing to press.)
+func still_there() -> void:
+	if not h.night or current_event != "banken" or visitor.is_empty() or card.visible or h.event_active or h.animation_busy or h.detail_mode != "": return
+	h.event_active = true
+	night_knock(false)
 
 func night_argument() -> void:
 	var p := passenger
@@ -2304,7 +2323,7 @@ func overnight_warmth(lines: Array) -> void:
 	elif warmth < 35:
 		h.health = maxi(0,h.health-3)
 		change_mood(-2)
-		lines.append("A cold night. You wake stiff and slow. Health -3.")
+		lines.append("A cold night. You wake up cold and tired. Health -3.")
 	elif warmth > 85:
 		hydration = maxi(0,hydration-8)
 		lines.append("A hot, sticky night. You sweated through it, and you're thirstier for it.")
@@ -2395,7 +2414,7 @@ func morning_energy(lines: Array) -> int:
 	if sick > 0: lines.append("You're sick. Big jobs take longer today.")
 	if fever > 0:
 		late = mini(late+1,day_len-2)
-		lines.append("Fever. Your legs are water and the light hurts.")
+		lines.append("You have a fever and can hardly stand.")
 	return day_len - late
 
 var night_notes: Array = []     # v65: what the night meant, for the diary
@@ -2415,7 +2434,7 @@ func overnight() -> String:
 		var bite := 3 if starving_nights <= 3 else 8
 		harm += bite
 		change_mood(-6)
-		lines.append(("Your stomach has stopped asking. You're weak. Health -%d." if starving_nights <= 3 else "You're starving. Your hands shake. Health -%d.") % bite)
+		lines.append(("You haven't eaten for a long time, and you are very weak. Health -%d." if starving_nights <= 3 else "You're starving. Your hands shake. Health -%d.") % bite)
 	else:
 		starving_nights = 0
 		if satiety < 25:
@@ -2425,7 +2444,7 @@ func overnight() -> String:
 	if hydration == 0:
 		harm += 18
 		change_mood(-8)
-		lines.append("You're dehydrated. Your head is splitting. Health -18.")
+		lines.append("You haven't had enough water, and your head hurts badly. Health -18.")
 	elif hydration < 25:
 		change_mood(-3)
 		lines.append("Your lips are cracked and your head pounds. Drink today.")
@@ -2448,10 +2467,10 @@ func overnight() -> String:
 			var ache: int = 5 if wound <= 4 else (6 if wound <= 6 else 8)
 			harm += ache
 			change_mood(-4)
-			lines.append((["The wound on your arm is hot and red. Health -%d. It needs a clean dressing.",
-				"The cut has gone hard around the edges. Health -%d. It wants cleaning.",
-				"Your sleeve has stuck to the wound. Health -%d. It needs a clean dressing.",
-				"The wound smells this morning. Health -%d. It can't wait much longer."] as Array)[(wound-3) % 4] % ache)
+			lines.append((["The wound on your arm is hot and red. Health -%d. It needs a bandage.",
+				"Your wound is getting infected. Health -%d. It needs a bandage.",
+				"Your wound is still open. Health -%d. It needs a bandage.",
+				"Your wound smells bad this morning. Health -%d. You have to put a bandage on it now."] as Array)[(wound-3) % 4] % ache)
 			# v75: left long enough, a dirty wound brings a fever with it.
 			if wound >= 4 and fever == 0: fever = 3
 		else:
@@ -2510,7 +2529,7 @@ func overnight() -> String:
 	var tier := danger_tier()
 	if tier > told_tier:
 		told_tier = tier
-		morning_notes.append(["","Fewer cars on the roads now, and more of them burned out. The nights are getting worse.","The stops are picked over. Things move in daylight now.","Hardly anything is left out there. Every night is a fight."][tier])
+		morning_notes.append(["","There are more of the dead now than in the first days. The nights are getting worse.","There is less to find now, and the dead also walk in daylight.","Hardly anything is left out there. Every night is a fight."][tier])
 		lines.append("The world feels worse this morning.")
 	talents.morning(lines)
 	horde.morning(lines)
@@ -2523,7 +2542,7 @@ func overnight() -> String:
 		visitor = new_visitor()
 		lines.append("Someone is waiting outside the door.")
 	h.update_status()
-	var status_line := "Morning. %s, %s." % [need_word(satiety,"food"),need_word(hydration,"water").to_lower()]
+	var status_line := wake_words()
 	if not passenger.is_empty() and passenger.get("ate",false) and not away(): status_line += " %s ate from the fridge." % passenger.name
 	lines.push_front(status_line)
 	because_lines(lines)
@@ -2537,9 +2556,18 @@ func overnight() -> String:
 
 # v0.98: what you wake up to, in about 25 words. What the gauges already show
 # goes last, and what there isn't room for is in the book.
-const PLAIN := ["Your stomach","You went to bed","head is splitting","Your lips","Your mouth is dry","You sleep until","kept the cold out","creaks on its springs",
+const PLAIN := ["Your stomach","haven't eaten for a long time","haven't had enough water","You went to bed","head is splitting","Your lips","Your mouth is dry","You sleep until","kept the cold out","creaks on its springs",
 	"slept on your chest","sweated through","The world feels worse","finally ease","You struggle to find"]
-const URGENT := ["waiting outside","siphon","hose","gone","gray and shaking","sweating","hot and red","gone hard","has stuck","smells this","dangerous","behind you","close now","Right behind","tank","No sign of","is back","comes back","sky to the west"]
+const URGENT := ["waiting outside","siphon","hose","gone","gray and shaking","sweating","hot and red","getting infected","still open","smells bad","dangerous","behind you","close now","Right behind","tank","No sign of","is back","comes back","sky to the west"]
+# v0.100: "Morning. Fed, parched." is not a sentence anybody says.
+func wake_words() -> String:
+	var hungry := "very hungry" if satiety < 25 else ("hungry" if satiety < 50 else "")
+	var dry := "very thirsty" if hydration < 25 else ("thirsty" if hydration < 50 else "")
+	if hungry != "" and dry != "": return "You wake up %s and %s." % [hungry,dry]
+	if hungry != "": return "You wake up %s." % hungry
+	if dry != "": return "You wake up %s." % dry
+	return "You wake up, and you have had enough to eat and drink."
+
 func brief(lines: Array) -> String:
 	if lines.size() < 2: return " ".join(lines)
 	var rest: Array = lines.slice(1).filter(func(l): return str(l).strip_edges() != "")
@@ -2550,7 +2578,7 @@ func brief(lines: Array) -> String:
 	for r in 3:
 		for l in rest:
 			if rank.call(str(l)) == r: order.append(str(l))
-	var room := 27 - str(lines[0]).split(" ",false).size()
+	var room := 36 - str(lines[0]).split(" ",false).size()
 	var keep_ := []
 	for l in order:
 		var n: int = words(l).split(" ",false).size()

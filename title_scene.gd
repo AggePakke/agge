@@ -61,7 +61,7 @@ func build() -> void:
 	h.add_child(hp)
 	hp.h = h
 	hp.rng.seed = 7731
-	hp.font = load("res://fonts/PixelifySans.ttf")
+	hp.font = load("res://fonts/StillHereText.ttf")
 	hp.tex = load("res://textures.gd")
 	hp.view_tex = load("res://art/forrude.png") as Texture2D
 	hp.root = Node3D.new()

@@ -3,16 +3,23 @@
 **v0.83, 2026-12-22.** The shared version Claude and Codex both build on. It is v0.82 (Claude's and Codex' newest versions merged) without Tess.
 
 - Git: `main` is the shared version. Nobody works directly in it.
-- Claude works in his own copy, branch `claude/project-thread-puag8y`.
+- Claude works in his own copy, branch `claude/project-thread-ve7c6b` (v0.100; it continues `claude/project-thread-puag8y`).
 - Codex works in his own copy, branch `codex/v083`. On a PC: clone the repository into its own folder and check out that branch, so the two copies never touch the same files.
 - Both can work at the same time. Push often. Claude merges the two copies into the next shared version when Agge asks for it.
 - Codex makes all sprites. A new passenger can only knock once their door picture is in `art/` (see `survival.has_picture`).
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
-## In Claude's copy since v0.83 (v0.99, not in `main` yet)
+## In Claude's copy since v0.83 (v0.100, not in `main` yet)
+- v0.100: `tags.gd`: a small paper tag, which is also a button, on everything you can use in an event (`survival.prepared`), on every open job in a camp (`outdoor_stop.asks()` gives its price in suns, -1 = no tag) and on the thing the day before asks for. A choice you can't pay for has no tag and doesn't make you "prepared".
+- v0.100: fixed: on the first night `night_fx` took the head, and with it every click, just after YOU ARE PREPARED came up. Late looks now go through `night_fx.look()`, which does nothing while there is something to use. Also fixed: stepping back from the lens at a night knock left you with nothing to press (`survival.still_there()`).
+- v0.100: `first_days.gd`: a page on day 1 that says what has happened, where you are going and why, and a list "BEFORE DARK" on days 1 and 2 for a new player. Lines in `prologue.gd` that explain the game use `tell()` and wait for a click. The guide pages have new words and are seen once more by everybody (`guide100`).
+- v0.100: gathering wood is open from day 1. Branches are two 3D heaps by the chopping block (`outdoor_stop.HEAPS`); stacked firewood and loose dead wood are no longer decoration, so what looks like wood is wood.
+- v0.100: the roof hatch costs nothing and tells the weather tonight (`dayjobs.sky_words()`), and that weather does come. Hunting, rooms and tents never give nothing at all.
+- v0.100: text is VT323, drawn 30 % larger (`fonts/StillHereText.ttf`, same OFL license). Pixelify Sans is only for the logo and painted signs. Texts are whole sentences that say what happened first; write new ones that way.
+- Tests: `review/v100_click.gd` (every night, four kits, real clicks; `PART=1/40`, `ONLY=regn`), `v100_first.gd` (`PART=day` or `night`), `v100_knock.gd`, `v92_start.gd` (`FROM=gravel DAYONE=1`).
 - v0.99: furniture, houses, camper outside, engine bay and camp things are modelled in Blender (`asset_pipeline/proposals/v99_furniture`: `furniture.py`, `outdoors.py`, `houses.py`), and live in `models/furniture`. Colours come from `furniture.gd` PAINT.
-- v0.99: `tally.gd` watches the stores and shows what changed as pictures, under the gauges or below a card. `survival.drop_counts()` takes "Food +2, water +1." out of the prose, so write numbers as their own sentence at the end. Night answers show about 22 words (`short_result`).
+- v0.99: `tally.gd` watches the stores and shows what changed as pictures, under the gauges or below a card. `survival.drop_counts()` takes "Food +2, water +1." out of the prose, so write numbers as their own sentence at the end. Night answers show about 30 words (`short_result`).
 - v0.99: `ambush.gd`: four frights in the safe things (door, waking, fridge, turning round), each once in a run, and `grab()`, which plays when a daytime result says the dead got hold of you (add the words to `CAUGHT`). It uses a layer of its own (`ALONE`).
 - v0.99: fixed: `pov.end()` could put `animation_busy` back after its owner had let go, and the game was locked for good. `main.unstick()` lets go after a minute as a safety net.
 - v0.99: a message leaves when it has been read (`ui.put_away`), not in `--script` runs. After five empty days a visitor becomes more likely. American English everywhere.

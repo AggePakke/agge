@@ -468,7 +468,7 @@ func opening_drive() -> void:
 	h.animation_busy = true
 	driving = true
 	drive_clock = 0.0
-	h.message.text = "North on 71. The house gets small in the mirror, then it's gone."
+	h.message.text = "You drive north on Highway 71, towards Cal. The house disappears in the mirror."
 	highway.start(h,20.0,true)
 	braked = false
 	ride_start()
@@ -483,6 +483,7 @@ func opening_drive() -> void:
 	h.camera.rotation_degrees = Vector3(-2,180,0)
 	h.animation_busy = false
 	h.survival.place.set_windshield()
+	if h.first != null: await h.first.page()
 	h.open_stop()
 
 func sleep_in_seat() -> void:

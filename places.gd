@@ -207,20 +207,20 @@ func describe() -> String:
 	var bits := []
 	match kind:
 		"lake":
-			bits.append("A lake behind a strip of reeds." if left("fish") > 0 else "A flat gray lake. Nothing rises any more.")
+			bits.append("You have stopped by a lake." if left("fish") > 0 else "You have stopped by a lake. There are no more fish in it.")
 		"mountains":
-			bits.append("A creek runs cold and fast under the mountains.")
+			bits.append("You have stopped by a creek below the mountains.")
 		"house":
-			if left("rooms") > 0: bits.append("A farm, doors open. Nobody comes out.")
-			else: bits.append("The farm you've already been through.")
+			if left("rooms") > 0: bits.append("You have stopped at a farm. The door is open, but nobody comes out.")
+			else: bits.append("You have stopped at a farm. You have already searched it.")
 		"woods":
-			bits.append("A logging road into the spruce. Dead wood everywhere." if left("wood") > 2 else "A logging road into the spruce.")
+			bits.append("You have stopped on a forest road. There is a lot of dry wood here." if left("wood") > 2 else "You have stopped on a forest road.")
 		"roadside":
-			bits.append("A pull-off on the old highway. Nobody has driven it for a while.")
+			bits.append("You have stopped at a rest area by the old highway.")
 		"campground":
-			bits.append("A campground, closed for the season. Two tents are still up." if left("tents") > 0 else "A campground, closed for the season.")
-	if kind != "woods" and left("wood") <= 0: bits.append("You've burned all the dry wood here.")
-	if left("wreck") > 0: bits.append("A car sits in the ditch with its doors open." if kind == "roadside" else "Somebody left a car here.")
+			bits.append("You have stopped at a closed campground. Two tents are still standing." if left("tents") > 0 else "You have stopped at a closed campground.")
+	if kind != "woods" and left("wood") <= 0: bits.append("There is no more dry wood here.")
+	if left("wreck") > 0: bits.append("There is an abandoned car in the ditch." if kind == "roadside" else "Somebody has left a car here.")
 	return " ".join(bits)
 
 # How picked-over it feels, for the morning: tells you when to move on.
@@ -228,10 +228,10 @@ func worn_line() -> String:
 	var total := left("wood") + left("fish") + left("game") + left("forage") + left("rooms")*2 + left("barrel") + left("tents")
 	# You can't have worn out a place you've only just reached.
 	if s.stay_nights == 0:
-		if total <= 1: return "Somebody has been through here and taken everything."
-		return "Somebody has been through here before you." if total <= 4 else ""
-	if total <= 1: return "There's nothing left for you here."
-	if total <= 4: return "This place is running thin."
+		if total <= 1: return "Somebody has already taken everything useful here."
+		return "Somebody has searched this place before you." if total <= 4 else ""
+	if total <= 1: return "There is nothing more to find here. It is time to drive on."
+	if total <= 4: return "There isn't much left to find here."
 	return ""
 
 # ---------------------------------------------------------------- windshield

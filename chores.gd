@@ -44,7 +44,7 @@ func setup(host) -> void:
 	add_child(hint_layer)
 	hint = Label.new()
 	hint.text = "Hold Space to hurry"
-	hint.add_theme_font_override("font",load("res://fonts/PixelifySans.ttf"))
+	hint.add_theme_font_override("font",load("res://fonts/StillHereText.ttf"))
 	hint.add_theme_font_size_override("font_size",20)
 	hint.add_theme_color_override("font_color",Color("e8d9b4"))
 	hint.add_theme_color_override("font_outline_color",Color(0,0,0,0.85))

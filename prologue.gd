@@ -6,13 +6,13 @@ extends Node
 # Nothing can go wrong here. What you decide about the tape comes back.
 const RECORDS := "user://records.cfg"
 const LEAK_Y := 0.21
-const CITY := "The police ask people to stay at home tonight."
+const CITY := "The police are asking everybody to stay at home tonight and lock their doors."
 const RADIO := [
-	[2.0,"Radio: \"... third month of the quarantine down south. Officials say the line is holding. Up here, a wet Thursday. Drive carefully.\""],
-	[8.5,"Radio: \"Duluth General has closed its doors to visitors. No reason was given.\""],
-	[15.5,"Radio: \"... a woman bit two nurses, a witness says. Police call it a private matter.\""],
-	[23.5,"Two police cars, very fast. Neither of them had its siren on until it saw you."],
-	[30.0,"Radio: \"" + CITY + " We'll be back after this.\""],
+	[2.0,"Radio: \"The sickness from the south has now reached Minnesota. It spreads through bites.\""],
+	[8.5,"Radio: \"Duluth General Hospital has closed its doors. Nobody is saying why.\""],
+	[15.5,"Radio: \"A nurse says that a patient who died this morning got up again and bit two people.\""],
+	[23.5,"Two police cars drive past you, very fast."],
+	[30.0,"Radio: \"" + CITY + "\""],
 ]
 const DRIVE := 38.0
 
@@ -43,12 +43,13 @@ var quick := false              # tests: no waiting for the slow parts
 static func played() -> bool:
 	var cfg := ConfigFile.new()
 	preload("res://save_game.gd").safe_load(cfg,RECORDS)
-	return cfg.get_value("prologue","played",false)
+	return cfg.get_value("prologue","played100",false)
 
 static func remember() -> void:
 	var cfg := ConfigFile.new()
 	preload("res://save_game.gd").safe_load(cfg,RECORDS)
 	cfg.set_value("prologue","played",true)
+	cfg.set_value("prologue","played100",true)
 	preload("res://save_game.gd").safe_save(cfg,RECORDS)
 
 func setup(host) -> void:
@@ -137,6 +138,19 @@ func rain(on: bool) -> void:
 func say(t: String) -> void:
 	h.message.text = t
 
+# v0.100: the lines that say what the game is about wait for you.
+func tell(t: String) -> void:
+	h.clear_choices()
+	say(t)
+	if quick:
+		await pause(0.05)
+		return
+	var on := [false]
+	h.button("Go on",func(): on[0] = true,h.choices)
+	await until(func(): return on[0])
+	h.clear_choices()
+	say("")
+
 func pause(sec: float) -> void:
 	await get_tree().create_timer(0.05 if quick else sec).timeout
 
@@ -163,10 +177,8 @@ func fade_to(a: float, time: float) -> void:
 	await t.finished
 
 const NOT_NOW := {
-	"Water jug":"The water jug. Not now.","Fridge":"The fridge hums. Not now.","Bucket":"The bucket. It has one job, and it's good at it.",
-	"Wood stove":"The little stove. One thing at a time.","Door":"It's still raining out there.","Peephole":"Nobody there. Only rain.",
-	"Radio":"Three kinds of static and a weather report.","Dog":"The dog thumps its tail on the floor and watches the door.",
-	"Cat":"The cat looks at you as if you were late.","Windshield":"Wet pines, and the lake behind them.","Rear window":"The road you came in on.",
+	"Dog":"The dog wags its tail.","Cat":"The cat looks at you.","Radio":"The radio plays the weather report.",
+	"Windshield":"Wet pine trees, and the lake behind them.","Rear window":"The road you came in on.",
 }
 
 # Every click in the camper comes through here while the day before lasts.
@@ -176,7 +188,7 @@ func click(area: Object) -> void:
 		if step == "sticks" and label == "Dry branches":
 			hit = label
 			hit_area = area
-		else: say("Sticks first. The rest can wait for better weather.")
+		else: say("Get the dry branches first.")
 		return
 	if h.detail_mode == "fridge":
 		if step == "eat" and h.food > 0 and label in ["Canned food","Field ration","Jam","Sardines"]: h.eat_from_fridge(area)
@@ -185,7 +197,7 @@ func click(area: Object) -> void:
 		hit = label
 		hit_area = area
 		return
-	say(NOT_NOW.get(label,"%s. It has its place." % label))
+	say(NOT_NOW.get(label,"%s. You don't need it right now." % label))
 
 func _process(_delta: float) -> void:
 	if not active: return
@@ -261,7 +273,7 @@ func wake() -> void:
 	cam.rotation_degrees = Vector3(26,8,13)
 	line.text = ""
 	await pause(1.2)
-	line.text = "Thursday. Rain on the roof."
+	line.text = "Thursday. The last ordinary day."
 	await pause(2.6)
 	line.text = ""
 	for i in 2: lids[i].position.y = 0 if i == 0 else 350
@@ -282,8 +294,7 @@ func wake() -> void:
 
 func look() -> void:
 	step = "look"
-	say("Three days by the lake and not one fish. Still. It's warm in here, and it's yours.")
-	await pause(3.2)
+	await tell("You wake up in your camper by a lake. You are on vacation, and it is raining.")
 	say("Move the mouse to the edge of the screen to look around.")
 	var seen := [false,false]
 	var since := Time.get_ticks_msec()
@@ -295,18 +306,17 @@ func look() -> void:
 func drink() -> void:
 	step = "drink"
 	learn("water")
-	say("Your mouth is dry. The water is in the jug.")
-	nudge = "The water jug, on top of the fridge. Click it."
+	say("You are thirsty. The drop at the top of the screen shows it. Click the water jug to drink.")
+	nudge = "The water jug stands on top of the fridge. Click it."
 	await want("Water jug",["Enamel mug"])
 	h.drink_water()
 	await pause(2.2)
-	say("Better. What's in the jug is all there is, until you fill it again.")
-	await pause(2.8)
+	await tell("That helped. The water in the jug is all the water you have, until you find more and fill it.")
 
 func eat() -> void:
 	step = "eat"
 	learn("hunger")
-	say("Hungry, too. Food lives in the fridge.")
+	say("You are hungry too. Your food is in the fridge. Click it.")
 	nudge = "The fridge. Click it to look inside."
 	while true:
 		await want("Fridge")
@@ -314,17 +324,17 @@ func eat() -> void:
 		h.open_fridge()
 		await until(func(): return h.food < had or h.detail_mode != "fridge")
 		if h.food < had: break
-		say("You closed it again. You're still hungry.")
+		say("You are still hungry. Open the fridge and click some food.")
 	await pause(1.8)
-	if h.detail_mode == "fridge": say("Cold beans. Breakfast of kings. Right-click or Esc to go back.")
+	if h.detail_mode == "fridge": say("You are less hungry now. Right-click or press Esc to close the fridge.")
 	await until(func(): return h.detail_mode == "")
 	await pause(0.4)
 
 func leak() -> void:
 	step = "leak"
 	h.sound.play_fx("drip",-6.0)
-	say("Drip. The hatch again. The bucket is by the door.")
-	nudge = "Drip. Drip. The bucket, on the floor by the door."
+	say("The roof hatch is leaking. Click the bucket by the door to put it under the drip.")
+	nudge = "The bucket stands on the floor by the door. Click it."
 	await want("Bucket")
 	var area: Node3D = null
 	for a in h.interactables:
@@ -342,20 +352,19 @@ func leak() -> void:
 	h.sound.play_fx("drip",-5.0,1.2)
 	h.water = mini(24,h.water+2)
 	h.update_status()
-	say("Plink. Rain is water too, if you give it something to land in.")
-	await pause(3.0)
+	await tell("Rain is free drinking water, as long as you have a bucket or a pot to catch it in. Remember that.")
 
 func sticks() -> void:
 	step = "cold"
 	learn("warmth")
-	say("Cold, now that you're awake. The stove is in the back.")
-	nudge = "The little wood stove, in the back."
+	say("It is cold in here. The stove is at the back of the camper. Click it.")
+	nudge = "The little wood stove stands at the back of the camper. Click it."
 	await want("Wood stove")
-	say("Matches, yes. Sticks, no. There are always some lying along the trees outside.")
-	nudge = "The side door. There are sticks outside."
+	say("You have matches, but no wood. There are dry branches outside. Click the door.")
+	nudge = "Click the side door to go out and get wood."
 	await want("Door")
 	h.clear_choices()
-	say("The side door.")
+	say("It is raining, but it won't take long.")
 	var go := [false]
 	h.button("Step outside",func(): go[0] = true,h.choices)
 	await until(func(): return go[0])
@@ -364,35 +373,35 @@ func sticks() -> void:
 	await until(func(): return h.outdoor.active and not h.outdoor.walking)
 	learn("daylight")
 	h.clear_choices()
-	say("Wet air and pines. The suns up top are your day. Work costs some of it. Click the dry branches.")
+	say("The suns at the top of the screen are your daylight. Work outside costs daylight. Click the dry branches.")
 	while h.survival.sticks <= 0:
 		hit = ""
 		await until(func(): return hit == "Dry branches" or not h.outdoor.active)
 		if not h.outdoor.active:
-			say("Still no sticks. The door.")
+			say("You still need wood for the stove. Click the door.")
 			await want("Door")
 			h.outdoor.step_outside()
 			await until(func(): return h.outdoor.active and not h.outdoor.walking)
 			h.clear_choices()
 			continue
 		h.clear_choices()
-		say("What a job costs is on the button. Eating and drinking are free.")
+		say("The button shows how much daylight a job costs. Eating and drinking cost nothing.")
 		var took := [false]
 		h.button("Gather sticks · 1 daylight",func(): took[0] = true,h.choices)
 		await until(func(): return took[0] or not h.outdoor.active)
 		if took[0]:
 			await h.outdoor.gather_sticks(hit_area)
 			if h.survival.sticks <= 0: h.survival.give("sticks",1)
-			say("An armful of sticks, and one sun gone. Six a day. That's all anybody gets.")
+			say("You have wood for the stove, and you used one sun. You get six suns every day, so choose what is worth one.")
 	await until(func(): return not h.outdoor.active and h.detail_mode == "")
 
 func stove() -> void:
 	step = "stove"
-	say("Back in the dry.")
-	nudge = "The stove. You have sticks now."
+	say("Now you can light the stove. Click it.")
+	nudge = "The stove stands at the back of the camper. Click it."
 	await want("Wood stove")
 	h.look_view("stove",Vector3(0.84,1.74,-2.94),Vector3(1.46,1.10,-3.85),52)
-	say("Dry sticks, and a match.")
+	say("You put the branches in the stove.")
 	var lit := [false]
 	h.button("Light the stove",func(): lit[0] = true,h.choices)
 	await until(func(): return lit[0])
@@ -401,26 +410,25 @@ func stove() -> void:
 	h.clear_choices()
 	h.survival.warmth = 82
 	h.update_status()
-	say("It catches. The whole camper smells of pine.")
-	await pause(3.0)
+	await tell("The camper gets warm. When the nights are cold, a lit stove keeps you healthy.")
 	if h.detail_mode != "": h.close_detail()
 	await pause(0.6)
 
 func message() -> void:
 	step = "phone"
-	say("Something buzzes on the seat next to you.")
+	say("Your phone is buzzing.")
 	phone.charge = 62
 	phone.clock_text = "11:20"
 	phone.signal_bars = 2
 	phone.buzz(2)
 	await pause(1.4)
 	var pick: int = await phone.ask("Cal",[
-		["cal","Whitefish this weekend? Island's empty. Just us and the old fire tower."],
-		["cal","They say it's only down south, but I'm going up ahead tonight. You bring the camper."]],
+		["cal","Come to Whitefish Island this weekend? Just you and me and the old fire tower."],
+		["cal","Have you seen the news? People are getting sick down south. I'm going up there tonight. You come after me in the camper."]],
 		["I'll be there.","Are there fish?"])
 	await pause(1.3)
 	var reply := [["Good.","Knew it."],["There's beer.","Fish are your problem."]][pick] as Array
-	for one in [reply[0]+" "+reply[1],"North on 71, same as always. If you get lost: C and an arrow. Like when we were kids."]:
+	for one in [reply[0]+" "+reply[1],"Drive north on 71. I'll paint a C and an arrow on the way, like when we were kids. Follow them."]:
 		h.sound.play_fx("buzz",-13.0)
 		await phone.bubble("cal",one)
 		phone.note("Cal","cal",one)
@@ -428,15 +436,14 @@ func message() -> void:
 		await phone.wait_click(0.2 if quick else 0.0)
 	await phone.sink()
 	carry.answer = pick
-	say("Your brother. Whitefish Island, up on Lake of the Woods.")
-	await pause(2.8)
+	await tell("Cal is your brother. He is going to Whitefish Island, in a big lake far to the north, and he wants you to meet him there.")
 
 func neighbour() -> void:
 	step = "knock"
 	h.sound.play_fx("knock",-3.0)
 	if h.pets != null and h.pets.has_method("hear"): h.pets.hear("knock")
-	say("Somebody's at the door. Look before you open. Always.")
-	nudge = "The peephole in the side door."
+	say("Somebody is knocking. Click the peephole in the door to see who it is before you open.")
+	nudge = "The peephole is in the side door. Click it."
 	await want("Peephole",["Door"])
 	var v: Dictionary = {}
 	for p in h.survival.ROSTER:
@@ -478,30 +485,32 @@ func neighbour() -> void:
 	carry.neighbour = gave
 	h.survival.story.meet(v,"Two spots down at the lake. "+("I gave him my tape." if gave == "gave" else "I told him I had no tape. He could see it."))
 	h.survival.story.folk.back().says = "Morning, neighbor. Sorry to bother you in the rain."
-	say("You hear his boots go off through the puddles. People remember." if gave == "gave" else "The roll is right there on the shelf. He saw it. People remember.")
-	await pause(3.6)
+	await tell("Earl walks back to his trailer with your tape. People remember what you do for them." if gave == "gave" else "Earl saw the tape on your shelf. People remember when you lie to them.")
 
 func book() -> void:
 	step = "book"
-	say("The road book, top right. Everything you know goes in there. J opens it.")
-	nudge = "The book, in the top right corner."
+	say("Everything you learn is written in your road book. Click it in the top right corner, or press J.")
+	nudge = "The road book is in the top right corner. Click it."
 	h.survival.diary.clear()
 	h.survival.story.add_page("By the lake","Three days of rain, no fish. The hatch drips. Cal wants Whitefish this weekend: the island, the fire tower, him and me. North on 71." + (" Gave Earl my tape." if gave == "gave" else " Told Earl I had no tape. I had tape."))
 	var turned := [false]
 	while not turned[0]:
 		await until(func(): return h.has_node("Diary"))
 		var b = h.get_node("Diary")
+		var id: int = b.get_instance_id()
+		b = null
 		await until(func():
-			if not is_instance_valid(b) or b.is_queued_for_deletion(): return true
-			if b.turns > 0: turned[0] = true
+			var book_now: Object = instance_from_id(id) if is_instance_id_valid(id) else null
+			if book_now == null or book_now.is_queued_for_deletion(): return true
+			if book_now.turns > 0: turned[0] = true
 			return false)
 		await get_tree().process_frame
-		if not turned[0]: say("Turn a page while you're at it: the corners, the arrow keys or the mouse wheel.")
+		if not turned[0]: say("Open the book again and turn a page. Use the corners, the arrow keys or the mouse wheel.")
 	h.survival.diary_unread = false
 
 func leave() -> void:
 	step = "leave"
-	say("The rain is giving up. Home first, then north.")
+	say("The rain is stopping. You will drive home, pack, and leave for the island in the morning.")
 	await pause(2.4)
 	await fade_to(1.0,0.9)
 	line.text = "Late afternoon."
@@ -519,11 +528,11 @@ func leave() -> void:
 	say("Press %s to turn to the road." % preload("res://keys.gd").name_of("turn"))
 	nudge = ""
 	await until(func(): return h.looking_forward and not h.turning)
-	say("Then the windshield.")
+	say("Click the windshield to drive.")
 	nudge = "Click the windshield."
 	await want("Windshield")
 	h.clear_choices()
-	say("Two hours home. Pack, sleep, and up to Cal in the morning.")
+	say("It is two hours to your house.")
 	var go := [false]
 	h.button("Drive home",func(): go[0] = true,h.choices)
 	await until(func(): return go[0])

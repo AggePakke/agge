@@ -270,8 +270,8 @@ func morning() -> bool:
 				s.sick = maxi(s.sick,2)
 				return "Some of them weren't the berries you thought. Food +%d. Sick." % f
 			s.change_mood(3)
-			return "Sweet and sour, and they stain your hands. Food +%d. Mood +3." % f})
-		choice({"label":"Leave them","win":func(): return "Better not."})
+			return "You pick the berries, and they are good to eat. Food +%d. Mood +3." % f})
+		choice({"label":"Leave them","win":func(): return "You leave the berries. They could be poisonous."})
 	else:
 		s.morning_active = false
 		h.event_active = false

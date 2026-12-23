@@ -26,6 +26,13 @@ func until(what: String, test: Callable, limit := 40.0) -> void:
 	var spent := 0.0
 	while not test.call():
 		await process_frame
+		# v0.100: the lines that matter wait for a click.
+		if is_instance_valid(g) and g.choices != null:
+			for b in g.choices.get_children():
+				if b is Button and b.text == "Go on" and not b.is_queued_for_deletion():
+					await shot("read_"+g.message.text.substr(0,14).to_lower().replace(" ","_").replace(".","").replace("'",""),0.5)
+					if is_instance_valid(b) and not b.is_queued_for_deletion(): b.pressed.emit()
+					break
 		spent += root.get_process_delta_time()
 		if spent > limit:
 			fail("never: "+what)
@@ -220,6 +227,7 @@ func home(lied: bool) -> void:
 	hp.interact()
 	if hp.phase != "walkin": fail("the door did not open")
 	for i in 14:
+		if OS.get_environment("DAYONE") == "1": break
 		if quick or hp.phase != "walkin": break
 		await shot("walk_%d" % i,0.45)
 	await until("television",func(): return hp.phase == "broadcast",20)
@@ -238,5 +246,14 @@ func home(lied: bool) -> void:
 	press("Start the engine")
 	await until("the road",func(): return g.v4.driving,20)
 	if g.survival.matches < 1: fail("the things from the gravel are not in the camper")
+	if OS.get_environment("DAYONE") == "1":
+		await until("the page",func(): return g.get_children().any(func(c): return c.get_script() == load("res://letter.gd")),60)
+		await shot("page",1.2)
+		for c in g.get_children(): if c.get_script() == load("res://letter.gd"): c.away()
+		await until("the first stop",func(): return g.choices.get_child_count() > 0,20)
+		await shot("first_stop",0.8)
+		await key(KEY_SPACE)
+		await shot("cabin",2.0)
+		await shot("cabin2",4.0)
 	print("START_OK" if bad.is_empty() else "START_BAD %d" % bad.size())
 	quit(0 if bad.is_empty() else 1)

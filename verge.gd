@@ -13,12 +13,12 @@ const PATCHES={
 const PLANTS={
 	"lake":["shore_reeds_tall_alt","forest_cattails_clump","shore_reeds_tall","forest_rocks_round"],
 	"mountains":["creek_rocks_alt","forest_grass_tall","mossy_rock","forest_fern_low"],
-	"woods":["forest_tree_balsam_sapling","forest_fern_low","forest_deadfall_branches","fern"],
+	"woods":["forest_tree_balsam_sapling","forest_fern_low","fern"],
 	"roadside":["forest_grass_tall","dry_grass","forest_fern_low","forest_grass_tall"],
 	"campground":["forest_fern_low","forest_tree_balsam_sapling","fern","forest_grass_tall"],
 	"house":["forest_grass_tall","dry_grass","forest_bush_blueberry","forest_rocks_round"]
 }
-const HEIGHTS={"lake":[1.35,.96,1.12,.31],"mountains":[.53,.71,.36,.46],"woods":[1.85,.56,.27,.39],"house":[.95,.58,.75,.32],"roadside":[.95,.55,.5,.8],"campground":[.5,1.3,.4,.7]}
+const HEIGHTS={"lake":[1.35,.96,1.12,.31],"mountains":[.53,.71,.36,.46],"woods":[1.85,.56,.39],"house":[.95,.58,.75,.32],"roadside":[.95,.55,.5,.8],"campground":[.5,1.3,.4,.7]}
 
 static func dress(c,k:String):
 	var r:=RandomNumberGenerator.new()
@@ -30,7 +30,7 @@ static func dress(c,k:String):
 			if stem: c.summer_cover.append(stem)
 	for anchor in PATCHES[k]:
 		for i in (3 if k in ['lake','mountains'] else 5):
-			var id:=i%4
+			var id:int=i%PLANTS[k].size()
 			var x:float=anchor[0]+r.randf_range(-.74,.74)
 			var z:float=anchor[1]-r.randf_range(0,.68)
 			if k=='lake' and (-7.35<x and x< -5.3 or x>1.55 and x<4.4): continue

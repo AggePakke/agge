@@ -47,10 +47,10 @@ func morning(lines: Array) -> void:
 # v57: the same news, told different ways, so it doesn't become wallpaper.
 const START := ["Something is wrong at the end of the road behind you. Look out of the rear window.",
 	"The birds went quiet behind you at dawn. Look out of the rear window.",
-	"There's a dark smudge on the road you came in on. Look out of the rear window.",
+	"Something dark is moving on the road behind you. Look out of the rear window.",
 	"A smell on the wind from behind, sweet and wrong. Look out of the rear window."]
 const NEAR := {
-	3:["The shapes on the road behind you are closer than yesterday.","You can count them now, if you wanted to. You don't.","The smudge behind you has legs."],
+	3:["The shapes on the road behind you are closer than yesterday.","The dead on the road behind you are close now.","The dark spot on the road behind you is a crowd of the dead."],
 	2:["You can see them clearly from the rear window now. They're coming.","From the rear window you can see clothes, colors. They were people.","They don't hurry. They don't stop either."],
 	1:["They're right behind the camper. If you stay another night, they'll be here.","You can hear them from inside now, a low sound like a crowd far away.","Close enough to smell. Another night here and they'll be on you."],
 	0:["They're at the camper. Hands on the walls. Drive, now.","The camper rocks. Hands, everywhere. Drive.","Fingers at the rear window. Drive, now."]}

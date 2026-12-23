@@ -85,7 +85,7 @@ static func roadside(c) -> void:
 	c.trees_at(trees,6,9)
 	c.scatter(["dry_grass","forest_grass_tall","gray_rock","dry_grass"],20,Rect2(-9,3,18,8))
 	c.backdrop(preload("res://backdrops.gd").make("roadside",23),96)
-	c.branch(Vector3(-6.6,0,6.4)); c.branch(Vector3(5.6,0,6.6)); c.branch(Vector3(-7.4,0,8.0))
+	c.branches()
 
 # ---------- the campground ----------
 
@@ -149,7 +149,7 @@ static func campground(c) -> void:
 	c.trees_at(trees,7,11)
 	c.scatter(["pine_boughs","fern","brown_mushrooms","dry_grass"],16,Rect2(-9,3,18,8))
 	c.backdrop(preload("res://backdrops.gd").make("woods",9),80)
-	c.branch(Vector3(-7.6,0,6.6)); c.branch(Vector3(5.2,0,8.2)); c.branch(Vector3(2.0,0,12.0))
+	c.branches()
 
 # ---------- the car ----------
 

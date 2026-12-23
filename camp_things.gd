@@ -11,7 +11,7 @@ const ROOM := 1.5            # nothing grows this close to them
 # name: which kinds of place it does not belong in
 const NOT_IN := {"tent":["roadside","campground"],"picnic":["campground","woods","mountains"],"washing":["campground","roadside"],"dump":["lake","mountains","woods"],
 	"fence":["lake","campground"],"timber":["roadside"],"bike":["mountains"]}
-static func names() -> Array: return ["tent","shelter","picnic","washing","chairs","timber","dump","bike","luggage","fence"]
+static func names() -> Array: return ["tent","shelter","picnic","washing","chairs","dump","bike","luggage","fence"]
 
 static func build(c) -> Dictionary:
 	var all := {}

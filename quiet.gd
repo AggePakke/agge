@@ -153,26 +153,26 @@ func card() -> bool:
 			s.show_card("A quiet morning","The dog finds a stick and drops it at your feet. Then looks at you. Then at the stick.")
 			s.add_choice({"label":"Throw it","win":func():
 				s.change_mood(8)
-				return "You throw it until your arm aches. The dog would go on all day."})
+				return "You throw the stick until your arm hurts, and the dog brings it back every time."})
 		"passenger":
 			s.show_card("A quiet morning","%s laughs at something on the radio. A real laugh, out loud. Then looks embarrassed, then laughs again." % pname)
 			s.add_choice({"label":"Laugh with them","win":func():
 				moment(Vector3(-1.2,1.15,-1.72),50.0,1.8)
 				s.change_mood(6)
 				s.trust_change(5)
-				return "Neither of you can say afterwards what was funny."})
+				return "You both laugh until you can't remember what was funny."})
 		"wash":
 			s.show_card("A quiet morning","The water here is clear and very cold, and the sun is out.")
 			s.add_choice({"label":"Wash, properly","win":func():
 				s.change_mood(10)
-				return "You wash your hair for the first time in a week. You feel like a person."})
+				return "You wash your hair for the first time in a week, and you feel human again."})
 		_:
 			s.show_card("A quiet morning","A moose comes out of the trees and crosses the clearing. It doesn't hurry. Half way it stops and looks at the camper, and you hold your breath.")
 			s.road_animal("moose",13.0)
 			s.add_choice({"label":"Watch it go","win":func():
 				moment(Vector3(0.6,1.5,5.4),38.0,2.6)
 				s.change_mood(6)
-				return "You watch until the trees close behind it."})
+				return "You watch the moose until it disappears between the trees."})
 	return true
 
 # The night after: usually stars and nothing. Not always.

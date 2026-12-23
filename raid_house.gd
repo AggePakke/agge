@@ -58,7 +58,7 @@ signal finished
 func setup(host) -> void:
 	h = host
 	rng.randomize()
-	font = load("res://fonts/PixelifySans.ttf")
+	font = load("res://fonts/StillHereText.ttf")
 	tex = load("res://textures.gd")
 	view_tex = load("res://art/forrude.png") as Texture2D
 	build_materials()

@@ -107,7 +107,7 @@ var scare
 func setup(host) -> void:
 	h = host
 	rng.seed = 7731
-	font = load("res://fonts/PixelifySans.ttf")
+	font = load("res://fonts/StillHereText.ttf")
 	tex = load("res://textures.gd")
 	view_tex = load("res://art/forrude.png") as Texture2D
 	root = Node3D.new()
@@ -2091,12 +2091,12 @@ func start_gravel() -> void:
 	look_yaw = 150.0
 	look_pitch = -14.0
 	fade.color.a = 1.0
-	title_label.text = "Home. The back locker came open on the last bend."
+	title_label.text = "You are home. The back door of the camper came open on the way, and your things fell out."
 	h.sound.play_fx("engine",-16.0,0.7)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	create_tween().tween_property(fade,"color:a",0.0,1.4)
 	get_tree().create_timer(4.0).timeout.connect(func():
-		if phase == "gravel" and stowed.is_empty() and held.is_empty(): title_label.text = "Pick your things up off the gravel.")
+		if phase == "gravel" and stowed.is_empty() and held.is_empty(): title_label.text = "Pick your things up from the gravel and carry them to the camper.")
 
 # How many of the fallen things are not in the camper yet.
 func on_gravel() -> int:
@@ -2163,7 +2163,7 @@ func start_clock():
 	camera.rotation_degrees = Vector3(look_pitch,look_yaw,0)
 	phase = "look"
 	clock = LOOK_TIME
-	title_label.text = "Look around. Soon you'll have to move fast."
+	title_label.text = "The dead are in the city. Look around and choose what to bring. Soon you must run."
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	update_hud()
 
@@ -2220,7 +2220,7 @@ func _process(delta: float) -> void:
 		if phase == "look" and clock <= 0.0:
 			phase = "pack"
 			clock = PACK_TIME
-			title_label.text = "The back door! Grab what you can and get to the camper."
+			title_label.text = "They are at the back door! Carry what you can to the camper."
 			open_back_door()
 			if cuts:
 				phase = "breach"
@@ -2516,7 +2516,7 @@ func interact() -> void:
 			names.append(item[0])
 		title_label.text = "Loaded: " + ", ".join(names)
 		held.clear()
-		if phase == "gravel": title_label.text = "That's all of it. The key is in your pocket." if on_gravel() == 0 else "In the camper. There's more on the ground."
+		if phase == "gravel": title_label.text = "That was everything. Now go into the house." if on_gravel() == 0 else "It is in the camper. There is more on the ground."
 		get_tree().create_timer(2.0).timeout.connect(clear_title.bind("Loaded"))
 		return
 	if phase == "pack" and house_use(): return
@@ -2530,7 +2530,7 @@ func interact() -> void:
 		warn("NO MORE SPACE" if slots_used() >= HANDS else "NOT ENOUGH SPACE  (needs %d slots)" % slots)
 		return
 	held.append([name_value,slots,focus.get_meta("texture")])
-	if phase == "gravel": title_label.text = "You can carry three things. The marked spot by the camper takes them." if held.size() == 1 else title_label.text
+	if phase == "gravel": title_label.text = "You can carry three things at a time. Put them in the camper at the marked spot." if held.size() == 1 else title_label.text
 	make_noise(1.2 if sneaking else 3.5)
 	pickups.erase(focus)
 	focus.queue_free()
@@ -2575,7 +2575,7 @@ func finish(early: bool) -> void:
 	var lost: Array = []
 	for item in held: lost.append(item[0])
 	held.clear()
-	title_label.text = "You pull the door shut and drive." if early else "Time's up. Something is moving between the trees. You drive."
+	title_label.text = "You pull the door shut and drive." if early else "They are coming through the trees. You have to drive now."
 	prompt_label.text = ""
 	var t := create_tween()
 	if cuts:

@@ -853,10 +853,7 @@ func open_hatch_view() -> void:
 	hatch_rest = hatch.rotation_degrees.x
 	var t := create_tween().set_trans(Tween.TRANS_SINE)
 	t.tween_property(hatch,"rotation_degrees:x",62.0,0.6)
-	message.text = "You push the roof hatch open and look up at the sky and the treetops."
-	if not night:
-		var watch := button("Keep watch from the roof · 1 daylight",func(): survival.jobs.keep_watch(),choices)
-		watch.disabled = energy <= 0 or survival.jobs.watch_day == day
+	message.text = "It is dark, and you can't see the tree line from up here." if night else survival.jobs.sky_words()
 	button("Back [Esc]",close_detail,choices)
 
 func close_detail(instant: bool = false) -> void:
@@ -892,6 +889,7 @@ func close_detail(instant: bool = false) -> void:
 	clear_choices()
 	message.text = ""
 	if was_fridge and not instant and ambush != null: ambush.after_fridge()
+	if night and survival.current_event == "banken": survival.still_there.call_deferred()
 
 func open_peephole() -> void:
 	if (event_active and survival.current_event != "banken") or turning or animation_busy: return
@@ -1768,7 +1766,7 @@ func sync_bottles() -> void:
 			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 			sp.transparent = true
-			sp.position = Vector3(-0.21+i*0.085,-0.24+0.105,0.01*(i%2))
+			sp.position = Vector3(-0.21+i*0.085,1.0525-1.17+0.105,0.01*(i%2))
 			bottle_area.add_child(sp)
 			bottle_sprites.append(sp)
 	var full: int = survival.bottles_full
@@ -2330,7 +2328,7 @@ func play_rain() -> void:
 	audio.play()
 
 func target_under_mouse() -> Dictionary:
-	if nightfx != null and nightfx.focused: return {}
+	if nightfx != null and nightfx.focused and survival.prepared.is_empty(): return {}
 	if get_viewport().gui_get_hovered_control() is BaseButton: return {}
 	return target_at_viewport_point(get_global_mouse_position() / size * Vector2(viewport.size))
 
@@ -2426,6 +2424,8 @@ func autosave() -> void:
 
 var phone
 var tally
+var tags     # v0.100
+var first    # v0.100, first_days.gd
 var busy_for := 0.0
 
 # v0.99: a safety net. No scene in the camper holds you for a minute; if
@@ -2493,6 +2493,14 @@ func _process(delta: float) -> void:
 		tally = preload("res://tally.gd").new()
 		tally.setup(self)
 	if tally != null: tally.tick(delta)
+	if tags == null and survival != null and ui != null:
+		tags = preload("res://tags.gd").new()
+		tags.setup(self)
+		first = preload("res://first_days.gd").new()
+		first.setup(self)
+	if tags != null:
+		tags.tick()
+		first.tick()
 	unstick(delta)
 	if camera == null or not is_instance_valid(companion): return
 	ticks += delta
@@ -2504,10 +2512,13 @@ func _process(delta: float) -> void:
 	var show_hud: bool = stage == null or not stage.cinematic
 	if ui != null: ui.show_hud(show_hud and detail_mode != "peephole" and not (vigil != null and vigil.active))
 	var hit := target_under_mouse()
-	hover_label.text = hover_text(hit.collider) if hit else ""
+	var under: Node = hit.collider if hit else null
+	if tags != null and tags.over() != null: under = tags.over()
+	hover_label.text = hover_text(under) if under else ""
+	if tags != null and tags.names(under): hover_label.text = ""
 	if ui != null: ui.process_hover()
 	if interaction_visuals != null:
-		interaction_visuals.hover(hit.collider if hit else null)
+		interaction_visuals.hover(under)
 		interaction_visuals.shimmer()
 	if choices != null:
 		choices.reset_size()
@@ -2580,6 +2591,9 @@ func update_head(delta: float) -> void:
 		if absf(dx) > 0.28: target_yaw = -signf(dx)*clampf((absf(dx)-0.28)/0.2,0,1)*34.0
 		var dy := m.y-0.5
 		if absf(dy) > 0.30 and m.y < 0.85: target_pitch = -signf(dy)*clampf((absf(dy)-0.30)/0.18,0,1)*12.0
+	if tags != null and tags.over() != null:     # on a tag the head keeps still
+		target_yaw = yaw
+		target_pitch = pitch
 	yaw = lerpf(yaw,target_yaw,clampf(delta*3.0,0,1))
 	pitch = lerpf(pitch,target_pitch,clampf(delta*3.0,0,1))
 	var py: float = pov.yaw if pov != null else 0.0

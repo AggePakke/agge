@@ -39,7 +39,7 @@ const HAZARDS := ["deer","debris","car","body"]
 
 func hazard() -> void:
 	var kind: String = HAZARDS[h.rng.randi() % HAZARDS.size()]
-	ev.card("Something on the road","A shape in your lane, still far off. It doesn't move.")
+	ev.card("Something on the road","Something is lying on the road in front of you. It doesn't move.")
 	ev.choice({"label":"Brake","win":func(): return brake(kind)})
 	ev.choice({"label":"Swerve","win":func(): return swerve(kind)})
 	ev.choice({"label":"Drive through","win":func(): return through(kind)})
@@ -82,7 +82,7 @@ func through(kind: String) -> String:
 			return "A stalled car. You shove it aside with the bumper. Health -%d." % ev.hurt(3,7)
 	s.change_mood(-4)
 	s.jobs.wear = mini(100,s.jobs.wear + 4)
-	return "A thump under the wheels. You don't look in the mirror."
+	return "You drive over it with a thump and keep going."
 
 func dead_map() -> void:
 	ev.card("A man in the ditch","He's been dead a while. There's something folded in his jacket pocket.")
@@ -92,7 +92,7 @@ func dead_map() -> void:
 			map_lead = true
 			return "A road map, soft from the rain. One road is circled in pen, hard, twice.",
 		"lose":func(): return "His hand closes on your wrist. You tear free. Health -%d." % ev.hurt(4,9)})
-	ev.choice({"label":"Leave him","win":func(): return "You leave him to the ditch."})
+	ev.choice({"label":"Leave him","win":func(): return "You leave the dead man alone."})
 
 # From places.arrive(): the circled road was either what he hoped, or why he's dead.
 func arrive_mapped() -> void:
@@ -129,12 +129,12 @@ func mother() -> void:
 		s.change_mood(4)
 		owed_day = h.day + h.rng.randi_range(4,8)
 		if ev.has_p(): s.remember("the woman and the boy you gave water to",3)
-		return "She doesn't say thank you. She just nods, for a long time."})
+		return "You fill the bottle. The woman nods at you, and the boy drinks right away."})
 	ev.choice({"label":"Send them on","win":func():
 		owed_day = 0
 		if ev.has_p(): s.remember("the woman and the boy you sent on, thirsty",-3)
 		s.change_mood(-5)
-		return "The boy looks back twice."})
+		return "You send them away without water. The boy looks back at you."})
 
 # The morning, from survival.overnight().
 func morning(lines: Array) -> void:
@@ -165,10 +165,10 @@ func bag_trade() -> void:
 	var price: String = {"food":"one of your tins","water":"two liters of your water","batteries":"one of your batteries","tape":"your roll of tape"}[want[0]]
 	ev.card("A trade","A man at the door with a duffel bag, %s. He wants %s for it. He won't open it." % [bag[0],price])
 	ev.choice({"label":"Trade","cost":{want[0]:want[1]},"win":func():
-		if honest: return "He was telling the truth. %s +%d." % [str(bag[3]),s.give(bag[1],int(bag[2]))]
+		if honest: return "You open the bag, and the man told the truth. %s +%d." % [str(bag[3]),s.give(bag[1],int(bag[2]))]
 		s.change_mood(-3)
-		return "Rocks wrapped in wet newspaper. He's already gone."})
-	ev.choice({"label":"No deal","win":func(): return "He shrugs and walks on."})
+		return "There are only rocks in the bag. The man is already gone."})
+	ev.choice({"label":"No deal","win":func(): return "You say no, and the man walks on."})
 
 func sick_passenger() -> void:
 	sick_seen = h.day
@@ -197,4 +197,4 @@ func lure() -> String:
 	h.food -= 1
 	h.update_status()
 	s.horde.dist += 1
-	return "You walk a can back along the road and open it on the asphalt. Then you walk back fast."
+	return "You put an open can of food on the road behind you, so the dead go there and not to you."

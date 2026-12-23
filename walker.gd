@@ -66,18 +66,18 @@ func road() -> bool:
 func walking() -> void:
 	var p := person()
 	s.result_title = ""
-	s.show_card("Someone walking","You've barely pulled in when a man comes by on foot with a pack, going north, the same way you are. He doesn't put out a thumb.")
+	s.show_card("Someone walking","Just after you stop, a man with a backpack walks past. He is going north, like you, but he doesn't ask for a ride.")
 	# v0.99: himself, walking, and in front of the trees. The painted one stood
 	# at a random spot at the edge of the woods, and often you never saw him.
 	if not s.road_person(p,6.0,true): s.road_sight(str(p.sprite),1.8,10.0)
 	look(Vector3(0.1,1.5,5.4),44.0)
 	s.add_choice({"label":"Let him walk","win":func():
 		step(1)
-		return "He lifts one hand, without looking up, and goes on."})
+		return "He raises one hand to say hello, and walks on."})
 	s.add_choice({"label":"Go out and hand him a bottle","cost":{"bottle":1},"win":func():
 		s.walker_kind = true
 		step(1)
-		return "He drinks half, caps it and nods. \"Keep going. I'll see you up there.\""})
+		return "He drinks half of the water and nods. \"Keep going. I'll see you up there.\""})
 
 # The morning after a drive: he slept near you, and went on before light.
 func morning(lines: Array) -> void:

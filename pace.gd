@@ -18,7 +18,7 @@ const NIGHT_FROM := {
 const WINTER_ONLY := ["kulde","hagl","m_freeze"]
 
 # The first day a job can be done, for somebody new.
-const JOB_FROM := {"wood":2,"fire":2,"hunt":2,"fish":3,"snare":3,"afternoon":3,"repair":4,"strip":4,"watch":4,"away":5,"build":5,"send":6}
+const JOB_FROM := {"wood":1,"fire":1,"hunt":2,"fish":3,"snare":3,"afternoon":3,"repair":4,"strip":4,"watch":4,"away":5,"build":5,"send":6}
 # The page from the road book that comes with a new day.
 const PAGES := {2:"day2",3:"day3",4:"day4",5:"day5",6:"day6"}
 

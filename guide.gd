@@ -8,7 +8,8 @@ extends CanvasLayer
 # switched off under Settings. It never says which choice is good.
 const Keys = preload("res://keys.gd")
 const RECORDS := "user://records.cfg"
-const SHOW_FOR := 15.0
+const SEEN := "guide100"        # v0.100: new words, so everybody sees them once
+const SHOW_FOR := 22.0
 
 var h
 var cards := {}
@@ -34,9 +35,9 @@ func setup(host) -> void:
 		cards[entry.id] = entry
 	var cfg := ConfigFile.new()
 	if preload("res://save_game.gd").safe_load(cfg,RECORDS) == OK and OS.get_environment("STILL_HERE_GUIDE_FRESH") != "1":
-		for k in cfg.get_section_keys("guide") if cfg.has_section("guide") else []: seen[k] = true
+		for k in cfg.get_section_keys(SEEN) if cfg.has_section(SEEN) else []: seen[k] = true
 	var f := FontFile.new()
-	f.data = load("res://fonts/PixelifySans.ttf").data
+	f.data = load("res://fonts/StillHereText.ttf").data
 	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 	f.hinting = TextServer.HINTING_NONE
 	font = FontVariation.new()
@@ -102,7 +103,7 @@ func remember(id: String) -> void:
 	seen[id] = true
 	var cfg := ConfigFile.new()
 	preload("res://save_game.gd").safe_load(cfg,RECORDS)
-	cfg.set_value("guide",id,true)
+	cfg.set_value(SEEN,id,true)
 	preload("res://save_game.gd").safe_save(cfg,RECORDS)
 
 func present(id: String) -> void:

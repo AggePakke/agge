@@ -78,10 +78,11 @@ func setup(survival) -> void:
 
 # The opening, after you get away from the house.
 const VOICEMAIL := [
-	"It's me. Don't call back, the lines are going.",
-	"Listen. I'm on 71 already. They're taking people on Whitefish. The island, the fire tower.",
-	"I'll wait for you there. I'll leave marks on the way so you know I made it. C, and an arrow.",
-	"Bring the dog. Bring-"]
+	"It's Cal. Don't call back, the lines are going down.",
+	"The dead are getting up. One bite and you're one of them, so don't let anybody in who's been bitten.",
+	"I'm driving to Whitefish Island, up north. There are people there, and those things can't cross the water.",
+	"Take the camper and drive north on 71. I'll paint a C and an arrow along the road, so you can follow me.",
+	"I'll wait for you. Bring the dog. Bring-"]
 
 # The phone as a thing is for people; tests that press buttons get the card.
 func real_phone() -> bool:
@@ -114,7 +115,7 @@ func morning_phone() -> void:
 	if h.day >= 5:
 		if h.day == 5:
 			clip("the phone","Dead","Held the button for a minute. Nothing. I put it in the glovebox, face down. Whitefish, Cal. I don't need a phone to know that.")
-			h.message.text = "The phone doesn't come on any more. You put it in the glovebox, face down."
+			h.message.text = "The phone is dead. There will be no more messages from Cal, but you know where he is going: Whitefish Island."
 		return
 	var m: Array = preload("res://signs.gd").PHONE[h.day]
 	h.event_active = true
@@ -131,7 +132,7 @@ func morning_phone() -> void:
 		clip("the phone",str(t[0]),str(t[1]))
 	await p.read(m[0],words)
 	h.event_active = false
-	if h.day == 4: h.message.text = "Three percent. Whitefish. Look for the C."
+	if h.day == 4: h.message.text = "The phone is almost dead. Cal is on Whitefish Island. Look for the letter C along the road."
 
 func show_letter() -> void:
 	var l := letter.duplicate()
@@ -142,7 +143,7 @@ func prologue() -> void:
 	if real_phone():
 		hear_voicemail()
 		var first: String = s.apply_start()
-		add_page("Cal","Cal left a message. North on 71, to an island with a fire tower. He'll leave marks: C and an arrow. I'm going." + ((" " + first) if first != "" else "") + "\n\n" + " ".join(s.diary_hints(0)))
+		add_page("Cal","The dead are walking. One bite is enough. Cal has gone to Whitefish Island in the north, where they can't cross the water, and he is waiting for me there. He marks the road with a C and an arrow. The camper has to get me that far." + ((" " + first) if first != "" else "") + "\n\n" + " ".join(s.diary_hints(0)))
 		return
 	s.jobs.open_card("Voicemail","One bar of signal. One message, an hour old. Cal's voice, out of breath:\n\"It's me. Don't call back, the lines are going. Listen. Drive north on 71. There's an island on Lake of the Woods, Whitefish. A fire tower. They're taking people. I'll wait for you there, and I'll leave marks on the way so you know I made it. C, and an arrow. Bring the dog. Bring-\"\nThe message ends there.")
 	s.add_choice({"label":"Play it again","win":func():
@@ -157,7 +158,7 @@ func prologue() -> void:
 	# v69 (B): the first page holds the first note to self, so day 1 has
 	# something to go on before the first night.
 	var start_line: String = s.apply_start()
-	add_page("Cal","Cal left a message. North on 71, to an island with a fire tower. He'll leave marks: C and an arrow. I'm going." + ((" " + start_line) if start_line != "" else "") + "\n\n" + " ".join(s.diary_hints(0)))
+	add_page("Cal","The dead are walking. One bite is enough. Cal has gone to Whitefish Island in the north, where they can't cross the water, and he is waiting for me there. He marks the road with a C and an arrow. The camper has to get me that far." + ((" " + start_line) if start_line != "" else "") + "\n\n" + " ".join(s.diary_hints(0)))
 
 # Something to keep between the pages: a letter, a line off the radio.
 func clip(kind: String, title: String, text: String) -> void:
@@ -191,12 +192,12 @@ func on_drive() -> bool:
 	if h.day < int(b[1]) and not s.roll(55): return false
 	match str(b[2]):
 		"mark":
-			s.jobs.pending_note = "On the back of a road sign, sprayed in orange: a C, and an arrow pointing north. The paint has run a little. Cal was here."
+			s.jobs.pending_note = "Somebody has painted an orange C and an arrow on a road sign. The arrow points north. Cal was here!"
 			add_page("A mark","A C and an arrow on the back of a road sign. Orange paint. He made it this far.")
 			trace("The first one: a C and an arrow, orange paint, on the back of a road sign.")
 			s.change_mood(6)
 		"jacket":
-			s.jobs.pending_note = "Hanging on a fence post by the road: Cal's green work jacket, the one with the burn on the sleeve. A note in the pocket: \"Low on gas. Walking to the marina at Nestor Falls. Boats there. -C\""
+			s.jobs.pending_note = "Cal's green jacket hangs on a fence post by the road. There is a note in the pocket: \"I'm out of gas. I'm walking to the marina at Nestor Falls. There are boats there. -C\""
 			add_page("His jacket","Cal's jacket at a gas station. He's on foot now, heading for a marina. I took the jacket.")
 			trace("His green jacket on a fence post. He's on foot, heading for the marina at Nestor Falls.")
 			letter = ["Low on gas. Walking to the marina at Nestor Falls. Boats there.","C"]

@@ -54,6 +54,7 @@ func make_contours(node: Node3D, result: Array) -> void:
 func refresh_hover() -> void:
 	if not is_instance_valid(highlighted_sprite) or not is_instance_valid(current): return
 	var sprite := highlighted_sprite
+	if sprite.texture == null: return
 	var base: Color = sprite.get_meta("dusk_base",original_tint)
 	var ready := usable(current)
 	sprite.modulate = base * (Color(1.025,1.055,1.02) if ready else Color(1.035,1.035,1.035))
@@ -76,7 +77,7 @@ func hover(area) -> void:
 	current = target
 	if current == null: return
 	for node in current.get_children():
-		if node is Sprite3D and node.visible:
+		if node is Sprite3D and node.visible and node.texture != null:
 			highlighted_sprite = node
 			original_tint = node.get_meta("dusk_base",node.modulate)
 			refresh_hover()

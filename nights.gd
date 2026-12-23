@@ -96,129 +96,129 @@ func more(event: String) -> void:
 	match event:
 		"lys":
 			spend({"blankets":1},"Hang the blanket over the windshield",90,
-				func(): return "From outside there's nothing here but an old camper. They look for as long as it takes to smoke one cigarette. The blanket's torn where you nailed it.",
-				func(): return "It slides down at the wrong moment. For a second you're looking right at each other. They take %s." % s.ev.lose_random(1))
+				func(): return "The people outside think the camper is empty, and after a while they leave. The blanket tore when you took it down.",
+				func(): return "The blanket slides down, and they see you. They break in and take %s." % s.ev.lose_random(1))
 			with("Walkie-talkie","Call them up",55,
-				func(): return "\"Jesus,\" somebody says. \"There's a person in there.\" They leave a bag on the step: %s." % s.ev.random_loot(1),
+				func(): return "\"There's a person in there,\" somebody says. They leave a bag for you on the step: %s." % s.ev.random_loot(1),
 				func():
 					s.noise += 1
-					return "No answer, but the engine stops. They sit out there and listen to you breathing.")
+					return "Nobody answers, but the car stops. They stay outside until morning, and you don't dare to sleep.")
 		"raab":
 			with("Pot","Beat three times on the pot",70,
 				func():
 					s.change_mood(4)
-					return "Three short. After a while, three short back, further off, and then further off. They've found the road.",
+					return "You bang on the pot, and the voice follows the sound until it finds the road. Whoever it was is safe now.",
 				func():
 					s.noise += 1
-					return "It stops calling. Something else has started to move.")
+					return "The voice stops. But something else has heard the pot, and now it is walking this way.")
 			with("Flare","Send up a flare",75,
 				func():
 					s.gear.use_up("Flare")
 					s.change_mood(5)
-					return "The whole wood goes red. Somebody stands up in it with both arms in the air. In the morning there's a thank you on the step: %s." % s.ev.random_loot(1),
+					return "The flare lights up the forest, and somebody waves with both arms. In the morning there is a thank-you gift on the step: %s." % s.ev.random_loot(1),
 				func():
 					s.gear.use_up("Flare")
 					s.noise += 1
-					return "It lights up the trees. There are a good many of them, and none of them is calling.")
+					return "The flare lights up the forest. The dead are standing between the trees, and now they know where you are.")
 		"skud":
 			spend({"blankets":1},"Cover the rear window",93,
-				func(): return "A flashlight goes along the side of the camper and finds nothing worth stopping for.",
-				func(): return "They see it move. The window comes in over you. Health -%d." % hurt(3,6))
+				func(): return "Somebody shines a flashlight at the camper, but they see nothing inside and walk on.",
+				func(): return "They see the curtain move and smash the window. The glass cuts you. Health -%d." % hurt(3,6))
 			with("Binoculars","Find out where it came from",72,
 				func():
 					s.stop_bonus = 1
-					return "Two flashes on the ridge, both pointing the other way. Whoever they were after, they've left something behind up there.",
-				func(): return "The lens catches the light. The next one goes through the wall. Health -%d." % hurt(5,9))
+					return "Through the binoculars you see two people shooting on the ridge, but not at you. When they leave, they leave a bag behind.",
+				func(): return "They see the light in your binoculars and shoot at the camper. You are hit by splinters. Health -%d." % hurt(5,9))
 		"radiostemme":
 			with("Walkie-talkie","Answer them",58,
 				func():
 					s.stop_bonus = 1
 					s.change_mood(4)
-					return "\"You're real,\" the voice says. She reads you the last two numbers, slowly, twice.",
+					return "\"You're real,\" the voice says. She reads the last two numbers to you, and now you know where the food is.",
 				func():
 					s.noise += 1
-					return "\"Say again,\" the voice says. \"Say where you are.\" Behind it, very low, somebody laughs.")
+					return "\"Say where you are,\" the voice says. Behind it somebody laughs. You turn the radio off. It was a trap.")
 			with("Radio","Find the same voice on the big radio",66,
 				func():
 					s.stop_bonus = 1
-					return "It's there too, clearer, on two stations at once. You write the numbers on your arm.",
-				func(): return "You turn the dial all night. In the end you're not sure there was a voice.")
+					return "The voice is clearer on the big radio. You write the numbers down, and now you know where the food is.",
+				func(): return "You turn the dial all night, but you don't find the voice again.")
 			spend({"batteries":1},"Listen until it's light",82,
 				func():
 					s.stop_bonus = 1
-					return "It goes round. On the ninth time you have all the numbers.",
-				func(): return "It goes round. There's a number missing, and it's the same one every time.")
+					return "The message repeats all night. In the end you have all the numbers, and you know where the food is.",
+				func(): return "The message repeats all night, but one number is always missing. You can't use it.")
 		"vildsvin":
 			with("Pot","Bang the pot",72,
-				func(): return "It stands quite still, offended. Then it leaves, through a bush, without going round.",
-				func(): return "It answers. The whole camper jumps. Health -%d." % hurt(4,8))
+				func(): return "The noise scares the boar. It runs off through the bushes.",
+				func(): return "The noise makes the boar angry, and it rams the camper. You fall. Health -%d." % hurt(4,8))
 			spend({"matches":1},"Hold a burning rag out of the door",80,
-				func(): return "It has smelled fire before. It's gone before the rag burns down.",
-				func(): return "It smells the fire, and it doesn't like it, and you're holding it. Health -%d." % hurt(5,9))
+				func(): return "The boar is afraid of the fire and runs away.",
+				func(): return "The boar attacks the fire, and you are the one holding it. Health -%d." % hurt(5,9))
 		"storm":
 			spend({"blankets":1},"Stuff a blanket round the hatch",84,
-				func(): return "It hums, like a bottle when you blow across it. But it's dry.",
-				func(): return "It gets sucked out through the gap in one go. You see it once more, high up. Water %d." % s.give("water",-1))
+				func(): return "The blanket keeps the hatch tight, and no water gets in.",
+				func(): return "The wind pulls the blanket out through the hatch, and the jug falls over. Water %d." % s.give("water",-1))
 		"tag":
 			spend({"matches":1},"Smoke it off the roof",78,
-				func(): return "You hold a wet, burning rag up under the hatch. It coughs. That's the part you'll remember.",
-				func(): return "The smoke stays with you. The thing on the roof does too. Health -%d." % hurt(4,7))
+				func(): return "You hold a smoking rag up under the hatch. Something coughs on the roof, and then it climbs down.",
+				func(): return "The smoke only fills the camper. You cough all night, and the thing on the roof stays. Health -%d." % hurt(4,7))
 			with("Radio","Turn the radio up",48,
-				func(): return "It listens. You'd swear it listens. When the song's over it climbs down.",
+				func(): return "The thing on the roof stands still and listens to the music. When the song ends, it climbs down and leaves.",
 				func():
 					s.noise += 1
-					return "Now there are two of them up there.")
+					return "The music calls another one. Now there are two of them on the roof.")
 		"under":
 			spend({"raw_meat":1},"Throw meat to the trees",88,
-				func(): return "The dragging stops, turns round, and goes after it. It takes a long time to get there.",
-				func(): return "Something else gets there first. The one under the floor stays. Water %d." % s.give("water",-2))
+				func(): return "The thing under the camper crawls after the meat, and you are left alone.",
+				func(): return "Another animal takes the meat. The thing under the floor stays and breaks a water pipe. Water %d." % s.give("water",-2))
 		"vindue":
 			spend({"raw_meat":1},"Throw raw meat out the door",74,
-				func(): return "The face goes, sideways. You hear it eat for longer than there was meat.",
-				func(): return "It eats and comes back to the same place on the glass, wetter. This time it gets in as far as the shoulder. Health -%d." % hurt(6,10))
+				func(): return "The face leaves the window to eat the meat, and it doesn't come back.",
+				func(): return "It eats the meat and comes back. It breaks the window and claws you before you push it out. Health -%d." % hurt(6,10))
 			with("Flare","Hold a flare up to the glass",86,
 				func():
 					s.gear.use_up("Flare")
-					return "Its eyes don't close, but the rest of it goes backwards.",
+					return "The dead can't stand the bright flare. It backs away from the window and disappears.",
 				func():
 					s.gear.use_up("Flare")
-					return "The heat takes the glass, and then there's nothing between you. Health -%d." % hurt(8,12))
+					return "The heat breaks the window, and it gets hold of you. Health -%d." % hurt(8,12))
 		"soevnloes":
 			with("Notebook","Write it down",88,
 				func():
 					s.change_mood(5)
-					return "You write until there's nothing left that has to be remembered before morning. Then you sleep.",
-				func(): return "You read what you've written. You wish you hadn't.")
+					return "You write down everything you are worried about. After that you can sleep.",
+				func(): return "You write down everything you are worried about. Reading it only makes it worse.")
 			if h.has_cat: s.ev.choice({"label":"Let the cat lie on your chest","pct":80,"win":func():
 				s.change_mood(5)
-				return "Nine pounds, exactly where it's heavy. You sleep like that until it wants breakfast.",
-				"lose":func(): return "It has other plans tonight. You lie there and listen to them."})
+				return "The cat lies on your chest and purrs, and you sleep until it wants breakfast.",
+				"lose":func(): return "The cat won't lie still, and it keeps you awake all night."})
 		"m_woman2":
 			with("Radio","Play her the same song",85,
 				func():
 					s.change_mood(3)
-					return "She puts her hand flat on the glass while it lasts. When it's over there's only the hand, and then not that either.",
-				func(): return "It's the wrong song. The glass cracks from one side to the other. Health -%d." % hurt(5,9))
+					return "She puts her hand on the window and listens. When the song is over, she is gone.",
+				func(): return "It is the wrong song. She hits the window until it cracks, and the glass cuts you. Health -%d." % hurt(5,9))
 			spend({"blankets":1},"Hang a blanket over the glass",76,
-				func(): return "You hear her nails find the edge of it, and follow the edge, and give up.",
+				func(): return "You hear her nails on the glass, but she can't see you, and in the end she leaves.",
 				func():
 					s.change_mood(-5)
-					return "In the morning it's folded, on the bench, on the inside.")
+					return "In the morning the blanket lies folded on the bench. You didn't do that. She has been inside.")
 		"l_ice":
 			spend({"matches":1},"Light a match in the window",78,
 				func():
 					s.change_mood(5)
-					return "Out there one of the lamps goes up and down. Then the next one. It goes all the way across.",
-				func(): return "They all turn towards you. You blow it out, and you count to three hundred.")
+					return "You hold a match up in the window. Out on the lake the lamps move up and down. They are greeting you.",
+				func(): return "All the lamps turn towards your match. You blow it out and don't dare to move until they are gone.")
 			with("Walkie-talkie","Ask who's out there",60,
-				func(): return "\"Don't walk on it,\" somebody says. \"It holds the lamps. It won't hold you.\" They leave you what they can't carry: %s." % s.ev.random_loot(1),
+				func(): return "\"The ice is too thin, don't walk on it,\" somebody says. They give you what they can't carry: %s." % s.ev.random_loot(1),
 				func():
 					s.change_mood(-4)
-					return "One by one, the lamps go out, from the far end.")
+					return "Nobody answers. One by one, the lamps go out.")
 		"l_herd":
 			spend({"blankets":1},"Cover the windows and lie down",92,
-				func(): return "They go past until it's light. A shoulder, a sleeve, a shoulder. Not one of them stops.",
-				func(): return "One of them leans on the wall to rest. Then one more. Then the wall gives a little. Health -%d." % hurt(6,10))
+				func(): return "The dead walk past the camper all night, but none of them know that you are inside.",
+				func(): return "The dead lean against the wall until it bends, and a shelf falls on you. Health -%d." % hurt(6,10))
 
 # ----------------------------------------------------------- the versions
 
@@ -235,19 +235,19 @@ func version(event: String) -> void:
 	now = "%s:%d" % [event,v]
 	match now:
 		"lys:1":
-			title("Headlights, and a horn","car_far",-6.0)
+			title("A car is honking outside","car_far",-6.0)
 			tune("Kill the lights",18)
 			turn("Signal",88,func():
 				var loot: String = s.ev.random_loot(2)
 				s.change_mood(6)
-				return "A woman, two children and a dead battery. You push, they start. They won't go before you've taken something: %s." % loot)
+				return "It is a woman with two children, and their car won't start. You help them, and they give you %s." % loot)
 			turn("Call them up",92)
 		"lys:2":
-			title("Headlights, engine off","door",-14.0,0.8)
+			title("A car stops outside","door",-14.0,0.8)
 			tune("Kill the lights",-22)
 			turn("Signal",12,null,func():
 				var dmg := hurt(7,11)
-				return "They were waiting to see if there was anybody. They take %s, and you get a boot in the ribs. Health -%d." % [s.ev.lose_random(3),dmg])
+				return "They were waiting to see if anybody was here. They break in, kick you and take %s. Health -%d." % [s.ev.lose_random(3),dmg])
 			turn("Call them up",15)
 		"raab:1":
 			title("A voice that knows your name","breath",-5.0,0.8)
@@ -259,13 +259,13 @@ func version(event: String) -> void:
 			if not c.is_empty(): c["win"] = func():
 				s.change_mood(-2)
 				s.ach("not_my_name")
-				return "It goes through all the names it has. Yours was only the first."
+				return "The voice calls one name after another. Yours was only the first."
 		"raab:2":
 			title("Two voices in the woods","branch",-6.0)
 			tune("Go out",26)
 			turn("whistle",90)
 		"skud:1":
-			title("Shots, and running","step",-3.0,1.2)
+			title("Shots and people running","step",-3.0,1.2)
 			tune("lie flat",-26)
 			turn("Find out",88)
 		"radiostemme:1":
@@ -274,11 +274,11 @@ func version(event: String) -> void:
 			turn("Answer them",10)
 			turn("Listen until",40,null,func():
 				s.change_mood(-7)
-				return "Towards morning it starts to describe the inside of your camper.")
+				return "Towards morning the child on the radio begins to describe the inside of your camper.")
 			var c := answer("Turn it off")
-			if not c.is_empty(): c["win"] = func(): return "You turn it off. It goes on for a few seconds more than it should."
+			if not c.is_empty(): c["win"] = func(): return "You turn the radio off, but the voice goes on for a few seconds more."
 		"vildsvin:1":
-			title("Wild boar, and young","squeak",-10.0)
+			title("A wild boar with young","squeak",-10.0)
 			tune("Keep very still",18)
 			tune("take it down",-12)
 			turn("Bang the pot",20)
@@ -296,7 +296,7 @@ func version(event: String) -> void:
 			turn("Smoke it",30,null,func():
 				s.change_mood(-6)
 				s.ach("raccoon")
-				return "It cries like a baby all the way down the ladder. A raccoon, you tell yourself. You're nearly sure.")
+				return "It screams and falls off the roof. It was only a raccoon, you think.")
 			turn("Push it off",30)
 		"tag:2":
 			title("Several on the roof","thump",-3.0,0.8)
@@ -310,9 +310,9 @@ func version(event: String) -> void:
 			tune("Wait for it",22)
 			turn("Drive forward",25,func():
 				s.noise += 1
-				return "You roll clear of it. It stays where it is and looks at the wheels.",func():
+				return "You drive a little forward, and the thing under the camper is left behind on the road.",func():
 				s.jobs.wear = mini(100,s.jobs.wear+8)
-				return "It takes hold of something under there, and it comes along. A good part of the exhaust doesn't.")
+				return "You drive, but it holds on and tears part of the exhaust off.")
 			tune("Roll a flare",-30)
 		"vindue:1":
 			title("Two faces at the rear window","glass",-10.0)
@@ -328,43 +328,43 @@ func version(event: String) -> void:
 				var old: Callable = c.win
 				c["win"] = func():
 					s.change_mood(-5)
-					return str(await old.call())+" It was one of the ones you didn't let in."
+					return str(await old.call())+" You know that face. It is somebody you turned away at the door."
 		"tyv:1":
 			title("A small hand at the window","glass",-14.0,1.3)
 			turn("Push a tin",96,func():
 				s.change_mood(5)
 				s.ach("small_hand")
-				return "The fingers count it, turn it round and find the ring. \"Thanks,\" says somebody very small.")
+				return "The small hand takes the tin. \"Thanks,\" says a child's voice.")
 			turn("Grab the arm",35,null,func():
 				s.change_mood(-8)
-				return "It's a child's arm. It bites you, and you let go, and you're glad you did.")
+				return "It is a child's arm. The child bites you, and you let go.")
 		"bil:1":
-			title("An abandoned car, still warm","motor",-12.0)
+			title("An abandoned car that is still warm","motor",-12.0)
 			tune("Go and check",-25)
 			tune("Pull the battery",-12)
 			tune("Siphon",-12)
 		"roeg:1":
-			title("Smoke, and voices","fire",-8.0)
+			title("Smoke and voices","fire",-8.0)
 			turn("Wet a cloth",30)
 			turn("binoculars",80,func():
 				s.stop_bonus = 2
-				return "They're not putting it out. They're carrying things out of the house, one box after the other, and they can't take it all.")
+				return "Through the binoculars you see people taking boxes out of the burning house. They can't carry all of it, so you know where to stop next.")
 		"ulv:1":
-			title("Wolves, more than one","howl",-5.0)
+			title("Several wolves","howl",-5.0)
 			tune("raw meat",-16)
 			tune("Wait it out",-14)
 			tune("torch",14)
 		"rotter:1":
-			title("Something bigger than a rat","squeak",-4.0,0.6)
+			title("Something bigger than a rat in here","squeak",-4.0,0.6)
 			tune("cat hunt",-25)
 			tune("snare",12)
 			tune("Shine the light",20)
 		"hund:1":
-			title("A dog barking, further and further off","bark",-14.0)
+			title("A dog barking far away","bark",-14.0)
 			tune("coax it",-20)
 			tune("dog food",18)
 		"vandrere:1":
-			title("Something at the door that knocks","rap",-2.0,0.8)
+			title("Somebody is knocking hard","rap",-2.0,0.8)
 			tune("Kill the lights",10)
 			tune("Barricade",8)
 			tune("Fight at the door",-14)

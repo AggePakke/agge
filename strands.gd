@@ -175,386 +175,386 @@ func fox_picture(clip: String) -> void:
 	s.card_animal("fox",clip)
 
 func fox_1(_p: String) -> void:
-	show("A fox","A fox by the step, thin, one paw held off the ground. It has seen you. It doesn't run.")
+	show("A fox","A thin fox stands by the step. One of its paws is hurt. It sees you, but it doesn't run away.")
 	fox_picture("Sit")
 	option("Put down some food",func():
 		s.change_mood(4)
 		on("fox","fed")
-		return "It waits until you are back inside. Then it eats like something that has forgotten how.",{"food":1})
+		return "The fox waits until you are inside again. Then it eats all of it.",{"food":1})
 	option("Throw a stone",func():
 		on("fox","chased")
-		return "You hit it. It makes a sound you'll hear again later.")
+		return "You hit the fox. It screams and limps away.")
 	option("Close the door",func():
 		on("fox","left")
-		return "When you look again there's nothing there but three prints and a drag.")
+		return "When you look out again, the fox has limped away.")
 
 func fox_2(p: String) -> void:
 	if p == "fed":
-		show("The fox","It has found you again, a whole drive further on. It sits where the gravel ends, with all four paws down.")
+		show("The fox","The same fox has followed you all the way here. Its paw is better now.")
 		fox_picture("Sit")
 		option("Feed it again",func():
 			s.change_mood(4)
 			on("fox","friend")
-			return "It comes half a step closer than last time. That's all you're getting.",{"food":1})
+			return "The fox eats, and this time it comes a little closer.",{"food":1})
 		option("Not today",func():
 			on("fox","fed")
-			return "It looks at your hands, and then at the door, and then it goes.")
+			return "The fox sees that you have no food for it, and leaves.")
 		return
-	show("The fox","The fox is dragging a hare across the clearing. It's nearly too much for three legs.")
+	show("The fox","The fox is dragging a hare across the clearing. The hare is almost too heavy for it.")
 	fox_picture("Walk")
 	option("Take the hare",func():
 		s.give("raw_meat",1)
 		on("fox","robbed")
-		return "It lets go before you get there. It doesn't go far. It watches you carry it in.")
+		return "The fox lets go of the hare and watches you carry it inside.")
 	option("Let it have it",func():
 		on("fox","friend" if p == "left" else "chased")
-		return "It gets the hare under the trees on the third try.")
+		return "The fox drags the hare in under the trees and eats.")
 
 func fox_3(p: String) -> void:
 	match p:
 		"friend":
-			show("The fox","Scratching at the step, before light. When you open, the fox walks ten yards, stops, and looks back at you.")
+			show("The fox","You hear scratching at the door. The fox is outside. It walks a little way, stops and looks back, as if you should follow.")
 			fox_picture("Look")
 			work("Follow it",1,func():
 				finish("fox","good")
 				s.change_mood(6)
-				return "Under a fallen spruce there's a hunter's cache nobody came back for. "+get_two("food",3,"matches",2))
+				return "The fox leads you to supplies a hunter hid under a fallen tree. "+get_two("food",3,"matches",2))
 			option("Stay inside",func():
 				finish("fox","good")
-				return "It waits for a while. Then it goes the way it was going to go anyway.")
+				return "The fox waits for a while. Then it walks away.")
 		"fed":
-			show("The fox","There's a hare on the step, laid straight, as if somebody had put it there with care.")
+			show("The fox","There is a dead hare on the step. The fox has brought it for you.")
 			option("Take it in",func():
 				s.give("raw_meat",2)
 				s.change_mood(4)
 				finish("fox","good")
-				return "You look for the fox. You don't see it, and you say thank you anyway.")
+				return "You take the hare inside. You can't see the fox, but you say thank you.")
 			option("Leave it for the fox",func():
 				finish("fox","good")
 				s.change_mood(5)
-				return "In the evening it's gone. So are the tracks.")
+				return "In the evening the hare is gone, and so are the fox's tracks.")
 		_:
 			var lost: int = -s.give("food",-mini(2,h.food))
-			show("The fox","The hatch by the step stands open. Teeth marks in the frame, and prints all over the floor. Three paws.")
+			show("The fox","The hatch by the step is open, and there are paw prints on the floor. The fox you hurt has been inside.")
 			option("Clean up",func():
 				finish("fox","bad")
 				s.change_mood(-3)
-				return ("It only took the food. Food -%d." % lost) if lost > 0 else "There was nothing to take. It had a good look, though.")
+				return ("The fox has stolen food. Food -%d." % lost) if lost > 0 else "The fox looked everywhere, but there was no food to steal.")
 			option("Nail the hatch shut",func():
 				finish("fox","bad")
 				s.jobs.wear = maxi(0,s.jobs.wear-2)
-				return "It holds. You find one red hair on the frame."+((" Food -%d." % lost) if lost > 0 else ""),{"scrap":1})
+				return "You nail the hatch shut. The fox can't get in again."+((" Food -%d." % lost) if lost > 0 else ""),{"scrap":1})
 
 # ------------------------------------------------------------ the small cut
 
 func nail_1(_p: String) -> void:
-	show("A small cut","Something in the dark went into your palm last night. A nail, you think. It hardly bled.")
+	show("A small cut","Last night you cut your hand, probably on a nail. It is only a small cut, but small cuts can get infected.")
 	option("Clean it and wrap it",func():
 		finish("nail","good")
-		return "It stings, and then it stops. Three days from now you'll have forgotten it.",{"bandages":1})
+		return "You clean the cut and put a bandage on it. It will heal in a few days.",{"bandages":1})
 	option("Burn it clean",func():
 		harm(3)
 		on("nail","burned")
-		return "You bite on your sleeve. It smells of supper.",{"matches":1})
+		return "You burn the cut clean with a hot knife. It hurts a lot, but it won't get infected.",{"matches":1})
 	option("It's nothing",func():
 		on("nail","left",2)
-		return "You wipe it on your jeans.")
+		return "You wipe the blood off on your jeans and forget about it.")
 
 func nail_2(p: String) -> void:
 	if p == "burned":
-		show("Your hand","The burn has gone hard and yellow round the edge. Under it, it's quiet.")
+		show("Your hand","The burn on your hand is healing. It isn't infected.")
 		option("Leave it alone",func():
 			finish("nail","good")
-			return "It'll be a mark, and that's all it'll be.")
+			return "You will have a scar, but nothing worse.")
 		return
-	show("Your hand","You wake because it's beating. The skin round the cut is tight and hot, and you can't close your fist.")
+	show("Your hand","You wake up because your hand hurts. The cut is infected. The skin is hot, and you can't close your fist.")
 	option("Take the pills",func():
 		finish("nail","good")
-		return "By evening you can bend your fingers again.",{"medicine":1})
+		return "The pills work. In the evening you can bend your fingers again.",{"medicine":1})
 	if h.owns("Pocketknife"):
 		option("Cut it open",func():
 			harm(6)
 			if s.roll(75):
 				finish("nail","good")
-				return "A splinter of rust the length of a fingernail. After that it's only a hole."
+				return "You cut the wound open and find a splinter of rust. Now it can heal."
 			on("nail","bad",2)
-			return "You can't find it. You stop when you can't see for water in your eyes.")
+			return "You cut the wound open, but you find nothing, and now it is bigger.")
 	option("Wait and see",func():
 		on("nail","bad",2)
-		return "You keep it above your heart. You read that somewhere.")
+		return "You do nothing and hope that it gets better by itself.")
 
 func nail_3(_p: String) -> void:
-	show("Your hand","There's a red line from your palm to the inside of your elbow. Yesterday it stopped at the wrist.")
+	show("Your hand","The infection has spread. A red line goes from your hand all the way up to your elbow. This can kill you.")
 	option("Everything in the first aid kit",func():
 		harm(4)
 		finish("nail","good")
-		return "You draw a ring round the end of the line with a pen. In the evening it's still inside the ring.",{"medkit":1})
+		return "You use everything in the first aid kit. In the evening the red line has stopped growing.",{"medkit":1})
 	option("Two of the pills",func():
 		harm(7)
 		finish("nail","good")
-		return "You shake for a night. In the morning the line is paler.",{"medicine":2})
+		return "You have a fever all night. In the morning the red line is getting smaller.",{"medicine":2})
 	option("Sweat it out",func():
 		harm(rng.randi_range(18,26))
 		s.mood = maxi(0,s.mood-6)
 		h.energy = maxi(1,h.energy-3)
 		h.update_status()
 		finish("nail","bad")
-		return "You lose half the day. When it lets go you're lying on the floor by the water jug, and you don't know how you got there.")
+		return "The fever knocks you out for half the day. You wake up on the floor by the water jug, very weak.")
 
 # --------------------------------------------------------------- the ceiling
 
 func leak_1(_p: String) -> void:
 	sync()
-	show("A stain","A brown ring on the ceiling over the bench. It wasn't there yesterday. It's cold when you touch it.",Vector3(-0.75,2.7,-1.9),36.0)
+	show("A stain","There is a wet, brown spot on the ceiling over the bench. The roof has started to leak.",Vector3(-0.75,2.7,-1.9),36.0)
 	option("Tape over it",func():
 		finish("leak","good")
-		return "It's ugly, and it's dry.",{"tape":1})
+		return "You put tape over the spot. It is ugly, but it stops the leak.",{"tape":1})
 	if h.owns("Bucket"):
 		option("Put the bucket under it",func():
 			on("leak","bucket")
-			return "One drop. You count to nineteen. One drop.")
+			return "You put the bucket under the spot. It catches the drops, but the roof still leaks.")
 	option("Leave it",func():
 		on("leak","left")
-		return "It's a stain. There are worse stains.")
+		return "You leave the spot alone. You have bigger problems.")
 
 func leak_2(p: String) -> void:
 	sync()
 	if p == "bucket":
-		show("The drip","You count to four now. The bucket's nearly full, and the ring has grown a second ring.",Vector3(-0.75,2.7,-1.9),36.0)
+		show("The drip","The roof drips faster now. The bucket is almost full, and the wet spot is bigger.",Vector3(-0.75,2.7,-1.9),36.0)
 	else:
-		show("The stain","The panel has started to sag. There's something black in the seam, and the cushions smell of cellar.",Vector3(-0.75,2.7,-1.9),36.0)
+		show("The stain","The ceiling is beginning to rot from the leak, and the cushions are wet.",Vector3(-0.75,2.7,-1.9),36.0)
 	work("Get up on the roof and seal it",1,func():
 		finish("leak","good")
 		var more := ""
-		if p == "bucket": more = " And there's the bucket. Water +%d." % s.give("water",3)
-		return "A split seam, as long as your foot. It takes the whole of your patience."+more,{"scrap":1})
+		if p == "bucket": more = " The bucket is full of clean rainwater. Water +%d." % s.give("water",3)
+		return "You find a long crack in the roof and seal it. The leak is gone."+more,{"scrap":1})
 	option("Tape over it",func():
 		if s.roll(55):
 			finish("leak","good")
-			return "It takes most of the roll. It holds, for now, and for now is what there is."
+			return "You use most of the tape. It holds for now."
 		on("leak","left",2)
-		return "The tape won't grip on wet wood. You press on it for a long time.",{"tape":1})
+		return "The tape won't stick to the wet wood. The roof still leaks.",{"tape":1})
 	option("Leave it",func():
 		on("leak","left",2)
-		return "You move the cushions to the other side.")
+		return "You move the cushions away from the drip. The roof still leaks.")
 
 func leak_3(_p: String) -> void:
 	h.sound.yours("creak",-3.0,0.6)
 	s.jobs.wear = mini(100,s.jobs.wear+14)
 	s.warmth = maxi(0,s.warmth-18)
 	sync()
-	show("The ceiling","It came down in the night. Not all of it. There's sky where the ring was, and wet wool on the bench.",Vector3(-0.75,2.7,-1.9),40.0)
+	show("The ceiling","Part of the ceiling fell down in the night. There is a hole in the roof, and it lets in the rain and the cold.",Vector3(-0.75,2.7,-1.9),40.0)
 	work("Board it up",2,func():
 		s.jobs.wear = maxi(0,s.jobs.wear-8)
 		finish("leak","bad")
-		return "It takes the best of the day, and it'll never look like it did.",{"scrap":2})
+		return "You spend most of the day putting boards over the hole. It is ugly, but it keeps the rain out.",{"scrap":2})
 	option("Stuff a blanket in it",func():
 		finish("leak","bad")
-		return "It's a good blanket. It was.",{"blankets":1})
+		return "You push a blanket into the hole. It keeps out the worst, but the blanket is ruined.",{"blankets":1})
 	option("Live with it",func():
 		s.jobs.wear = mini(100,s.jobs.wear+6)
 		s.change_mood(-6)
 		finish("leak","bad")
-		return "At night you can hear them better.")
+		return "You leave the hole as it is. It will be cold, and at night you can hear the dead outside.")
 
 # ------------------------------------------------------- the man on the radio
 
 func voice_1(_p: String) -> void:
-	show("The radio","\"If you're on 71, leave a light in your window tonight,\" a man says. \"I'm up high. I'm only counting.\"",DIAL,32.0)
+	show("The radio","\"If you are on Highway 71, leave a light in your window tonight,\" a man says on the radio. \"I'm on a hill. I only want to count who is still alive.\"",DIAL,32.0)
 	option("Leave a light on",func():
 		s.change_mood(3)
 		on("voice","lit",2)
-		return "You put it in the rear window and pull the curtain to on both sides of it.",{"batteries":1})
+		return "You put a light in the rear window. The man on the hill can see it, but others can see it too.",{"batteries":1})
 	option("Stay dark",func():
 		on("voice","dark",2)
-		return "So he can see the road. So he can see who has what.")
+		return "You leave the window dark. You don't trust a man who wants to know where everybody is.")
 
 func voice_2(p: String) -> void:
 	if p == "dark":
-		show("The radio","\"Nothing on 71,\" he says. \"Four nights now.\" You can hear him put something down on a table.",DIAL,32.0)
+		show("The radio","\"I haven't seen one light on 71 for four nights,\" says the man on the radio. He sounds sad.",DIAL,32.0)
 		option("Leave a light on tonight",func():
 			s.change_mood(3)
 			on("voice","late",2)
-			return "It's only a light. It's only one night.",{"batteries":1})
+			return "You leave a light in the window for him tonight.",{"batteries":1})
 		option("Turn it off",func():
 			on("voice","dark",2)
-			return "You turn it off before he can say good night.")
+			return "You turn the radio off. He won't know that you are here.")
 		return
-	show("The radio","\"Somebody on 71 left a light on.\" He laughs. \"Blink it tonight. Once for each of you. I've got food I can leave.\"",DIAL,32.0)
+	show("The radio","\"Somebody on 71 left a light on!\" says the man on the radio. \"Blink tonight, once for each of you, and I'll leave food for you by the road.\"",DIAL,32.0)
 	var n: int = 1 + (0 if s.passenger.is_empty() or s.away() else 1)
 	option("Blink it %s" % ("once" if n == 1 else "twice"),func():
 		on("voice","true",2)
-		return "Far up, on something you'd taken for a star, a light answers.")
+		return "You blink the light. High up on a hill another light answers.")
 	option("Blink it five times",func():
 		on("voice","lied",2)
-		return "It takes a while before he answers. Five, slowly, as if he's writing it down.")
+		return "You lie and blink five times. High up on a hill a light answers, five times.")
 	option("Leave it dark",func():
 		on("voice","gone",2)
-		return "He asks twice more. Then he plays a bit of music.")
+		return "You don't answer. He asks two more times, and then he plays some music.")
 
 func voice_3(p: String) -> void:
 	match p:
 		"true":
-			show("The box","A crate by the road, under a lamp that's still warm. On the lid, in chalk: FOR THE LIGHT ON 71.")
+			show("The box","There is a box by the road. On the lid it says: FOR THE LIGHT ON 71. The man on the radio kept his promise.")
 			option("Take it in",func():
 				s.change_mood(7)
 				finish("voice","good")
-				return "He has packed it as if it were going in the mail. "+get_two("food",2,"batteries",2))
+				return "You carry the box inside and open it. "+get_two("food",2,"batteries",2))
 		"lied":
-			show("The box","Two crates by the road, under a lamp. FOR THE FIVE OF YOU. On the radio he says he's down to tins of peas himself.")
+			show("The box","There are two boxes by the road. FOR THE FIVE OF YOU, it says. On the radio the man says that he has almost no food left himself.")
 			option("Take both",func():
 				s.change_mood(-7)
 				finish("voice","bad")
-				return "It's more than you can eat in a week. The station's gone by evening. "+get_two("food",5,"medicine",1))
+				return "You take both boxes. In the evening there is nobody on the radio any more. "+get_two("food",5,"medicine",1))
 			option("Take one",func():
 				s.change_mood(3)
 				finish("voice","good")
-				return "You rub out FIVE with your sleeve. "+get_two("food",2,"medicine",1))
+				return "You take one box and leave the other for somebody who needs it. "+get_two("food",2,"medicine",1))
 		"late","gone":
-			show("The radio","\"That's all from me,\" he says. \"The batteries go to the fridge now. Whoever you were: it was good to see you.\"",DIAL,32.0)
+			show("The radio","\"My batteries are almost empty,\" says the man on the radio. \"This is the last time you hear from me. It was good to see your light.\"",DIAL,32.0)
 			option("Listen to the end",func():
 				s.change_mood(4 if p == "late" else -3)
 				finish("voice","good" if p == "late" else "bad")
-				return "He says the names of the roads, one after the other, from the top. Then it's only air.")
+				return "He says good night to every road he can see from his hill. Then the radio is silent.")
 		_:
-			show("The radio","The station's still on. Nobody's talking. A chair creaks, slowly, back and forth, for as long as you listen.",DIAL,32.0)
+			show("The radio","The radio station is still on, but the man doesn't talk any more. You only hear a chair creaking, back and forth.",DIAL,32.0)
 			option("Turn it off",func():
 				s.change_mood(-6)
 				finish("voice","bad")
-				return "You know what it is after a while. You keep the lights off that night too.")
+				return "You understand that he is one of the dead now. You turn the radio off.")
 
 # ----------------------------------------------------------- out of petrol
 
 func car_1(_p: String) -> void:
 	var p := who("car")
-	show("Out of gas","A car across the road, hood up. \"My brother's at the next crossing, and he's hurt. I only need enough to get there.\"")
+	show("Out of gas","A car blocks the road, and it has no gas. \"My brother is hurt,\" the driver says. \"I only need enough gas to get to him.\"")
 	s.card_person(p)
 	var b = s.add_choice({"label":"Give some of your fuel","no_home":true,"win":func():
 		s.jobs.add_fuel(-12)
 		s.change_mood(4)
 		on("car","fuel")
-		return "The engine catches on the fourth try. They forget to close the hood."})
+		return "You give them some of your fuel. The car starts, and they drive off to help their brother."})
 	if b is Button and s.jobs.fuel < 24:
 		b.disabled = true
 		b.text = "Give some of your fuel  · you need it yourself"
 	option("Give them a bandage",func():
 		s.change_mood(2)
 		on("car","bandage")
-		return "They look at it, and at the road, and start to walk.",{"bandages":1})
+		return "They take the bandage and start to walk towards their brother.",{"bandages":1})
 	option("Say you have nothing",func():
 		s.change_mood(-3)
 		on("car","nothing")
-		return "They look past you, at the shelves. \"No,\" they say. \"I can see that.\"")
+		return "They look past you at your full shelves. They can see that you are lying.")
 
 func car_2(p: String) -> void:
 	if p == "nothing":
-		show("The same car","The same car, in the ditch, both doors open. Nobody in it. A coat on the back seat, folded.")
+		show("The same car","You find the car of the person who needed gas. It is in the ditch, and there is nobody in it.")
 		work("Look through it",1,func():
 			on("car","looted")
-			return "Under the seat, what they were saving for the brother. "+get_two("medicine",1,"food",1))
+			return "Under the seat you find what they had saved for their brother. "+get_two("medicine",1,"food",1))
 		option("Leave it",func():
 			on("car","nothing")
-			return "You close one of the doors. You don't know why only one.")
+			return "You close the door of the car and leave it alone.")
 		return
 	show("A note","A page under your wiper, weighed down with a wheel nut. \"HE'S ALIVE. DON'T TAKE THE ROAD PAST THE MILL. THEY SLEEP IN IT.\"")
 	option("Believe it",func():
 		if s.horde.active: s.horde.dist = mini(6,int(s.horde.dist)+1)
 		on("car",p)
-		return "You cross the mill off in your head. Around noon you hear them, a long way off, down where that road goes.")
+		return "You stay away from the mill. Later you hear the dead, far away, down that road. The warning was true.")
 	option("Go and see the mill for yourself",func():
 		harm(9)
 		on("car",p)
-		return "You walk as far as the mill gate. They were sleeping in it. You find out how fast you can run.")
+		return "You go to the mill, and it is full of the dead. You barely get away.")
 
 func car_3(p: String) -> void:
 	var one := who("car")
 	if p in ["fuel","bandage"]:
-		show("Two of them","A knock, three short. \"This is my brother,\" they say. He's leaning on the car behind them with his arm in a sling.")
+		show("Two of them","The person you helped with gas knocks on the door. \"This is my brother,\" they say. He has his arm in a sling.")
 		s.card_person(one)
 		option("Say hello to him",func():
 			s.change_mood(8)
 			finish("car","good")
 			if p == "fuel":
 				var got: int = s.jobs.add_fuel(20)
-				return "They've brought a can. \"We don't like owing.\" %s" % ("It's more than you gave." if got > 0 else "Your tank won't take it, so you all just stand there laughing.")
-			return "He holds up the arm so you can see what you gave him. "+get_two("food",2,"tape",1))
+				return "\"You helped us, so now we help you,\" they say, and give you a can of gas. %s" % ("It is more than you gave them." if got > 0 else "Your tank is already full, so you all just stand there laughing.")
+			return "He shows you his arm with the bandage you gave him. "+get_two("food",2,"tape",1))
 		return
-	show("A face you know","They're sitting on your step when you open. No car. No brother. \"You had plenty,\" they say. \"I counted.\"")
+	show("A face you know","The person you wouldn't help is sitting on your step. \"My brother is dead,\" they say. \"You had plenty. I saw it.\"")
 	s.card_person(one)
 	option("Say you're sorry",func():
 		s.change_mood(-4)
 		finish("car","bad")
-		return "\"I know,\" they say. They stay there until it gets light, and then they walk back the way you came.")
+		return "\"I know,\" they say. They sit there until it gets light, and then they leave.")
 	option("Give them food for the road",func():
 		s.change_mood(1)
 		finish("car","good")
-		return "They eat one of the tins right there, with their fingers, looking at you.",{"food":2})
+		return "They take the food and eat without a word. Then they leave.",{"food":2})
 	option("Shut the door",func():
 		s.jobs.wear = mini(100,s.jobs.wear+10)
 		s.jobs.add_fuel(-10)
 		finish("car","bad")
-		return "You hear them walk round the camper once. In the afternoon you smell the gas.")
+		return "You shut the door. Later you smell gas. They have cut a hole in your fuel tank.")
 
 # ---------------------------------------------------------------- the tin
 
 func tin_1(_p: String) -> void:
 	sync()
-	show("A cookie tin","A cookie tin on your step, tied with string. On the lid: NOT YOURS. PLEASE KEEP IT DRY. Something slides when you lift it.",LID,34.0)
+	show("A cookie tin","Somebody has left a cookie tin on your step. On the lid it says: NOT YOURS. PLEASE KEEP IT DRY.",LID,34.0)
 	option("Keep it dry",func():
 		on("tin","kept")
-		return "You put it on the dashboard. You turn it so you can't read the lid.")
+		return "You put the tin on the dashboard, where it stays dry.")
 	option("Open it",func():
 		on("tin","opened")
-		return "Photographs. A child's tooth. A wedding ring. And %s" % get_two("batteries",2,"medicine",1))
+		return "You open the tin. There are old photographs, a child's tooth, a wedding ring and %s" % get_two("batteries",2,"medicine",1))
 	option("Leave it on the step",func():
 		finish("tin","left")
-		return "It's still there when you drive. You see it in the mirror for a long time.")
+		return "You leave the tin on the step. It isn't your problem.")
 
 func tin_2(p: String) -> void:
 	sync()
 	if p == "opened":
-		show("The tin","You've been looking at the photographs. In every one of them somebody has been cut out, neatly, with scissors.",LID,34.0)
+		show("The tin","You look at the photographs from the tin. One person has been cut out of all of them.",LID,34.0)
 		option("Put everything back",func():
 			var paid := {"batteries":mini(2,h.batteries)}
 			s.pay(paid)
 			on("tin","mended")
-			return "You tie the string the way it was. Almost the way it was.")
+			return "You put everything back and tie the string again.")
 		option("Close the lid",func():
 			on("tin","opened")
-			return "You put something heavy on it.")
+			return "You close the tin and put something heavy on top of it.")
 		return
-	show("The tin","It's ticking. It wasn't ticking yesterday.",LID,28.0)
+	show("The tin","There is a ticking sound from the tin. It wasn't there yesterday.",LID,28.0)
 	option("Leave it alone",func():
 		on("tin","kept")
-		return "By evening it has stopped. That's not better.")
+		return "You leave the tin alone. In the evening the ticking has stopped.")
 	option("Open it",func():
 		on("tin","peeked")
-		return "A wristwatch, a tooth, a ring and a lot of photographs. The watch runs when it's warm. You tie it up again.")
+		return "You open the tin. It is only an old watch, together with a ring and some photographs. You close it again.")
 	option("Put it outside",func():
 		finish("tin","left")
-		return "You set it on a stump. It's still ticking when you close the door.")
+		return "You put the tin on a stump outside and close the door.")
 
 func tin_3(p: String) -> void:
 	var one := who("tin")
 	sync()
-	show("The owner","A knock. \"I left something with you.\" They're holding a pair of scissors. \"You looked like someone who'd keep it dry.\"")
+	show("The owner","Somebody with a pair of scissors knocks on the door. \"I left a tin with you,\" they say. \"You looked like someone who would keep it dry.\"")
 	s.card_person(one)
 	option("Give it to them",func():
 		if p in ["kept","mended"]:
 			s.change_mood(6)
 			finish("tin","good")
-			return "They feel the knot with one thumb and nod. \"Then this is for you.\" "+get_two("medicine",2,"food",2)
+			return "They can see that you never opened it. \"Then this is for you,\" they say. "+get_two("medicine",2,"food",2)
 		finish("tin","good" if p == "peeked" else "bad")
 		if p == "peeked":
 			s.change_mood(1)
-			return "They feel the knot. \"You looked,\" they say. \"I would've looked.\" "+get_two("food",1,"matches",1)
+			return "They can see that you opened it. \"I would have looked too,\" they say. "+get_two("food",1,"matches",1)
 		s.change_mood(-5)
-		return "They open it on the step and count. They count again. They don't say anything at all, and that's the last you see of them.")
+		return "They open the tin and see that something is missing. They look at you and leave without a word.")
 	option("Say you never saw it",func():
 		finish("tin","bad")
 		s.change_mood(-3)
 		s.jobs.wear = mini(100,s.jobs.wear+8)
-		return "They look past you, at the dashboard, for quite a while. In the morning every seat cover on that side has been cut. Neatly.")
+		return "They know that you are lying. In the morning somebody has cut your seat covers to pieces with scissors.")
 	option("Ask who they cut out",func():
 		finish("tin","good" if p in ["kept","mended"] else "bad")
 		s.change_mood(-2 if p in ["kept","mended"] else -6)

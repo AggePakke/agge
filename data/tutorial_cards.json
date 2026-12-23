@@ -1,158 +1,158 @@
 [
-  {
-    "id": "look",
-    "title": "Look around",
-    "text": "Move the mouse to a screen edge\nto look around. Click to look\ncloser or right-click to go back.",
-    "trigger": "first_second_in_camper_day_one"
-  },
-  {
-    "id": "homes",
-    "title": "Everything in place",
-    "text": "Food goes in the fridge, water\nin the jug, and tools on the rear\nshelves. What's missing is gone.",
-    "trigger": "first_hover_fridge_or_water_jug"
-  },
-  {
-    "id": "needs",
-    "title": "Red marks",
-    "text": "The top bar shows health, hunger,\nthirst, warmth, fuel, and daylight.\nA red mark calls for attention.",
-    "trigger": "first_red_mark_on_top_bar"
-  },
-  {
-    "id": "daylight",
-    "title": "Daylight",
-    "text": "The day has six suns. Each job says\nhow many it takes. Small jobs take\none. The big ones can change a week.",
-    "trigger": "first_daylight_spent"
-  },
-  {
-    "id": "end_day",
-    "title": "Turning in",
-    "text": "Click END DAY to turn in.\nYou fall asleep and the night\nbegins on its own.",
-    "trigger": "first_evening"
-  },
-  {
-    "id": "prepared",
-    "title": "Glowing items",
-    "text": "Something woke you up, and the\nitems you can use glow. Click a\nglowing item or go back to sleep.",
-    "trigger": "first_night_you_are_prepared"
-  },
-  {
-    "id": "door",
-    "title": "At the door",
-    "text": "The peephole shows who's outside.\nYou decide who comes in, but only\na single passenger can ride.",
-    "trigger": "first_visitor"
-  },
-  {
-    "id": "drive",
-    "title": "Driving on",
-    "text": "DRIVE ON takes you somewhere\nnew, and you can't come back.\nNobody knows what's up the road.",
-    "trigger": "first_forward_view"
-  },
-  {
-    "id": "diary",
-    "title": "This book",
-    "text": "Everything you see and hear ends\nup in here. Turn it by the corners,\nthe arrow keys or the wheel.",
-    "trigger": "first_diary_pulse"
-  },
-  {
-    "id": "move",
-    "title": "The house",
-    "text": "Use {move} to walk and the mouse\nto look around. Hold {run} to run.",
-    "trigger": "notebook"
-  },
-  {
-    "id": "take",
-    "title": "Packing",
-    "text": "Look around until packing starts.\nPress {use} to take what you see\nor {drop} to put something down.",
-    "trigger": "notebook"
-  },
-  {
-    "id": "load",
-    "title": "The camper",
-    "text": "Stand in the marked space by\nthe camper and press {use} to load.\nOnly loaded items come along.",
-    "trigger": "notebook"
-  },
-  {
-    "id": "leave",
-    "title": "Leaving",
-    "text": "Press {drive} in the marked space\nto leave early. The camper leaves\nwhen the clock runs out.",
-    "trigger": "notebook"
-  },
-  {
-    "id": "water",
-    "title": "Bottles",
-    "text": "Click the jug to drink or fill\nan empty bottle. Click the\nbottles to see what you carry.",
-    "trigger": "notebook"
-  },
-  {
-    "id": "light",
-    "title": "After dark",
-    "text": "Press {light} to switch the flashlight\non or off. Click the lantern\nto light it or put it out.",
-    "trigger": "notebook"
-  },
-  {
-    "id": "turn",
-    "title": "From the seat",
-    "text": "Press {turn} to face the road.\nPress it again to look back\ninto the camper.",
-    "trigger": "notebook"
-  },
-  {
-    "id": "outside",
-    "title": "Outside",
-    "text": "Click a place to walk over to it.\nWhat you can use there glows.\nPress Esc to go back inside.",
-    "trigger": "notebook"
-  },
-  {
-    "id": "day2",
-    "title": "Sticks and fire",
-    "text": "Dead wood lies along the trees.\nGather sticks by hand, or chop it\nif you brought something sharp.",
-    "trigger": "pace"
-  },
-  {
-    "id": "day3",
-    "title": "Company",
-    "text": "Somebody may knock from now on.\nIf the place has a dock and you\nhave a rod, there's fish.",
-    "trigger": "pace"
-  },
-  {
-    "id": "day4",
-    "title": "The camper",
-    "text": "The van in the corner shows how\nwhole she is. The tool roll fixes\nher: a little, a lot, or all day.",
-    "trigger": "pace"
-  },
-  {
-    "id": "day5",
-    "title": "Further out",
-    "text": "You can leave the camper for most\nof a day now. The bigger the job,\nthe more can happen.",
-    "trigger": "pace"
-  },
-  {
-    "id": "day6",
-    "title": "On your own",
-    "text": "That's all I know. If somebody\nrides with you, they can go out\nfor you. The rest is yours.",
-    "trigger": "pace"
-  },
-  {
-    "id": "bucket",
-    "title": "The hatch",
-    "text": "When it rains the hatch drips.\nA bucket under it, and the drip\nis water you didn't carry.",
-    "trigger": "book"
-  },
-  {
-    "id": "fire",
-    "title": "The stove",
-    "text": "Sticks lie along the trees outside.\nOne armful and a match keep the\ncold out for a night.",
-    "trigger": "book"
-  },
-  {
-    "id": "phone",
-    "title": "The phone",
-    "text": "It lights up when it has something\nto say. The charger died with the\npower, so it won't last.",
-    "trigger": "book"
-  },
-  {
-    "id": "chance",
-    "title": "Taking a chance",
-    "text": "Some choices can go wrong. The\nright thing in your hand helps\nmore than luck. Things wear out.",
-    "trigger": "book"
-  }
+ {
+  "id": "look",
+  "title": "Look around",
+  "text": "Move the mouse to the edge of the\nscreen to look around. Click a thing\nto use it. Right-click or Esc takes\nyou back.",
+  "trigger": "first_second_in_camper_day_one"
+ },
+ {
+  "id": "homes",
+  "title": "Where things are",
+  "text": "Food is in the fridge and water is\nin the jug. Tools and medicine are\non the shelves at the back of the\ncamper.",
+  "trigger": "first_hover_fridge_or_water_jug"
+ },
+ {
+  "id": "needs",
+  "title": "Red marks",
+  "text": "The top bar shows health, hunger,\nthirst, warmth, daylight and fuel. A\nred mark means you have to do\nsomething about it soon.",
+  "trigger": "first_red_mark_on_top_bar"
+ },
+ {
+  "id": "daylight",
+  "title": "Daylight",
+  "text": "You have six suns a day. Work costs\nsuns, and the price is shown before\nyou say yes. Eating, drinking and\nlooking around cost nothing.",
+  "trigger": "first_daylight_spent"
+ },
+ {
+  "id": "end_day",
+  "title": "The end of the day",
+  "text": "When you have no more to do, click\nEND DAY and go to sleep. First check\nthat you have eaten, had water and\nlit the stove.",
+  "trigger": "first_evening"
+ },
+ {
+  "id": "prepared",
+  "title": "Something woke you",
+  "text": "The things you can use now have a\nname tag. Click a tag to use that\nthing. You can also go back to sleep\nand hope it passes.",
+  "trigger": "first_night_you_are_prepared"
+ },
+ {
+  "id": "door",
+  "title": "Somebody at the door",
+  "text": "Look at them before you open.\nSomebody who has been bitten will\nturn into one of the dead. There is\nonly room for one passenger.",
+  "trigger": "first_visitor"
+ },
+ {
+  "id": "drive",
+  "title": "Driving on",
+  "text": "DRIVE ON takes you further north,\ntowards Cal. It uses fuel, and you\ncan't come back to this place.",
+  "trigger": "first_forward_view"
+ },
+ {
+  "id": "diary",
+  "title": "The road book",
+  "text": "Everything you see and hear is\nwritten in here. Turn the page with\nthe corners, the arrow keys or the\nmouse wheel.",
+  "trigger": "first_diary_pulse"
+ },
+ {
+  "id": "move",
+  "title": "The house",
+  "text": "Use {move} to walk and the mouse to\nlook around. Hold {run} to run.",
+  "trigger": "notebook"
+ },
+ {
+  "id": "take",
+  "title": "Packing",
+  "text": "You have a short time to look\naround. Then press {use} to pick\nthings up and {drop} to put\nsomething down.",
+  "trigger": "notebook"
+ },
+ {
+  "id": "load",
+  "title": "The camper",
+  "text": "Stand in the marked space by the\ncamper and press {use} to load what\nyou carry. Only loaded things come\nwith you.",
+  "trigger": "notebook"
+ },
+ {
+  "id": "leave",
+  "title": "Leaving",
+  "text": "Press {drive} in the marked space to\nleave early. When the time runs out,\nthe camper leaves anyway.",
+  "trigger": "notebook"
+ },
+ {
+  "id": "water",
+  "title": "Water",
+  "text": "Click the jug to drink or to fill a\nbottle. Get more water from lakes,\ncreeks, pumps and rain.",
+  "trigger": "notebook"
+ },
+ {
+  "id": "light",
+  "title": "After dark",
+  "text": "Press {light} to switch the\nflashlight on or off. Click the\nlantern to light it or put it out.",
+  "trigger": "notebook"
+ },
+ {
+  "id": "turn",
+  "title": "The driver's seat",
+  "text": "Press {turn} to look at the road.\nPress it again to look back into the\ncamper.",
+  "trigger": "notebook"
+ },
+ {
+  "id": "outside",
+  "title": "Outside",
+  "text": "Every place you can use has a name\ntag, with the daylight it costs.\nClick a tag to walk over there. Esc\ntakes you back inside.",
+  "trigger": "notebook"
+ },
+ {
+  "id": "day2",
+  "title": "Water and wood",
+  "text": "You need water every day and wood\nfor the stove every cold night. Look\nfor both before you drive on.",
+  "trigger": "pace"
+ },
+ {
+  "id": "day3",
+  "title": "Strangers",
+  "text": "From now on somebody may knock on\nthe door. A passenger can help you,\nbut also has to eat and drink.",
+  "trigger": "pace"
+ },
+ {
+  "id": "day4",
+  "title": "The camper",
+  "text": "The small camper at the top shows\nits condition. Driving wears it\ndown. Click the tool roll to repair\nit.",
+  "trigger": "pace"
+ },
+ {
+  "id": "day5",
+  "title": "Going further out",
+  "text": "You can now go away from the camper\nfor most of a day. You may find a\nlot, but it is dangerous.",
+  "trigger": "pace"
+ },
+ {
+  "id": "day6",
+  "title": "Passengers",
+  "text": "If somebody rides with you, you can\nsend them out to search. Now you\nknow everything I can teach you.",
+  "trigger": "pace"
+ },
+ {
+  "id": "bucket",
+  "title": "Rain",
+  "text": "Rain comes in through the roof hatch\nat night. A bucket or a pot under it\ngives you free water.",
+  "trigger": "book"
+ },
+ {
+  "id": "fire",
+  "title": "The stove",
+  "text": "Put dry branches or firewood in the\nstove and light it with a match. It\nkeeps you warm through the night.",
+  "trigger": "book"
+ },
+ {
+  "id": "phone",
+  "title": "The phone",
+  "text": "The phone buzzes when there is a\nmessage. You can't charge it, so it\nwill only last a few days.",
+  "trigger": "book"
+ },
+ {
+  "id": "chance",
+  "title": "Taking a chance",
+  "text": "Some choices can go wrong. The right\ntool makes it more likely to go\nwell. Tools wear out.",
+  "trigger": "book"
+ }
 ]

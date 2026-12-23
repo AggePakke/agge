@@ -21,7 +21,8 @@ var leak := 0           # the hatch seal: rain gets in
 var fuel := 60          # v37: percent of a tank. Driving burns it; wrecks give it.
 var fished_today := 0
 var afternoon_day := -1
-var watch_day := -1
+var sky_day := -1        # the day you last looked at the sky
+var box_bent := 0        # how far the padlock has given
 var forest_day := -1
 var water_day := -1     # v58: lake water, once a day
 var locked_box := false  # brought back from the forest, opened with energy
@@ -349,7 +350,7 @@ func miss() -> String:
 	if h.rng.randf() < 0.3:
 		s.change_mood(2)
 		return "Nothing bites, but the quiet does you good. Mood +2."
-	return "The line goes slack again and again. Nothing today."
+	return "You wait a long time, but nothing bites today."
 
 # ---------- The forest (stop, 3 energy) ----------
 
@@ -424,19 +425,22 @@ func hunt() -> String:
 	if s.roll(odds.pct):
 		s.place.take("game")
 		var got: int = s.give("raw_meat",s.rng_int(3,4))
-		text = "Two hours flat on your stomach on the cold ground. Then a young deer, close enough. You carry back what you can. Raw meat +%d." % got
+		text = "You lie still in the wet grass for two hours, until a young deer comes close enough. You carry the meat home. Raw meat +%d." % got
 	elif s.roll(35):
-		text = "You follow the blood. So does a boar, from the other side. Health -%d." % s.ev.hurt(8,16)
+		text = "You wound a boar and follow it into the bushes. It turns around and attacks you. Health -%d." % s.ev.hurt(8,16)
 		if s.roll(40): s.wound = maxi(s.wound,1)
 	else:
 		# Nothing in the bag, but you know the woods here better tomorrow.
-		var misses := ["You follow the tracks until they stop in the middle of a clearing. Just stop.",
-			"You have it in front of you, side on, and a branch goes under your boot.",
-			"You lie still until your legs are gone. What comes down to drink is a fox, and it looks straight at you.",
-			"Every trail you follow ends at the same bones."]
+		var misses := ["You follow the tracks for hours, but they end in the middle of a clearing.",
+			"You get close to a deer, but a branch breaks under your boot and it runs.",
+			"You lie still for hours, but the only animal that comes is a fox, and it sees you.",
+			"Every trail you follow ends at old bones. Something else hunts here too."]
 		misses.erase(last_miss)
 		last_miss = misses[h.rng.randi() % misses.size()]
-		text = last_miss + (" You know where they cross now." if trail_stop != h.stop_number else " Nothing to carry home.")
+		text = last_miss + (" But now you know where the animals cross, and that will help next time." if trail_stop != h.stop_number else "")
+		# v0.100 (Agge): a whole afternoon is never for nothing.
+		if s.give("food",1) > 0: text += " On the way back you pick mushrooms you know are safe."
+		elif s.give("sticks",1) > 0: text += " On the way back you gather some dry sticks."
 		trail_stop = h.stop_number
 	return (text + " " + worn).strip_edges()
 
@@ -590,7 +594,7 @@ func find_gear() -> String:
 func box_card() -> void:
 	open_card("The locked box","A steel box with a rusty padlock. It rattles when you tip it.")
 	var mods := [[s.gear.has("Pocketknife"),6,"the knife for leverage"],[s.has_trait("mechanic"),12,"%s knows locks" % pname_or("someone")]]
-	var pry: Dictionary = s.chance(62,mods)
+	var pry: Dictionary = s.chance(mini(95,62+box_bent),mods)
 	# v60 (Agge): the crowbar opens it in one go, for free, and bends doing it.
 	if s.gear.offer("Crowbar"):
 		s.add_choice({"label":"Crowbar it open","hint":"No daylight. The crowbar won't survive it.",
@@ -607,7 +611,9 @@ func box_card() -> void:
 			locked_box = false
 			sync_box()
 			return ("The lid gives. Inside: %s. " % s.ev.random_loot(3)) + s.goals.find_page("box"),
-		"lose":func(_n): return "The padlock holds and the screwdriver slips. Your knuckles bleed. Try again another day."})
+		"lose":func(_n):
+			box_bent += 25
+			return "The padlock holds, but it is bent now. The next try will be easier."})
 	if h.energy >= 2:
 		job({"label":"Take your time with it","energy":2,"pct":-1,
 			"win":func(_n):
@@ -802,22 +808,17 @@ const WATCH_SIGHTS := {
 	"raab":"Someone is shouting, far away in the forest.","bil":"A car without lights crawls along the ridge road.",
 }
 
-func keep_watch() -> void:
-	if watch_day == h.day or not h.spend_energy(): return
-	watch_day = h.day
-	s.watch_night = h.day
-	h.clear_choices()
-	var lines := ["You sit on the roof for an hour with the hatch open, watching the tree line."]
-	if WATCH_SIGHTS.has(s.tonight) and s.roll(75):
-		lines.append(WATCH_SIGHTS[s.tonight])
-	else:
-		lines.append("Nothing moves out there. For now.")
-	if s.roll(40):
-		s.stop_bonus = maxi(s.stop_bonus,1)
-		lines.append("Further down the road you spot a shed with an intact roof. The next place could be a good one.")
-	lines.append("You'll sleep lighter tonight, ready.")
-	h.message.text = " ".join(lines)
-	h.button("Back [Esc]",h.close_detail,h.choices)
+# v0.100 (Agge): the hatch cost daylight and gave nothing. Now it costs nothing
+# and tells you the weather tonight, so you know if the bucket will do the work
+# or if you have to fetch water yourself.
+func sky_words() -> String:
+	sky_day = h.day
+	match str(s.tonight):
+		"regn","laek": return "You look out of the roof hatch. Dark clouds are coming in from the west. It will rain tonight, and rain is free water if you have something to catch it in."
+		"storm","gale","hagl": return "You look out of the roof hatch. The treetops are bending and the clouds are almost black. There is a storm coming tonight."
+		"taage": return "You look out of the roof hatch. Fog is rising between the trees. Tonight you won't see far."
+		"kulde","m_freeze": return "You look out of the roof hatch. The sky is clear and the air is already freezing. Tonight you will need the stove."
+	return "You look out of the roof hatch. The sky is dry. It won't rain tonight, so water has to come from somewhere else."
 
 # ---------- v74: tires and the hatch seal ----------
 

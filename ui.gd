@@ -179,6 +179,7 @@ var hud: Control
 var font: Font
 var font_bold: FontVariation
 var mono: Font
+var logo: Font
 var sign: Control
 var sign_hover := false
 var tip_rects := {}
@@ -194,13 +195,18 @@ func setup(host) -> void:
 	h = host
 	# v35: Pixelify's "fi" ligature drew as "A" (the fire -> "the Are"); ligatures off.
 	var plain := FontVariation.new()
-	plain.base_font = load("res://fonts/PixelifySans.ttf")
+	plain.base_font = load("res://fonts/StillHereText.ttf")
 	plain.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("liga"):0}
 	font = plain
 	font_bold = FontVariation.new()
 	font_bold.base_font = font
-	font_bold.variation_opentype = {"wght":650}
+	font_bold.variation_embolden = 0.55
 	mono = load("res://fonts/VT323.ttf")
+	# v0.100 (Agge): Pixelify's C, J and F were hard to tell apart in small
+	# print. Everything you read is VT323 now, 30 % larger at the same size
+	# (fonts/StillHereText.ttf, made from VT323). Pixelify is for the logo and
+	# for painted signs.
+	logo = load("res://fonts/PixelifySans.ttf")
 	for pair in [["heart",HEART],["can",CAN],["drop",DROP],["bolt",BOLT],["jerry",JERRY],["therm",THERM],["van",VAN]]:
 		var img := icon_image(pair[1])
 		# v63 (Agge): finer 32x32 icons from art/hud_<name>.png when present

@@ -110,7 +110,7 @@ func start(_warned: bool) -> void:
 	if h.sound != null:
 		h.sound.play_fx("thunder",-4.0,0.8)
 	if h.get("v4") != null and h.v4.has_method("shake_camera"): h.v4.shake_camera(1.4,0.05)
-	s.show_card("The storm","It hits the camper side-on. The whole cabin leans on its springs and the rain comes flat." if not winter else "It hits the camper side-on. Snow comes in under the door in a fine white line.")
+	s.show_card("The storm","The storm hits the camper from the side. It rocks in the wind, and the rain beats against the windows." if not winter else "It hits the camper side-on. Snow comes in under the door in a fine white line.")
 	s.add_choice({"label":"Hold on","sleep":true,"win":func(): return outcome()})
 
 func outcome() -> String:

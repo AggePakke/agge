@@ -87,6 +87,7 @@ func build() -> void:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title_label = label("STILL HERE",76 if scene == null else 104,Color("e6d6aa"))
+	title_label.add_theme_font_override("font",h.ui.logo)
 	title_label.add_theme_constant_override("outline_size",10)
 	title_label.add_theme_color_override("font_outline_color",Color(0.05,0.02,0.02))
 	if scene != null:
@@ -199,11 +200,12 @@ func pick_start() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0,10)
 	box.add_child(gap)
-	var first := button("Skip to the house",leave_for.bind(false))
+	# v0.100: the beginning is what explains the rest, so it comes first.
+	var first := button("From the beginning",leave_for.bind(true))
 	row(first)
-	box.add_child(label("The evening it started.",16,Color("8a7a60")))
-	row(button("From the beginning",leave_for.bind(true)))
-	box.add_child(label("The day before, by the lake.",16,Color("8a7a60")))
+	box.add_child(label("The day before. It shows you how everything works.",16,Color("8a7a60")))
+	row(button("Skip to the house",leave_for.bind(false)))
+	box.add_child(label("The evening the dead came.",16,Color("8a7a60")))
 	yours()
 	back_button()
 	first.grab_focus.call_deferred()

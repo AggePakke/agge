@@ -57,7 +57,7 @@ static func clear(c,k:String,p:Vector2,r:float,taken:Array)->bool:
 	for a in c.branch_areas:
 		if a.get_meta("kind")!=k: continue
 		var at: Vector3 = a.global_position-c.ORIGIN
-		if p.distance_to(Vector2(at.x,at.z))<r+0.45: return false
+		if p.distance_to(Vector2(at.x,at.z))<r+0.95: return false
 	for used in taken:
 		if p.distance_squared_to(Vector2(used.x,used.y))<pow(r+used.z,2): return false
 	return true

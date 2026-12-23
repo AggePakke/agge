@@ -4,6 +4,7 @@ extends CanvasLayer
 var h
 var sheet: Control
 var open := false
+var hint := "Click to keep it"
 
 func read(host, text: String, from: String) -> void:
 	h = host
@@ -36,9 +37,9 @@ func read(host, text: String, from: String) -> void:
 			fold.color = Color(0.35,0.28,0.18,0.22) if i == 0 else Color(1,1,0.92,0.30)
 			fold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			sheet.add_child(fold)
-	line(text,Rect2(48,52,464,330),27,Color("2b2a33"))
+	line(text,Rect2(48,44,464,350),27 if text.length() < 330 else 20,Color("2b2a33"))
 	line(from,Rect2(48,396,464,40),24,Color("5b3a2e"),HORIZONTAL_ALIGNMENT_RIGHT)
-	line("Click to keep it",Rect2(48,446,464,24),15,Color("8a7a5a"),HORIZONTAL_ALIGNMENT_CENTER)
+	line(hint,Rect2(48,446,464,24),15,Color("8a7a5a"),HORIZONTAL_ALIGNMENT_CENTER)
 	if h.sound != null: h.sound.yours("tear",-20.0,0.8)
 	var t := create_tween()
 	t.tween_property(sheet,"position:y",118.0,0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

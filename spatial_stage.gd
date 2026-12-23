@@ -662,7 +662,7 @@ func build_stop_scenery(kiosk: Node3D) -> void:
 		["dry_grass",Vector3(7.75,0.1,8.75),0.40],["dry_grass",Vector3(10.05,0,8.10),0.45],
 		["gray_rock",Vector3(5.55,0,7.35),0.38],["mossy_rock",Vector3(11.70,0,9.25),0.45],
 		["brown_mushrooms",Vector3(6.95,0,7.85),0.13],["amanita_mushrooms",Vector3(5.30,0,9.45),0.18],
-		["branch_pile",Vector3(12.05,0,8.05),0.35],["fallen_moss_log",Vector3(12.40,0,10.20),0.42],
+		["fallen_moss_log",Vector3(12.40,0,10.20),0.42],
 		["white_flowers",Vector3(9.95,0.1,8.80),0.20],["oak_sapling",Vector3(4.55,0,8.70),1.30],
 		["birch",Vector3(3.30,0,12.80),5.20],["pine_boughs",Vector3(11.10,0,7.70),0.25],
 	]

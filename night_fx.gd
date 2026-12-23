@@ -38,6 +38,14 @@ func focus(event: String) -> void:
 	focused = true
 	h.peek_frame(FOCUS[where])
 
+# v0.100: a look that comes later in the night. Never while there is
+# something to use: on the first night it took the head, and with it every
+# click, two tenths of a second after YOU ARE PREPARED came up.
+func look(p: Array) -> void:
+	if h.detail_mode != "" or h.looking_forward or not h.survival.prepared.is_empty(): return
+	focused = true
+	h.peek_frame(p)
+
 func release() -> void:
 	if not focused: return
 	focused = false
@@ -1018,10 +1026,7 @@ func alert(hostile: bool) -> void:
 func first_night_walker() -> void:
 	later(2.6,func(): head_up())
 	sound_at(2.8,"growl",-16.0,0.9)
-	later(3.4,func():
-		if h.detail_mode == "" and not h.looking_forward:
-			focused = true
-			h.peek_frame(FOCUS["curtains"]))
+	later(3.4,func(): look(FOCUS["curtains"]))
 	later(4.0,func(): shadows_pass(1,"dead",1.75,0.42,true))
 	sound_at(4.2,"steps",-13.0,0.8)
 	sound_at(9.0,"steps",-15.0,0.75)
@@ -1074,10 +1079,7 @@ func quiet_sight(what: String, rng: RandomNumberGenerator) -> void:
 	match what:
 		"window":
 			later(1.0,func(): h.nightfall.cloud(h,func(): window_man()))
-			later(2.4,func():
-				if h.detail_mode == "" and not h.looking_forward:
-					focused = true
-					h.peek_frame(FOCUS["rear"]))
+			later(2.4,func(): look(FOCUS["rear"]))
 			later(6.2,func(): head_up())
 			later(7.6,func(): h.nightfall.cloud(h,func(): window_gone(),1.6))
 			later(11.5,func():
@@ -1085,27 +1087,18 @@ func quiet_sight(what: String, rng: RandomNumberGenerator) -> void:
 		"hands":
 			later(0.6,func(): h.set_rear_curtains(true))
 			later(1.0,func(): head_up())
-			later(1.4,func():
-				if h.detail_mode == "" and not h.looking_forward:
-					focused = true
-					h.peek_frame([Vector3(0.1,1.80,-2.3),Vector3(0.02,1.90,-4.43),36.0]))
+			later(1.4,func(): look([Vector3(0.1,1.80,-2.3),Vector3(0.02,1.90,-4.43),36.0]))
 			later(2.6,func(): h.scares().patter([Vector3(0.40,1.74,-4.49),Vector3(-0.42,1.79,-4.49),Vector3(0.20,1.92,-4.49),Vector3(-0.16,2.00,-4.49)],180.0))
 			later(9.0,func():
 				if focused: h.peek_frame(FOCUS["hatch"]))
 		"glimpse":
-			later(1.2,func():
-				if h.detail_mode == "" and not h.looking_forward:
-					focused = true
-					h.peek_frame([Vector3(0.1,1.66,2.0),Vector3(0.02,1.38,-3.0),46.0]))
+			later(1.2,func(): look([Vector3(0.1,1.66,2.0),Vector3(0.02,1.38,-3.0),46.0]))
 			later(2.4,func(): h.scares().glimpse())
 		"crosses":
 			h.nightfall.passes(h,2.2,5.5)
 			later(3.6,func(): head_up())
 		"lens":
-			later(1.6,func():
-				if h.detail_mode == "" and not h.looking_forward:
-					focused = true
-					h.peek_frame([Vector3(0.62,1.62,1.35),h.nightfall.spy,30.0]))
+			later(1.6,func(): look([Vector3(0.62,1.62,1.35),h.nightfall.spy,30.0]))
 			later(3.8,func(): h.nightfall.covered = 4.2)
 			sound_at(5.0,"breath",-9.0,0.7)
 			later(9.5,func():
@@ -1125,10 +1118,7 @@ func quiet_sight(what: String, rng: RandomNumberGenerator) -> void:
 		"walker":
 			later(1.6,func(): head_up())
 			sound_at(1.8,"growl",-17.0,0.9)
-			later(2.4,func():
-				if h.detail_mode == "" and not h.looking_forward:
-					focused = true
-					h.peek_frame(FOCUS["curtains"]))
+			later(2.4,func(): look(FOCUS["curtains"]))
 			later(3.0,func(): shadows_pass(1,["dead","someone"][rng.randi()%2],1.75,0.4,true))
 			sound_at(3.2,"steps",-14.0,0.8)
 			later(13.0,func():
@@ -1136,10 +1126,7 @@ func quiet_sight(what: String, rng: RandomNumberGenerator) -> void:
 		"stare":
 			later(0.8,func(): head_up())
 			sound_at(1.0,"growl",-18.0,0.85)
-			later(1.6,func():
-				if h.detail_mode == "" and not h.looking_forward:
-					focused = true
-					h.peek_frame(FOCUS["rear"]))
+			later(1.6,func(): look(FOCUS["rear"]))
 			sound_at(6.0,"scrape",-16.0,0.7)
 			later(11.0,func():
 				if focused: h.peek_frame(FOCUS["hatch"]))

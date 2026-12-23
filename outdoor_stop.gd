@@ -123,7 +123,7 @@ func setup(host) -> void:
 	h = host
 	rng.seed = 5501
 	tex = load("res://textures.gd")
-	font = load("res://fonts/PixelifySans.ttf")
+	font = load("res://fonts/StillHereText.ttf")
 
 # ---------------------------------------------------------------- art
 
@@ -406,7 +406,7 @@ func build_lake() -> void:
 	spot("Lake shore",Vector3(-1.6,0.3,SHORE_Z+0.3),Vector3(2.0,0.7,1.2),"Fill water")
 	berries()
 	spot("Dock",Vector3((DOCK_X.x+DOCK_X.y)*0.5,0.4,15.0),Vector3(1.2,0.6,5.0),"Fish")
-	branch(Vector3(-4.6,0,6.6)); branch(Vector3(5.4,0,7.6)); branch(Vector3(-4.9,0,8.65))
+	branches()
 
 func build_mountains() -> void:
 	# Peaks far off, a creek across the clearing, scrubby spruce.
@@ -449,7 +449,7 @@ func build_mountains() -> void:
 	trunk.scale = Vector3(2.75,1.3,1.3)
 	trunk.name = "creek_log"
 	spot("Creek",Vector3(1.2,-0.05,10.2),Vector3(3.0,0.5,1.6),"Fill water")
-	branch(Vector3(-4.2,0,7.4)); branch(Vector3(5.0,0,6.2)); branch(Vector3(3.4,0,7.8))
+	branches()
 	footbridge()
 
 # Four planks on two logs, one plank gone and the rail hanging.
@@ -492,7 +492,7 @@ func build_house() -> void:
 	wet.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	hp.cyl(Vector3(-0.6,0.962,13.2),0.285,0.01,wet)
 	spot("Rain barrel",Vector3(-0.6,0.45,13.2),Vector3(0.8,1.0,0.8),"Fill water")
-	branch(Vector3(-5.0,0,6.0)); branch(Vector3(4.2,0,6.8))
+	branches()
 
 func build_woods() -> void:
 	# Close spruce on every side, deadfall, a game trail.
@@ -509,8 +509,8 @@ func build_woods() -> void:
 	plant("fallen_moss_log",Vector3(4.5,0,10.4),0.45)
 	scatter(["fern","fern","brown_mushrooms","amanita_mushrooms","pine_boughs","mossy_rock"],22,Rect2(-9,1,18,11))
 	# v62: a few of Codex' forest props, different each stop.
-	var extra := ["forest_stump_rooted","forest_deadfall_branches","forest_bush_blueberry","forest_boulder_large","forest_fern_low","forest_tree_dead_snag"]
-	var heights := {"forest_stump_rooted":0.55,"forest_deadfall_branches":0.45,"forest_bush_blueberry":0.5,"forest_boulder_large":0.8,"forest_fern_low":0.4,"forest_tree_dead_snag":4.5}
+	var extra := ["forest_stump_rooted","forest_bush_blueberry","forest_boulder_large","forest_fern_low","forest_tree_dead_snag"]
+	var heights := {"forest_stump_rooted":0.55,"forest_bush_blueberry":0.5,"forest_boulder_large":0.8,"forest_fern_low":0.4,"forest_tree_dead_snag":4.5}
 	extra.shuffle()
 	for i in 4:
 		var key: String = extra[i]
@@ -529,7 +529,7 @@ func build_woods() -> void:
 	sapling.name = "bent_sapling"
 	spot("Game trail",Vector3(1.0,0.3,10.5),Vector3(1.6,0.6,2.0),"Snare")
 	berries()
-	branch(Vector3(-4.4,0,6.2)); branch(Vector3(4.8,0,6.0)); branch(Vector3(-6.2,0,9.2)); branch(Vector3(2.8,0,8.4))
+	branches()
 
 # v0.94: the lay-by and the old campground (camps_more.gd).
 const more := preload("res://camps_more.gd")
@@ -611,14 +611,40 @@ func kind_of(r: Node3D) -> String:
 		if kind_roots[k] == r: return k
 	return ""
 
+# v0.100 (Agge): the dead wood lay behind the logs and looked like everything
+# else on the ground. Now it is two heaps of pale, dry branches, in front of
+# the grass and never behind anything, and there is no other wood lying about.
+const HEAPS := [Vector3(3.35,0,3.75),Vector3(1.75,0,2.35)]
+var dry_bark: StandardMaterial3D
+func branches() -> void:
+	for at in HEAPS: branch(at)
+
 func branch(at: Vector3) -> void:
-	var t := art("branch_pile")
-	if t == null: return
-	var w := 0.42*float(t.get_width())/t.get_height()
-	var area := spot("Dry branches",at+Vector3(0,0.21,0),Vector3(maxf(w,0.6),0.5,0.4),"Take firewood")
-	var s: Sprite3D = hp.sprite_at(t,Vector3(0,-0.21,0),0.42,area)
-	s.shaded = false
-	area.set_meta("sprite",s)
+	var area := spot("Dry branches",at+Vector3(0,0.21,0),Vector3(1.05,0.55,0.8),"Gather sticks")
+	if dry_bark == null:
+		dry_bark = StandardMaterial3D.new()
+		dry_bark.albedo_texture = ImageTexture.create_from_image(bark_image())
+		dry_bark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		dry_bark.uv1_scale = Vector3(2,1,1)
+		dry_bark.emission_enabled = true
+	var heap := Node3D.new()
+	heap.name = "Heap"
+	area.add_child(heap)
+	heap.position.y = -0.21
+	var gen := RandomNumberGenerator.new()
+	gen.seed = int(at.x*100.0)
+	for i in 11:
+		var long := gen.randf_range(0.62,1.02)
+		var rod := hp.cyl(Vector3.ZERO,gen.randf_range(0.020,0.032),long,dry_bark)
+		rod.reparent(heap,false)
+		rod.position = Vector3(gen.randf_range(-0.16,0.16),0.04+0.030*i,gen.randf_range(-0.14,0.14))
+		rod.rotation_degrees = Vector3(0,gen.randf_range(0,180),90+gen.randf_range(-13,13))
+		# A side twig, so that it reads as a branch and not as firewood.
+		var twig := hp.cyl(Vector3.ZERO,0.011,long*0.42,dry_bark)
+		twig.reparent(rod,false)
+		twig.position = Vector3(long*0.09,long*0.22,0)
+		twig.rotation_degrees = Vector3(0,0,-42)
+	area.set_meta("sprite",heap)
 	branch_areas.append(area)
 
 func mat(img: Image, scale: float) -> StandardMaterial3D:
@@ -671,7 +697,6 @@ func build_fire_ring() -> void:
 	# v66: a chopping stump with split wood beside it, off to the right.
 	var stump_at := Vector3(2.5,0,-0.6)
 	fit(fire_node,"stump",stump_at,20.0).scale = Vector3(0.92,1.09,0.92)
-	fit(fire_node,"woodpile",stump_at+Vector3(0.78,0,0.02),84.0)
 	# Flames: the sprite sheet if it exists, otherwise pixel particles.
 	var hearth := preload("res://hearth.gd")
 	hearth.build()
@@ -1057,7 +1082,8 @@ func parking_pose()->Transform3D:
 func camp_layers(mask:int):
 	for item in root.find_children("*","GeometryInstance3D",true,false):
 		item.layers=mask
-	for area in branch_areas: area.get_meta("sprite").layers=mask
+	for area in branch_areas:
+		for rod in area.get_meta("sprite").find_children("*","GeometryInstance3D",true,false): rod.layers=mask
 
 func prepare_preview(k:String,stop_number:int,e:Environment,sky:ProceduralSkyMaterial,sun:DirectionalLight3D):
 	# No calls to enter, set_up, arrival events or survival RNG.
@@ -1282,6 +1308,29 @@ func camp_buttons() -> void:
 	else: h.button("Back inside [Esc]",go_in,h.choices)
 
 # ---------------------------------------------------------------- stations
+# v0.100: the suns a job out here takes, for its tag. -1: nothing to do there
+# today, so it has no tag.
+func asks(label: String) -> int:
+	var s = h.survival
+	var place = s.place
+	match label:
+		"Dry branches": return 1 if s.pace.job_open("wood") and (s.sticks < s.STICK_CAP or (s.wood < 6 and cutting_tool() != "")) else -1
+		"Campfire":
+			if fire_lit: return 0
+			return 1 if s.pace.job_open("fire") and enough_to_burn() and s.gear.can_light() else -1
+		"Lake shore","Creek": return 1 if s.jobs.water_day != h.day and not s.jobs.owned_vessels().is_empty() else -1
+		"Rain barrel","Water pump": return 1 if place.left("barrel") > 0 and s.jobs.water_day != h.day and not s.jobs.owned_vessels().is_empty() else -1
+		"Berry bushes": return 1 if place.left("forage") > 0 else -1
+		"Farmhouse": return 2 if place.left("rooms") > 0 else -1
+		"Tents": return 1 if place.left("tents") > 0 else -1
+		"Wreck": return 1 if place.left("wreck") > 0 else -1
+		"Dock": return 1 if s.jobs.can_fish() and place.left("fish") > 0 else -1
+		"Game trail":
+			if place.left("game") <= 0: return -1
+			if s.gear.has("Snare") and snare_set_day != h.day: return 1
+			return 3 if s.pace.job_open("hunt") and s.jobs.hunting_tool() != "" and s.jobs.hunt_day != h.day else -1
+	return -1
+
 # v64 (Agge): no free roaming, but you can go where you click. Each place
 # has one fixed spot to stand; going there is a short fade with footsteps,
 # like the door. [where you stand, what you look at]
@@ -1502,10 +1551,11 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 				child.shaded = false
 				child.modulate = grove.palette(daylight,dawn,light_weather,winter,light_night)
 	for area in branch_areas:
-		var pile: Sprite3D = area.get_meta("sprite")
-		pile.modulate = grove.palette(daylight,dawn,light_weather,winter,light_night)
-		pile.set_meta("shade",pile.modulate)
-		pile.set_meta("dusk_base",pile.modulate)
+		if dry_bark == null: break
+		# Paler than anything else out here, also in the rain and at dusk.
+		dry_bark.albedo_color = Color(1.62,1.5,1.32)
+		dry_bark.emission = Color("6b5a44")*(0.18 if light_night else 0.55)
+		break
 	sun.light_energy = (0.50 + 0.29 * daylight) * (1.0 - cloud * 0.75)
 	sun.light_color = sun_color.lerp(Color("fff3dc"),daylight).lerp(mist,cloud)
 	sun.rotation_degrees = Vector3(-12.0 - 26.0 * daylight,119.0 + phase*116.0,0)
@@ -1613,18 +1663,6 @@ func _process(delta: float) -> void:
 		look_yaw = lerpf(look_yaw,target,clampf(delta*3.0,0,1))
 		if not walking: camera.rotation_degrees = Vector3(base_rot.x,base_rot.y+look_yaw,base_rot.z)
 
-# Branches twinkle softly so you can tell what can be taken.
-func shimmer() -> void:
-	var t := Time.get_ticks_msec()*0.001
-	for i in branch_areas.size():
-		var area: Node3D = branch_areas[i]
-		if not area.visible or h.interaction_visuals.current == area: continue
-		var s: Sprite3D = area.get_meta("sprite")
-		var p := 0.5+0.5*sin(t*2.4+i*1.7)
-		var base: Color = s.get_meta("shade",Color.WHITE)
-		s.modulate = base * Color.WHITE.lerp(Color(1.20,1.15,1.05),p*p*p)
-		s.set_meta("dusk_base",base)
-
 # ---------------------------------------------------------------- clicks
 
 func click(area: Node3D) -> void:
@@ -1655,13 +1693,13 @@ func cutting_tool() -> String:
 func take_branch(area: Node3D) -> void:
 	camp_buttons()
 	var tool := cutting_tool()
-	if not h.survival.pace.job_open("wood"):
-		h.message.text = "Dead branches, gray and dry. " + h.survival.pace.NOT_YET
-		return
 	if h.survival.wood >= 6 and h.survival.sticks >= h.survival.STICK_CAP:
-		h.message.text = "Dry branches. You already have all the wood you can store."
+		h.message.text = "There is no room for more wood in the camper."
 		return
-	h.message.text = "Dead branches, gray and dry. The thin ones snap by hand. The thick ones don't." if h.day <= 3 else ["Dry spruce, silver at the ends.","A birch came down in the last storm. The bark is still good.","Dead wood, light as cork.","Branches under the trees, enough for a night or two."][posmod(h.stop_number*3+h.day,4)]
+	# v0.100: say what it is for, and why the bigger job isn't there.
+	h.message.text = "A heap of dry branches. Wood heats the stove at night, and lights a campfire."
+	if h.survival.sticks >= h.survival.STICK_CAP: h.message.text += " You can't carry more sticks."
+	elif tool == "": h.message.text += " Without a hatchet, saw or knife you can only take the thin ones."
 	# v0.91 (Agge): anybody can gather sticks. Chopping is the bigger job.
 	# v0.94: sticks light a fire, firewood keeps it. Two things, two jobs.
 	var st: Button = h.button("Gather sticks · 1 daylight",func(): gather_sticks(area),h.choices)
@@ -1678,7 +1716,7 @@ func gather_sticks(area: Node3D) -> void:
 	else: h.survival.sfx("branch")
 	if not active: return
 	noise(0.2)
-	h.message.text = "An armful of dry sticks. They catch fast and they're gone fast."
+	h.message.text = "You carry an armful of dry sticks back to the camper. They will keep the stove burning for a while tonight."
 	report.append("Gathered sticks.")
 	if h.survival.place.left("wood") <= 0 and h.survival.place.left("sticks") <= 0:
 		area.set_meta("taken",true)
@@ -1702,7 +1740,7 @@ func cut_wood(area: Node3D, tool: String) -> void:
 		h.chores.add_to_pile(got)
 	if not active: return
 	noise(0.4)
-	var text := "You cut and stack it by the door. " + "%s" % ("Plenty for tonight." if got >= 3 else ("Enough for the stove." if got >= 2 else "Not much, but it'll burn."))
+	var text := "You chop the thick branches and stack the firewood by the door. " + ("It will last more than one night." if got >= 3 else ("It is enough for the stove tonight." if got >= 2 else "It isn't much, but it will burn."))
 	var worn: String = h.survival.gear.wear(tool)
 	if worn != "": text += " " + worn
 	h.message.text = text
@@ -1714,9 +1752,9 @@ func forage_menu() -> void:
 	camp_buttons()
 	var place = h.survival.place
 	if place.left("forage") <= 0:
-		h.message.text = "Black twigs in the snow. The frost took what was left." if h.survival.seasons.winter else "Bare twigs. Whatever grew here has been picked, by you or by something else."
+		h.message.text = "The frost has killed the last berries." if h.survival.seasons.winter else "The bushes are bare. All the berries here have been picked."
 		return
-	h.message.text = "Low bushes heavy with dark berries. Some of them you know. Some of them you don't."
+	h.message.text = "Bushes full of dark berries. They are food, if you pick the right ones."
 	var b: Button = h.button("Pick berries · 1 daylight",func():
 		if not h.spend_energy(): return
 		await h.chores.berries()
@@ -1725,10 +1763,10 @@ func forage_menu() -> void:
 		sync_berries()
 		var s = h.survival
 		var got: int = s.give("food",1 if s.roll(60) else 2)
-		var text := "Your fingers go purple. A bag of berries for the fridge."
+		var text := "You pick a bag of berries and put it in the fridge."
 		if s.roll(18):
 			s.sick = maxi(s.sick,1)
-			text += " A few tasted wrong. Your stomach has opinions about it later."
+			text += " You tasted a few that were the wrong kind, and now you feel sick."
 		report.append("Picked berries.")
 		h.message.text = text
 		camp_buttons(),h.choices)
@@ -1738,13 +1776,15 @@ func fire_menu(just_lit := "") -> void:
 	var g = h.survival.gear
 	camp_buttons()
 	if not fire_lit:
-		h.message.text = "A ring of blackened stones. Sticks to catch, firewood to last. Smoke carries a long way."
+		var why := "An old fire pit. A campfire warms you before the night, cooks meat and boils water, but the smoke can be seen from far away."
+		if not enough_to_burn(): why = "An old fire pit. You need an armful of dry branches before you can light a fire here."
+		elif not g.can_light(): why = "An old fire pit. You have wood, but nothing to light it with."
+		h.message.text = why
 		if not enough_to_burn() or not g.can_light(): return
 		var b: Button = h.button("Build and light a fire · 1 daylight",light_fire,h.choices)
-		b.visible = h.survival.pace.job_open("fire")
 		b.disabled = h.energy <= 0
 		return
-	h.message.text = just_lit if just_lit != "" else "The fire crackles. Warmth on your face, cold at your back."
+	h.message.text = just_lit if just_lit != "" else "The campfire is burning. You can sit by it to get warm."
 	if h.survival.raw_meat > 0:
 		h.button("Roast the raw meat (%d)" % h.survival.raw_meat,roast,h.choices)
 	var sit: Button = h.button("Sit by the fire",sit_by_fire,h.choices)
@@ -1760,8 +1800,7 @@ func light_fire() -> void:
 	var g = h.survival.gear
 	if not enough_to_burn() or not g.can_light() or h.energy <= 0: return
 	if not g.light_fire():
-		h.spend_energy()
-		h.message.text = "The fire steel only throws sparks into the damp wood. Try again."
+		h.message.text = "The sparks from the fire steel don't catch. Try again."
 		return
 	var s = h.survival
 	var lasting: bool = s.wood >= 1
@@ -1783,7 +1822,7 @@ func light_fire() -> void:
 	# bed warm, and meat cooks on it without the pot. Things that walk on
 	# two legs see the smoke, though.
 	if lasting: h.survival.camp_fire_day = h.day
-	h.message.text = "The sticks catch, and the log after them. A real fire. The smoke will carry, though." if lasting else "The sticks catch. It won't last the evening, but it's a fire."
+	h.message.text = "The sticks catch, and then the firewood. This fire will burn all evening and keep animals away." if lasting else "The sticks catch. The fire will burn out before dark, so use it now."
 	report.append("You lit a fire.")
 	fire_menu.call_deferred(h.message.text)
 
@@ -1798,7 +1837,7 @@ func roast() -> void:
 	h.survival.change_mood(4)
 	steam_puff()
 	noise(0.8)
-	h.message.text = "You roast the meat on sticks over the flames. Food +%d. Mood +4. The smell drifts into the trees." % got
+	h.message.text = "You roast the meat over the fire and put it in the fridge. Food +%d. Mood +4. The smell drifts into the forest." % got
 	report.append("Roasted meat: food +%d." % got)
 	camp_buttons()
 
@@ -1808,7 +1847,7 @@ func sit_by_fire() -> void:
 	h.survival.warmth = mini(100,h.survival.warmth+20)
 	h.survival.fire_warm_day = h.day
 	h.update_status()
-	h.message.text = "You sit on the log and let the heat into your hands, your feet, your back. You'll go to bed warm."
+	h.message.text = "You sit by the fire until you are warm all the way through. Tonight you will go to bed warm."
 	report.append("Rested by the fire.")
 	camp_buttons()
 
@@ -1817,22 +1856,22 @@ func sit_by_fire() -> void:
 func water_menu(label: String) -> void:
 	camp_buttons()
 	var j = h.survival.jobs
-	h.message.text = "Cold water over stones. You can't see what's upstream." if label == "Creek" else "Brown-gray lake water. It smells of weeds."
+	h.message.text = "The creek. You can fill the water tank from here. The water is safe if you boil it first." if label == "Creek" else "The lake. You can fill the water tank from here. The water is safe if you boil it first."
 	if label == "Rain barrel":
 		if h.survival.place.left("barrel") <= 0:
-			h.message.text = "The barrel is down to sludge and drowned leaves."
+			h.message.text = "The rain barrel is empty."
 			return
-		h.message.text = "Rainwater, dark under a skin of leaves."
+		h.message.text = "A barrel full of rainwater. You can fill the water tank from here."
 	if label == "Water pump":
 		if h.survival.place.left("barrel") <= 0:
-			h.message.text = "You work the handle. Air, a cough of rust, and nothing more."
+			h.message.text = "You work the handle, but the pump is dry."
 			return
-		h.message.text = "The handle is stiff. Deep down, something gurgles."
+		h.message.text = "An old hand pump that still works. You can fill the water tank from here."
 	if j.water_day == h.day:
-		h.message.text += " You've carried all the water you can today."
+		h.message.text += " You have already fetched water today."
 		return
 	var own: Array = j.owned_vessels()
-	if own.is_empty(): h.message.text += " You have nothing to carry water in."
+	if own.is_empty(): h.message.text += " You have nothing to carry water in, but you can drink here."
 	if not own.is_empty():
 		var b: Button = h.button("Fetch water · 1 daylight",func(): fill(label,own[0]),h.choices)
 		b.disabled = h.energy <= 0
@@ -1857,7 +1896,7 @@ func fill(label: String, v: Array) -> void:
 	var filled: Array = [str(v[1])]
 	for w in j.owned_vessels():
 		if filled.size() < 2 and str(w[1]) != filled[0]: filled.append(str(w[1]))
-	h.message.text = "You fill %s. Now what?" % " and ".join(filled)
+	h.message.text = "You fill %s. What do you do with the water before it goes in the tank?" % " and ".join(filled)
 	var g = h.survival.gear
 	# v67 (Agge): boiling needs the pot, wherever the flame is.
 	if not g.has("Pot"): pass
@@ -1871,8 +1910,8 @@ func fill(label: String, v: Array) -> void:
 		h.button("Run it through the filter",func(): treated(n,"filter"),h.choices)
 	if g.has("Water tablets"):
 		h.button("Drop in a tablet",func(): treated(n,"tablet"),h.choices)
-	h.button("Drink your fill, keep the rest as it is",func(): treated(n,"raw",true),h.choices)
-	h.button("Keep it as it is",func(): treated(n,"raw"),h.choices)
+	h.button("Drink some now, pour the rest in the tank",func(): treated(n,"raw",true),h.choices)
+	h.button("Pour it in the tank as it is",func(): treated(n,"raw"),h.choices)
 
 var carrying := 0
 func treated(n: int, how: String, drink: bool = false) -> void:
@@ -1900,12 +1939,17 @@ func house_menu() -> void:
 	var place = h.survival.place
 	var rooms: Array = place.stock.get("rooms",[])
 	if rooms.is_empty():
-		h.message.text = "You've been through every room that's still standing. You don't want to go back in."
+		h.message.text = "You have searched every room in the farmhouse."
 		return
-	h.message.text = "The door hangs open. Dark inside. Something could be there, or something useful."
+	h.message.text = "An abandoned farmhouse. There may be food, water or tools left inside. You may not be alone in there."
 	for room in rooms:
 		var b: Button = h.button("Search %s · 2 daylight" % ROOM_WORDS[room],search_room.bind(room),h.choices)
 		b.disabled = h.energy < 2
+
+# "tins, matches and a rope"
+static func listed(things: Array) -> String:
+	if things.size() < 2: return "" if things.is_empty() else str(things[0])
+	return ", ".join(things.slice(0,-1)) + " and " + str(things[-1])
 
 func search_room(room: String) -> void:
 	if h.energy < 2: return
@@ -1921,9 +1965,9 @@ func search_room(room: String) -> void:
 		var dmg := rng.randi_range(9,18)
 		h.health = maxi(1,h.health-dmg)
 		h.update_status()
-		var bad := ["The floor gives way under you. You climb out bruised, with nothing.",
-			"Something was living in there. It comes at you out of the dark and you get out, scratched and shaking.",
-			"A shelf comes down on you. Nothing on it worth the bruise."]
+		var bad := ["The cellar stairs break under you. You climb out hurt and with empty hands.",
+			"One of the dead is standing in the kitchen. It gets hold of you before you can get out again.",
+			"A heavy shelf falls on you in the barn. You have to give up and leave."]
 		h.message.text = bad[["cellar","kitchen","barn"].find(room) % bad.size()] + " Health -%d." % dmg
 		report.append("Hurt in the farmhouse.")
 		camp_buttons()
@@ -1965,8 +2009,10 @@ func search_room(room: String) -> void:
 			"barn":
 				s.jobs.add_fuel(40)
 				found.append("two full jerrycans under a tarp")
-	if found.is_empty(): h.message.text = "Someone got here first. %s is stripped bare." % ROOM_WORDS[room].capitalize()
-	else: h.message.text = "In %s: %s." % [ROOM_WORDS[room],", ".join(found)]
+	# v0.100 (Agge): two pieces of daylight are never spent on nothing.
+	if found.is_empty() and s.give("scrap",2) > 0: found.append("only some scrap metal")
+	if found.is_empty(): h.message.text = "Someone has emptied %s before you." % ROOM_WORDS[room]
+	else: h.message.text = "You search %s and find %s." % [ROOM_WORDS[room],listed(found)]
 	h.message.text += extra
 	report.append("Searched %s." % ROOM_WORDS[room])
 	camp_buttons()
@@ -1975,9 +2021,9 @@ func search_room(room: String) -> void:
 func tents_menu() -> void:
 	camp_buttons()
 	if h.survival.place.left("tents") <= 0:
-		h.message.text = "Wet canvas and empty sleeping bags. You've been through both of them."
+		h.message.text = "You have searched both tents."
 		return
-	h.message.text = "Two tents. One has its flap open. The other lies flat, and there's a shape under it."
+	h.message.text = "Two abandoned tents. The people who slept here may have left something. One tent has fallen down, and there is something under it."
 	var b: Button = h.button("Search the tents · 1 daylight",search_tents,h.choices)
 	b.disabled = h.energy <= 0
 
@@ -1991,7 +2037,7 @@ func search_tents() -> void:
 		var dmg := rng.randi_range(6,13)
 		h.health = maxi(1,h.health-dmg)
 		h.update_status()
-		h.message.text = "You lift the flat tent, and the shape under it gets up inside the canvas. You run before it finds the way out. Health -%d." % dmg
+		h.message.text = "You lift the fallen tent. One of the dead is under it, and it scratches you before you get away. Health -%d." % dmg
 		report.append("Hurt at the tents.")
 		camp_buttons()
 		return
@@ -2004,8 +2050,9 @@ func search_tents() -> void:
 	if s.roll(20):
 		var tool: String = s.jobs.find_gear()
 		if tool != "": found.append("a %s in a side pocket" % tool.to_lower())
-	if found.is_empty(): h.message.text = "A child's drawing, a wet book, a phone with a cracked face. Nothing you can use."
-	else: h.message.text = ("Under the flat canvas it's only bags: " if second else "In the open tent: ") + ", ".join(found) + "."
+	if found.is_empty() and s.give("food",1) > 0: found.append("a tin of beans")
+	if found.is_empty(): h.message.text = "You search the tent. There is nothing in it you can use."
+	else: h.message.text = ("You search the fallen tent and find " if second else "You search the open tent and find ") + listed(found) + "."
 	report.append("Searched the tents.")
 	camp_buttons()
 
@@ -2014,9 +2061,9 @@ func wreck_menu() -> void:
 	camp_buttons()
 	var s = h.survival
 	if s.place.left("wreck") <= 0:
-		h.message.text = "A shell on four flat tires. There's nothing left in it that you could use."
+		h.message.text = "The car is empty. You have taken everything you can use."
 		return
-	h.message.text = "The doors stand open and the keys are gone. The tank isn't dry."
+	h.message.text = "An abandoned car. There is still fuel in its tank, and the camper needs fuel to drive on."
 	var w: Button = h.button("Siphon the tank · 1 daylight",func():
 		await h.chores.siphon()
 		if not active: return
@@ -2049,18 +2096,18 @@ func snare_menu() -> void:
 			camp_buttons(),h.choices)
 		hb.disabled = h.energy < 3
 	if not h.survival.gear.has("Snare"):
-		h.message.text = "A narrow game trail through the spruce. Rabbit droppings. A snare would work here."
+		h.message.text = "Animals use this trail. You can hunt here if you have a weapon, or set a snare if you have one."
 		return
 	if snare_set_day == h.day:
-		h.message.text = "The snare is set. Check it tomorrow morning, if you camp here again."
+		h.message.text = "The snare is set. If you stay here tonight, you can check it in the morning."
 		return
-	h.message.text = "A narrow game trail. Set the snare tonight and check it in the morning. You'll have to stay here."
+	h.message.text = "Animals use this trail. A snare set now may have caught something by morning, but only if you stay here tonight."
 	var b: Button = h.button("Set the snare · 1 daylight",func():
 		if not h.spend_energy(): return
 		snare_set_day = h.day
 		await h.chores.snare()
 		if not active: return
-		h.message.text = "You set the snare across the trail and cover it with needles. Camp here again tomorrow to check it."
+		h.message.text = "You set the snare across the trail. If you stay here tonight, you can check it in the morning."
 		var worn: String = h.survival.gear.wear("Snare")
 		if worn != "": h.message.text += " " + worn
 		report.append("Snare set on the game trail.")
@@ -2074,23 +2121,21 @@ func check_snare() -> String:
 	if h.survival.place.left("game") > 0 and h.survival.roll(60):
 		h.survival.place.take("game")
 		var got: int = h.survival.give("raw_meat",2)
-		return "The snare has a rabbit in it. Raw meat +%d." % got
-	if h.survival.roll(30): return "The snare is torn apart. Something bigger found it first."
-	return "The snare is empty."
+		return "There is a rabbit in your snare. Raw meat +%d." % got
+	if h.survival.roll(30): return "Something big has torn the snare apart. There is nothing in it."
+	return "The snare you set yesterday is empty."
 
 func fish_menu() -> void:
 	camp_buttons()
 	var g = h.survival.gear
 	if h.survival.seasons.winter and g.has("Fishing rod") and not g.has("Hand saw"):
-		h.message.text = "The dock creaks. The lake is white and thick with ice. A rod alone won't get through it."
-	elif not h.survival.pace.job_open("fish"):
-		h.message.text = "The dock creaks. " + h.survival.pace.NOT_YET
+		h.message.text = "The lake is frozen. You need a saw to cut a hole in the ice before you can fish."
 	elif h.survival.jobs.can_fish():
-		h.message.text = "The dock creaks. Out past the reeds, something rises now and then." if h.survival.place.left("fish") > 0 else "The dock creaks. The water lies flat and still. You've had what this lake had to give."
+		h.message.text = "There are fish in the lake. You can catch your dinner from the end of the dock." if h.survival.place.left("fish") > 0 else "You have caught the fish there were here."
 		var b: Button = h.button("Fish with the rod · 1 daylight",start_fishing,h.choices)
 		b.disabled = h.energy <= 0
 	else:
-		h.message.text = "The dock creaks. Something rises out past the reeds. Without a rod, all you can do is watch."
+		h.message.text = "There are fish in the lake, but you need a fishing rod to catch them."
 
 # ---------------------------------------------------------------- fire visuals
 
