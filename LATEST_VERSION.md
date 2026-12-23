@@ -10,7 +10,16 @@
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
-## In Claude's copy since v0.83 (v0.96, not in `main` yet)
+## In Claude's copy since v0.83 (v0.98, not in `main` yet)
+- v0.98: a drive is one road in one world, from backing out to the next turn-off (`north_drive.gd`). The land moves under the camps; `skyline()` changes the horizon while the nose swings, `road_type()` decides dirt or asphalt for a whole stretch, and `plant()` keeps branches out of the lane. The window, side and rear views draw every frame while you drive.
+- v0.98: `strands.gd` has six stories in three parts that come back days later. `nights.gd` gives the common nights several versions and always a third answer; `COUNT` says how many. A new answer must use a thing that is still in the game (`gear.REMOVED`).
+- v0.98: `last_page.gd` is the last page of a run. `unlocks.gd` holds what one road leaves for the next (nothing that makes it easier to stay alive), with three difficulties and 14 odd achievements in `runs.gd`.
+- v0.98: at most four buttons and about 27 words on a card. `survival.brief()` keeps the morning short and puts the rest in the diary, `evening.hook()` ends the evening with one loose end. "High contrast" is in Settings.
+- v0.98: text in the houses lies on paper or black tape (`paper_label.gd`), never straight on the picture.
+- v0.98: the passenger stands by a lit campfire (`outdoor_stop.company_at_fire()`).
+- v0.97: `tales.gd` has four stories over several nights, `calm.gd` four moments when nothing is wrong, `room_light.gd` the light that follows the day. Frights wait for what you do and never come twice in a run (`jumpscares.gd`, `director.gd`).
+- v0.97: new clips for animals, passengers and the undead, and one that crawls in the dark.
+- Tests: `review/v97_*.gd`, `review/v98_strands.gd`, `v98_nights.gd` (`PART=1/3`), `v98_pages.gd`, `v98_road.gd` (a drive looked at every second), `v98_stations.gd`, `v98_fire.gd`, `v98_play.gd` (a bot that plays whole days on the real screen), `v91_screens.gd` (word and button counts), `v98_film.gd`.
 - v0.96: `talents.gd` holds everything a passenger can do for you: one ability each without a downside, how many days between, three possible gifts (`gift()`, 80 in 100), the item held out at night (`hold_out()`, usually right, Vince always) and the first talk. The nine painted passengers can't knock any more: only people with a 3D figure do.
 - v0.96: no wounds at the door. Four signs instead (`people.SIGNS`: breath, arm, light, sway; played by `door_guest.gd`). Two of them mean something in this run (`story.tells`), and the phone, the news and the road signs teach which (`signs.TELLS`).
 - v0.96: `cast_3d.hold_out()` puts a thing in the passenger's hand and bends the arm to it (`arms.gd`, two-bone reach). `person.pose = "hold"` holds one arm with the other hand.

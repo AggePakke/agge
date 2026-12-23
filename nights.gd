@@ -104,7 +104,7 @@ func more(event: String) -> void:
 					s.noise += 1
 					return "No answer, but the engine stops. They sit out there and listen to you breathing.")
 		"raab":
-			with("Whistle","Answer with the whistle",70,
+			with("Pot","Beat three times on the pot",70,
 				func():
 					s.change_mood(4)
 					return "Three short. After a while, three short back, further off, and then further off. They've found the road.",

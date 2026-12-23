@@ -170,6 +170,11 @@ func plant(h,key:String,x:float,z:float,height:float,parent=null):
 	var s=Sprite3D.new()
 	s.texture=h.stage.load_picture(key)
 	s.pixel_size=height/s.texture.get_height()
+	# No branch hangs in over the lane: it would fill the glass with a few huge
+	# pixels on its way past. You drive on the right, so that side needs more air.
+	if parent==null and height>3.:
+		var reach:float=s.texture.get_width()*s.pixel_size*.46
+		x=signf(x)*maxf(absf(x),reach+(4.2 if x>0. else 3.))
 	s.position=Vector3(x,height*.5,-z)
 	s.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	s.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
