@@ -66,13 +66,15 @@ func road() -> bool:
 func walking() -> void:
 	var p := person()
 	s.result_title = ""
-	s.show_card("Someone walking","A man walks on the shoulder with a pack, north, the same way you're going. He doesn't turn round. He doesn't put out a thumb.")
-	s.road_sight(str(p.sprite),1.8,10.0)
-	look()
-	s.add_choice({"label":"Drive on","win":func():
+	s.show_card("Someone walking","You've barely pulled in when a man comes by on foot with a pack, going north, the same way you are. He doesn't put out a thumb.")
+	# v0.99: himself, walking, and in front of the trees. The painted one stood
+	# at a random spot at the edge of the woods, and often you never saw him.
+	if not s.road_person(p,6.0,true): s.road_sight(str(p.sprite),1.8,10.0)
+	look(Vector3(0.1,1.5,5.4),44.0)
+	s.add_choice({"label":"Let him walk","win":func():
 		step(1)
-		return "In the mirror he lifts one hand, without looking up."})
-	s.add_choice({"label":"Stop and hand him a bottle","cost":{"bottle":1},"win":func():
+		return "He lifts one hand, without looking up, and goes on."})
+	s.add_choice({"label":"Go out and hand him a bottle","cost":{"bottle":1},"win":func():
 		s.walker_kind = true
 		step(1)
 		return "He drinks half, caps it and nods. \"Keep going. I'll see you up there.\""})
@@ -114,7 +116,7 @@ func door() -> bool:
 		return "\"%s,\" he says, when you ask. He presses something into your hand. Batteries +%d." % [str(p.name),s.give("batteries",2)]})
 	s.add_choice({"label":"Let him go","win":func():
 		step(3)
-		return "He goes. You watch him to the bend."})
+		return "He goes. You watch him until the trees close."})
 	return true
 
 func horde_truth() -> String:
@@ -127,8 +129,9 @@ func horde_truth() -> String:
 
 func pack() -> void:
 	s.result_title = ""
-	s.show_card("By the road","A pack on the shoulder, propped against a marker post, the way you'd leave it if you were coming back for it. Nobody in sight. It's his.")
-	s.road_sight("gear_sleeping_bag_rolled",0.7,10.0)
+	s.show_card("By the road","A pack where the track turns in, hung by one strap on a marker post, the way you'd leave it if you were coming back for it. Nobody in sight. It's his.")
+	s.road_sight("gear_sleeping_bag_rolled",0.62,5.6,1.3)
+	look(Vector3(0.1,1.4,5.4),40.0)
 	s.add_choice({"label":"Take what's in it","win":func():
 		var food: int = s.give("food",2)
 		var water: int = s.give("water",2)
@@ -138,21 +141,21 @@ func pack() -> void:
 	s.add_choice({"label":"Leave it for him","win":func():
 		s.change_mood(2)
 		step(4)
-		return "You leave it as it stood. In the mirror it gets smaller until the road bends."})
+		return "You leave it hanging, and turn the open side in, out of the rain."})
 
 func alive() -> void:
 	var p := person()
 	s.result_title = ""
-	s.show_card("Someone walking","At the side of the road, a man with a pack lifts his hand as you come up. It's %s. He made it this far." % who())
-	s.road_sight(str(p.sprite),1.8,10.0)
-	look()
+	s.show_card("Someone walking","A man with a pack stands where the track turns in. He lifts his hand when he knows the camper. It's %s. He made it this far." % who())
+	if not s.road_person(p,5.6,false): s.road_sight(str(p.sprite),1.8,10.0)
+	look(Vector3(0.1,1.5,5.4),44.0)
 	s.add_choice({"label":"Lift a hand back","win":func():
 		s.change_mood(10)
 		s.walker_step = 5
 		if s.walker_kind:
 			s.stop_bonus = maxi(s.stop_bonus,1)
 			return "He points up the road, then makes a roof with his hands. Something good, up the road."
-		return "He watches you all the way to the bend."})
+		return "He nods, shifts the pack, and goes on north."})
 
 func step(n: int) -> void:
 	s.walker_step = n

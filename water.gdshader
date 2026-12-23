@@ -98,9 +98,12 @@ void fragment() {
 		// old one filled half the picture.
 		d = floor(d * 64.0) / 64.0;
 		float edge = smoothstep(lap - 0.10, lap - 0.02, d) * (1.0 - smoothstep(lap, lap + 0.06, d));
-		float lace = step(0.52, fbm(p * 7.0 + vec2(t * 0.10, -t * 0.06)));
-		float left_behind = (1.0 - smoothstep(0.0, lap, d)) * step(0.62, fbm(p * 9.0 + vec2(3.0, t * 0.05)));
-		col = mix(col, foam_color.rgb, clamp(edge * lace * 0.55 + left_behind * 0.22, 0.0, 0.6));
+		// Up close it is bubbles and gaps, not flakes of paint.
+		float close = 1.0 - smoothstep(2.0, 5.0, dist);
+		float bubbles = mix(1.0, step(0.55, hash(p * 64.0 + floor(t * 1.5))), close);
+		float lace = step(0.52, fbm(p * mix(7.0, 19.0, close) + vec2(t * 0.10, -t * 0.06))) * bubbles;
+		float left_behind = (1.0 - smoothstep(0.0, lap, d)) * step(0.62, fbm(p * mix(9.0, 23.0, close) + vec2(3.0, t * 0.05))) * bubbles;
+		col = mix(col, foam_color.rgb, clamp(edge * lace * 0.55 + left_behind * 0.22, 0.0, 0.6) * mix(1.0, 0.45, close));
 	}
 	if (rainfall > 0.0 && dist < 23.0 && ice < 0.5) {
 		vec2 cell = p * 1.45;

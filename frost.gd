@@ -173,7 +173,6 @@ func trees(g,level:int):
 					if exposed>1:
 						cap = 0
 						if level>=3 and n<(68 if level==3 else 93): cap = 2+n%depth
-						elif level==2 and not tree and n<24: cap = 1
 					exposed=0
 					if cap>0 and (not tree or green+5>=red):
 						var light := mini(205,113+green/2+int(48.0*cap/depth)+n%16)
@@ -291,7 +290,7 @@ func camp_light(c,e,sky,sun):
 		trees(c.grove,level)
 		c.set_meta("tree_count",c.grove.sprites.size())
 		last_ground = level
-		for mat in caps: mat.set_shader_parameter("cover",[-1.0,-1.0,0.155,0.53,0.75][level])
+		for mat in caps: mat.set_shader_parameter("cover",[-1.0,-1.0,-1.0,0.53,0.75][level])   # v0.99: no white flakes on the ground before the winter is here
 		for m in surfaces:
 			m.albedo_color = surfaces[m] if level==0 else surfaces[m]*Color("e9b888" if level==1 else "cfb59e")
 		for m in c.ridges:

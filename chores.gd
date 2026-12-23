@@ -334,7 +334,7 @@ func bring(item: String, at: Vector3, yaw: float, size := 1.5, tilt := Vector3.Z
 	var key := OmniLight3D.new()
 	key.light_color = Color("ffe2b8")
 	key.omni_range = 1.3
-	key.light_energy = 0.75 if o.active else 0.3
+	key.light_energy = (0.28 if item in ["Paper bag","Jerry can","Wet pack"] else 0.75) if o.active else 0.3
 	key.position = Vector3(-0.2,0.3,0.35)
 	hold.add_child(key)
 	hold.global_position = below()
@@ -377,12 +377,38 @@ func stand_in(item: String) -> Node3D:
 			block(Vector3(0.03,0.075,0.006),flat("9aa0a2"),Vector3(0.05,0.02,0.01),n)
 			block(Vector3(0.026,0.03,0.018),flat("c0632e"),Vector3(-0.05,-0.02,0),n)
 		"Jerry can":
-			block(Vector3(0.24,0.30,0.11),flat("8f2f26"),Vector3(0,0.15,0),n)
-			block(Vector3(0.16,0.03,0.04),flat("5f1f1a"),Vector3(0.02,0.34,0),n)
-			block(Vector3(0.05,0.05,0.05),flat("c9b98f"),Vector3(-0.09,0.32,0),n)
+			# v0.99: pressed steel: a cross in the side, three bars to carry it by, a cap.
+			block(Vector3(0.25,0.27,0.10),flat("76281f"),Vector3(0,0.15,0),n)
+			block(Vector3(0.21,0.31,0.10),flat("76281f"),Vector3(0,0.155,0),n)
+			block(Vector3(0.262,0.012,0.108),flat("4c1813"),Vector3(0,0.155,0),n)
+			block(Vector3(0.012,0.30,0.108),flat("551c16"),Vector3(0,0.155,0),n).position.x = -0.119
+			for face in [-1,1]:
+				for lean in [-1,1]:
+					var rib := block(Vector3(0.022,0.27,0.008),flat("8d3329"),Vector3(0,0.15,face*0.053),n)
+					rib.rotation_degrees.z = lean*38
+			for k in 3:
+				block(Vector3(0.13,0.014,0.016),flat("4c1813"),Vector3(0.03,0.352,(k-1)*0.032),n)
+			for x in [-0.03,0.09]:
+				block(Vector3(0.016,0.045,0.086),flat("551c16"),Vector3(x,0.33,0),n)
+			block(Vector3(0.052,0.035,0.052),flat("551c16"),Vector3(-0.085,0.325,0),n)
+			block(Vector3(0.06,0.018,0.06),flat("8b8069"),Vector3(-0.085,0.35,0),n)
 		"Paper bag":
-			block(Vector3(0.18,0.22,0.12),flat("a98a5e"),Vector3(0,0.11,0),n)
-			block(Vector3(0.16,0.01,0.10),flat("5b4630"),Vector3(0,0.222,0),n)
+			# v0.99: a bag you can look down into, soft at the rim, berries at the bottom.
+			for face in [-1,1]:
+				block(Vector3(0.18,0.20,0.005),flat("6f593a" if face < 0 else "7b6442"),Vector3(0,0.10,face*0.058),n)
+				block(Vector3(0.005,0.20,0.118),flat("665135"),Vector3(face*0.089,0.10,0),n)
+				for k in 5:
+					var edge := block(Vector3(0.036,0.026+0.010*((k*3)%4),0.005),flat("88704c"),Vector3((k-2)*0.036,0.206,face*0.061),n)
+					edge.rotation_degrees = Vector3(face*(9+5*(k%2)),0,(k%3-1)*4)
+				for k in 3:
+					var fold := block(Vector3(0.036,0.024+0.008*(k%2),0.005),flat("7f6846"),Vector3(face*0.092,0.206,(k-1)*0.036),n)
+					fold.rotation_degrees = Vector3(0,90,-face*11)
+				var crease := block(Vector3(0.004,0.17,0.002),flat("584630"),Vector3(face*0.031,0.09,face*0.0615),n)
+				crease.rotation_degrees.z = face*7
+			block(Vector3(0.172,0.012,0.112),flat("2b2230"),Vector3(0,0.12,0),n)
+			for k in 11:
+				var dot := block(Vector3(0.024,0.02,0.024),flat(["343d72","46549a","2b325c"][k%3]),Vector3(sin(k*2.4)*0.068,0.128,cos(k*1.7)*0.04),n)
+				dot.rotation_degrees.y = k*37
 		"Wet pack":
 			block(Vector3(0.24,0.30,0.13),flat("3d4a3a"),Vector3(0,0.15,0),n)
 			block(Vector3(0.18,0.13,0.05),flat("33402f"),Vector3(0,0.11,0.085),n)

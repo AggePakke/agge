@@ -1098,6 +1098,7 @@ func prepare_preview(k:String,stop_number:int,e:Environment,sky:ProceduralSkyMat
 func enter(fresh: bool = false) -> void:
 	if not built: build()
 	if active: return
+	h.hover_label.hide()
 	h.clear_choices()
 	# v0.93: a new stop repaints the windows, and that puts the camp on the
 	# windows' own layer. First that, then the layer you can stand in. (The
@@ -1534,7 +1535,7 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 	for material in ridges:
 		material.albedo_color = ridge_tint.lightened(0.20) if foggy else ridge_tint
 		material.disable_fog = not foggy and not wet
-	if outlook != null: outlook.light(ridge_tint,foggy)
+	if outlook != null: outlook.light(ridge_tint,0.18 if foggy else (0.34 if wet else 1.0))
 	# The water shows the sky it is under, and lies still under winter ice.
 	for wm in [water_mat,creek_mat]:
 		if wm == null: continue

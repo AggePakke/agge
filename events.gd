@@ -1095,7 +1095,7 @@ func hitchhiker() -> void:
 	choice({"label":"Trade through the window","cost":{"bottle":2},"win":func(): return "They hand over %s for the water." % random_loot(1)})
 	choice({"label":"Drive past","win":func():
 		s.change_mood(-2)
-		return "In the mirror they lower the sign. Mood -2."})
+		return "They look at the camper a while longer, and lower the sign. Mood -2."})
 
 func herd() -> void:
 	card("A herd on the road","Dozens of them, shuffling across the road in a slow gray river. Some turn towards the engine.")

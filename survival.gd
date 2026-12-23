@@ -1000,7 +1000,7 @@ func clear_sight() -> void:
 # v66 (Agge): a rare sight stands out there on the road, part of the
 # landscape through the windshield, not a picture over the text.
 var sight: Node3D
-func road_sight(key: String, height: float, dist: float) -> void:
+func road_sight(key: String, height: float, dist: float, hung := 0.0) -> void:
 	if key == "rare_white_moose" and road_animal("moose",dist,Color(1.55,1.55,1.6)): return
 	var path := "res://art/%s.png" % key
 	if not ResourceLoader.exists(path): return
@@ -1013,9 +1013,23 @@ func road_sight(key: String, height: float, dist: float) -> void:
 	if hw != null and hw.showing_camp and c != null and c.root != null:
 		var pose: Transform3D = c.parking_pose()
 		var at: Vector3 = pose * Vector3(h.rng.randf_range(-2.2,2.2),0,2.72 + maxf(dist,10.0)) - c.ORIGIN
-		at.y = 0.0
+		# v0.99: what lies on the ground is hidden by the dashboard, so it can
+		# hang on a post, straight ahead.
+		if hung > 0.0: at = pose * Vector3(0.3,0,2.72 + dist) - c.ORIGIN
+		at.y = hung
 		sight = c.hp.sprite_at(tex,at,height,c.root)
 		sight.layers = hw.PREVIEW_LAYER
+		if hung > 0.0:
+			var post := MeshInstance3D.new()
+			var shape := BoxMesh.new()
+			shape.size = Vector3(0.09,3.4,0.09)
+			post.mesh = shape
+			var wood := StandardMaterial3D.new()
+			wood.albedo_color = Color("7d7466")
+			post.material_override = wood
+			post.layers = hw.PREVIEW_LAYER
+			sight.add_child(post)
+			post.global_position = c.root.to_global(at + pose.basis*Vector3(0,0,0.07))
 		sight.modulate = Color(0.9,0.9,0.92)
 		hw.window.render_target_update_mode = SubViewport.UPDATE_ONCE
 		return
@@ -1028,6 +1042,46 @@ func road_sight(key: String, height: float, dist: float) -> void:
 	sight.position = Vector3(h.rng.randf_range(-1.2,1.8),-0.16+height*0.5,dist)
 	sight.modulate = Color(0.86,0.88,0.9)
 	h.world.add_child(sight)
+
+# v0.99: somebody on foot in front of the parked camper. Walking they cross
+# your view and are gone; standing they wait and look at you.
+func road_person(p: Dictionary, dist: float, walks: bool) -> bool:
+	var one: Node3D = preload("res://person.gd").from(p)
+	if one == null: return false
+	clear_sight()
+	var hw = h.v4.highway if h.get("v4") != null else null
+	var c = h.outdoor
+	var camp: bool = hw != null and hw.showing_camp and c != null and c.root != null
+	var frame := Transform3D(Basis(),Vector3(0,-0.16,0))
+	if camp:
+		frame = c.parking_pose()
+		frame.origin -= c.ORIGIN
+		c.root.add_child(one)
+		for m in one.find_children("*","MeshInstance3D",true,false): m.layers = hw.PREVIEW_LAYER
+		hw.window.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	else: h.world.add_child(one)
+	one.shade(Color(0.8,0.82,0.84),true)
+	sight = one
+	var z := 2.72 + dist if camp else dist
+	var put := func(x: float):
+		var at: Vector3 = frame*Vector3(x,0,z)
+		if camp: at.y = 0.0
+		one.position = at
+	if not walks:
+		put.call(0.35)
+		one.rotation.y = atan2(-frame.basis.z.x,-frame.basis.z.z)
+		one.watch(h.camera.global_position if not camp else c.ORIGIN+frame*Vector3(0,1.7,2.72))
+		one.act("Point")
+		return true
+	var side := 1.0 if h.rng.randf() < 0.5 else -1.0
+	var heading: Vector3 = frame.basis*Vector3(-side,0,0)
+	one.rotation.y = atan2(heading.x,heading.z)
+	put.call(side*3.2)
+	one.drive(1.15)
+	var t := one.create_tween()
+	t.tween_method(put,side*3.2,-side*7.5,10.7/1.15)
+	t.tween_callback(clear_sight)
+	return true
 
 # v89: an animal comes out of the trees, crosses in front of the windshield,
 # stops half way to look at you, and goes on.

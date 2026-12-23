@@ -32,7 +32,7 @@ func morning(lines: Array) -> void:
 	# v74: the signs come early and in no fixed order of days, so you can
 	# read the season, not count it.
 	if h.day == winter_day - 9 - posmod(winter_day,2):
-		lines.append("Frost on the windshield this morning. It's gone by noon, but it was there.")
+		lines.append("Your breath shows this morning. By noon it doesn't, but it did.")
 	elif h.day == winter_day - 6:
 		lines.append("The birches turned yellow overnight. The wind is taking the leaves.")
 	if not warned and h.day >= winter_day - 3:

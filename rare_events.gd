@@ -41,14 +41,14 @@ func try_start() -> bool:
 	return true
 
 func white_moose() -> void:
-	ev.card("A white moose","The road dips into a bank of fog, and in it stands a moose, pale as bone. Not sick, not dead. It looks at the camper for a long moment. The old people up here say it's luck.")
+	ev.card("A white moose","A bank of fog lies over the clearing, and in it stands a moose, pale as bone. Not sick, not dead. It looks at the camper for a long moment. The old people up here say it's luck.")
 	ev.choice({"label":"Turn off the engine and watch","win":func():
 		s.change_mood(20)
 		s.charm = true
 		return "It walks off into the trees without a sound. You feel lighter than you have in weeks. Mood +20, and luck rides with you."})
-	ev.choice({"label":"Drive past","win":func():
+	ev.choice({"label":"Start the engine again","win":func():
 		s.change_mood(5)
-		return "It doesn't move as you pass. You watch it in the mirror until the fog takes it. Mood +5."})
+		return "It turns its head at the noise, and walks until the fog takes it. Mood +5."})
 
 func helicopter() -> void:
 	ev.card("A crashed helicopter","Smoke from a clearing. An army helicopter lies on its side, tail snapped off. The crew didn't make it. The cargo bay is open.")

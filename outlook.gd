@@ -90,8 +90,8 @@ static func settle(q: MeshInstance3D, kind: String, side: float) -> void:
 	q.position = Vector3(side*{"lake":19.0,"house":39.0,"mountains":16.0,"woods":6.0}.get(kind,16.0),tall*0.5+{"lake":4.9,"house":4.7,"mountains":5.0,"woods":7.5}.get(kind,5.0),72.0)
 	if kind == "mountains": q.position.x = 3.0 if side > 0.0 else -31.0
 
-func light(tint: Color, foggy: bool) -> void:
-	for m in plates: m.albedo_color = Color(tint.r,tint.g,tint.b,0.25 if foggy else 1.0)
+func light(tint: Color, haze: float) -> void:
+	for m in plates: m.albedo_color = Color(tint.r,tint.g,tint.b,haze)
 
 # ---------- the horizon ----------
 
