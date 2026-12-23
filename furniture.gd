@@ -22,6 +22,9 @@ const PAINT := {
 	"coat1":["cloth","4d5f73",2.6],"coat2":["cloth","8a7446",2.6],"coat3":["cloth","5a3a35",2.6],
 	"rag":["knit","8a4438",3.0],"rag2":["knit","b59c6a",3.0],"rag3":["knit","4c5d5e",3.0],
 	"book0":["leather","e06a54",1.6],"book1":["leather","8ab8e0",1.6],"book2":["leather","b4c878",1.6],"book3":["leather","ffd890",1.6],"book4":["leather","b080a0",1.6],
+	"coach":["coach","ffffff",0.7],"band":["paint","4a6f8c",1.0],"stripe":["paint","b04a38",1.0],"wine":["cloth","b0302a",2.4],"canvas3":["canvas","8f8a66",1.0],
+	"under":["black","8a857c",1.0],"solar":["black","5a6f96",2.0],"plate":["paint","e8d79a",1.0],"tail":["paint","c03426",1.0],"amber":["paint","e08a38",1.0],"cream":["enamel","efe2c0",1.0],
+	"pumpgreen":["metal","5f8a6c",1.2],"bag":["black","5c6468",1.2],
 	"jam0":["enamel","7a2f28",1.0],"jam1":["enamel","6f7f4a",1.0],"jam2":["enamel","b5803a",1.0],
 }
 static var made := {}
@@ -42,6 +45,18 @@ static func material(name: String, colour := "") -> StandardMaterial3D:
 			m.albedo_color = Color("8fa3a6")
 			m.roughness = 0.12
 			m.metallic = 0.35
+		"pane":
+			m.albedo_color = Color("1d2730")
+			m.roughness = 0.12
+			m.metallic_specular = 0.8
+		"lamp":
+			m.albedo_color = Color("f4ecd0")
+			m.roughness = 0.3
+		"glowlamp","inwood","inred":
+			# Lamplight inside: it does not wait for the sun.
+			m.albedo_color = Color({"glowlamp":"ffdc9a","inwood":"8a5428","inred":"8c2a20"}[name])
+			if name == "inwood": m.albedo_texture = load(DIR+"tex/wood.png")
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		"shade":
 			m.albedo_color = Color("d9c08c")
 			m.emission_enabled = true

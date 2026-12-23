@@ -159,4 +159,15 @@ for s in (-1, 1):
     for i in range(18): im[42 - i, 48 + s * (2 + i // 2)] = im[42 - i, 49 + s * (2 + i // 2)] = (208, 192, 156)
     for i in range(7): im[32 - i, 48 + s * (7 + i)] = (208, 192, 156)
 done(im, "pic5")
+# The camper's own paint: old cream, rust that ran down from the seams.
+v = noise((3, 3, 0.10), (9, 9, 0.06))
+run = np.zeros((N, N))
+for _ in range(9):
+    x, y, l, w = r.integers(0, N), r.integers(0, N), r.integers(14, 52), r.uniform(0.8, 2.4)
+    for k in range(l):
+        run[(y + k) % N, :] = np.maximum(run[(y + k) % N, :], np.clip(w * (1 - k / l) - np.minimum(abs(X[0] - x), N - abs(X[0] - x)), 0, 1) * (1 - k / l))
+im = np.array([206, 194, 166], float) * (1 + v[..., None])
+im = im * (1 - run[..., None] * 0.55) + np.array([128, 78, 46], float) * run[..., None] * 0.55
+im *= 1 + (r.random((N, N)) - 0.5)[..., None] * 0.03
+Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(os.path.join(OUT, "coach.png"))
 print(len(os.listdir(OUT)))

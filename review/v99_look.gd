@@ -1,5 +1,5 @@
 extends SceneTree
-# v0.99: every piece of furniture on a plain floor. ONLY=sofa3,chair  COLS=6
+# v0.99: every piece of furniture on a plain floor. ONLY=sofa3,camper@120  COLS=6
 func _initialize() -> void:
 	root.size = Vector2i(1600,1000)
 	var F = load("res://furniture.gd")
@@ -40,12 +40,13 @@ func _initialize() -> void:
 	var out: Image = null
 	for k in 6: await process_frame
 	for i in names.size():
-		var p: Node3D = F.put(w,names[i],Vector3.ZERO)
+		var p: Node3D = F.put(w,names[i].get_slice("@",0),Vector3.ZERO)
 		var box := AABB()
 		for m in p.find_children("*","MeshInstance3D",true,false): box = box.merge(m.mesh.get_aabb()) if box.size != Vector3.ZERO else m.mesh.get_aabb()
 		var c := box.get_center()
 		var d := maxf(box.size.length(),0.5)*1.32+0.35
-		cam.position = c+Vector3(0.52,0.42,0.86).normalized()*d*1.25
+		var turn := deg_to_rad(float(names[i].get_slice("@",1))) if "@" in names[i] else 0.0
+		cam.position = c+Vector3(0.52,0.42 if "@" not in names[i] else 0.22,0.86).rotated(Vector3.UP,turn).normalized()*d*1.25
 		cam.look_at(c)
 		if i == 0: await create_timer(0.5).timeout
 		await process_frame

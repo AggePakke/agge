@@ -57,10 +57,7 @@ static func roadside(c) -> void:
 	x = -23.0
 	while x < 23.0:
 		var gone: bool = x > -6.4 and x < -2.2
-		if not gone:
-			box(c,k,x,12.0,0.36,Vector3(0.13,0.9,0.13),dull)
-			box(c,k,x+1.0,11.93,0.66,Vector3(2.02,0.2,0.05),steel)
-			box(c,k,x+1.0,11.89,0.66,Vector3(2.02,0.06,0.05),dull)
+		if not gone: c.fit(hp.root,"rail",foot(c,k,x,12.0),180.0).position.x = x+2.0
 		x += 2.0
 	box(c,k,-5.9,11.5,0.42,Vector3(1.9,0.2,0.05),steel,Vector3(0,52,-14))
 	box(c,k,-2.1,11.45,0.34,Vector3(1.5,0.2,0.05),steel,Vector3(0,-46,16))
@@ -68,30 +65,9 @@ static func roadside(c) -> void:
 	# What people throw out of windows, and what they leave when they hurry.
 	var bag: Material = hp.flat("25282a")
 	for spec in [[2.6,9.0,0.44],[3.3,9.3,0.36],[2.9,9.8,0.32]]:
-		var b := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = spec[2]*0.75
-		sm.height = spec[2]*1.15
-		sm.radial_segments = 7
-		sm.rings = 4
-		b.mesh = sm
-		b.material_override = bag
-		b.position = foot(c,k,spec[0],spec[1],spec[2]*0.42)
-		b.rotation_degrees.y = spec[0]*90.0
-		hp.root.add_child(b)
-	for spec in [[4.7,9.2,14.0],[5.2,9.7,70.0]]:
-		var tyre := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = 0.19
-		tm.outer_radius = 0.34
-		tm.rings = 12
-		tm.ring_segments = 6
-		tyre.mesh = tm
-		tyre.material_override = hp.flat("1c1d1d")
-		tyre.position = foot(c,k,spec[0],spec[1],0.12)
-		tyre.rotation_degrees = Vector3(spec[2]*0.2,spec[2],6)
-		hp.root.add_child(tyre)
-	box(c,k,6.6,8.8,0.16,Vector3(0.95,0.2,1.9),hp.flat("7f7a6c"),Vector3(12,24,3))
+		c.fit(hp.root,"bag",foot(c,k,spec[0],spec[1]),spec[0]*90.0,spec[2]*2.1)
+	c.fit(hp.root,"tyres",foot(c,k,4.9,9.4),14.0,0.95)
+	c.fit(hp.root,"sofa2",foot(c,k,6.6,8.9),200.0,1.0,{"cloth":"7f7a6c"}).rotation_degrees.z = 4.0
 	for i in 16:
 		var litter: MeshInstance3D = box(c,k,r.randf_range(1.2,8.0),r.randf_range(8.2,10.4),0.03,Vector3(r.randf_range(0.06,0.2),0.03,r.randf_range(0.06,0.16)),hp.flat(["b8b09a","8f3b32","5f7f8a","c9c4b4"][i%4]))
 		litter.rotation_degrees.y = r.randf_range(0,180)
@@ -113,35 +89,6 @@ static func roadside(c) -> void:
 
 # ---------- the campground ----------
 
-static func tent(c, k: String, x: float, z: float, turn: float, size: Vector3, colour: String, lean := Vector3.ZERO) -> Node3D:
-	var hp = c.hp
-	var n := Node3D.new()
-	n.position = foot(c,k,x,z)
-	n.rotation_degrees = Vector3(0,turn,0)
-	hp.root.add_child(n)
-	var cloth: StandardMaterial3D = c.mat(c.tex.weave(colour),1.3)
-	c.snow_tops.append(cloth)
-	var body := MeshInstance3D.new()
-	var pm := PrismMesh.new()
-	pm.size = size
-	body.mesh = pm
-	body.material_override = cloth
-	body.position = Vector3(0,size.y*0.5,0)
-	body.rotation_degrees = lean
-	n.add_child(body)
-	if size.y > 0.7:
-		var mouth := MeshInstance3D.new()
-		var mm := PrismMesh.new()
-		mm.size = Vector3(size.x*0.44,size.y*0.7,0.02)
-		mouth.mesh = mm
-		mouth.material_override = hp.flat("14161a")
-		mouth.position = Vector3(0.06,size.y*0.35,-size.z*0.5-0.012)
-		n.add_child(mouth)
-		# A flap, thrown open.
-		var flap: MeshInstance3D = hp.bx(Vector3(-size.x*0.26,size.y*0.27,-size.z*0.5-0.16),Vector3(size.x*0.2,size.y*0.5,0.02),cloth,n)
-		flap.rotation_degrees = Vector3(0,-48,16)
-	return n
-
 static func campground(c) -> void:
 	var hp = c.hp
 	var k := "campground"
@@ -152,45 +99,29 @@ static func campground(c) -> void:
 	var dark: Material = hp.flat("3d3228")
 	var grey: Material = hp.flat("77796f")
 	# Two tents: one stands, one has given up.
-	tent(c,k,-6.2,10.9,22,Vector3(2.0,1.25,2.4),"4f6a72",Vector3(0,0,-3))
-	tent(c,k,-3.9,11.6,150,Vector3(2.3,0.34,2.5),"8a5a34",Vector3(0,0,4))
-	box(c,k,-3.7,11.2,0.36,Vector3(0.05,0.05,1.8),grey,Vector3(12,40,0))
+	c.fit(hp.root,"tent",foot(c,k,-6.2,10.9),158.0,0.95,{"canvas":"6f8892"})
+	c.fit(hp.root,"tent_down",foot(c,k,-3.7,11.7),150.0,0.95,{"canvas":"b9743f","canvas2":"b9743f"})
 	# Things that were being carried out.
-	box(c,k,-4.9,9.5,0.13,Vector3(0.8,0.24,0.34),hp.flat("6c3a31"),Vector3(0,24,0))
-	box(c,k,-6.9,9.2,0.17,Vector3(0.56,0.34,0.36),hp.flat("b9c0bd"),Vector3(0,-18,0))
-	box(c,k,-6.9,9.2,0.36,Vector3(0.58,0.05,0.38),hp.flat("5c86a0"),Vector3(0,-30,9))
-	box(c,k,-5.5,9.0,0.02,Vector3(0.62,0.03,1.5),hp.flat("4d5540"),Vector3(0,64,0))
+	c.fit(hp.root,"suitcase",foot(c,k,-4.9,9.5),24.0)
+	c.fit(hp.root,"cooler",foot(c,k,-6.9,9.2),162.0)
+	c.fit(hp.root,"bedroll",foot(c,k,-5.5,8.9,0.01),64.0,0.95,{"cloth":"6d7a5a"})
+	c.fit(hp.root,"heap",foot(c,k,-4.1,9.1),10.0)
 	for i in 5: box(c,k,-5.2+r.randf_range(-1.4,1.2),9.0+r.randf_range(-0.6,0.9),0.05,Vector3(0.07,0.1,0.07),hp.flat(["8f3b32","c1b9a2","6f8791"][i%3]),Vector3(90 if i%2 else 0,r.randf_range(0,180),0))
-	# A table with benches, a plate still on it.
-	var table := Node3D.new()
-	table.position = foot(c,k,-0.6,9.4)
-	table.rotation_degrees.y = 14
-	hp.root.add_child(table)
-	hp.bx(Vector3(0,0.74,0),Vector3(1.9,0.06,0.8),wood,table)
-	for side in [-1,1]:
-		hp.bx(Vector3(0,0.44,side*0.72),Vector3(1.9,0.05,0.26),wood,table)
-		for sx in [-0.7,0.7]:
-			hp.bx(Vector3(sx,0.37,side*0.42),Vector3(0.08,0.86,0.08),dark,table).rotation_degrees.x = side*-32
-	hp.bx(Vector3(0.3,0.78,-0.12),Vector3(0.26,0.02,0.26),hp.flat("c9c4b2"),table)
-	hp.bx(Vector3(-0.35,0.83,0.1),Vector3(0.09,0.12,0.09),hp.flat("8f3b32"),table)
+	# A table with benches, a pot still on it.
+	var table: Node3D = c.fit(hp.root,"picnic",foot(c,k,-0.6,9.4),14.0)
+	c.fit(table,"pot",Vector3(0.3,0.76,-0.12),70.0)
 	# The hand pump on its slab.
 	var pump := Node3D.new()
 	pump.position = foot(c,k,5.0,11.4)
 	pump.rotation_degrees.y = 200
 	hp.root.add_child(pump)
-	var iron: Material = hp.flat("3f5a4b")
-	hp.bx(Vector3(0,0.05,0),Vector3(1.7,0.12,1.4),hp.flat("8b897f"),pump)
-	hp.bx(Vector3(0,0.55,0),Vector3(0.16,1.0,0.16),iron,pump)
-	hp.bx(Vector3(0,1.1,0),Vector3(0.24,0.22,0.24),iron,pump)
-	hp.bx(Vector3(0,0.96,0.24),Vector3(0.09,0.09,0.36),iron,pump)
-	hp.bx(Vector3(0,0.86,0.40),Vector3(0.09,0.14,0.07),iron,pump)
+	c.fit(pump,"pump",Vector3.ZERO)
 	var handle := Node3D.new()
 	handle.name = "PumpHandle"
 	handle.position = Vector3(0,1.16,0)
 	handle.rotation_degrees.x = -24
 	pump.add_child(handle)
-	hp.bx(Vector3(0,0,-0.42),Vector3(0.05,0.05,0.86),iron,handle)
-	hp.bx(Vector3(0,0.2,0.56),Vector3(0.5,0.26,0.4),hp.flat("6b6f6c"),pump)
+	c.fit(handle,"pump_handle",Vector3.ZERO)
 	c.set_meta("pump_handle",handle)
 	c.spot("Water pump",foot(c,k,5.0,11.4,0.65),Vector3(1.0,1.3,1.0),"Fill water")
 	c.spot("Tents",foot(c,k,-5.3,10.7,0.5),Vector3(3.6,1.2,2.6),"Search")
@@ -200,38 +131,17 @@ static func campground(c) -> void:
 		post.position = foot(c,k,spec[1],spec[2])
 		post.rotation_degrees.y = 180+spec[3]
 		hp.root.add_child(post)
-		hp.bx(Vector3(0,0.4,0),Vector3(0.12,0.8,0.12),dark,post)
-		hp.bx(Vector3(0,0.72,0.07),Vector3(0.36,0.26,0.03),wood,post)
+		c.fit(post,"site_post",Vector3.ZERO)
 		words(spec[0],0.0056,"d8cfae",post,Vector3(0,0.72,0.092),0)
 	var board := Node3D.new()
 	board.position = foot(c,k,9.4,13.2)
 	board.rotation_degrees.y = 206
 	hp.root.add_child(board)
-	for sx in [-0.8,0.8]: hp.bx(Vector3(sx,0.9,0),Vector3(0.12,1.8,0.12),dark,board)
-	hp.bx(Vector3(0,1.4,0.03),Vector3(1.9,0.9,0.07),wood,board)
-	hp.bx(Vector3(0,1.95,0),Vector3(2.3,0.1,0.5),dark,board)
+	c.fit(board,"board",Vector3.ZERO)
 	words("PINE CAMP\nQUIET AFTER 10",0.0055,"d8cfae",board,Vector3(-0.1,1.42,0.075),0)
-	for sx in [6.6,9.6]: box(c,k,sx,10.0,0.85,Vector3(0.08,1.7,0.08),dark)
-	var line: MeshInstance3D = hp.bx((foot(c,k,6.6,10.0,1.6)+foot(c,k,9.6,10.0,1.6))*0.5,Vector3(3.0,0.015,0.015),hp.flat("b7ae98"))
-	line.rotation_degrees.z = rad_to_deg(atan2(c.terrain.height(k,9.6,10.0)-c.terrain.height(k,6.6,10.0),3.0))
-	for spec in [[7.3,"8c5a55",0.62,0.7],[8.2,"5b6f7c",0.5,0.86],[8.95,"b3ab96",0.36,0.4]]:
-		var shirt: MeshInstance3D = hp.bx(line.position+Vector3(spec[0]-8.1,-spec[3]*0.5,0),Vector3(spec[2],spec[3],0.02),hp.flat(spec[1]))
-		shirt.rotation_degrees = Vector3(4,0,1.5)
+	c.fit(hp.root,"washing",foot(c,k,8.1,10.0),0.0)
 	# Somebody else's fire, long cold.
-	for i in 9:
-		var a := TAU*i/9.0
-		var st := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.12
-		sm.height = 0.17
-		sm.radial_segments = 6
-		sm.rings = 3
-		st.mesh = sm
-		st.material_override = hp.flat(["6c6a63","5f5d57"][i%2])
-		st.position = foot(c,k,7.4+cos(a)*0.55,7.0+sin(a)*0.55,0.05)
-		hp.root.add_child(st)
-	box(c,k,7.4,7.0,0.03,Vector3(0.5,0.05,0.08),hp.flat("231f1b"),Vector3(0,30,0))
-	box(c,k,7.5,7.05,0.05,Vector3(0.44,0.05,0.07),hp.flat("2a2520"),Vector3(0,110,0))
+	c.fit(hp.root,"fire_ring",foot(c,k,7.4,7.0),50.0)
 	var trees: Array = []
 	for row in 2:
 		for i in 9: trees.append(Vector2(-19.0+i*4.7+r.randf_range(-1.1,1.1)+row*2.1,16.5+row*6.0+r.randf_range(-1.2,1.2)))

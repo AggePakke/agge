@@ -32,6 +32,7 @@ static func clear(c,k:String,p:Vector2,r:float,taken:Array)->bool:
 	if absf(p.x-2.79)<r+0.7 and absf(p.y-3.8)<r+0.55: return false
 	if absf(p.x)<0.76+r and absf(p.y-5.95)<0.24+r: return false
 	if absf(p.x+1.5)<0.34+r and absf(p.y-4.1)<0.7+r: return false
+	if preload("res://camp_things.gd").near(p,r): return false
 	if k=="lake":
 		if absf(p.x-3.15)<r+0.73 and p.y>10.1-r: return false
 		var b := (p-Vector2(-6.6,9.7)).rotated(deg_to_rad(14))

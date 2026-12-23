@@ -236,18 +236,7 @@ func build_rig() -> void:
 	rig.transform = Transform3D(pose.basis*Basis(Vector3(0,0,-1),Vector3.UP,Vector3(1,0,0)),pose*middle-ORIGIN)
 	for body in rig.find_children("*","StaticBody3D",true,false): body.queue_free()
 	# The door stands folded back against the side, and the light is on inside.
-	for n in rig.get_children():
-		if absf(n.position.x+1.12) < 0.01 and absf(n.position.z-1.18) < 0.01: n.rotation_degrees.y = -84
-	var warm := func(hex: String) -> StandardMaterial3D:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(hex)
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		return m
-	var face := 1.15+0.03
-	for spec in [[Vector3(-0.7,1.4,face),Vector3(0.78,1.94,0.02),"3a2114"],[Vector3(-0.7,1.92,face+0.004),Vector3(0.78,0.9,0.02),"4b2b18"],
-			[Vector3(-0.92,1.75,face+0.008),Vector3(0.30,0.66,0.02),"6e1f1c"],[Vector3(-0.55,2.18,face+0.008),Vector3(0.44,0.05,0.02),"f0c27a"],
-			[Vector3(-0.55,1.16,face+0.008),Vector3(0.46,0.05,0.02),"59705f"],[Vector3(-0.7,0.62,face+0.008),Vector3(0.78,0.36,0.02),"2a170e"]]:
-		hp.bx(spec[0],spec[1],warm.call(spec[2]),rig)
+	hp.camper_door.rotation_degrees.y = -84.0
 	var glow := OmniLight3D.new()
 	glow.light_color = Color("ffcf8f")
 	glow.light_energy = 0.9
@@ -402,18 +391,7 @@ func build_lake() -> void:
 		(pad.mesh as CylinderMesh).radial_segments = 7
 		summer_cover.append(pad)
 	# An upside-down rowboat on the bank.
-	# v64: an upside-down rowboat on the bank: a painted hump with a keel.
-	var hull := hp.flat("6a3b2c")
-	snow_tops.append(hull)
-	var boat := hp.prism(Vector3(-6.6,0.22,SHORE_Z-1.3),Vector3(1.05,0.44,3.0),hull,14)
-	for side in [-1,1]:
-		for i in 2:
-			var offset := Vector3(side*(0.37-i*0.15),0.157+i*0.123,0).rotated(Vector3.UP,deg_to_rad(14))
-			var rib := hp.bx(Vector3(-6.6,0,SHORE_Z-1.3)+offset,Vector3(0.049,0.036,2.99),hp.flat("454e44"))
-			rib.rotation_degrees.y = 14
-	var keel := hp.bx(Vector3(-6.6,0.45,SHORE_Z-1.3),Vector3(0.06,0.04,3.0),hp.flat("2c3a33"))
-	keel.rotation_degrees.y = 14
-	hp.bx(Vector3(-6.6,0.02,SHORE_Z-1.3),Vector3(1.12,0.05,3.05),hp.flat("6b5d48")).rotation_degrees.y = 14
+	fit(hp.root,"rowboat",Vector3(-6.6,0,SHORE_Z-1.3),104.0,1.0,{"green":"9a5a44"})
 	trees_at([Vector2(-13,2),Vector2(-16,4.5),Vector2(-14.6,7.3),Vector2(9.5,2.5),Vector2(11.5,6.5),Vector2(8.6,9.4),Vector2(-14,0),Vector2(14,0.5)],6,9)
 	scatter(["fern","dry_grass","gray_rock","white_flowers"],14,Rect2(-9,1,18,9))
 	# v64: Codex' cattails and round stones along the waterline.
@@ -463,21 +441,10 @@ func build_mountains() -> void:
 	scatter(["dry_grass","gray_rock","dry_grass","pine_boughs"],16,Rect2(-9,1,18,8))
 	# Agge 2026-12-17: the creek gets a fallen log across it and stepping stones,
 	# so it reads as moving water and not a lake edge.
-	var wet := hp.flat("4a4740")
-	bank_materials.append(wet)
 	for i in 5:
-		var st := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = rng.randf_range(0.17,0.24)
-		sm.height = sm.radius*1.1
-		sm.radial_segments = 7
-		sm.rings = 3
-		st.mesh = sm
-		st.material_override = wet
-		st.position = Vector3(-0.5+rng.randf_range(-0.15,0.15),terrain.CREEK_Y+0.02,9.05+i*0.55)
-		st.scale = Vector3(1.3,0.7,1.0)
-		hp.root.add_child(st)
-	var trunk := hp.cyl(Vector3(-2.8,0.16,10.2),0.22,5.2,hp.flat("4e3f2e"),Vector3(90,12,0))
+		fit(hp.root,"step_stone",Vector3(-0.5+rng.randf_range(-0.15,0.15),terrain.CREEK_Y+0.02,9.05+i*0.55),rng.randf_range(0,360),rng.randf_range(0.62,0.8),{"stone":"a8a69c"})
+	var trunk := fit(hp.root,"log",Vector3(-2.8,-0.06,10.2),102.0)
+	trunk.scale = Vector3(2.75,1.3,1.3)
 	trunk.name = "creek_log"
 	spot("Creek",Vector3(1.2,-0.05,10.2),Vector3(3.0,0.5,1.6),"Fill water")
 	branch(Vector3(-4.2,0,7.4)); branch(Vector3(5.0,0,6.2)); branch(Vector3(3.4,0,7.8))
@@ -568,16 +535,11 @@ func build_house() -> void:
 	farmhouse_details()
 	var shed: Material = hp.mats.outside
 	hp.neighbour(Vector3(7.5,0,20.0),Vector3(3.5,2.4,3.5),shed,-14)
-	var rail := mat(tex.boards("6a5a48"),1.2)
-	snow_tops.append(rail)
 	for i in 9:
 		var x := -12.0+i*3.0
-		if i == 3: continue   # open the view to the porch and barrel
-		hp.bx(Vector3(x,0.5,11.5),Vector3(0.1,1.0,0.1),rail)
-		var tilt := rng.randf_range(-4,4) if i%3 and i!=4 else 3.0
-		if i in [2,8]: continue
-		var bar := hp.bx(Vector3(x+1.5,0.7,11.42),Vector3(3.04,0.08,0.06),rail)
-		bar.rotation_degrees.z = tilt
+		if i in [2,3,8]: continue   # open the view to the porch and barrel
+		var bar := fit(hp.root,"fence",Vector3(x,0,11.5),0.0)
+		if i in [1,6]: bar.rotation_degrees = Vector3(4,3,-5)
 	plant("fallen_moss_log",Vector3(5.2,0,9.0),0.45)
 	var tree_points: Array = []
 	for i in 12: tree_points.append(Vector2(-24.0+i*4.4+rng.randf_range(-1,1),rng.randf_range(25,32)))
@@ -587,13 +549,8 @@ func build_house() -> void:
 	backdrop(preload("res://backdrops.gd").make("house",5),110)
 	spot("Farmhouse",Vector3(-4.0,1.3,13.9),Vector3(1.6,2.4,0.6),"Search")
 	# v67: a rain barrel under the gutter. A few fills, then it's dry.
-	var blue := hp.flat("3d5a6e")
-	var barrel := hp.cyl(Vector3(-0.6,0.45,13.2),0.32,0.9,blue)
-	(barrel.mesh as CylinderMesh).radial_segments = 10
-	for y in [0.18,0.72]:
-		var hoop := hp.cyl(Vector3(-0.6,y,13.2),0.335,0.05,hp.flat("2c3e4a"))
-		(hoop.mesh as CylinderMesh).radial_segments = 10
-	hp.cyl(Vector3(-0.6,0.905,13.2),0.28,0.01,hp.flat("26363d"))
+	fit(hp.root,"drum",Vector3(-0.6,0,13.2),0.0,1.08)
+	hp.cyl(Vector3(-0.6,0.955,13.2),0.28,0.01,hp.flat("26363d"))
 	spot("Rain barrel",Vector3(-0.6,0.45,13.2),Vector3(0.8,1.0,0.8),"Fill water")
 	branch(Vector3(-5.0,0,6.0)); branch(Vector3(4.2,0,6.8))
 
@@ -744,33 +701,8 @@ func build_fire_ring() -> void:
 	fire_node = Node3D.new()
 	fire_node.position = FIRE
 	root.add_child(fire_node)
-	var ring_art := art("fire_ring")
-	if ring_art != null:
-		hp.sprite_at(ring_art,Vector3.ZERO,0.45,fire_node)
-	else:
-		var stone := hp.flat("6c6a63")
-		var dark_stone := hp.flat("4d4b46")
-		# v64: rounded field stones instead of cubes.
-		for i in 12:
-			var a := TAU*i/12.0 + rng.randf_range(-0.024,0.024)
-			var r := 0.642 + rng.randf_range(-0.012,0.012)
-			var rock := MeshInstance3D.new()
-			var sm := SphereMesh.new()
-			var rad := rng.randf_range(0.104,0.117)
-			sm.radius = rad
-			sm.height = rad*rng.randf_range(1.1,1.5)
-			sm.radial_segments = 7
-			sm.rings = 4
-			rock.mesh = sm
-			var shade := hp.flat(["6c6a63","5f5d57","74716a","4d4b46"][i % 4])
-			rock.material_override = shade
-			rock.position = Vector3(cos(a)*r,sm.height*0.50,sin(a)*r)
-			rock.scale = Vector3(rng.randf_range(1.0,1.19),1.0,rng.randf_range(0.9,1.2))
-			rock.rotation_degrees.y = rng.randf_range(0,360)
-			fire_node.add_child(rock)
-		hp.cyl(Vector3(0,0.01,0),0.5,0.02,hp.flat("26221e")).reparent(fire_node,false)
-	# Two log seats. v66: round logs with bark, a sawn end showing rings,
-	# and a stub where a branch was.
+	fit(fire_node,"fire_ring",Vector3.ZERO,0.0,1.10)
+	# Two log seats, sawn to length.
 	var bark := StandardMaterial3D.new()
 	bark.albedo_texture = ImageTexture.create_from_image(bark_image())
 	bark.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -781,55 +713,25 @@ func build_fire_ring() -> void:
 	cut.albedo_texture = ImageTexture.create_from_image(rings_image())
 	cut.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	var seats := []
-	for spec in [[Vector3(0,0.2,1.55),0.0,1.3],[Vector3(-1.5,0.2,-0.3),80.0,1.2]]:
-		var seat := Node3D.new()
+	for spec in [[Vector3(0,0,1.55),0.0,0.70],[Vector3(-1.5,0,-0.3),80.0,0.66]]:
+		var seat := fit(fire_node,"log",spec[0],spec[1])
+		seat.scale = Vector3(spec[2],1.12,1.12)
 		seats.append(seat)
-		fire_node.add_child(seat)
-		seat.position = spec[0]
-		seat.rotation_degrees = Vector3(0,spec[1],0)
-		var log_seat := hp.cyl(Vector3.ZERO,0.2,spec[2],bark,Vector3(0,0,90))
-		(log_seat.mesh as CylinderMesh).radial_segments = 10
-		log_seat.reparent(seat,false)
-		log_seat.position = Vector3.ZERO
-		log_seat.rotation_degrees = Vector3(0,0,90)
-		for end in [-1,1]:
-			var cap := hp.cyl(Vector3.ZERO,0.19,0.012,cut,Vector3(0,0,90))
-			(cap.mesh as CylinderMesh).radial_segments = 10
-			cap.reparent(seat,false)
-			cap.position = Vector3(end*spec[2]*0.5,0,0)
-			cap.rotation_degrees = Vector3(0,0,90)
-		var stub := hp.cyl(Vector3.ZERO,0.035,0.16,bark)
-		stub.reparent(seat,false)
-		stub.position = Vector3(0.3,0.2,0.05)
-		stub.rotation_degrees = Vector3(20,0,-25)
 	build_camp_variants(seats,bark,cut)
 	# The wood you stack in it.
 	wood_pile = Node3D.new()
 	fire_node.add_child(wood_pile)
-	var stick := hp.flat("5e4a35")
 	for i in 6:
-		var b := hp.cyl(Vector3.ZERO,0.04,0.70,stick,Vector3.ZERO)
-		(b.mesh as CylinderMesh).radial_segments = 6
-		b.reparent(wood_pile,false)
+		var b := fit(wood_pile,"stick",Vector3.ZERO)
 		b.position = Vector3(0,0.06+0.08*(i/2),0)
 		var row_yaw := float(i/2)*90.0
 		b.position += Vector3(0,0,0.15 if i%2 else -0.15).rotated(Vector3.UP,deg_to_rad(row_yaw))
-		b.rotation_degrees = Vector3(0,row_yaw+rng.randf_range(-2,2),90)
+		b.rotation_degrees = Vector3(rng.randf_range(0,360),row_yaw+rng.randf_range(-2,2),0)
 		b.visible = false
 	# v66: a chopping stump with split wood beside it, off to the right.
 	var stump_at := Vector3(2.5,0,-0.6)
-	var stump := hp.cyl(stump_at+Vector3(0,0.22,0),0.3,0.44,bark)
-	stump.reparent(fire_node,false)
-	stump.position = stump_at+Vector3(0,0.22,0)
-	var top := hp.cyl(Vector3.ZERO,0.29,0.012,cut)
-	top.reparent(fire_node,false)
-	top.position = stump_at+Vector3(0,0.445,0)
-	for i in 4:
-		var split := hp.prism(Vector3.ZERO,Vector3(0.16,0.13,0.42),cut,0)
-		split.reparent(fire_node,false)
-		split.position = stump_at+Vector3(0.63+0.045*(i%2),0.065,-0.39+i*0.265)
-		split.rotation_degrees = Vector3(0,90+rng.randf_range(-6,6),180 if i % 2 else 0)
-		split.material_override = bark if i % 2 else cut
+	fit(fire_node,"stump",stump_at,20.0).scale = Vector3(0.92,1.09,0.92)
+	fit(fire_node,"woodpile",stump_at+Vector3(0.78,0,0.02),84.0)
 	# Flames: the sprite sheet if it exists, otherwise pixel particles.
 	var hearth := preload("res://hearth.gd")
 	hearth.build()
@@ -879,131 +781,26 @@ func build_fire_ring() -> void:
 # Three camps: two logs; a log and a flat stone with an old tarp shelter;
 # a log and an upturned crate with a rusted grate and cans someone left.
 func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
-	var stone := hp.flat("55524b")
-	snow_tops.append(stone)
-	# Variant 1: a flat boulder in place of the side log, and a sagging tarp lean-to.
-	var boulder := MeshInstance3D.new()
-	var bm := SphereMesh.new()
-	bm.radius = 0.42
-	bm.height = 0.5
-	bm.radial_segments = 8
-	bm.rings = 4
-	boulder.mesh = bm
-	boulder.material_override = stone
-	boulder.position = Vector3(-1.5,0.16,-0.3)
-	boulder.scale = Vector3(1.1,0.75,0.9)
-	boulder.rotation_degrees = Vector3(6,25,-4)
-	fire_node.add_child(boulder)
-	var pebble := MeshInstance3D.new()
-	var pm := SphereMesh.new()
-	pm.radius = 0.16
-	pm.height = 0.2
-	pm.radial_segments = 6
-	pm.rings = 3
-	pebble.mesh = pm
-	pebble.material_override = hp.flat("4a4741")
-	pebble.position = Vector3(0.48,-0.08,0.3)
-	boulder.add_child(pebble)
-	var shelter := Node3D.new()
-	# Off to the stump side, clear of the berry bushes and the paths to the water.
-	shelter.position = Vector3(3.6,0,2.3)
-	shelter.rotation_degrees.y = 20
-	fire_node.add_child(shelter)
-	# A low tarp tent: a ridge pole, the tarp over it, a pole at each end.
-	var pole_mat := hp.flat("4f4130")
-	var tarp_mat := mat(tex.grass(),1.7)
-	tarp_mat.albedo_color=Color("aba687")
-	snow_tops.append(tarp_mat)
-	var tent := MeshInstance3D.new()
-	var tm := PrismMesh.new()
-	tm.size = Vector3(1.5,0.95,1.9)
-	tent.mesh = tm
-	tent.material_override = tarp_mat
-	tent.position = Vector3(0,0.475,0)
-	shelter.add_child(tent)
-	var mouth := hp.flat("1d211a")
-	var gap := MeshInstance3D.new()
-	var gm2 := PrismMesh.new()
-	gm2.size = Vector3(0.7,0.55,0.02)
-	gap.mesh = gm2
-	gap.material_override = mouth
-	gap.position = Vector3(0,0.28,-0.955)
-	shelter.add_child(gap)
-	for side in [-1,1]:
-		var rope:=hp.bx(Vector3(side*.59,.49,-.974),Vector3(.016,1.55,.016),hp.flat("907752"),shelter)
-		rope.rotation.z=side*.884
-		hp.bx(Vector3(side*1.19,.07,-.974),Vector3(.035,.18,.035),pole_mat,shelter)
-	for z in [-0.98,0.98]:
-		var pole := hp.cyl(Vector3.ZERO,0.03,1.1,pole_mat)
-		pole.reparent(shelter,false)
-		pole.position = Vector3(0,0.55,z)
-	# Variant 2: an upturned crate on the far side, a rusted grate on the ring, two cans.
-	var crate := MeshInstance3D.new()
-	var cm := BoxMesh.new()
-	cm.size = Vector3(0.55,0.42,0.42)
-	crate.mesh = cm
-	var crate_mat := mat(tex.boards("65503b"),2.4)
-	snow_tops.append(crate_mat)
-	crate.material_override = crate_mat
-	crate.position = Vector3(0.1,0.21,1.6)
-	crate.rotation_degrees.y = 8
-	fire_node.add_child(crate)
-	var strip:=hp.flat("937453")
-	var strap:=hp.flat("433e37")
-	for x in [-.225,.225]:
-		hp.bx(Vector3(x,0,-.221),Vector3(.05,.42,.025),strip,crate)
-		for y in [-.155,.155]:
-			hp.bx(Vector3(x,y,-.236),Vector3(.022,.022,.009),strap,crate)
-	for y in [-.175,.175]:
-		hp.bx(Vector3(0,y,-.215),Vector3(.4,.055,.018),strip,crate)
-	hp.bx(Vector3(0,.064,-.214),Vector3(.155,.043,.012),hp.flat("302923"),crate)
-	# v71: an old oven rack laid across the ring, its ends resting on the
-	# stones: two rails and a row of thin bars, rusted dark.
-	var grate := Node3D.new()
-	grate.position = Vector3(0.0,0.165,0.05)
-	grate.rotation_degrees = Vector3(0,22,1.5)
-	fire_node.add_child(grate)
-	var rust := hp.flat("4a3328")
-	for z in [-0.24,0.24]:
-		var rail := hp.bx(Vector3(0,0,z),Vector3(1.4,0.022,0.022),rust,grate)
-		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for i in 10:
-		var x := -0.6 + i*0.1333
-		hp.bx(Vector3(x,0.004,0),Vector3(0.012,0.012,0.5),rust,grate)
+	# Variant 1: a flat boulder in place of the side log, and a tarp on a line.
+	var boulder := fit(fire_node,"boulder",Vector3(-1.5,0.0,-0.3),25.0)
+	boulder.scale = Vector3(1.25,0.80,1.05)
+	var shelter := fit(fire_node,"lean_to",Vector3(3.6,0,2.3),20.0,0.86,{"canvas":"8f8a66"})
+	# Variant 2: an upturned crate, a rusted grate over the ring, two cans.
+	var crate := fit(fire_node,"crate",Vector3(0.1,0.35,1.6),8.0)
+	crate.rotation_degrees.x = 180.0
+	var grate := fit(fire_node,"grate",Vector3(0.0,0.185,0.05),22.0)
 	var cans := Node3D.new()
 	fire_node.add_child(cans)
-	var tin := hp.flat("8a8378")
-	for spec in [[Vector3(-0.95,0.06,0.9),Vector3.ZERO],[Vector3(-1.1,0.05,1.1),Vector3(90,30,0)]]:
+	var tin := Fit.material("metal","b8a894")
+	for spec in [[Vector3(-0.95,0.06,0.9),Vector3.ZERO],[Vector3(-1.1,0.045,1.1),Vector3(90,30,0)]]:
 		var can := hp.cyl(Vector3.ZERO,0.045,0.12,tin)
 		can.reparent(cans,false)
 		can.position = spec[0]
 		can.rotation_degrees = spec[1]
-	# Abandoned folding chair, torn webbing and an empty enamel mug.
-	var chair:=Node3D.new()
-	fire_node.add_child(chair)
-	chair.position=Vector3(-1.5,0,-.3)
-	chair.rotation.y=-1.85
-	var tube:=hp.flat("686a61")
-	var cloth:=hp.flat("694136")
-	for x in [-.31,.31]:
-		for side in [-1,1]:
-			var leg:=hp.bx(Vector3(x,.247,0),Vector3(.036,.72,.036),tube,chair)
-			leg.rotation.x=side*.82
-		var stay:=hp.bx(Vector3(x,.765,.298),Vector3(.035,.65,.035),tube,chair)
-		stay.rotation.x=.18
-		hp.bx(Vector3(x,.26,0),Vector3(.052,.052,.059),rust,chair)
-	for j in 5:
-		hp.bx(Vector3(0,.485,-.204+.102*j),Vector3(.64,.025,.096),cloth,chair)
-		if j!=2:
-			var slat:=hp.bx(Vector3(0,.67+j*.084,.282+j*.015),Vector3(.64,.078,.023),cloth,chair)
-			slat.rotation.x=.18
-	var rim:=hp.cyl(Vector3.ZERO,.075,.137,hp.flat("b1a68d"))
-	rim.reparent(chair,false)
-	rim.position=Vector3(-.04,.569,-.095)
-	var inside:=hp.cyl(Vector3.ZERO,.064,.006,hp.flat("33291e"))
-	inside.reparent(chair,false)
-	inside.position=Vector3(-.04,.64,-.095)
-	hp.bx(Vector3(.047,.573,-.095),Vector3(.048,.059,.019),tube,chair)
+	# Somebody's folding chair, torn webbing and all.
+	var chair := fit(fire_node,"camp_chair",Vector3(-1.5,0,-0.3),80.0,1.0,{"cloth":"a4604a"})
+	# What stood here before you came (camp_things.gd).
+	things = preload("res://camp_things.gd").build(self)
 	camp_variants = [
 		[seats[0],seats[1]],
 		[seats[0],boulder,shelter],
@@ -1012,6 +809,11 @@ func build_camp_variants(seats: Array, bark: Material, cut: Material) -> void:
 		[chair,seats[0],grate],
 	]
 	pick_camp_variant()
+
+var things := {}
+const Fit := preload("res://furniture.gd")
+func fit(parent: Node3D, piece: String, at: Vector3, yaw := 0.0, size := 1.0, colours := {}) -> Node3D:
+	return Fit.put(parent,piece,at,yaw,colours,Vector3.ONE*size)
 
 func pick_camp_variant(stop := -1) -> void:
 	if camp_variants.is_empty(): return
@@ -1029,6 +831,7 @@ func pick_camp_variant(stop := -1) -> void:
 	camp_variant = posmod(salt*13 + stop*7 + 3, camp_variants.size())
 	var shown := {}
 	for node in camp_variants[camp_variant]: shown[node] = true
+	if not things.is_empty(): preload("res://camp_things.gd").show(self,things,kind,stop,salt)
 	for group in camp_variants:
 		for node in group: node.visible = shown.has(node)
 
@@ -1434,7 +1237,7 @@ func enter(fresh: bool = false) -> void:
 	entry_tween.chain().tween_callback(func(): walking=false)
 	if kind == "mountains" or (kind == "lake" and not h.survival.seasons.winter): lapping.play()
 	if fire_lit: crackle.play()
-	h.message.text = ("Cold air. The ice creaks, far out." if kind == "lake" and h.survival.seasons.winter else KIND_TEXT[kind]) if fresh else "Back out at the camp."
+	h.message.text = ("Cold air. The ice creaks, far out." if kind == "lake" and h.survival.seasons.winter else KIND_TEXT[kind]) if fresh else ""
 	show_traces()
 	if fresh and kind == "woods" and h.survival.gear.has("Snare") and snare_set_day == h.day-1:
 		h.message.text += " " + check_snare()
@@ -1582,6 +1385,8 @@ func in_the_way() -> Array:
 		1: out.append_array([[Vector2(0,5.95),0.95],[Vector2(-1.5,4.1),0.8],[Vector2(3.6,6.7),1.35]])
 		_: out.append_array([[Vector2(-1.5,4.1),0.9],[Vector2(0.1,6.0),0.75]])
 	if kind == "lake": out.append([Vector2(-6.6,9.7),1.4])
+	for g in things.values():
+		if g.visible: out.append([Vector2(g.position.x,g.position.z),1.5])
 	for s in grove.sprites:
 		if s.texture == null or not s.visible or kind_of(s.get_parent()) != kind: continue
 		if s.texture.get_height()*s.pixel_size < 0.6: continue

@@ -803,113 +803,12 @@ func build_exterior() -> void:
 # The camper seen from outside: a coachbuilt motorhome on a van chassis.
 # Cab and bonnet at the -x end, a luton bed over the cab, the entry door on
 # the side facing the house, standing open.
+var camper_door: Node3D
+
 func build_camper(c: Vector3) -> void:
-	var cream: Material = m(tex.paint("e6dcc4"),2.0)
-	var band: Material = h.materials.blue
-	var stripe: Material = h.materials.red
-	var dark: Material = flat("23272a")
-	var chrome: Material = flat("b9bcb6")
-	var W := 2.3
-	var side := c.z+W*0.5
-	# Living box with rounded rear corners.
-	solid(c+Vector3(0.85,1.78,0),Vector3(5.1,2.46,W),cream)
-	for z in [-1,1]: cyl(c+Vector3(3.4,1.78,z*(W*0.5-0.18)),0.18,2.46,cream)
-	bx(c+Vector3(3.4,1.78,0),Vector3(0.36,2.46,W-0.36),cream)
-	bx(c+Vector3(0.95,3.03,0),Vector3(5.3,0.06,W-0.1),mats.white)
-	# Luton over the cab, its nose sloping down.
-	solid(c+Vector3(-2.15,2.62,0),Vector3(1.0,0.78,W),cream)
-	var nose := bx(c+Vector3(-2.72,2.55,0),Vector3(0.36,0.62,W-0.04),cream)
-	nose.rotation_degrees.z = 22
-	bx(c+Vector3(-2.80,2.62,0),Vector3(0.04,0.2,1.2),dark)
-	# Cab: doors, sloping windscreen, bonnet, grille, lights, bumper.
-	solid(c+Vector3(-2.35,1.45,0),Vector3(1.4,1.75,W-0.2),flat("e9e4d6"))
-	var screen := bx(c+Vector3(-3.06,1.88,0),Vector3(0.05,0.85,W-0.36),mats.glass)
-	screen.rotation_degrees.z = -18
-	var frame := bx(c+Vector3(-3.07,1.88,0),Vector3(0.04,0.93,W-0.26),dark)
-	frame.rotation_degrees.z = -18
-	solid(c+Vector3(-3.3,0.95,0),Vector3(0.7,0.75,W-0.3),flat("e9e4d6"))
-	var bonnet := bx(c+Vector3(-3.25,1.35,0),Vector3(0.75,0.06,W-0.32),flat("e9e4d6"))
-	bonnet.rotation_degrees.z = -8
-	bx(c+Vector3(-3.66,0.95,0),Vector3(0.03,0.32,1.0),dark)
-	for i in 4: bx(c+Vector3(-3.675,0.84+i*0.075,0),Vector3(0.02,0.02,0.94),chrome)
-	for z in [-0.82,0.82]:
-		bx(c+Vector3(-3.66,1.08,z),Vector3(0.04,0.16,0.34),flat("f3efd8"))
-		bx(c+Vector3(-3.66,0.88,z),Vector3(0.04,0.06,0.2),flat("d98a3a"))
-	bx(c+Vector3(-3.72,0.58,0),Vector3(0.16,0.2,W+0.04),dark)
-	bx(c+Vector3(-3.69,0.55,0.8),Vector3(0.06,0.12,0.36),flat("e2d9b0"))
-	for z in [-1,1]:
-		var cz: float = c.z+z*(W*0.5-0.08)
-		bx(Vector3(c.x-2.5,1.85,cz+z*0.02),Vector3(0.75,0.55,0.02),mats.glass)
-		bx(Vector3(c.x-2.5,1.2,cz+z*0.02),Vector3(0.9,0.02,0.02),dark)
-		bx(Vector3(c.x-2.06,1.45,cz+z*0.02),Vector3(0.02,1.3,0.02),dark)
-		bx(Vector3(c.x-2.35,1.33,cz+z*0.025),Vector3(0.14,0.03,0.03),chrome)
-		bx(Vector3(c.x-2.95,1.95,cz+z*0.2),Vector3(0.04,0.28,0.18),dark)
-		bx(Vector3(c.x-2.95,1.95,cz+z*0.11),Vector3(0.04,0.03,0.18),dark)
-	# Stripes along the side.
-	for z in [-1,1]:
-		var face: float = c.z+z*(W*0.5+0.008)
-		bx(Vector3(c.x+0.6,1.02,face),Vector3(5.5,0.16,0.012),band)
-		bx(Vector3(c.x+0.6,1.15,face),Vector3(5.5,0.05,0.012),stripe)
-		bx(Vector3(c.x+0.6,2.9,face),Vector3(5.5,0.06,0.012),band)
-	# Skirt, chassis, step and wheels in arches.
-	bx(c+Vector3(0.4,0.42,0),Vector3(6.4,0.18,W-0.1),dark)
-	for spec in [[-2.85,false],[2.05,true]]:
-		var wx: float = c.x+spec[0]
-		for z in [-1,1]:
-			var face: float = c.z+z*(W*0.5-0.02)
-			bx(Vector3(wx,0.72,face),Vector3(1.05,0.36,0.03),dark)
-			var tyre := cyl(Vector3(wx,0.40,c.z+z*(W*0.5-0.16)),0.40,0.28,mats.black,Vector3(90,0,0))
-			(tyre.mesh as CylinderMesh).radial_segments = 18
-			cyl(Vector3(wx,0.40,c.z+z*(W*0.5-0.01)),0.22,0.03,chrome,Vector3(90,0,0))
-			cyl(Vector3(wx,0.40,c.z+z*(W*0.5+0.005)),0.06,0.03,dark,Vector3(90,0,0))
-			if spec[1]: cyl(Vector3(wx,0.40,c.z+z*(W*0.5-0.38)),0.40,0.2,mats.black,Vector3(90,0,0))
-	# Windows on the house side and the far side, with frames and blinds.
-	for spec in [[-1.15,1.0,0.6],[1.55,1.2,0.62],[2.95,0.7,0.5]]:
-		for z in [-1,1]:
-			var face: float = c.z+z*(W*0.5+0.01)
-			bx(Vector3(c.x+spec[0],2.12,face),Vector3(spec[1]+0.1,spec[2]+0.1,0.02),dark)
-			bx(Vector3(c.x+spec[0],2.12,face+z*0.006),Vector3(spec[1],spec[2],0.02),mats.glass)
-			bx(Vector3(c.x+spec[0],2.12+spec[2]*0.3,face+z*0.008),Vector3(spec[1],spec[2]*0.35,0.012),flat("c9b98f"))
-	# Entry door, open, with a step and a light above it.
-	var door_x := c.x-0.7
-	bx(Vector3(door_x,1.4,side+0.01),Vector3(0.84,2.0,0.03),dark)
-	bx(Vector3(door_x,1.4,side-0.04),Vector3(0.78,1.94,0.02),h.materials.wood)
-	var hinge := Node3D.new()
-	hinge.position = Vector3(door_x-0.42,0,side+0.03)
-	root.add_child(hinge)
-	bx(Vector3(0.03,1.4,0.42),Vector3(0.05,1.94,0.84),cream,hinge)
-	bx(Vector3(0.06,1.85,0.42),Vector3(0.02,0.42,0.5),mats.glass,hinge)
-	bx(Vector3(0.06,1.02,0.42),Vector3(0.012,0.16,0.84),band,hinge)
-	bx(Vector3(0.07,1.3,0.74),Vector3(0.03,0.04,0.14),chrome,hinge)
-	hinge.rotation_degrees.y = -20
-	bx(Vector3(door_x,0.32,side+0.22),Vector3(0.8,0.05,0.36),mats.metal)
-	bx(Vector3(door_x,2.5,side+0.03),Vector3(0.22,0.07,0.06),flat("fff0c8"))
-	# Awning cassette, service hatches, gas locker, filler cap.
-	bx(Vector3(c.x+1.3,2.82,side+0.08),Vector3(4.0,0.14,0.12),mats.white)
-	bx(Vector3(c.x+1.3,2.76,side+0.14),Vector3(4.0,0.03,0.02),dark)
-	for spec in [[0.6,0.7,0.5,0.6],[2.45,1.45,0.6,0.45],[3.15,0.75,0.35,0.3]]:
-		bx(Vector3(c.x+spec[0],spec[1],side+0.012),Vector3(spec[2],spec[3],0.01),dark)
-		bx(Vector3(c.x+spec[0],spec[1],side+0.016),Vector3(spec[2]-0.05,spec[3]-0.05,0.01),cream)
-		bx(Vector3(c.x+spec[0]+spec[2]*0.3,spec[1],side+0.022),Vector3(0.05,0.03,0.01),dark)
-	cyl(Vector3(c.x-1.7,1.0,side+0.01),0.06,0.02,dark,Vector3(90,0,0))
-	# Rear: lights, bumper, ladder and a spare wheel cover.
-	var back := c.x+3.58
-	for z in [-0.95,0.95]:
-		bx(Vector3(back,1.1,c.z+z),Vector3(0.04,0.45,0.16),flat("a8302a"))
-		bx(Vector3(back,0.92,c.z+z),Vector3(0.045,0.1,0.16),flat("e0a35a"))
-	bx(Vector3(back+0.05,0.55,c.z),Vector3(0.12,0.18,W),dark)
-	bx(Vector3(back+0.02,1.6,c.z),Vector3(0.03,0.5,0.6),mats.glass)
-	for z in [-0.75,-0.35]: bx(Vector3(back+0.08,1.95,c.z+z),Vector3(0.04,2.0,0.04),chrome)
-	for i in 7: bx(Vector3(back+0.08,1.1+i*0.27,c.z-0.55),Vector3(0.04,0.03,0.4),chrome)
-	cyl(Vector3(back+0.1,1.2,c.z+0.55),0.34,0.14,flat("3a4f5a"),Vector3(0,0,90))
-	# Roof: vents, solar panel, rack, aerial.
-	bx(c+Vector3(1.6,3.1,0),Vector3(1.2,0.04,0.8),flat("1c2a3a"))
-	for i in 4: bx(c+Vector3(1.6,3.125,-0.3+i*0.2),Vector3(1.18,0.01,0.01),mats.metal)
-	for x in [-0.4,2.9]:
-		bx(c+Vector3(x,3.12,0),Vector3(0.5,0.12,0.5),mats.white)
-		bx(c+Vector3(x,3.19,0),Vector3(0.42,0.03,0.42),mats.glass)
-	cyl(c+Vector3(-1.8,3.25,0.6),0.012,0.5,mats.metal)
-	blocker(c+Vector3(-0.2,1.5,0),Vector3(7.5,3.0,W))
+	fit("camper",c)
+	camper_door = fit("camper_door",c+Vector3(-1.12,0,1.18),-20.0)
+	blocker(c+Vector3(-0.2,1.5,0),Vector3(7.5,3.0,2.3))
 
 # A neighbour's house: boards, roof, windows and a door. Not enterable.
 func neighbour(c: Vector3, size: Vector3, wall: Material, yaw: float) -> void:

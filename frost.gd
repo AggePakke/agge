@@ -264,6 +264,19 @@ func coat(c):
 			obj.get_parent().add_child(sheet)
 		elif m==c.hp.mats.roof or m in c.snow_tops:
 			m.next_pass = caps[1]
+	# v0.99: snow settles on the modelled things too. Their paint is shared
+	# with the houses, so the ones out here get their own copy.
+	var outside := {}
+	for n in c.root.find_children("*","Node3D",true,false):
+		if not n.has_meta("piece"): continue
+		for mi in n.find_children("*","MeshInstance3D",true,false):
+			for i in mi.mesh.get_surface_count():
+				var m = mi.get_surface_override_material(i)
+				if not m is StandardMaterial3D or m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED: continue
+				if not outside.has(m):
+					outside[m] = m.duplicate()
+					outside[m].next_pass = caps[1]
+				mi.set_surface_override_material(i,outside[m])
 	for m in c.cover_materials: surfaces[m]=m.albedo_color
 	cloud(c.root,Vector3(0,4.6,7),Vector3(11,0.9,9),1800,0.027)
 	cloud(c.root,Vector3(0,5.3,21),Vector3(19,1,7),1750,0.046)
