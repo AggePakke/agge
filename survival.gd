@@ -3135,8 +3135,9 @@ func passenger_menu() -> void:
 	# v0.96: what they can do for you, when it's ready and would do any good.
 	if talents.label() != "" and ((talents.ready() and talents.useful()) or (p.get("liar",false) and not p.get("liar_known",false))):
 		h.button(talents.label(),func(): talents.use(),h.choices)
+	var many: bool = h.choices.get_children().filter(func(b): return b is Button and b.visible and not b.is_queued_for_deletion()).size() > 1
 	h.button("Time together",func(): together_menu(),h.choices)
-	h.button("Decide",func(): decide_menu(),h.choices)
+	if not many: h.button("Decide",func(): decide_menu(),h.choices)
 	if h.detail_mode == "passenger": h.button("Back [Esc]",h.close_detail,h.choices)
 	else: h.button("Close",h.clear_choices,h.choices)
 
@@ -3159,6 +3160,11 @@ func together_menu() -> void:
 	tea.tooltip_text = "Water and a flame. Once a day."
 	var afternoon: Button = h.button("Spend the afternoon · 2 daylight",func(): jobs.afternoon(),h.choices)
 	afternoon.visible = pace.job_open("afternoon") and jobs.afternoon_day != h.day and h.energy >= 2
+	# When they have something to offer, this one is a page further in.
+	var shown: int = h.choices.get_children().filter(func(b): return b is Button and b.visible and not b.is_queued_for_deletion()).size()
+	var offers: bool = talents.label() != "" and talents.ready() and talents.useful()
+	if offers and shown > 2: tea.visible = false
+	if offers: h.button("Decide",func(): decide_menu(),h.choices)
 	h.button("Back",func(): passenger_menu(),h.choices)
 
 func decide_menu() -> void:

@@ -99,29 +99,63 @@ func offer_watch() -> bool:
 	offer = int(p.get("trust",0)) >= 35 and s.roll(spent)
 	return offer
 
+# v0.98: the day ends on something that isn't finished. Not every evening, and
+# never what to do about it.
+const LOOSE := ["Far away, a car horn. Twice, then nothing.","A light goes on across the valley. Then it goes off.",
+	"The radio hums on its shelf. It isn't switched on.","Something knocks in the woods, and something answers.",
+	"The birds stopped a while ago. All of them at once.","There's a smell of smoke, and it isn't yours.",
+	"The road ahead bends out of sight. You keep looking at the bend.","Somebody has whistled three notes. You wait for the fourth."]
+const OPEN_ENDS := {"fox":"Two eyes by the tree line, low down. The same two.","nail":"Your hand has its own pulse tonight.",
+	"leak":"The ceiling ticks. Drop, drop, and then it waits.","voice":"You catch yourself listening for that man on the radio.",
+	"car":"You think of the ones at the roadside. Whether it started.","tin":"The tin on the dashboard is still where you left it."}
+var hook_of := -1
+var hook_text := ""
+func hook() -> String:
+	if hook_of == h.day: return hook_text
+	hook_of = h.day
+	hook_text = ""
+	if s.away():
+		hook_text = "The bench is empty. You leave the step light where %s can find it." % str(s.passenger.get("name","they"))
+		return hook_text
+	var open := []
+	for id in s.strands.live:
+		if int(s.strands.live[id].part) > 1 and OPEN_ENDS.has(id): open.append(OPEN_ENDS[id])
+	if not open.is_empty() and s.roll(60): hook_text = open.pick_random()
+	elif s.roll(55): hook_text = LOOSE[(h.day*3+int(s.run_salt)) % LOOSE.size()]
+	return hook_text
+
 func show() -> void:
+	# What matters most first, and no more of it than you can take in.
 	var lines := []
 	var lit: bool = h.stage.lantern_light.visible
-	lines.append("The lantern is on." if lit else "The lights are off.")
-	lines.append("The door is braced." if s.reinforced_night == h.day else "The door is only latched.")
-	if h.has_dog:
-		if s.dog_hurt > 0: lines.append("The dog is hurt and sleeps heavily.")
-		else: lines.append("The dog lies by the door, ears up.")
-	elif s.dog_with == "passenger": lines.append("The dog is out with %s." % str(s.passenger.get("name","them")))
 	var p: Dictionary = s.passenger
 	var here: bool = not p.is_empty() and not s.away()
-	if s.watch_night == h.day: lines.append("%s sits by the door with the lights off." % str(p.get("name","Someone")) if here else "Someone will keep watch.")
-	elif here and offer_watch(): lines.append("%s: \"I'm not tired. I can sit up with the door tonight.\"" % p.name)
-	elif here: lines.append(h.company.evening_line() if h.get("company") != null else "%s is already half asleep." % p.name)
-	if s.satiety < 40: lines.append("You're going to bed hungry.")
-	if s.hydration < 40: lines.append("Your mouth is dry.")
-	if s.noise >= 2: lines.append("It was loud today.")
 	var coming: bool = s.horde.active and s.horde.dist <= 0
 	var can_flee: bool = s.jobs.fuel >= 8 and s.jobs.wear < 100
-	if coming: lines.append("They'll reach you tonight. You can hear them from here. " + ("Stay and fight for the camper, or drive off into the dark." if can_flee else "The tank is too low to run. You'll have to hold the camper."))
+	if coming: lines.append("They'll reach you tonight. You can hear them from here. " + ("" if can_flee else "The tank is too low to run. You'll have to hold the camper."))
 	elif s.horde.active and s.horde.dist == 1: lines.append("They're close. Another night here and they may be on you.")
-	elif s.horde.active: lines.append(s.horde.hint())
-	s.jobs.open_card("Before you sleep"," ".join(lines),func(): h.next_day())
+	if s.satiety < 40 and s.hydration < 40: lines.append("You're hungry, and your mouth is dry.")
+	elif s.satiety < 40: lines.append("You're going to bed hungry.")
+	elif s.hydration < 40: lines.append("Your mouth is dry.")
+	if s.reinforced_night != h.day: lines.append("The door is only latched.")
+	if s.watch_night == h.day: lines.append("%s sits by the door with the lights off." % str(p.get("name","Someone")) if here else "Someone will keep watch.")
+	elif here and offer_watch(): lines.append("%s: \"I'm not tired. I can sit up with the door.\"" % p.name)
+	elif here: lines.append(h.company.evening_line() if h.get("company") != null else "%s is already half asleep." % p.name)
+	if h.has_dog and s.dog_hurt > 0: lines.append("The dog is hurt and sleeps heavily.")
+	if s.noise >= 2: lines.append("It was loud today.")
+	var last := "" if coming else hook()
+	var room := 27-last.split(" ",false).size()
+	var kept := []
+	for l in lines:
+		var n: int = str(l).strip_edges().split(" ",false).size()
+		if n > room and not kept.is_empty(): continue
+		room -= n
+		kept.append(str(l).strip_edges())
+	if last != "": kept.append(last)
+	if kept.is_empty(): kept.append("The door is braced. Nothing left to do that won't keep.")
+	s.jobs.open_card("Before you sleep"," ".join(kept),func(): h.next_day())
+	# At most four things to press. When one is done the next takes its place.
+	var free := 2
 	# v58 (sim): the horde never comes without a last chance to leave.
 	if coming and can_flee:
 		var go = s.chance(75,[[s.jobs.wear >= 60,-15,"the engine is tired"],[h.has_dog and s.dog_hurt == 0,5,"the dog heard them early"]])
@@ -144,44 +178,50 @@ func show() -> void:
 			s.jobs.pending_note = "You hit something in the dark leaving. Health -%d, and the engine took it badly." % dmg
 			show()
 			return null})
+		free -= 1
 	# v69 (Agge's idea 28): food on the road behind you buys a night.
 	if s.ev.side.lure_ok():
+		free -= 1
 		s.add_choice({"label":"Leave food on the road behind","win":func():
 			var t: String = s.ev.side.lure()
 			show()
 			h.message.text = t
 			return null})
-	if lit:
+	# v75 (Agge): no watch on demand. Now and then, and more often on a day
+	# you spent with them, the passenger offers to sit up with the door.
+	if free > 0 and here and offer_watch() and s.watch_night != h.day:
+		free -= 1
+		s.add_choice({"label":"Let %s keep watch" % p.name,"win":func():
+			s.watch_night = h.day
+			s.trust_change(1)
+			show()
+			return null})
+	if free > 0 and s.reinforced_night != h.day and h.tape > 0 and h.energy > 0:
+		free -= 1
+		s.add_choice({"label":"Brace the door · 1 daylight","win":func():
+			await s.jobs.reinforce()
+			show()
+			return null})
+	if free > 0 and h.has_dog and not s.dog_ready() and h.dog_food > 0 and not h.dog_search_bonus:
+		free -= 1
+		s.add_choice({"label":"Feed the dog","win":func():
+			h.feed_dog()
+			show()
+			return null})
+	if free > 0 and lit:
+		free -= 1
 		s.add_choice({"label":"Turn the lantern off","win":func():
 			h.stage.set_lantern(false)
 			show()
 			return null})
-	elif h.owns("Lantern") and (h.batteries > 0 or h.lantern_charge_day == h.day):
+	elif free > 0 and h.owns("Lantern") and (h.batteries > 0 or h.lantern_charge_day == h.day):
+		free -= 1
 		s.add_choice({"label":"Leave the lantern on","win":func():
 			if h.lantern_charge_day != h.day:
 				h.batteries -= 1
 				h.lantern_charge_day = h.day
 			h.stage.set_lantern(true)
 			s.change_mood(2)
-			show()
-			return null})
-	if s.reinforced_night != h.day and h.tape > 0:
-		var b: Button = s.add_choice({"label":"Brace the door · 1 daylight","win":func():
-			await s.jobs.reinforce()
-			show()
-			return null})
-		b.disabled = h.energy <= 0
-	if h.has_dog and not s.dog_ready() and h.dog_food > 0 and not h.dog_search_bonus:
-		s.add_choice({"label":"Feed the dog","win":func():
-			h.feed_dog()
-			show()
-			return null})
-	# v75 (Agge): no watch on demand. Now and then, and more often on a day
-	# you spent with them, the passenger offers to sit up with the door.
-	if here and offer_watch() and s.watch_night != h.day:
-		s.add_choice({"label":"Let %s keep watch" % p.name,"win":func():
-			s.watch_night = h.day
-			s.trust_change(1)
 			show()
 			return null})
 	# v61 (Agge): one more job in the dark, at a price.

@@ -1394,6 +1394,7 @@ func enter(fresh: bool = false) -> void:
 	beast_kind = ""
 	if beast != null: beast.visible = false
 	active = true
+	company_at_fire()
 	camera = h.camera
 	var e: Environment = h.env.environment
 	saved = {"amb":e.ambient_light_color,"amb_e":e.ambient_light_energy,"fog":e.fog_light_color,"fog_d":e.fog_density,
@@ -1805,6 +1806,7 @@ func light_camp(e:Environment=null,sky:ProceduralSkyMaterial=null,sun:Directiona
 func on_close() -> void:
 	if not active: return
 	active = false
+	company_at_fire()
 	if entry_tween and entry_tween.is_valid(): entry_tween.kill()
 	walking=false
 	fade.color.a=0
@@ -2349,6 +2351,30 @@ func update_fire_visual() -> void:
 		p.visible = fire_lit
 	if fire_sprite != null: fire_sprite.visible = fire_lit
 	if not fire_lit: fire_light.light_energy = 0.0
+	company_at_fire()
+
+# v0.98: a lit fire brings whoever rides with you outside. They stand on the far
+# side of it and warm their hands, and look up when you come back.
+const BY_FIRE := Vector3(-1.05,0,1.15)
+var warming: Node3D
+var warming_who := ""
+func company_at_fire() -> void:
+	var s = h.survival
+	var p: Dictionary = s.passenger if s != null and s.passenger is Dictionary else {}
+	var who := ""
+	if active and fire_lit and not p.is_empty() and not s.away() and not h.night: who = preload("res://person.gd").key_of(p)
+	if who == warming_who and (who == "" or is_instance_valid(warming)): return
+	if is_instance_valid(warming): warming.queue_free()
+	warming = null
+	warming_who = who
+	if who == "": return
+	warming = preload("res://person.gd").from(p,0.86)
+	if warming == null: return
+	root.add_child(warming)
+	warming.position = FIRE+BY_FIRE
+	warming.position.y = terrain.height(kind,warming.position.x,warming.position.z) if terrain != null else 0.0
+	warming.rotation.y = atan2(-BY_FIRE.x,-BY_FIRE.z)
+	warming.play("WarmHands",0.0)
 
 func animate_fire(delta: float) -> void:
 	if not fire_lit: return

@@ -135,7 +135,7 @@ func outcome() -> String:
 	else:
 		var w: int = s.give("water",-3)
 		s.jobs.wear = mini(100,s.jobs.wear+10)
-		lost.append("The jug goes over. Something under the hood bangs loose. Water %d." % w)
+		lost.append("The jug goes over. Water %d." % w)
 	var kind: String = s.place.kind if s.place != null else ""
 	if kind == "woods":
 		s.jobs.wear = mini(100,s.jobs.wear+12)

@@ -48,7 +48,7 @@ var first_snow_pending := false
 func first_snow_card() -> bool:
 	if not first_snow_pending: return false
 	first_snow_pending = false
-	s.jobs.open_card("Winter","Snow on the hood. Our tracks are filling in.\nThe nights are colder. I wake up hungry. There's less water under the ice, and the animals are hiding. I can melt snow in a pot over the fire.\nWood I cut now will be wet. The road is slow in the snow, and so are they.")
+	s.jobs.open_card("Winter","Snow on the hood. Our tracks are filling in.\nThe lakes are closing and the animals are hiding. A pot of snow turns to water over a fire.")
 	h.pines.picture(s,"snow")
 	s.add_choice({"label":"Pull the blankets closer","win":func():
 		s.change_mood(-4)

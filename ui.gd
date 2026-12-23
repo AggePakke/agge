@@ -358,7 +358,21 @@ const FADED := Color("8c7a5c")
 var note_box: StyleBoxTexture
 var tape_box: StyleBoxTexture
 
+# v0.98: "High contrast" swaps every sheet for a paler (or darker) one.
+var sheets := []      # [box, as it is, high contrast]
+var contrast := false
+func high_contrast(on: bool) -> void:
+	contrast = on
+	for one in sheets: one[0].texture = one[2] if on else one[1]
+
 func paper(fill: Color, edge: Color, margin := 4, torn := true) -> StyleBoxTexture:
+	var s := sheet(fill,edge,margin,torn)
+	var pale := fill.lerp(Color("fff9e8"),0.8) if fill.get_luminance() > 0.12 else fill.darkened(0.6)
+	sheets.append([s,s.texture,sheet(pale,edge.darkened(0.3),margin,torn).texture])
+	if contrast: s.texture = sheets[-1][2]
+	return s
+
+func sheet(fill: Color, edge: Color, margin: int, torn: bool) -> StyleBoxTexture:
 	var w := 48
 	var tall := 24
 	var img := Image.create(w,tall,false,Image.FORMAT_RGBA8)

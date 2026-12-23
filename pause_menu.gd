@@ -31,6 +31,7 @@ var gentle: bool:         # v0.90
 	get: return fright < 2
 var guidance := true       # v71: road-book pages the first time things happen
 var suns := true          # v0.91: six suns; off = the arc from before
+var contrast := false     # v0.98: pale paper, black ink
 var big_text := false      # v69: larger card, message and button text
 var colour_vision := 0     # v74: 0 normal, 1 red-green, 2 blue-yellow
 var clear_hover := false   # v74: a stronger hover glow
@@ -154,6 +155,7 @@ func build() -> void:
 	toggle_row(two,"Screen flashes",flashes,func(on): flashes = on; save_settings())
 	toggle_row(two,"Shorter scenes",short_scenes,func(on): short_scenes = on; save_settings())
 	toggle_row(two,"Larger text",big_text,func(on): big_text = on; apply_text(); save_settings())
+	toggle_row(two,"High contrast",contrast,func(on): contrast = on; h.ui.high_contrast(on); save_settings())
 	toggle_row(two,"Daylight as six suns",suns,func(on): suns = on; h.ui.update(); save_settings())
 	toggle_row(two,"Low detail (weak PCs)",low_detail,func(on):
 		low_detail = on
@@ -386,6 +388,7 @@ func apply() -> void:
 # v69: one switch for reading comfort. The card text, the message line and
 # every button grow a step; layouts already wrap, so nothing moves out of place.
 func apply_text() -> void:
+	if h.ui != null and h.ui.contrast != contrast: h.ui.high_contrast(contrast)
 	var k := 1.2 if big_text else 1.0
 	if h.ui != null and h.ui.base_theme != null:
 		h.ui.base_theme.default_font_size = int(18*k)
@@ -414,6 +417,7 @@ func load_settings() -> void:
 	flashes = cfg.get_value("video","flashes",flashes)
 	suns = cfg.get_value("video","suns",suns)
 	big_text = cfg.get_value("video","big_text",big_text)
+	contrast = cfg.get_value("video","contrast",contrast)
 	colour_vision = int(cfg.get_value("video","colour_vision",colour_vision))
 	clear_hover = bool(cfg.get_value("video","clear_hover",clear_hover))
 	fright = clampi(int(cfg.get_value("video","fright",1 if bool(cfg.get_value("video","gentle",false)) else 2)),0,2)
@@ -441,6 +445,7 @@ func save_settings() -> void:
 	cfg.set_value("video","flashes",flashes)
 	cfg.set_value("video","suns",suns)
 	cfg.set_value("video","big_text",big_text)
+	cfg.set_value("video","contrast",contrast)
 	cfg.set_value("video","colour_vision",colour_vision)
 	cfg.set_value("video","clear_hover",clear_hover)
 	cfg.set_value("video","fright",fright)

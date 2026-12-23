@@ -55,6 +55,25 @@ func _initialize() -> void:
 		g.event_active = false
 		await create_timer(1.0).timeout
 		g.close_detail(true)
+	# v0.98: the card before you sleep, in every kind of evening.
+	for k in 80:
+		g.day = 3 + k % 30
+		g.energy = k % 3
+		g.tape = k % 2
+		s.satiety = 30 if k % 5 == 0 else 80
+		s.hydration = 30 if k % 7 == 0 else 80
+		s.noise = 3 if k % 4 == 0 else 0
+		g.has_dog = k % 3 == 0
+		g.dog_food = 2
+		s.passenger = s.person(k % 9) if k % 2 == 0 else {}
+		if not s.passenger.is_empty(): s.passenger.merge({"trust":60},true)
+		s.horde.active = k % 6 < 2
+		s.horde.dist = k % 3
+		s.watch_night = -1
+		s.evening.show()
+		card("evening %d" % k)
+		s.hide_card()
+	s.horde.active = false
 	for k in 60:
 		g.day = 5 + k % 30
 		g.event_active = false

@@ -155,7 +155,7 @@ func door(warned: bool) -> void:
 			return "They come in and sit down without a word. After a while: \"Thanks.\" It's over, for now."
 		var lost: String = s.ev.lose_random(2)
 		state = "active"
-		return "The door is barely open when two more come out of the dark behind them. They're in and out in seconds, with %s. %s laughs from the road." % [lost,name()]})
+		return "Two more come out of the dark behind them. In and out in seconds, with %s. %s laughs from the road." % [lost,name()]})
 	b.disabled = not seat_free
 	if not seat_free: b.text += "  · no room"
 	s.add_choice({"label":"Pass them food through the window","cost":{"food":2},"hint":"A peace offering.","win":func():

@@ -26,7 +26,7 @@ static var OWN := {
 	"casey":["The bridge","Casey is timing something in the dark, lips moving. \"Two days on foot. If I'd slept less it's a day and a half. If I'd checked the oil it's an hour.\"",
 		["Ask who was waiting","Six names. Casey says each one slowly, then puts the watch away and sleeps."],
 		["Say it wouldn't have mattered","\"You don't know that.\" The watch keeps ticking until morning."]],
-	"karsten":["The warehouse","Marcus sits by the door with a flashlight off in his hand. \"Thunder Bay. They paid me to guard boxes. I let people in, at the end. I should've let in more.\"",
+	"karsten":["The warehouse","Marcus sits by the door in the dark. \"Thunder Bay. They paid me to guard boxes. I let people in, at the end. Not enough of them.\"",
 		["Tell him he did right","He nods slowly. \"Maybe.\" He sleeps sitting up, by the door, like always."],
 		["Tell him it doesn't matter now","\"No. I guess not.\" He doesn't sleep at all."]],
 	"jun":["Quiet","Jun is breathing too fast. A cough, held down, then another. \"Scouts. We taught the kids to be quiet. I can't stop coughing.\"",
@@ -311,7 +311,7 @@ func fever() -> void:
 # always a goodbye of some kind, or a promise not to.
 const ARC_ASK := ["There's a turn up ahead, north. My people had a cabin up there. I think I have to go and see. Alone.",
 	"I keep thinking that if I stay, I'm the reason you run out. I want to go on by myself while I still can.",
-	"I found a note with a name I know. They went west. I want to follow."]
+	"I found a note. A name I know. They went west."]
 
 func own() -> void:
 	var p: Dictionary = s.passenger
