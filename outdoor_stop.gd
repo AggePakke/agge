@@ -1,4 +1,6 @@
 extends Node
+
+const Puffs = preload("res://puffs.gd")
 # Still Here v35: setting up camp outside. From the door you can spend 1 energy
 # to set up camp; then you step out into a fixed outdoor view (no walking, as
 # in DSWTF) with a fire ring in the middle and a background that changes from
@@ -467,74 +469,10 @@ func footbridge() -> void:
 	plant("shore_reeds_tall",at+Vector3(1.6,0,-1.1),0.8)
 	plant("forest_cattails_clump",at+Vector3(-1.7,0,1.0),0.7)
 
-func farmhouse_details() -> void:
-	var porch := Node3D.new()
-	porch.position = Vector3(-4.5,0,17)
-	porch.rotation_degrees.y = 8
-	hp.root.add_child(porch)
-	dusk_woods.window(self,porch)
-	# A broken louver and a peeling fascia. Keep the watcher window clear.
-	var faded:=hp.flat("726051")
-	var coal:=hp.flat("393932")
-	for x in [-3.08,-1.36,1.41,3.12]:
-		var shutter:=Node3D.new()
-		porch.add_child(shutter)
-		shutter.position=Vector3(x,1.49,-3.102)
-		if x==3.12: shutter.rotation.z=.24
-		hp.bx(Vector3.ZERO,Vector3(.32,1.43,.052),coal,shutter)
-		for j in 8:
-			if j==2 and x==3.12: continue
-			hp.bx(Vector3(0,.6-j*.17,-.04),Vector3(.30,.135,.05),faded,shutter).rotation.x=.24
-	for x in [-3.46,3.46]:
-		hp.bx(Vector3(x,1.5,-3.045),Vector3(.1,2.96,.07),faded,porch)
-	# Door casing, recessed panels and an old brass latch.
-	for x in [-.5,.5]:
-		hp.bx(Vector3(x,1.,-3.065),Vector3(.075,2.,.09),faded,porch)
-	for y in [.65,1.58]:
-		hp.bx(Vector3(0,y,-3.044),Vector3(.72,.67,.018),coal,porch)
-		hp.bx(Vector3(0,y,-3.058),Vector3(.66,.61,.018),hp.flat("54483b"),porch)
-	hp.bx(Vector3(-.391,1.13,-3.083),Vector3(.081,.24,.086),coal,porch)
-	hp.bx(Vector3(-.32,1.16,-3.137),Vector3(.19,.035,.04),hp.flat("ab8758"),porch)
-	for j in 6:
-		hp.bx(Vector3(0,.204,-3.075-j*.159),Vector3(2.14,.017,.15),hp.flat("725e4c" if j%2==0 else "695744"),porch)
-	for x in [-3.08,-1.36,1.41,3.12]:
-		for y in [1.01,1.98]:
-			hp.bx(Vector3(x,y,-3.182),Vector3(.235,.046,.026),coal,porch)
-	var oak := hp.flat("675443")
-	var trim := hp.flat("413c33")
-	var zinc := hp.flat("485356")
-	var brick := hp.flat("814e3d")
-	hp.bx(Vector3(0,0.10,-3.50),Vector3(2.15,0.2,1.0),oak,porch)
-	hp.bx(Vector3(0,0.05,-4.16),Vector3(1.58,0.1,0.32),trim,porch)
-	for x in [-0.95,0.95]:
-		hp.bx(Vector3(x,1.24,-3.89),Vector3(0.115,2.1,0.115),oak,porch)
-		var brace := hp.bx(Vector3(x*0.81,2.02,-3.89),Vector3(0.08,0.57,0.09),trim,porch)
-		brace.rotation_degrees.z = x*45
-	hp.bx(Vector3(0,2.24,-3.9),Vector3(2.32,0.15,0.15),trim,porch)
-	for side in [-1,1]:
-		hp.bx(Vector3(side*0.96,1.0,-3.48),Vector3(0.11,0.075,0.86),trim,porch)
-		for j in 4:
-			if side==1 and j==2: continue
-			hp.bx(Vector3(side*0.96,0.59,-3.2-j*0.17),Vector3(0.05,0.79,0.05),oak,porch)
-	var hood := hp.bx(Vector3(0,2.43,-3.55),Vector3(2.5,0.12,1.37),hp.mats.roof,porch)
-	hood.rotation_degrees.x = -12
-	for i in 3:
-		var plank := hp.bx(Vector3(-2.24,1.22+i*0.28,-3.10-i*0.05),Vector3(1.55,0.165,0.05),trim if i == 1 else oak,porch)
-		plank.rotation_degrees.z = [7,-21,5][i]
-	hp.bx(Vector3(2.15,4.52,-0.72),Vector3(0.55,1.82,0.54),brick,porch)
-	hp.bx(Vector3(2.15,5.36,-0.72),Vector3(0.68,0.13,0.66),trim,porch)
-	hp.bx(Vector3(0,3,-3.17),Vector3(7.6,0.10,0.13),zinc,porch)
-	hp.bx(Vector3(3.41,2.13,-3.17),Vector3(0.11,1.78,0.11),zinc,porch)
-	var spout := hp.bx(Vector3(3.92,1.16,-3.18),Vector3(1.14,0.11,0.11),zinc,porch)
-	spout.rotation_degrees.z = -10
-
 func build_house() -> void:
 	# An abandoned farmhouse behind a broken fence, a dead tree, the woods.
-	var wall: Material = hp.mats.outside_c
-	hp.neighbour(Vector3(-4.5,0,17.0),Vector3(7,3.0,6),wall,8)
-	farmhouse_details()
-	var shed: Material = hp.mats.outside
-	hp.neighbour(Vector3(7.5,0,20.0),Vector3(3.5,2.4,3.5),shed,-14)
+	hp.neighbour("farm",Vector3(-4.5,0,17.0),188.0,{"siding":"8397a1","shut":"6f5a48","doorpaint":"57483a"},Vector3(7,3.0,6))
+	hp.neighbour("shed",Vector3(7.5,0,20.0),166.0,{"boards":"96473a"},Vector3(3.5,2.4,3.5))
 	for i in 9:
 		var x := -12.0+i*3.0
 		if i in [2,3,8]: continue   # open the view to the porch and barrel
@@ -550,7 +488,9 @@ func build_house() -> void:
 	spot("Farmhouse",Vector3(-4.0,1.3,13.9),Vector3(1.6,2.4,0.6),"Search")
 	# v67: a rain barrel under the gutter. A few fills, then it's dry.
 	fit(hp.root,"drum",Vector3(-0.6,0,13.2),0.0,1.08)
-	hp.cyl(Vector3(-0.6,0.955,13.2),0.28,0.01,hp.flat("26363d"))
+	var wet := hp.flat("1b2a30")
+	wet.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hp.cyl(Vector3(-0.6,0.962,13.2),0.285,0.01,wet)
 	spot("Rain barrel",Vector3(-0.6,0.45,13.2),Vector3(0.8,1.0,0.8),"Fill water")
 	branch(Vector3(-5.0,0,6.0)); branch(Vector3(4.2,0,6.8))
 
@@ -748,7 +688,7 @@ func build_fire_ring() -> void:
 		fire_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		fire_sprite.visible = false
 		fire_node.add_child(fire_sprite)
-	flames = particles(Vector3(0,0.12,0),48,0.7,0.09,Vector3(0,0.9,0),[Color("fff1a0"),Color("ffb347"),Color("e0552a"),Color(0.5,0.1,0.05,0)])
+	flames = particles(Vector3(0,0.12,0),48,0.7,0.14,Vector3(0,0.9,0),[Color("fff1a0"),Color("ffb347"),Color("e0552a"),Color(0.5,0.1,0.05,0)],true)
 	flames.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	flames.emission_sphere_radius = 0.2
 	embers = particles(Vector3(0,0.2,0),14,1.8,0.025,Vector3(0,0.7,0),[Color("ffd27a"),Color("ff7a3a"),Color(0.6,0.15,0.05,0)])
@@ -857,7 +797,7 @@ func rings_image() -> Image:
 			img.set_pixel(x,y,c)
 	return img
 
-func particles(at: Vector3, amount: int, life: float, size: float, gravity: Vector3, colors: Array) -> CPUParticles3D:
+func particles(at: Vector3, amount: int, life: float, size: float, gravity: Vector3, colors: Array, hot := false) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.position = at
 	p.amount = amount
@@ -870,12 +810,10 @@ func particles(at: Vector3, amount: int, life: float, size: float, gravity: Vect
 	p.scale_amount_min = 0.7
 	p.scale_amount_max = 1.4
 	var mesh := QuadMesh.new()
-	mesh.size = Vector2(size,size)
+	mesh.size = Vector2(size,size*(1.5 if hot else 1.0))
 	var m := StandardMaterial3D.new()
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.vertex_color_use_as_albedo = true
+	Puffs.dress(m,"tongue" if hot else "puff")
 	mesh.material = m
 	p.mesh = mesh
 	var g := Gradient.new()

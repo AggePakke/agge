@@ -736,34 +736,20 @@ func build_exterior() -> void:
 	# Foundation, pitched roof with an overhang, a chimney and gutters.
 	bx(Vector3(6,0.12,-0.10),Vector3(12.2,0.24,0.04),mats.concrete)
 	bx(Vector3(6,0.12,9.10),Vector3(12.2,0.24,0.04),mats.concrete)
-	var ridge := 1.9
-	prism(Vector3(6,WALL_H+0.03+ridge*0.5,4.5),Vector3(9.16,ridge,12.16),mats.outside,90)
-	var slope := sqrt(4.8*4.8+ridge*ridge)
-	var angle := rad_to_deg(atan2(ridge,4.8))
-	for s in [-1,1]:
-		var plane := bx(Vector3(6,WALL_H+ridge*0.5+0.06,4.5+s*2.4),Vector3(12.8,0.12,slope+0.3),mats.roof)
-		plane.rotation_degrees.x = s*angle
-	bx(Vector3(6,WALL_H+ridge+0.08,4.5),Vector3(12.8,0.12,0.24),mats.trim)
-	bx(Vector3(3.0,WALL_H+ridge,6.0),Vector3(0.6,1.6,0.6),mats.red)
-	bx(Vector3(3.0,WALL_H+ridge+0.82,6.0),Vector3(0.7,0.06,0.7),mats.trim)
-	for z in [-0.42,9.42]: bx(Vector3(6,WALL_H-0.1,z),Vector3(12.8,0.1,0.12),mats.metal)
-	bx(Vector3(-0.3,1.4,-0.42),Vector3(0.08,2.8,0.08),mats.metal)
+	prism(Vector3(6,WALL_H+0.03+0.95,4.5),Vector3(9.16,1.9,12.16),mats.outside,90)
+	# Roof, gutters, chimney, porch and shutters.
+	fit("own_front",Vector3(6,0,0),180.0)
+	for x in [2.0,9.4]: fit("shutters",Vector3(x,1.5,-0.16),180.0)
 	for x in [-0.09,12.09]:
 		for z in [-0.09,9.09]: bx(Vector3(x,WALL_H*0.5,z),Vector3(0.12,WALL_H,0.12),mats.white)
 	# Porch with a roof, posts, lamp, house number and a step.
 	# Low deck, no collision, so you can run straight out with your arms full.
-	bx(Vector3(6,0.03,-0.8),Vector3(2.2,0.06,1.4),mats.wood)
-	for x in [5.0,7.0]: bx(Vector3(x,1.25,-1.4),Vector3(0.1,2.3,0.1),mats.white)
-	var porch_roof := bx(Vector3(6,2.48,-0.75),Vector3(2.5,0.08,1.6),mats.roof)
-	porch_roof.rotation_degrees.x = -10
 	var porch_lamp := OmniLight3D.new()
 	porch_lamp.position = Vector3(6,2.1,-0.6)
 	porch_lamp.light_color = Color("f3c98a")
 	porch_lamp.light_energy = 1.4
 	porch_lamp.omni_range = 7
 	root.add_child(porch_lamp)
-	cyl(Vector3(6.75,2.0,-0.12),0.07,0.16,mats.cream)
-	bx(Vector3(7.3,1.25,-0.1),Vector3(0.3,0.15,0.04),mats.trim)
 	# Garage façade trim and a flat roof edge.
 	bx(Vector3(14.5,2.78,-0.12),Vector3(5.2,0.18,0.1),mats.white)
 	for x in [12.15,16.95]: bx(Vector3(x,1.35,-0.09),Vector3(0.12,2.7,0.12),mats.white)
@@ -804,51 +790,27 @@ func build_exterior() -> void:
 # Cab and bonnet at the -x end, a luton bed over the cab, the entry door on
 # the side facing the house, standing open.
 var camper_door: Node3D
+var camper_bonnet: Node3D
 
 func build_camper(c: Vector3) -> void:
 	fit("camper",c)
+	camper_bonnet = fit("camper_bonnet",c+Vector3(-3.16,1.425,0))
 	camper_door = fit("camper_door",c+Vector3(-1.12,0,1.18),-20.0)
 	blocker(c+Vector3(-0.2,1.5,0),Vector3(7.5,3.0,2.3))
 
-# A neighbour's house: boards, roof, windows and a door. Not enterable.
-func neighbour(c: Vector3, size: Vector3, wall: Material, yaw: float) -> void:
-	var n := Node3D.new()
-	n.position = c
-	n.rotation_degrees.y = yaw
-	root.add_child(n)
-	bx(Vector3(0,size.y*0.5,0),size,wall,n)
-	var ridge := minf(1.7,size.z*0.4)
-	var pr := MeshInstance3D.new()
-	var pm := PrismMesh.new()
-	pm.size = Vector3(size.z,ridge,size.x)
-	pr.mesh = pm
-	pr.material_override = wall
-	pr.position = Vector3(0,size.y+ridge*0.5,0)
-	pr.rotation_degrees.y = 90
-	n.add_child(pr)
-	var slope := sqrt(pow(size.z*0.5,2)+ridge*ridge)
-	var angle := rad_to_deg(atan2(ridge,size.z*0.5))
-	for s in [-1,1]:
-		var p := bx(Vector3(0,size.y+ridge*0.5+0.06,s*size.z*0.25),Vector3(size.x+0.6,0.12,slope+0.3),mats.roof,n)
-		p.rotation_degrees.x = s*angle
-	var front := -size.z*0.5-0.02
-	if size.x > 4.0:
-		for x in [-size.x*0.32,size.x*0.32]:
-			bx(Vector3(x,1.5,front),Vector3(1.1,1.0,0.02),mats.glass,n)
-			bx(Vector3(x,2.04,front-0.01),Vector3(1.25,0.08,0.03),mats.white,n)
-			bx(Vector3(x,0.98,front-0.02),Vector3(1.3,0.06,0.08),mats.white,n)
-			bx(Vector3(x,1.5,front-0.01),Vector3(0.05,1.0,0.03),mats.white,n)
-	bx(Vector3(0,1.0,front),Vector3(0.95,2.0,0.03),mats.trim,n)
-	bx(Vector3(0,2.04,front-0.02),Vector3(1.15,0.08,0.06),mats.white,n)
-	var s2 := StaticBody3D.new()
-	s2.collision_layer = 2
+# A house that isn't yours: a model in its own colours. Not enterable.
+func neighbour(piece: String, c: Vector3, yaw: float, colours: Dictionary, size: Vector3) -> Node3D:
+	var n := fit(piece,c,yaw,Vector3.ONE,colours)
+	var body := StaticBody3D.new()
+	body.collision_layer = 2
 	var cs := CollisionShape3D.new()
 	var b := BoxShape3D.new()
 	b.size = size
 	cs.shape = b
 	cs.position = Vector3(0,size.y*0.5,0)
-	s2.add_child(cs)
-	n.add_child(s2)
+	body.add_child(cs)
+	n.add_child(body)
+	return n
 
 func fence(a: Vector3, b: Vector3) -> void:
 	var length := a.distance_to(b)
@@ -878,62 +840,38 @@ func build_surroundings() -> void:
 	fence(Vector3(22,0,-14),Vector3(22,0,14))
 	fence(Vector3(-5,0,14),Vector3(22,0,14))
 	# Gate across the drive, chained shut.
-	for x in [4.0,11.0]: bx(Vector3(x,0.7,-14),Vector3(0.16,1.4,0.16),mats.white)
-	for y in [0.4,0.9,1.25]: bx(Vector3(7.5,y,-14),Vector3(7.0,0.08,0.06),mats.white)
-	for i in 8:
-		var brace := bx(Vector3(4.4+i*0.88,0.8,-14),Vector3(0.06,0.9,0.05),mats.white)
-		brace.rotation_degrees.z = 40 if i%2 == 0 else -40
-	bx(Vector3(7.5,0.85,-14.04),Vector3(0.1,0.3,0.02),mats.metal)
+	fit("gate",Vector3(7.5,0,-14))
 	blocker(Vector3(7.5,1.0,-14),Vector3(7.2,2.0,0.3))
 	# Hedges inside the side and back fences.
 	for spec in [[Vector3(-4.3,0.8,0),Vector3(1.0,1.6,26)],[Vector3(21.3,0.8,-2),Vector3(1.0,1.6,22)],[Vector3(8,0.8,13.3),Vector3(26,1.6,1.0)]]:
 		bx(spec[0],spec[1],mats.hedge)
 	# Mailbox by the gate and a garden shed behind the house.
-	bx(Vector3(3.3,0.6,-13.6),Vector3(0.08,1.2,0.08),mats.trim)
-	bx(Vector3(3.3,1.3,-13.6),Vector3(0.28,0.22,0.4),mats.red)
-	neighbour(Vector3(-1.5,0,10.8),Vector3(2.6,2.2,2.2),mats.outside_c,180)
+	fit("mailbox",Vector3(3.3,0,-13.6),24.0)
+	var toolshed := neighbour("shed",Vector3(-1.5,0,10.8),0.0,{"boards":"6d8390"},Vector3(3.5,2.4,3.5))
+	toolshed.scale = Vector3(0.74,0.9,0.63)
 	# Road with a centre line, kerb and streetlights.
 	bx(Vector3(8,-0.03,-19),Vector3(140,0.05,6.5),mats.asphalt)
 	for z in [-15.7,-22.3]: bx(Vector3(8,0.02,z),Vector3(140,0.1,0.2),mats.concrete)
 	for i in 40: bx(Vector3(-60+i*3.4,0.0,-19),Vector3(1.6,0.01,0.12),mats.white)
 	for x in [-6.0,14.0,34.0]:
-		cyl(Vector3(x,2.5,-15.4),0.06,5.0,mats.metal)
-		bx(Vector3(x,4.95,-15.9),Vector3(0.2,0.08,1.0),mats.metal)
-		bx(Vector3(x,4.88,-16.3),Vector3(0.24,0.06,0.3),mats.cream)
+		fit("streetlight",Vector3(x,0,-15.4),180.0)
 		var street := OmniLight3D.new()
-		street.position = Vector3(x,4.6,-16.3)
+		street.position = Vector3(x,4.7,-16.8)
 		street.light_color = Color("f0a75a")
 		street.light_energy = 2.2
 		street.omni_range = 11
 		root.add_child(street)
 	# An abandoned car on the road, door open.
-	var car := Node3D.new()
-	car.position = Vector3(17,0,-19.5)
+	var car: Node3D = load("res://models/roadblock/wreck_open.glb").instantiate()
+	car.position = Vector3(17,0,-19.2)
 	car.rotation_degrees.y = 18
 	root.add_child(car)
-	bx(Vector3(0,0.6,0),Vector3(4.2,0.7,1.8),mats.outside_c,car)
-	bx(Vector3(-0.2,1.2,0),Vector3(2.2,0.55,1.6),mats.outside_c,car)
-	bx(Vector3(-0.2,1.2,0),Vector3(2.0,0.45,1.62),mats.glass,car)
-	for x in [-1.3,1.3]:
-		for z in [-0.85,0.85]:
-			var wheel := MeshInstance3D.new()
-			var wm := CylinderMesh.new()
-			wm.top_radius = 0.34
-			wm.bottom_radius = 0.34
-			wm.height = 0.24
-			wheel.mesh = wm
-			wheel.material_override = mats.black
-			wheel.rotation_degrees.x = 90
-			wheel.position = Vector3(x,0.34,z)
-			car.add_child(wheel)
-	var cdoor := bx(Vector3(0.1,0.85,-1.3),Vector3(1.0,0.9,0.05),mats.outside_c,car)
-	cdoor.rotation_degrees.y = 35
 	# Houses across the road and their fences.
-	neighbour(Vector3(0,0,-28),Vector3(9,2.9,7),mats.outside_b,0)
-	neighbour(Vector3(15,0,-29),Vector3(8,2.9,7),mats.outside,0)
-	neighbour(Vector3(29,0,-27),Vector3(9,2.9,7),mats.outside_c,0)
-	neighbour(Vector3(-16,0,-27),Vector3(8,2.9,7),mats.outside,0)
-	neighbour(Vector3(-14,0,2),Vector3(8,2.9,7),mats.outside_b,90)
+	neighbour("cottage",Vector3(-1,0,-28.4),0.0,{"siding":"c8bd9a","shut":"5a6b52","doorpaint":"54704f"},Vector3(8.6,2.9,6.6))
+	neighbour("gabled",Vector3(12.5,0,-29),0.0,{"boards":"8f4236","doorpaint":"d8d2c0","trimpaint":"b8b09a"},Vector3(6.4,3.0,7.4))
+	neighbour("cottage",Vector3(28,0,-27.8),0.0,{"siding":"8ba0ac","shut":"e2dccb","doorpaint":"8a3a2e"},Vector3(8.6,2.9,6.6)).scale.x = -1.0
+	neighbour("gabled",Vector3(-16,0,-28),0.0,{"boards":"bfb48a","doorpaint":"4c5f6e"},Vector3(6.4,3.0,7.4)).scale.x = -1.0
+	neighbour("cottage",Vector3(-13.5,0,2),90.0,{"siding":"d4cdb8","shut":"7a3a30","doorpaint":"7a3a30"},Vector3(8.6,2.9,6.6))
 	for spec in [[Vector3(-4,0,-23.5),Vector3(4.5,0,-23.5)],[Vector3(10,0,-23.5),Vector3(20,0,-23.5)],[Vector3(24,0,-23.5),Vector3(34,0,-23.5)]]:
 		fence(spec[0],spec[1])
 	# Woods all around and behind.
@@ -1007,20 +945,15 @@ func build_yard_props() -> void:
 	blocker(Vector3(19.2,0.08,1.5),Vector3(1.2,0.16,1.0))
 	surface("pallet",Vector3(19.2,0.145,1.5),1.0,0.8)
 	var bin := Vector3(10.4,0,-7.6)
-	solid(bin+Vector3(0,0.5,0),Vector3(0.6,1.0,0.7),mats.green)
-	bx(bin+Vector3(0,0.995,0),Vector3(0.52,0.01,0.62),mats.black)
-	var lid := bx(bin+Vector3(0.0,1.28,0.38),Vector3(0.62,0.04,0.66),mats.green)
-	lid.rotation_degrees.x = -70
-	for z in [-0.36,0.36]: cyl(bin+Vector3(-0.2,0.08,z),0.08,0.04,mats.black,Vector3(90,0,0))
+	fit("bin",bin,-70.0)
+	blocker(bin+Vector3(0,0.5,0),Vector3(0.7,1.0,0.7))
 	surface("bin",bin+Vector3(0,0.98,0),0.4,0.5)
 	solid(Vector3(0.6,0.3,9.6),Vector3(0.7,0.6,0.6),mats.wood)
 	for y in [0.15,0.45]: bx(Vector3(0.6,y,9.29),Vector3(0.72,0.06,0.02),mats.trim)
 	surface("crate",Vector3(0.6,0.6,9.6),0.5,0.4)
 	# A garden table and bench on the lawn west of the drive.
 	var gt := Vector3(-2.6,0,-7.6)
-	bx(gt+Vector3(0,0.74,0),Vector3(1.4,0.05,0.8),mats.wood)
-	for dx in [-0.6,0.6]: bx(gt+Vector3(dx,0.37,0),Vector3(0.06,0.74,0.7),mats.wood)
-	for dz in [-0.62,0.62]: bx(gt+Vector3(0,0.42,dz),Vector3(1.4,0.04,0.28),mats.wood)
+	fit("picnic",gt,0.0,Vector3(0.85,1.0,0.85))
 	blocker(gt+Vector3(0,0.4,0),Vector3(1.4,0.8,1.5))
 	surface("garden_table",gt+Vector3(0,0.765,0),1.1,0.6)
 

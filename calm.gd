@@ -1,4 +1,6 @@
 extends Node
+
+const Puffs = preload("res://puffs.gd")
 # Still Here v0.97 (Agge: E9): the moments when nothing is wrong. Something hot
 # while it rains, a station that still plays one song, the cat in the window,
 # and the place on the bench where somebody used to sit. Horror only works when
@@ -163,18 +165,16 @@ func steam(at: Vector3, seconds: float) -> void:
 	fade.set_color(fade.get_point_count()-1,Color(1,1,1,0.0))
 	p.color_ramp = fade
 	var m := QuadMesh.new()
-	m.size = Vector2(0.05,0.05)
+	m.size = Vector2(0.07,0.07)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	mat.albedo_color = Color("dfe6e6")
+	Puffs.dress(mat,"puff")
 	m.material = mat
 	p.mesh = m
 	kit.add_child(p)
 	p.position = at
-	h.get_tree().create_timer(seconds,false).timeout.connect(func(): if is_instance_valid(p): p.emitting = false)
+	h.get_tree().create_timer(seconds,false).timeout.connect(func(): Puffs.thin_out(p))
 
 # The mug on the dashboard, and the windshield running with rain behind it.
 func coffee() -> void:

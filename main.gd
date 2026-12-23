@@ -2447,6 +2447,7 @@ func start_intro(force: bool = false) -> void:
 	house = preload("res://house_phase.gd").new()
 	add_child(house)
 	house.setup(self)
+	message.text = ""
 	house.begin()
 
 func _process(delta: float) -> void:

@@ -56,6 +56,24 @@ wood("pine", (172, 132, 86), 0.20)
 wood("trim", (74, 48, 34), 0.22)
 wood("bark", (92, 74, 58), 0.85)
 
+# Outside walls: lapped boards lying down, upright boards, shingles, brick.
+# White and grey ones take the colour of the house in the game.
+lap = Y % 16
+save("siding", (214, 210, 200), np.where(lap < 2, -0.34, np.where(lap > 13, 0.05, 0)) + noise((3, 32, 0.14), (6, 6, 0.12)) - spots(7, 2.0, 0.22) - np.where(noise((20, 3, 1.0)) > 0.43, 0.10, 0), 0.02, 26)
+gap = X % 21
+save("boards", (206, 202, 192), np.where(gap < 2, -0.42, np.where(gap == 2, 0.08, 0)) + noise((40, 3, 0.30), (6, 6, 0.14)) - spots(5, 1.8, 0.24), 0.03, 24)
+row = Y // 16
+tab = (X + (row % 2) * 8 + (row * 5) % 7) % 16
+shade = r.random((8, 9))[row, ((X + (row % 2) * 8 + (row * 5) % 7) // 16) % 9] * 0.26 - 0.13
+save("shingle", (92, 90, 90), np.where(Y % 16 < 2, -0.36, 0) + np.where(tab < 1, -0.30, 0) + shade + noise((5, 5, 0.22)), 0.05, 20)
+row = Y // 8
+br = (X + (row % 2) * 8) % 16
+tone = r.random((16, 9))[row, ((X + (row % 2) * 8) // 16) % 9] * 0.30 - 0.15
+mortar = (Y % 8 < 1) | (br < 1)
+im = np.where(mortar[..., None], np.array([150, 142, 130.]), np.array([140, 76, 58.]) * (1 + tone[..., None]))
+im = im * (1 + noise((6, 6, 0.24)) + (r.random((N, N)) - 0.5) * 0.10)[..., None]
+Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(os.path.join(OUT, "brick.png"))
+
 # Upholstery: a coarse weave, with wear and a few old stains.
 w = ((X // 2 + Y // 2) % 2) * 0.10 - 0.05 + ((X % 4 == 0) | (Y % 4 == 0)) * -0.05
 save("cloth", (205, 200, 190), w + noise((4, 4, 0.22), (9, 9, 0.12)) - spots(3, 13, 0.10), 0.03, 26)

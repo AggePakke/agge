@@ -28,7 +28,7 @@ func _initialize() -> void:
 	if want("raid"):
 		for s in OS.get_environment("SEED").split(",") if OS.get_environment("SEED") != "" else ["3"]:
 			await raid(int(s))
-	if want("home"): await home()
+	if want("home") or want("yard"): await home()
 	print("HOUSE_OK")
 	quit()
 
@@ -94,10 +94,17 @@ func home() -> void:
 	await create_timer(0.3).timeout
 	r.phase = "still"
 	r.fade.color.a = 0.0
-	for v in [["hall",Vector3(6,1.6,0.6),Vector3(6,1.1,4)],["living_a",Vector3(4.2,1.6,2.2),Vector3(0.5,0.9,2.6)],["living_b",Vector3(0.9,1.6,0.8),Vector3(3.9,0.9,3.6)],
-		["kitchen_a",Vector3(7.9,1.6,0.8),Vector3(11.4,0.9,3.2)],["kitchen_b",Vector3(11.0,1.6,3.9),Vector3(8,0.9,2.6)],
-		["bed_a",Vector3(3.9,1.6,5.4),Vector3(1.2,0.7,8.0)],["bed_b",Vector3(0.9,1.6,5.9),Vector3(4.2,1.0,7.8)],
-		["bath",Vector3(6.6,1.6,5.4),Vector3(5.6,0.7,8.4)],["utility",Vector3(11.4,1.6,5.4),Vector3(8.4,0.9,8.2)],["garage",Vector3(12.6,1.6,1.0),Vector3(16,0.9,5)]]:
-		look(v[1],v[2])
-		await create_timer(0.1).timeout
-		await shot("home_"+v[0])
+	if want("yard"):
+		for v in [["porch",Vector3(8.6,1.6,-7.2),Vector3(5.6,1.5,0)],["door",Vector3(6.2,1.6,-3.6),Vector3(6,1.4,0)],["street",Vector3(6,1.6,-1.6),Vector3(3,1.3,-20)],["street_b",Vector3(9.5,1.6,-3.0),Vector3(17,1.2,-20)],
+			["west",Vector3(3.0,1.6,-9.0),Vector3(-10,1.4,0)],["garage_front",Vector3(12.6,1.6,-8.0),Vector3(14.5,1.4,0)],["whole",Vector3(17,3.2,-13.0),Vector3(7,1.6,0)],["gate",Vector3(9.0,1.6,-9.0),Vector3(7.5,1.0,-14)],["back",Vector3(8,1.6,12.2),Vector3(0,1.4,9)]]:
+			look(v[1],v[2])
+			await create_timer(0.1).timeout
+			await shot("yard_"+v[0])
+	if want("home"):
+		for v in [["hall",Vector3(6,1.6,0.6),Vector3(6,1.1,4)],["living_a",Vector3(4.2,1.6,2.2),Vector3(0.5,0.9,2.6)],["living_b",Vector3(0.9,1.6,0.8),Vector3(3.9,0.9,3.6)],
+			["kitchen_a",Vector3(7.9,1.6,0.8),Vector3(11.4,0.9,3.2)],["kitchen_b",Vector3(11.0,1.6,3.9),Vector3(8,0.9,2.6)],
+			["bed_a",Vector3(3.9,1.6,5.4),Vector3(1.2,0.7,8.0)],["bed_b",Vector3(0.9,1.6,5.9),Vector3(4.2,1.0,7.8)],
+			["bath",Vector3(6.6,1.6,5.4),Vector3(5.6,0.7,8.4)],["utility",Vector3(11.4,1.6,5.4),Vector3(8.4,0.9,8.2)],["garage",Vector3(12.6,1.6,1.0),Vector3(16,0.9,5)]]:
+			look(v[1],v[2])
+			await create_timer(0.1).timeout
+			await shot("home_"+v[0])

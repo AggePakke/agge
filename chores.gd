@@ -1,4 +1,6 @@
 extends Node
+
+const Puffs = preload("res://puffs.gd")
 # Still Here v0.94 (Agge: actions are scenes, and things must not vanish while
 # one is running). Every job has the same shape: you go to it, the thing comes
 # forward, the work happens, you see what came of it, and the thing is put away
@@ -865,22 +867,38 @@ func roast(count: int) -> void:
 	bark_mat()
 	var c := cam()
 	var fire: Vector3 = o.fire_node.global_position
+	var here := c.global_transform
+	var toward := (c.global_position-fire)*Vector3(1,0,1)
+	await glide(look_from(fire+toward.normalized()*1.15+Vector3(0,1.12,0),fire+Vector3(0,0.42,0)),0.5)
 	var hold := Node3D.new()
 	kit.add_child(hold)
 	keep("spit",hold)
 	var stick := rod(0.012,0.85,bark,6,0.007,hold)
 	stick.rotation_degrees.z = 90
-	var meat := flat("a33f38")
+	var meat := flat("b0504a")
+	meat.emission_enabled = true
+	meat.emission = Color("3a1a12")
 	for i in clampi(count,1,4):
-		var b := block(Vector3(0.10,0.075,0.075),meat,Vector3(-0.22+0.125*i,0,0),hold)
-		b.rotation_degrees = Vector3(i*23,0,i*7-8)
+		var lump := MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = 0.052
+		ball.height = 0.092
+		ball.radial_segments = 7
+		ball.rings = 4
+		lump.mesh = ball
+		lump.material_override = meat
+		lump.layers = 3
+		lump.scale = Vector3(1.15,0.95+0.1*(i%2),1.0)
+		hold.add_child(lump)
+		lump.position = Vector3(-0.22+0.115*i,0,0)
+		lump.rotation_degrees = Vector3(i*43,i*31,i*17-8)
 	hold.global_position = below()
 	hold.global_rotation.y = c.global_rotation.y
-	await arc(hold,fire+Vector3(0,0.62,0)+(c.global_position-fire).normalized()*0.12,0.6).finished
+	await arc(hold,fire+Vector3(0,0.60,0)+toward.normalized()*0.10,0.6).finished
 	step = "work"
 	var t := create_tween().set_parallel()
 	t.tween_property(hold,"rotation:x",TAU*1.5,2.4)
-	t.tween_property(meat,"albedo_color",Color("6e3f22"),2.4)
+	t.tween_property(meat,"albedo_color",Color("7a4424"),2.4)
 	for k in 4:
 		var s := create_tween()
 		s.tween_interval(0.55*k)
@@ -893,6 +911,7 @@ func roast(count: int) -> void:
 	step = "away"
 	await arc(hold,below(),0.45,0.1).finished
 	release("spit")
+	await glide(here,0.4)
 	finish()
 
 # ---------------------------------------------------------------- 5. the pot
@@ -1081,7 +1100,7 @@ func dip(label: String, vessel: String) -> void:
 	t.tween_callback(func():
 		o.splash.pitch_scale = 1.0
 		o.splash.play()
-		ring(p))
+		ring(p,0.32 if barrel else 1.0))
 	t.tween_property(jug,"global_position",p+Vector3(0,-0.02,0),0.25)
 	await t.finished
 	bubbles(p+Vector3(0,0.02,0)-back*0.08,1.2)
@@ -1093,7 +1112,7 @@ func dip(label: String, vessel: String) -> void:
 		g.parallel().tween_property(m,"rotation_degrees:z",5.0 if k%2 else -5.0,0.17)
 		g.tween_property(jug,"global_position:y",p.y-0.02-0.02*k,0.17).set_trans(Tween.TRANS_SINE)
 		await g.finished
-		if k == 1: ring(p)
+		if k == 1: ring(p,0.36 if barrel else 1.0)
 	step = "result"
 	if inside != null: inside.visible = true
 	var up := create_tween()
@@ -1110,11 +1129,18 @@ func dip(label: String, vessel: String) -> void:
 func empty(m: Node3D) -> Node3D:
 	for n in m.find_children("soup*","Node3D",true,false): n.visible = false
 	var w: Node3D = m.find_child("water",true,false) as Node3D
-	if w != null: w.visible = false
+	if w == null:
+		# The pot is modelled with a stew in it. The same surface does for water.
+		w = m.find_child("soup",true,false) as Node3D
+		if w == null: return null
+		for n in [w]+w.find_children("*","Node3D",true,false):
+			n.visible = true
+			if n is MeshInstance3D: n.material_override = flat("4d6f7c",true)
+	w.visible = false
 	return w
 
-func ring(p: Vector3) -> void:
-	o.ripple(p-o.ORIGIN,1.0,p.y+0.02)
+func ring(p: Vector3, wide := 1.0) -> void:
+	o.ripple(p-o.ORIGIN,wide,p.y+0.02)
 
 func drops(from: Node3D, p: Vector3) -> void:
 	for k in 4:
@@ -1265,15 +1291,13 @@ func repair(how: int, well: bool) -> void:
 	var rig: Node3D = o.rig
 	var at := func(p: Vector3) -> Vector3: return rig.global_transform*p
 	# The bonnet is a plate on the nose; under it, the engine.
-	var bonnet: Node3D = null
-	for n in rig.get_children():
-		if n is Node3D and (n.position-Vector3(-3.25,1.35,0)).length() < 0.02: bonnet = n
+	var bonnet: Node3D = o.hp.camper_bonnet
 	var bay := Node3D.new()
 	rig.add_child(bay)
-	bay.position = Vector3(-3.3,1.34,0)
+	bay.position = Vector3(-3.37,1.215,0)
 	var parts := engine(bay)
-	var eye: Vector3 = at.call(Vector3(-4.12,2.02,0.12))
-	cam().global_transform = look_from(eye,at.call(Vector3(-3.36,1.40,0.0)))
+	var eye: Vector3 = at.call(Vector3(-4.08,1.98,0.12))
+	cam().global_transform = look_from(eye,at.call(Vector3(-3.38,1.28,0.0)))
 	cam().fov = 58.0
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color("ffe6c0")
@@ -1283,9 +1307,9 @@ func repair(how: int, well: bool) -> void:
 	bay.add_child(lamp)
 	var hinge := Node3D.new()
 	rig.add_child(hinge)
-	hinge.position = Vector3(-2.9,1.40,0)
-	if bonnet != null: bonnet.reparent(hinge,true)
-	hinge.rotation_degrees.z = -58
+	hinge.position = bonnet.position
+	bonnet.reparent(hinge,true)
+	hinge.rotation_degrees.z = -72
 	keep("engine",bay)
 	var b := create_tween()
 	b.tween_property(dark,"color:a",0.0,0.35)
@@ -1335,20 +1359,21 @@ func repair(how: int, well: bool) -> void:
 	# The hose is wrapped, and the hiss dies.
 	var band: Node3D = parts.band
 	band.visible = true
+	parts.split.visible = false
 	band.scale = Vector3(1,0.05,0.05)
 	fx("tear",-6.0)
 	var wrap := create_tween()
 	wrap.tween_property(band,"scale",Vector3.ONE,0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await wrap.finished
 	if well:
-		leak.emitting = false
+		Puffs.thin_out(leak,0.35)
 		if how >= 2:
 			# The belt comes tight.
 			var tight := create_tween()
 			tight.tween_property(parts.belt,"position:y",parts.belt.position.y+0.035,0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			fx("squeak",-14.0,1.3)
 			await tight.finished
-	else: leak.color = Color(leak.color,leak.color.a*0.4)
+	else: (leak.mesh as QuadMesh).material.albedo_color.a *= 0.45
 	step = "result"
 	await arc(key,roll.global_position,0.28,0.1).finished
 	release("spanner")
@@ -1356,7 +1381,7 @@ func repair(how: int, well: bool) -> void:
 	await put_away("Tool roll")
 	fx("engine",-14.0,1.0)
 	var shiver := create_tween()
-	for k in 10: shiver.tween_property(bay,"position:x",-3.3+(0.004 if k%2 else -0.004),0.05)
+	for k in 10: shiver.tween_property(bay,"position:x",-3.37+(0.004 if k%2 else -0.004),0.05)
 	await shiver.finished
 	var shut := create_tween()
 	shut.tween_property(hinge,"rotation_degrees:z",0.0,0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -1368,7 +1393,7 @@ func repair(how: int, well: bool) -> void:
 	c.tween_property(dark,"color:a",1.0,0.3)
 	await c.finished
 	release("engine")
-	if bonnet != null: bonnet.reparent(rig,true)
+	bonnet.reparent(rig,true)
 	hinge.queue_free()
 	bay.queue_free()
 	finish()
@@ -1381,24 +1406,13 @@ func repair(how: int, well: bool) -> void:
 # What is under the bonnet: a block, a battery, a hose with a split in it, a
 # slack belt and a bolt that has worked loose.
 func engine(bay: Node3D) -> Dictionary:
-	var iron := flat("4a4d4e")
 	var black := flat("1b1d1e")
-	block(Vector3(0.66,0.02,1.78),flat("121414"),Vector3.ZERO,bay)
-	block(Vector3(0.44,0.10,0.62),iron,Vector3(0.04,0.06,0),bay)
-	block(Vector3(0.30,0.06,0.50),flat("8f3b32"),Vector3(0.04,0.13,0),bay)
-	for i in 4: block(Vector3(0.05,0.03,0.05),black,Vector3(0.04,0.172,-0.18+i*0.12),bay)
-	# Battery with two caps.
-	block(Vector3(0.26,0.13,0.34),flat("23282b"),Vector3(0.06,0.075,0.62),bay)
-	block(Vector3(0.04,0.03,0.04),flat("a8302a"),Vector3(0.12,0.15,0.52),bay)
-	block(Vector3(0.04,0.03,0.04),flat("3a5f8a"),Vector3(0.12,0.15,0.72),bay)
-	# Coolant bottle on the other side.
-	block(Vector3(0.2,0.13,0.2),flat("c9d2c4"),Vector3(0.08,0.075,-0.62),bay)
-	block(Vector3(0.08,0.03,0.08),flat("2c5a8a"),Vector3(0.08,0.155,-0.62),bay)
+	o.fit(bay,"engine",Vector3.ZERO)
 	# The hose, across the front.
 	var hose := rod(0.032,0.62,black,8,-1.0,bay)
 	hose.position = Vector3(-0.22,0.10,-0.16)
 	hose.rotation_degrees = Vector3(90,0,0)
-	block(Vector3(0.012,0.012,0.07),flat("6a2620"),Vector3(-0.236,0.13,-0.22),bay)
+	var split := block(Vector3(0.012,0.012,0.07),flat("6a2620"),Vector3(-0.236,0.13,-0.22),bay)
 	var band := Node3D.new()
 	bay.add_child(band)
 	band.position = Vector3(-0.22,0.10,-0.22)
@@ -1434,20 +1448,14 @@ func engine(bay: Node3D) -> Dictionary:
 	q.size = Vector2(0.10,0.10)
 	var m := flat("e4e6e2",true)
 	m.albedo_color.a = 0.4
-	var puff := Image.create(12,12,false,Image.FORMAT_RGBA8)
-	for y in 12:
-		for x in 12: puff.set_pixel(x,y,Color(1,1,1,floorf(clampf(1.0-Vector2(x-5.5+sin(y),y-5.5).length()/5.7,0.0,1.0)*5.0)/5.0))
-	m.albedo_texture = ImageTexture.create_from_image(puff)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	Puffs.dress(m,"puff")
 	q.material = m
 	steam.mesh = q
 	steam.emitting = false
 	steam.layers = 3
 	bay.add_child(steam)
 	steam.position = Vector3(-0.236,0.14,-0.22)
-	return {"leak":steam,"band":band,"belt":belt,"bolt":bolt}
+	return {"split":split,"leak":steam,"band":band,"belt":belt,"bolt":bolt}
 
 # ---------------------------------------------------------------- 10. boards
 

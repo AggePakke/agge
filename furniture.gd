@@ -24,6 +24,8 @@ const PAINT := {
 	"book0":["leather","e06a54",1.6],"book1":["leather","8ab8e0",1.6],"book2":["leather","b4c878",1.6],"book3":["leather","ffd890",1.6],"book4":["leather","b080a0",1.6],
 	"coach":["coach","ffffff",0.7],"band":["paint","4a6f8c",1.0],"stripe":["paint","b04a38",1.0],"wine":["cloth","b0302a",2.4],"canvas3":["canvas","8f8a66",1.0],
 	"under":["black","8a857c",1.0],"solar":["black","5a6f96",2.0],"plate":["paint","e8d79a",1.0],"tail":["paint","c03426",1.0],"amber":["paint","e08a38",1.0],"cream":["enamel","efe2c0",1.0],
+	"siding":["siding","ffffff",0.9],"boards":["boards","ffffff",0.9],"shingle":["shingle","ffffff",0.9],"brick":["brick","ffffff",1.0],"concrete":["stone","b8b4aa",0.6],"clay":["enamel","a5603f",1.4],
+	"shut":["paint","4d5f57",1.0],"doorpaint":["paint","6d4a35",1.0],"trimpaint":["paint","4a3226",1.0],"deck":["wood","b9a48e",1.4],"bingreen":["paint","4c6a50",1.0],
 	"pumpgreen":["metal","5f8a6c",1.2],"bag":["black","5c6468",1.2],
 	"jam0":["enamel","7a2f28",1.0],"jam1":["enamel","6f7f4a",1.0],"jam2":["enamel","b5803a",1.0],
 }
