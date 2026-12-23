@@ -269,7 +269,9 @@ func wait(seconds: float) -> void:
 	await h.get_tree().create_timer(seconds).timeout
 
 func night(which := "") -> void:
-	var what: String = which if which != "" else pick(["rear","lens","dark"])
+	var open: Array = WAYS.keys().filter(func(k): return left(k))
+	if open.is_empty() and which == "": return
+	var what: String = which if which != "" else open[rng.randi()%open.size()]
 	var cam: Camera3D = h.camera
 	var home: Transform3D = cam.transform
 	var fov: float = cam.fov
@@ -282,7 +284,12 @@ func night(which := "") -> void:
 			h.pets.notice(h.pets.PLACES["rear"],2,"rear")
 			await wait(1.4)
 			await turn_to(Vector3(0.2,1.85,-4.43),34.0,1.3)
-			await wait(1.1)
+			await wait(0.6)
+			if await ask([["look","Pull the curtain aside"],["","Stay down"]],10.0) == "":
+				await hidden("rear","scrape")
+				await settle(home,fov)
+				return
+			await wait(0.4)
 			await h.odd.eyes(true,0.30)
 			h.sound.yours("creak",-14.0,0.9)
 			h.set_rear_curtains(true)
@@ -304,7 +311,12 @@ func night(which := "") -> void:
 			await turn_to(Vector3(1.9,1.35,1.15),44.0,1.0)
 			await wait(1.5)
 			h.sound.play_fx("knock",-9.0,0.7)
-			await wait(1.0)
+			await wait(0.6)
+			if await ask([["look","Put your eye to the peephole"],["","Stay down"]],10.0) == "":
+				await hidden("door","rap")
+				await settle(home,fov)
+				return
+			await wait(0.4)
 			await h.odd.eyes(true,0.30)
 			h.sound.yours("creak",-14.0,0.9)
 			await wait(0.8)
@@ -322,7 +334,12 @@ func night(which := "") -> void:
 		"dark":
 			await blackout()
 			await h.odd.eyes(true,0.6)
-			h.survival.night_notes.append("The lantern went out by itself. I was not alone in the dark.")
+	await settle(home,fov)
+	h.survival.change_mood(-4)
+
+# Back in the seat, and the night goes on.
+func settle(home: Transform3D, fov: float) -> void:
+	var cam: Camera3D = h.camera
 	h.message.text = ""
 	cam.transform = home
 	cam.fov = fov
@@ -330,7 +347,6 @@ func night(which := "") -> void:
 	await h.odd.eyes(false,1.1)
 	h.stage.cinematic = false
 	h.animation_busy = false
-	h.survival.change_mood(-4)
 
 func turn_to(target: Vector3, fov: float, seconds: float) -> void:
 	var cam: Camera3D = h.camera
@@ -343,11 +359,51 @@ func turn_to(target: Vector3, fov: float, seconds: float) -> void:
 # Never the same one twice in a row. force = review scripts only.
 var force := ""
 var last_way := ""
-func pick(ways: Array) -> String:
+# v0.97: and never the same one twice in a run. "" when they have all been.
+func pick(place: String, ways: Array) -> String:
 	if force != "": return force
-	var pool := ways.filter(func(w): return w != last_way)
+	var pool: Array = h.director.fresh(place,ways)
+	if pool.is_empty(): return ""
 	last_way = pool[rng.randi() % pool.size()]
+	h.director.use(place,last_way)
 	return last_way
+
+const WAYS := {"rear":["slam","rise","twice","hang","hands","mirror"],"lens":["far","eye","slam"],"dark":["window","inside"]}
+func left(place: String) -> bool:
+	return force != "" or not h.director.fresh(place,WAYS[place]).is_empty()
+
+# Two buttons in the dark. "" when you did neither.
+func ask(options: Array, seconds: float) -> String:
+	if force != "": return str(options[0][0])
+	var said := [""]
+	var was: bool = h.stage.cinematic
+	h.stage.cinematic = false
+	h.clear_choices()
+	for o in options: h.button(str(o[1]),func(): said[0] = str(o[0]),h.choices)
+	for b in h.choices.get_children(): b.focus_mode = Control.FOCUS_NONE
+	var left_s := seconds
+	while said[0] == "" and left_s > 0.0:
+		await h.get_tree().process_frame
+		if h.pause_menu != null and h.pause_menu.is_open: continue
+		left_s -= h.get_process_delta_time()
+	h.clear_choices()
+	h.stage.cinematic = was
+	return said[0]
+
+# You stayed where you were. It goes on for a while, and then it stops.
+# Usually that is all.
+func hidden(place: String, sound: String) -> void:
+	for i in 2:
+		h.sound.put(sound,place,-9.0+i*2.0,0.75)
+		await wait(rng.randf_range(1.8,2.8))
+	if h.director.habit("hide") and left("dark"):
+		await blackout("inside")
+		h.survival.night_notes.append("I stayed down and kept quiet, the way I always do. This time it was already inside.")
+		return
+	h.sound.walk(place,"woods" if place == "rear" else "woods_right",5,0.75,-12.0)
+	await wait(2.6)
+	h.survival.change_mood(-1)
+	h.survival.night_notes.append(["Something was out there, close. I didn't look. I'll be wondering all day.","I heard it, and I stayed under the blanket. It went away. I think it went away."][rng.randi()%2])
 
 # ---- rear window ----
 # Three ways it can go, so you never know which: it slams up at once; it
@@ -455,7 +511,9 @@ func mirrored() -> void:
 func rear() -> void:
 	await lead_in()
 	if not at("rear"): return
-	match pick(["slam","slam","hang","hands","mirror"]):
+	var form := pick("rear",WAYS.rear)
+	if form == "": return
+	match form:
 		"hang":
 			await hanging()
 			return
@@ -471,7 +529,7 @@ func rear() -> void:
 	root.scale = Vector3.ONE*1.1
 	var rest := at_pane(p,Vector3(0.0,0.08,-4.66),1.99,-4.56,1.0) if p.has("body") else Vector3(0.12,0.08,-4.66)
 	var light := flash(h.world,Vector3(-0.2,2.1,-3.95) if p.has("body") else Vector3(-0.25,1.75,-4.42),Color("a8bccc"))
-	var style := rng.randi_range(0,2)
+	var style := maxi(0,["slam","rise","twice"].find(form))
 	var t: Tween = h.create_tween()
 	if style == 1:
 		# Rises slowly into the frame, dimly lit, and just looks at you.
@@ -670,7 +728,7 @@ func door_lunge() -> void:
 # far end, at the rear window. Dark again. The next flash: it is gone. Then
 # something hits the side of the camper right next to you.
 
-func blackout() -> void:
+func blackout(form := "") -> void:
 	# The lantern gutters, catches, and goes out. Then you listen.
 	h.sound.silence(12.0)
 	var n = h.nightfall
@@ -683,7 +741,23 @@ func blackout() -> void:
 	h.odd.light(0.0,0.0,0.003)
 	h.sound.breathe()
 	await wait(rng.randf_range(1.6,2.8))
-	if pick(["window","inside"]) == "inside":
+	if form == "":
+		# In the dark there are two things you can do.
+		var did: String = await ask([["look","Light the lantern again"],["","Shut your eyes and wait"]],9.0)
+		if did == "":
+			await wait(3.0)
+			n.snuff = 1.0
+			n.hold = false
+			h.survival.night_notes.append("The lantern went out by itself. I shut my eyes and counted to a hundred. When I opened them it was burning.")
+			return
+		form = pick("dark",WAYS.dark)
+		if form != "": h.survival.night_notes.append("The lantern went out by itself. I was not alone in the dark.")
+	else: h.director.use("dark",form)
+	if form == "":
+		n.snuff = 1.0
+		n.hold = false
+		return
+	if form == "inside":
 		await inside()
 		n.snuff = 1.0
 		n.hold = false

@@ -146,6 +146,21 @@ func bubble(who: String, words: String) -> void:
 	await get_tree().process_frame
 	scroll.scroll_vertical = int(column.size.y)
 
+# A picture in the thread.
+func photo(who: String, tex: Texture2D) -> void:
+	await bubble(who," ")
+	var row: Node = column.get_child(column.get_child_count()-1)
+	var box: PanelContainer = row.get_child(1 if who == "me" else 0)
+	for c in box.get_children(): c.queue_free()
+	var r := TextureRect.new()
+	r.texture = tex
+	r.custom_minimum_size = Vector2(216,150)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(r)
+	await get_tree().process_frame
+
 func buzz(times := 2) -> void:
 	for i in times:
 		if h.sound != null: h.sound.play_fx("buzz",-9.0)
@@ -284,7 +299,7 @@ func voicemail(title: String, lines: Array) -> void:
 	hint.text = "Click to go on"
 	await bubble("sys","Voicemail  ·  an hour old")
 	for i in lines.size():
-		if h.voices != null and h.voices.has_method("phone"): h.voices.phone(str(lines[i]))
+		if h.voices != null: h.voices.speak("cal",str(lines[i]),"scared")
 		await bubble("cal",str(lines[i]))
 		note(title,"cal",str(lines[i]))
 		if i == lines.size()-1: wave_on = false

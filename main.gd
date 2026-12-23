@@ -90,6 +90,7 @@ var guest    # v89: whoever stands outside the door (door_guest.gd)
 var pets     # v89: the dog and the cat (pets.gd)
 var vigil    # v0.90: lying awake (vigil.gd)
 var haunt    # v0.90: the things that come back (haunt.gd)
+var tales    # v0.97: four more of them (tales.gd)
 var odd      # v85: what the strange passengers do (odd.gd)
 var uneasy   # v74: small wrong things (uneasy.gd)
 var director = preload("res://director.gd").new()   # v74: when things happen
@@ -191,6 +192,8 @@ func _ready() -> void:
 	odd.setup(self)
 	haunt = preload("res://haunt.gd").new()
 	haunt.setup(self)
+	tales = preload("res://tales.gd").new()
+	tales.setup(self)
 	guest = preload("res://door_guest.gd").new()
 	guest.setup(self)
 	pets = preload("res://pets.gd").new()
@@ -932,7 +935,7 @@ func jump_peephole() -> void:
 	# v50: the head is a real 3D model, rendered in its own little world.
 	var made: Array = kit.peephole_texture()
 	var vp: SubViewport = made[0]
-	await RenderingServer.frame_post_draw
+	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw
 	var layer := CanvasLayer.new()
 	layer.layer = 30
 	add_child(layer)
@@ -977,8 +980,15 @@ func jump_peephole() -> void:
 	made[1].head.rotation_degrees = Vector3.ZERO
 	body.play("Idle",0.0)
 	var t: Tween = create_tween()
-	var how: String = kit.pick(["far","eye","slam"])
+	var how: String = kit.pick("lens",kit.WAYS.lens)
 	stand.call(0.52,0.0,-0.03)
+	if how == "":
+		# All of those have been. It stays an empty porch.
+		t.kill()
+		get_tree().process_frame.disconnect(follow)
+		layer.queue_free()
+		vp.queue_free()
+		return
 	if how == "eye":
 		# The lens is full of something pale. It blinks. Somebody has had an
 		# eye to the other side the whole time; now they step back.

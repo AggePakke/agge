@@ -734,6 +734,7 @@ const LINES := {
 # How each one mumbles: [pitch in Hz, seconds per syllable, wobble, breath,
 # drawl 0-1]. See voices.gd. The older passengers get a plain voice too.
 const VOICES := {
+	"cal":[112.0,0.13,0.14,0.10,0.3],
 	"dewey":[118.0,0.20,0.10,0.10,0.9],"lenny":[165.0,0.085,0.30,0.18,0.1],"billy":[255.0,0.11,0.38,0.04,0.2],
 	"mortimer":[72.0,0.24,0.03,0.12,0.8],"crystal":[232.0,0.13,0.34,0.05,0.6],"pearl":[215.0,0.15,0.22,0.22,0.4],
 	"brock":[92.0,0.12,0.16,0.05,0.2],"hank":[98.0,0.16,0.24,0.14,0.6],"raven":[178.0,0.19,0.02,0.16,0.7],

@@ -157,7 +157,7 @@ const EVENT_TITLES := {
 	"f_roadkill":"Something hit on the road","f_cat":"The cat brought something","f_barrel":"A full rain barrel",
 	"f_farm":"A light in a farmhouse","r_door":"Someone you know at the door","r_final":"They came back",
 	"p_mother":"A mother and a boy","p_hoard":"Tins in a bag","p_fever":"A fever","p_arc":"Something they want to ask","p_own":"Their night",
-	"t_count":"Knocking","t_vigil":"Awake",
+	"t_count":"Knocking","t_vigil":"Awake","t_cal":"Cal","t_earl":"The neighbor","t_glass":"The glass","t_phone":"The phone",
 	"l_ice":"Lights on the ice","l_herd":"They walk past","l_drift":"Under the snow"
 }
 const RADIO_HINTS := {
@@ -1396,7 +1396,7 @@ func continue_night() -> void:
 func danger_tier() -> int:
 	return clampi((h.day-1)/5,0,3)
 
-const CALM_EVENTS := ["fred","stille","stjerner","hjort","ugle","hare","regn","taage","soevnloes","radiostemme","betro","t_count","t_vigil"]
+const CALM_EVENTS := ["fred","stille","stjerner","hjort","ugle","hare","regn","taage","soevnloes","radiostemme","betro","t_count","t_vigil","t_cal","t_earl","t_glass","t_phone"]
 # v60 (Agge): monsters and things you half-see cost you sleep and maybe a
 # little blood. The dead are different: you can fight them off and get
 # scratched, and now and then one bites. A bite ends the run.
@@ -1595,8 +1595,13 @@ func freshen(weights: Dictionary) -> void:
 # lie awake and have to find out for yourself what it was. Otherwise: as it was.
 func lie_awake(event: String) -> String:
 	if h.get("haunt") == null or event.begins_with("t_"): return event
+	if h.tales.forced != "": return h.tales.tonight(event)
+	if h.director.off() and h.haunt.forced_stage < 0: return event
 	var story_night: String = h.haunt.tonight(event)
+	if story_night != "" and not h.tales.resting(): return story_night
+	story_night = h.tales.tonight(event)
 	if story_night != "": return story_night
+	if h.tales.resting(): return event
 	if (no_cues and not h.haunt.sim) or h.day < 2 or event in h.haunt.KEEPS: return event
 	if horde.active and horde.dist <= 0: return event
 	var quiet_one: bool = event in CALM_EVENTS
@@ -1662,7 +1667,10 @@ func start_night() -> void:
 	h.companion.set_meta("worried",true)
 	if event.begins_with("t_"):
 		night_phase = "awake"
-		if event == "t_count": await h.haunt.play()
+		if event == "t_count":
+			h.tales.last_night = h.day
+			await h.haunt.play()
+		elif event in h.tales.IDS: await h.tales.play(event)
 		elif no_cues: h.vigil.skip()
 		else: await h.vigil.run(h.vigil.random_night)
 		return
@@ -2281,6 +2289,7 @@ func overnight() -> String:
 		satiety = maxi(0,satiety-8)
 		lines.append("Your stomach cramps all night. Health -4, extra thirst and hunger." if sick > 0 else "The stomach cramps finally ease.")
 	if h.get("haunt") != null: h.haunt.morning(lines)
+	if h.get("tales") != null: h.tales.morning(lines)
 	overnight_hurts(lines)
 	if raw_meat > 0 and not has_trait("butcher") and roll(35):
 		give("raw_meat",-1)
@@ -2706,6 +2715,7 @@ func refuse() -> void:
 		remember("%s, the one you turned away at the door" % name,-3)
 	if visitor.asked_who:
 		note_turn(h.day,"you turned %s away" % name)
+		h.tales.sent.append(name)
 		story.meet(visitor,"I didn't open.")
 	else:
 		change_mood(-3)
@@ -3300,6 +3310,7 @@ func begin_run(m: String) -> void:
 	mode = m
 	if h.get("director") != null: h.director.reset()
 	if h.get("haunt") != null: h.haunt.reset()
+	if h.get("tales") != null: h.tales.reset()
 	if gale != null: gale.reset()
 	if walker != null: walker.reset()
 	h.rng.seed = RUNS.seed_for(m)

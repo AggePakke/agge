@@ -40,6 +40,11 @@ var last := {}        # id -> day it last happened
 var count := {}       # id -> times this run
 var big_day := -10    # day of the last big beat
 var psych_day := -10  # day of the last psych beat
+# v0.97: the same fright never comes twice in a run. "place:way" -> day.
+var used := {}
+# What you do to feel safe, how often it has worked, and the once it doesn't.
+var habits := {}      # habit -> times
+var broken := {}      # habit -> the day it failed you
 var log := []         # [day, id] for tests and the run summary
 
 func setup(host) -> void:
@@ -79,6 +84,7 @@ func lean(kind: String) -> float:
 func allowed(id: String) -> bool:
 	# v75: a quiet day is quiet.
 	if h.get("survival") != null and h.survival.get("quiet_day") == h.day: return false
+	if off(): return false
 	if not BEATS.has(id): return true
 	var b: Array = BEATS[id]
 	var d: int = h.day
@@ -108,11 +114,36 @@ func note(id: String) -> void:
 	log.append([d,id])
 	if log.size() > 200: log.pop_front()
 
+# The ways of this place nobody has seen yet.
+func fresh(place: String, ways: Array) -> Array:
+	return ways.filter(func(w): return not used.has(place+":"+str(w)))
+
+func use(place: String, way: String) -> void:
+	used[place+":"+way] = h.day
+
+# You hid, and it went away. You lit a match, and there was nothing. Four
+# times it holds. Some time after that, once, it doesn't.
+const HOLDS := 4
+func habit(what: String) -> bool:
+	habits[what] = int(habits.get(what,0))+1
+	if broken.has(what) or int(habits[what]) <= HOLDS or h.day < 12 or off(): return false
+	for k in broken: if h.day-int(broken[k]) < 5: return false
+	if rng.randf() > 0.45: return false
+	broken[what] = h.day
+	return true
+
+# Settings: 2 as it is meant, 1 without the bangs, 0 nothing of the kind.
+func off() -> bool:
+	return h.pause_menu != null and h.pause_menu.fright == 0
+
 func save_data() -> Dictionary:
-	return {"last":last,"count":count,"big":big_day,"psych":psych_day}
+	return {"used":used,"habits":habits,"broken":broken,"last":last,"count":count,"big":big_day,"psych":psych_day}
 
 func load_data(d: Dictionary) -> void:
 	last = d.get("last",{})
+	used = d.get("used",{})
+	habits = d.get("habits",{})
+	broken = d.get("broken",{})
 	count = d.get("count",{})
 	big_day = int(d.get("big",-10))
 	psych_day = int(d.get("psych",-10))
@@ -120,6 +151,9 @@ func load_data(d: Dictionary) -> void:
 func reset() -> void:
 	last = {}
 	count = {}
+	used = {}
+	habits = {}
+	broken = {}
 	big_day = -10
 	psych_day = -10
 	log = []

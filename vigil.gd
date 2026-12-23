@@ -88,6 +88,7 @@ func run(script: Callable) -> void:
 	shut_for = 0.0
 	struck = 0
 	knocked = 0
+	extra = []
 	match_left = 0.0
 	curtain_spot.visible = true
 	h.message.text = ""
@@ -116,6 +117,7 @@ func finish() -> void:
 	on_match = Callable()
 	on_knock = Callable()
 	on_open = Callable()
+	extra = []
 	await wait(0.6)
 	h.survival.continue_night()
 	# The seat takes over from here; the lids open on it.
@@ -165,8 +167,15 @@ func buttons() -> void:
 		return
 	h.button("Shut your eyes [Space]",shut_eyes,h.choices)
 	if h.survival.matches > 0 and match_left <= 0.0: h.button("Strike a match [M]",strike,h.choices)
+	for one in extra: h.button(str(one[0]),one[1],h.choices)
 	h.button("Go back to sleep",give_up,h.choices)
 	for b in h.choices.get_children(): b.focus_mode = Control.FOCUS_NONE
+
+# What this night in particular lets you do: [[words, func], ..]. [] takes it away.
+var extra: Array = []
+func offer(ways: Array) -> void:
+	extra = ways
+	if active and not turning: buttons()
 
 func usable(area: Node) -> bool:
 	return active and view == "" and not shut and not asleep and not turning and str(area.get_meta("label","")) in LOOKS
@@ -222,10 +231,31 @@ func open_eyes() -> void:
 	if not shut: return
 	shut = false
 	tip.hide()
+	# v0.97: shutting your eyes works. Until the time it doesn't.
+	if view == "" and extra.is_empty() and shut_for > 5.0 and h.survival.current_event == "t_vigil" and h.director.habit("shut"): there_now()
 	h.odd.eyes(false,0.30)
 	buttons()
 
 # You turn over and pull the blanket up. From here on you only hear it.
+func there_now() -> void:
+	var who := person_for()
+	if who == null: return
+	h.world.add_child(who)
+	who.position = Vector3(0.10,0.0,-1.9)
+	who.watch(h.camera.global_position,0.01,0.16)
+	standing.append(who)
+	h.nightfall.hold = true
+	h.odd.light(1.1,0.25,0.02)
+	h.sound.silence(4.0)
+	await wait(1.5)
+	await h.odd.eyes(true,0.08)
+	if is_instance_valid(who): who.queue_free()
+	h.nightfall.hold = false
+	h.sound.put("creak",Vector3(0.2,0.1,-0.4),-6.0,0.75)
+	h.survival.night_notes.append("I kept my eyes shut until it was over, like I always do. When I opened them it was standing there. It had waited.")
+	await wait(0.5)
+	if active and not shut and not asleep: await h.odd.eyes(false,0.25)
+
 func give_up() -> void:
 	if asleep or shut: return
 	if view != "": step_back()
@@ -242,6 +272,13 @@ func strike() -> void:
 	match_left = 4.4
 	buttons()
 	if on_match.is_valid(): on_match.call()
+	elif h.survival.current_event == "t_vigil" and h.director.habit("match"):
+		# Somebody blows it out.
+		await wait(1.1)
+		h.sound.put("breath",h.camera.global_position+Vector3(0.28,-0.05,-0.25),0.0,1.15,"Close")
+		match_left = minf(match_left,0.02)
+		h.sound.pulse = 0.9
+		h.survival.night_notes.append("I lit a match and somebody blew it out.")
 
 func knock_back() -> void:
 	knocked += 1

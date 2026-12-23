@@ -254,7 +254,7 @@ func _process(delta: float) -> void:
 			var odd: bool = h.night and rng.randf() < 0.3
 			# v0.90: on an awake night every sound means something, or means
 			# nothing on purpose. The camper itself keeps quiet.
-			if h.get("vigil") != null and h.vigil.active and (odd or home_level < 0.9 or h.survival.current_event == "t_count"): return
+			if h.get("vigil") != null and h.vigil.active and (odd or home_level < 0.9 or h.survival.current_event in ["t_count","t_cal","t_earl","t_glass","t_phone"]): return
 			var kind: String = ("scrape" if rng.randf() < 0.5 else "steps") if odd else "creak"
 			if at_home():
 				# Tin and wood give anywhere; what isn't the camper is outside it.

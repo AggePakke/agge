@@ -25,7 +25,10 @@ var fullscreen := false
 var short_scenes := false  # v0.94: jobs you have seen before run faster
 var shake := true          # camera rattles during events
 var flashes := true        # v69: red and white screen flashes, lightning
-var gentle := false       # v0.90: fewer sudden scares: seen, but no bangs
+const FRIGHTS := ["Off","Softer","Full"]
+var fright := 2           # v0.97: 2 as meant, 1 seen but no bangs, 0 none of it
+var gentle: bool:         # v0.90
+	get: return fright < 2
 var guidance := true       # v71: road-book pages the first time things happen
 var suns := true          # v0.91: six suns; off = the arc from before
 var big_text := false      # v69: larger card, message and button text
@@ -149,7 +152,6 @@ func build() -> void:
 	toggle_row(two,"Fullscreen",fullscreen,func(on): fullscreen = on; apply(); save_settings())
 	toggle_row(two,"Camera shake",shake,func(on): shake = on; save_settings())
 	toggle_row(two,"Screen flashes",flashes,func(on): flashes = on; save_settings())
-	toggle_row(two,"Fewer sudden scares",gentle,func(on): gentle = on; save_settings())
 	toggle_row(two,"Shorter scenes",short_scenes,func(on): short_scenes = on; save_settings())
 	toggle_row(two,"Larger text",big_text,func(on): big_text = on; apply_text(); save_settings())
 	toggle_row(two,"Daylight as six suns",suns,func(on): suns = on; h.ui.update(); save_settings())
@@ -161,6 +163,14 @@ func build() -> void:
 		clear_hover = on
 		if h.access != null: h.access.apply()
 		save_settings())
+	var fr := Button.new()
+	fr.text = "Fright: " + FRIGHTS[fright]
+	fr.add_theme_font_size_override("font_size",20)
+	fr.pressed.connect(func():
+		fright = (fright+2) % 3
+		fr.text = "Fright: " + FRIGHTS[fright]
+		save_settings())
+	two.add_child(fr)
 	var cv := Button.new()
 	cv.text = "Colour vision: " + str(preload("res://access.gd").MODES[colour_vision])
 	cv.pressed.connect(func():
@@ -220,6 +230,16 @@ func build() -> void:
 		var names := ["1. One knock","2. One for each","3. By the curtain","4. One too many","5. The last night (it went well)"]
 		nights.add_child(button(names[i],func(): try_night(i,0)))
 	nights.add_child(button("5. The last night (it went badly)",func(): try_night(4,3)))
+	nights.add_child(label("The four others",18,Color("9b8b70")))
+	var rows := GridContainer.new()
+	rows.columns = 4
+	rows.add_theme_constant_override("h_separation",8)
+	rows.add_theme_constant_override("v_separation",8)
+	nights.add_child(rows)
+	for one in [["Cal","t_cal"],["Neighbor","t_earl"],["Glass","t_glass"],["Phone","t_phone"]]:
+		for i in 4: rows.add_child(button("%s %d%s" % [one[0],mini(i,2)+1," (bad)" if i == 3 else ""],func():
+			h.tales.forced = "%s:%d%s" % [one[1],mini(i,2),":bad" if i == 3 else ""]
+			try_night(-2,0)))
 	nights.add_child(button("A night awake, drawn at random",func(): try_night(-1,0)))
 	nights.add_child(button("The voices",func(): voice_test()))
 	nights.add_child(button("Back",show_page.bind("main")))
@@ -244,7 +264,9 @@ func try_night(which: int, heat: int) -> void:
 		h.haunt.heat = heat
 		h.haunt.forced_stage = which
 		h.survival.tonight = "stille"
+	elif which == -2: h.survival.tonight = "stille"
 	else: h.survival.tonight = "t_vigil"
+	h.tales.last_night = -9
 	h.survival.last_stop = -1
 	h.survival.noise = 0
 	h.survival.evening.done_day = h.day
@@ -394,7 +416,7 @@ func load_settings() -> void:
 	big_text = cfg.get_value("video","big_text",big_text)
 	colour_vision = int(cfg.get_value("video","colour_vision",colour_vision))
 	clear_hover = bool(cfg.get_value("video","clear_hover",clear_hover))
-	gentle = bool(cfg.get_value("video","gentle",gentle))
+	fright = clampi(int(cfg.get_value("video","fright",1 if bool(cfg.get_value("video","gentle",false)) else 2)),0,2)
 	low_detail = bool(cfg.get_value("video","low_detail",low_detail))
 	guidance = cfg.get_value("game","guidance",guidance)
 	window_size = cfg.get_value("video","window_size",window_size)
@@ -421,7 +443,7 @@ func save_settings() -> void:
 	cfg.set_value("video","big_text",big_text)
 	cfg.set_value("video","colour_vision",colour_vision)
 	cfg.set_value("video","clear_hover",clear_hover)
-	cfg.set_value("video","gentle",gentle)
+	cfg.set_value("video","fright",fright)
 	cfg.set_value("video","low_detail",low_detail)
 	cfg.set_value("game","guidance",guidance)
 	cfg.set_value("video","window_size",window_size)
