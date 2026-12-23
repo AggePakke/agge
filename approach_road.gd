@@ -60,6 +60,57 @@ func build(camp) -> void:
 	dress(p0,p3)
 	cal_board()
 
+# v0.98: on a drive the road itself is north_drive's, all the way from one camp
+# to the next. This camp's own strip of it steps aside, and so does everything
+# further along the road than the drive leaves it room for.
+const ROOM := 54.0
+var mine: Array = []
+var beyond: Array = []
+var beyond_of := -1
+var plates: Array = []
+
+func on_road(on: bool) -> void:
+	for m in mine: m.visible = not on
+	var count: int = c.root.get_child_count()
+	if beyond_of != count:
+		beyond_of = count
+		beyond.clear()
+		plates.clear()
+		var from: Vector3 = c.root.global_position
+		for g in c.root.find_children("*","GeometryInstance3D",true,false):
+			if g in mine: continue
+			if g is MeshInstance3D and g.material_override is StandardMaterial3D and g.material_override in c.ridges:
+				plates.append(g)
+				continue
+			var p: Vector3 = g.global_position-from
+			var tall: float = g.get_aabb().size.x
+			if absf(p.x-TURN_X) > ROOM and tall < 60.0 and p.z < 40.0: beyond.append(g)
+	for g in beyond+plates:
+		if not is_instance_valid(g): continue
+		if on:
+			if not g.has_meta("stood"): g.set_meta("stood",g.visible)
+			g.visible = false
+		elif g.has_meta("stood"):
+			g.visible = g.get_meta("stood")
+			g.remove_meta("stood")
+
+# The strip you see from the rear window is made like the road you came along:
+# 0 dirt, 1 worn, 2 good asphalt.
+var tar: StandardMaterial3D
+var earth: Texture2D
+var paint: Array[StandardMaterial3D] = []
+func surface(kind: float) -> void:
+	if tar == null: return
+	if not tar.has_meta("tar"): tar.set_meta("tar",tar.albedo_texture)
+	if earth == null: earth = ImageTexture.create_from_image(dirt_image(Color(0.37,0.31,0.23)))
+	tar.albedo_texture = earth if kind < 0.5 else tar.get_meta("tar")
+	for m in paint: m.albedo_color.a = 0.0 if kind < 0.5 else (0.45 if kind < 1.5 else 1.0)
+
+# What stands on the horizon behind the clearing. It isn't seen from the road.
+func horizon(on: bool) -> void:
+	for g in plates:
+		if is_instance_valid(g) and g.has_meta("stood"): g.visible = on and g.get_meta("stood")
+
 # Camper transform (global) at fraction s of the approach.
 func at(s: float) -> Transform3D:
 	var d := clampf(s,0.0,1.0)*total
@@ -149,28 +200,33 @@ func dress(turn: Vector3, end: Vector3) -> void:
 	var grass: StandardMaterial3D = c.mat(tex.grass(),0.55)
 	grass.albedo_color = Color(0.72,0.77,0.68)
 	c.cover_materials.append(grass)
-	flat_box(Vector3(0,-0.065,-45.0),Vector3(220,0.1,70.4),grass)
+	mine.append(flat_box(Vector3(0,-0.065,-45.0),Vector3(220,0.1,70.4),grass))
 	for side in [-1,1]:
-		flat_box(Vector3(side*77.5,-0.066,0.2),Vector3(65,0.1,20.4),grass)
+		mine.append(flat_box(Vector3(side*77.5,-0.066,0.2),Vector3(65,0.1,20.4),grass))
 	# The highway: asphalt, gravel shoulders, a broken yellow centre line and
 	# white edge lines, like the road on the drive.
 	var asphalt: StandardMaterial3D = c.mat(asphalt_image(),0.25)
 	road_mats.append(asphalt)
-	flat_box(Vector3(0,-0.004,ROAD_Z),Vector3(220,0.02,ROAD_W),asphalt)
+	mine.append(flat_box(Vector3(0,-0.004,ROAD_Z),Vector3(220,0.02,ROAD_W),asphalt))
 	var gravel: StandardMaterial3D = c.mat(tex.grass(),0.4)
 	gravel.albedo_color = Color(0.62,0.58,0.5)
 	c.cover_materials.append(gravel)
 	for side in [-1,1]:
-		flat_box(Vector3(0,-0.008,ROAD_Z+side*(ROAD_W*0.5+0.7)),Vector3(220,0.02,1.4),gravel)
+		mine.append(flat_box(Vector3(0,-0.008,ROAD_Z+side*(ROAD_W*0.5+0.7)),Vector3(220,0.02,1.4),gravel))
 	var yellow: StandardMaterial3D = c.hp.flat("c9a640")
 	var white: StandardMaterial3D = c.hp.flat("b8b8ae")
 	road_mats.append_array([yellow,white])
+	tar = asphalt
+	for m in [yellow,white]:
+		m = m as StandardMaterial3D
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
+		paint.append(m)
 	var x := -110.0
 	while x < 110.0:
-		flat_box(Vector3(x,0.008,ROAD_Z),Vector3(3.0,0.012,0.14),yellow)
+		mine.append(flat_box(Vector3(x,0.008,ROAD_Z),Vector3(3.0,0.012,0.14),yellow))
 		x += 9.0
 	for side in [-1,1]:
-		flat_box(Vector3(0,0.007,ROAD_Z+side*(ROAD_W*0.5-0.25)),Vector3(220,0.012,0.12),white)
+		mine.append(flat_box(Vector3(0,0.007,ROAD_Z+side*(ROAD_W*0.5-0.25)),Vector3(220,0.012,0.12),white))
 	# The dirt track from the road to the parking spot: packed earth, two
 	# darker ruts, grass down the middle.
 	var dirt: StandardMaterial3D = c.mat(dirt_image(Color(0.47,0.40,0.30)),0.45)

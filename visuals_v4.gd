@@ -428,7 +428,7 @@ func drive_now() -> void:
 	drive_clock = 0.0
 	h.message.text = "The engine starts. You follow the road, away from what's behind you ..."
 	if h.survival.talents.free_drive: h.message.text = "\"Eyes shut,\" says Dale. You sit up front anyway. For once you don't have to watch the road ..."
-	highway.start(h,25.0)
+	highway.start(h,28.0)
 	ride_start()
 	engine_sound()
 	# v75: now and then the road is blocked.
@@ -573,7 +573,7 @@ func verify() -> void:
 	h.get_tree().quit()
 
 # ---------- v75: a road block ----------
-const BLOCK_AT := 9.2
+const BLOCK_AT := 12.8
 var block_kind := ""
 var holding := false
 var braked := false
@@ -789,7 +789,13 @@ func side_track() -> void:
 	rock.parallel().tween_property(cam,"rotation_degrees:x",-2.0,0.5)
 	await rock.finished
 	if ride.is_running(): await ride.finished
-	highway.clear_track()
+	# And out on the road again further on.
+	var out: Tween = h.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	out.tween_property(highway,"turn_yaw",deg_to_rad(48.0),1.3)
+	out.tween_callback(highway.clear_track)
+	out.tween_callback(func(): highway.turn_yaw = deg_to_rad(48.0))
+	out.tween_property(highway,"turn_yaw",0.0,1.5)
+	await out.finished
 
 # They were closer than you thought.
 func caught() -> void:

@@ -42,7 +42,6 @@ func run():
 			assert(g.stage.windshield_landscape.get_meta("route")=="north_"+kind+"_"+str(int(day>=20)))
 		var highway=g.v4.highway
 		var frame=highway.window.get_texture()
-		assert(highway.cam.position.x>7.5)
 		var before=highway.grove.sprites[0].position
 		g.v4.opening_drive()
 		assert(g.stage.windshield_landscape.material_override.albedo_texture==frame)
@@ -122,8 +121,6 @@ func run():
 	assert(g.stage.windshield_landscape.get_meta("route")=="north_lake_1")
 	await RenderingServer.frame_post_draw
 	await process_frame
-	assert(g.v4.highway.view.render_target_update_mode==SubViewport.UPDATE_DISABLED)
-	assert(g.v4.highway.cam.position.x>7.5)
 	await shot("arrived")
 	var route=g.v4.highway
 	var layouts:Dictionary={}

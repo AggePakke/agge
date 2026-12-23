@@ -24,6 +24,7 @@ func run():
 	var ok := true
 	var cases := [["wrecks","Clear the road",4],["tree","Take the logging track",4],["wrecks","Turn back",4],["tree","Turn back",1]]
 	for i in cases.size():
+		if OS.has_environment("ONLY") and not str(i) in OS.get_environment("ONLY"): continue
 		var c: Array = cases[i]
 		g.day = 10 + i*6; g.energy = 4; g.health = 100; s.jobs.fuel = 100
 		s.place.forks_enabled = false
