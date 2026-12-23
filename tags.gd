@@ -43,7 +43,8 @@ func tick() -> void:
 	if now == "event":
 		for area in h.survival.prepared:
 			# Something you cannot pay for is not something you can use.
-			if is_instance_valid(area) and h.survival.usable(area): want[area] = [str(area.get_meta("label","")),0]
+			# And once its answers are up, they stand where the tag was.
+			if is_instance_valid(area) and h.survival.usable(area) and area != asked(): want[area] = [str(area.get_meta("label","")),0]
 	elif now == "need":
 		for area in h.interactables:
 			if is_instance_valid(area) and area.is_visible_in_tree() and str(area.get_meta("label","")) == h.prologue.need and area.get_meta("view","cabin") == "cabin" and area.get_meta("forward",false) == h.looking_forward: want[area] = [h.prologue.need,0]
@@ -66,6 +67,12 @@ func tick() -> void:
 	for area in want:
 		if not made.has(area): made[area] = make(area,want[area])
 	if not made.is_empty(): place()
+
+# The thing whose answers are shown right now.
+func asked() -> Node3D:
+	for c in h.survival.card_choices.get_children():
+		if c.has_meta("picker") and not c.is_queued_for_deletion(): return c.get_meta("picker")
+	return null
 
 func make(area: Node3D, what: Array) -> Button:
 	var b := Button.new()

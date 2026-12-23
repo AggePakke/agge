@@ -1308,7 +1308,7 @@ func pick_prepared(area: Node3D) -> void:
 		for choice in list:
 			var pb := Button.new()
 			pb.text = str(choice._text)
-			pb.set_meta("picker",true)
+			pb.set_meta("picker",area)
 			pb.disabled = (choice._button as Button).disabled
 			pb.pressed.connect(func(): pick(choice))
 			card_choices.add_child(pb)
