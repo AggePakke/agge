@@ -507,7 +507,7 @@ func pointer(warned: bool) -> void:
 		"lose":func():
 			pointer_called = h.day
 			s.change_mood(-6)
-			return "He keeps pointing until dawn. When you look out, he's still there, arm up, and there are tracks of many feet in the frost. They'll be back tonight. Mood -6."})
+			return "He keeps pointing until dawn. When you look out, he's still there, arm up, and there are tracks of many feet in the mud. They'll be back tonight. Mood -6."})
 	if s.gear.offer_any(["Hatchet","Crowbar","Hand saw","Pocketknife"]):
 		var quick = s.chance(65,[[s.has_trait("guard"),15,"Marcus goes with you"]])
 		choice({"label":"Go out and silence him","pct":quick.pct,"reasons":quick.reasons,

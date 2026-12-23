@@ -132,7 +132,7 @@ func light_mods(kind: String) -> Array:
 # ---------- night events ----------
 
 func wolf(warned: bool) -> void:
-	var body := "A gray shape circles the camper in the moonlight. A wolf, thin and alone. It stops by the door and sniffs at the gap."
+	var body := "A gray shape circles the camper%s. A wolf, thin and alone. It stops by the door and sniffs at the gap." % (" in the moonlight" if s.seasons.moonlit() else ", close to the wheels")
 	if warned: body = "The dog's hackles rise. " + body
 	card("A wolf in the clearing",body)
 	var throw_food = s.chance(76,[[s.has_trait("butcher"),8,"Frank throws it far"],[warned,4,"you saw it coming"]])
@@ -151,7 +151,7 @@ func wolf(warned: bool) -> void:
 	if h.dog_food > 0:
 		var df = s.chance(80,[])
 		choice({"label":"Throw dog food","cost":{"dog_food":1},"pct":df.pct,"reasons":df.reasons,
-			"win":func(): return "It eats the dog food from the frozen grass and wanders off." + (" The dog sulks." if h.has_dog else ""),
+			"win":func(): return "It eats the dog food from the grass and wanders off." + (" The dog sulks." if h.has_dog else ""),
 			"lose":func(): return wolf_attack()})
 	if s.matches > 0:
 		var torch = s.chance(68,[[s.gear.has("Rope"),5,"rope wrapped round a stick burns longer"]])
@@ -669,7 +669,9 @@ func morning() -> bool:
 	if s.roll(50):
 		days.start(days.pick("camp"))
 		return true
-	var pool := ["mushrooms","tire","tree","frost","tracks"]
+	var pool := ["tire","tree"]
+	if not s.seasons.winter: pool.append("mushrooms")
+	if s.seasons.cold_now(): pool += ["frost","tracks"]
 	# v68: the note about the farm is one person's kindness, once.
 	if not s.note_seen: pool.append("note")
 	# v68: running water only where the place has none of its own: the woods.
@@ -1036,7 +1038,8 @@ func road() -> bool:
 	if s.roll(45):
 		days.start(days.pick())
 		return true
-	var pool := ["roadblock","hitchhiker","herd","truck","pharmacy","orchard","bridge","lake","farm"]
+	var pool := ["roadblock","hitchhiker","herd","truck","pharmacy","bridge","farm"]
+	if not s.seasons.winter: pool += ["orchard","lake"]
 	if not h.has_dog: pool.append("stray")
 	# v69 (Agge's ideas): something on the road, a dead man's map.
 	pool.append("hazard")

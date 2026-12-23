@@ -308,7 +308,7 @@ func pour(n: int, how: String, drink: bool = false, sick: bool = false) -> Strin
 		lines.append("You drink your fill right there.")
 	var got: int = s.give("water",n)
 	if got > 0: lines.append("Water +%d." % got)
-	elif n > 0: lines.append("The tank is full. The rest goes back in the lake.")
+	elif n > 0: lines.append("The tank is full. The rest stays here.")
 	if sick:
 		s.sick = maxi(s.sick,2)
 		lines.append("An hour later your stomach says otherwise. You'll be sick for a night or two.")
@@ -644,6 +644,7 @@ func repair_card() -> void:
 	back_choice("Later")
 
 func repaired(r: Array, well: bool) -> String:
+	if s.keep != null: s.keep.repairs += 1
 	await h.chores.repair(int(r[1]),well)
 	var share := 1.0 if well else 0.35
 	wear = maxi(0,wear - int((int(r[2]) + (10 if s.has_trait("mechanic") else 0))*share))
@@ -721,7 +722,7 @@ func after_drive() -> void:
 		# A flat on the shoulder. A patch kit or tape gets you rolling.
 		if s.gear.has("Patch kit"):
 			tyre = 20
-			pending_note = "A bang, and the camper lurches onto the shoulder. You patch the tire in the rain. %s" % s.gear.wear("Patch kit")
+			pending_note = "A bang, and the camper lurches onto the shoulder. You patch the tire%s. %s" % [" in the rain" if s.seasons.weather in ["drizzle","storm"] and not s.seasons.winter else " on your knees in the road",s.gear.wear("Patch kit")]
 		elif s.amount("tape") > 0:
 			s.give("tape",-1)
 			tyre = 55

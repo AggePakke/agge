@@ -169,7 +169,7 @@ const RADIO_HINTS := {
 	"banken":"... survivors seeking shelter ... be careful who you let in ...",
 	"ulv":"... wolf packs seen near the forests ... keep pets inside ...",
 	"kulde":"... frost tonight, temperatures well below zero ...",
-	"storm":"... gale warning for the west coast ... secure loose objects ...",
+	"storm":"... gale warning for the North Shore ... secure loose objects ...",
 	"hagl":"... heavy showers with hail ...",
 	"lys":"... vehicles moving at night ... not all of them are friendly ...",
 	"vildsvin":"... wild boar in the fields ... do not approach ...",
@@ -683,7 +683,13 @@ func number_word(n: int) -> String:
 
 func words(text: String) -> String:
 	# Keep "..." in speech; the clean-up below folds ".." into ".".
-	return words_inner(text.replace("...","\u2026")).replace("\u2026","...")
+	return words_inner(ground(text).replace("...","\u2026")).replace("\u2026","...")
+
+# v0.97: in winter there's snow where the mud and the grass were.
+func ground(text: String) -> String:
+	if seasons == null or not seasons.winter: return text
+	for w in ["in the wet grass","in the dry grass","in dry grass","in the grass","in the mud","in the dirt"]: text = text.replace(w,"in the snow")
+	return text
 
 func words_inner(text: String) -> String:
 	text = resource_words(text)
@@ -1526,6 +1532,7 @@ func pick_tonight() -> String:
 	monsters.add_weights(weights)
 	fortune.add_weights(weights)
 	seasons.cold_weight(weights)
+	seasons.sky_weight(weights)
 	rival.add_weights(weights)
 	people.add_weights(weights)
 	late.add_weights(weights)
@@ -1901,13 +1908,13 @@ func night_walkers(warned: bool) -> void:
 			"win":func():
 				gear.use_up("Flare")
 				noise += 1
-				if roll(4):
+				if roll(4) and not seasons.winter and not seasons.weather in ["drizzle","storm"]:
 					energy_debt += 1
 					return "The flare lands in dry grass. The walkers scatter from the flames, and so do you: you drive until the glow is gone. You'll sleep late tomorrow."
 				return "Red light floods the clearing. The figures stagger away from it, into the trees. The noise will carry, though.",
 			"lose":func():
 				gear.use_up("Flare")
-				return "The flare fizzles in the wet. " + walkers_break_in()})
+				return "The flare fizzles and dies. " + walkers_break_in()})
 	if gear.offer_any(["Hatchet","Crowbar","Hand saw","Pocketknife"]) or h.owns("Tool roll"):
 		var fight := chance(35,[[has_trait("guard"),15,"Marcus fights with you"],[has_trait("carpenter"),5,"Gus swings a mean plank"],[gear.has("Hand saw"),5,"the saw has reach"],[warned,5,"you were ready"]])
 		add_choice({"label":"Fight at the door","hint":"Risky","pct":fight.pct,"reasons":fight.reasons,

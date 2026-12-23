@@ -34,6 +34,7 @@ func add_weights(w: Dictionary) -> void:
 	w["f_roadkill"] = 4
 	w["f_cat"] = 4 if h.has_cat else 0
 	w["f_barrel"] = 4 if s.night_event in ["regn","storm","hagl"] or d % 3 == 0 else 2
+	if s.seasons.winter: w["f_barrel"] = 0
 	w["f_farm"] = 4 if d >= 3 else 0
 	for k in w.keys():
 		if w[k] <= 0: w.erase(k)
@@ -120,7 +121,7 @@ func leave_rustle():
 # ---------- clearly good, small catch ----------
 
 func crate() -> void:
-	card(TITLES.f_crate,"Rotors, low, then a crash in the trees behind the stop. A white parachute hangs in the branches, lit by the moon. A crate under it.")
+	card(TITLES.f_crate,"Rotors, low, then a crash in the trees behind the stop. A white parachute hangs in the branches%s. A crate under it." % (", lit by the moon" if s.seasons.moonlit() else ""))
 	var kind: String = ev.light_label()
 	var go = s.chance(80,[[ev.dog_ok(),5,"the dog goes first"],[kind != "",5,"you have a light"],[s.danger_tier() >= 2,-10,"others will have heard it too"]])
 	choice({"label":"Go get it","pct":go.pct,"reasons":go.reasons,"hint":"Others may have heard it.",
@@ -256,7 +257,7 @@ func morning() -> bool:
 				s.sick = maxi(s.sick,2)
 				return "One of the tins is blown. You find out after eating it. Food +%d. Sick." % f
 			return "Food +%d.%s" % [f," A bottle of water, too." if w > 0 else ""]})
-	elif s.place.left("forage") > 0:
+	elif s.place.left("forage") > 0 and not s.seasons.winter:
 		# v68: the place's own bushes, and picking takes time.
 		card("Berry bushes","Behind the camper, bushes heavy with dark berries the birds haven't stripped.")
 		choice({"label":"Pick them · 1 daylight","win":func():

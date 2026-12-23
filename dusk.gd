@@ -139,10 +139,7 @@ func tick(h,delta: float) -> void:
 	h.v4.highway.refresh(h)
 	for panel in h.stage.exterior_panels:
 		panel.material_override.albedo_color = h.v4.highway.tint(sky) if panel==h.stage.windshield_landscape else (Color.WHITE if h.v4.highway.showing_camp else sky)
-	if not h.night and not h.event_active and not h.animation_busy:
-		var env: Environment = h.env.environment
-		env.ambient_light_color = Color("b3bac6").lerp(Color("d6c7ad"),daylight)
-		env.ambient_light_energy = (0.50+0.18*daylight)*(0.94 if wet else 1.0)
+	h.stage.room.tick(h,delta)
 	var gust := sin(time*1.41)*0.6+sin(time*2.7)*0.22+sin(time*0.55)*0.22
 	for i in cloths.size():
 		var roll := (gust+0.28*sin(time*1.9+i))* (0.014 if wet or h.detail_mode=="hatch" else 0.005)
@@ -154,9 +151,8 @@ func tick(h,delta: float) -> void:
 	shadow.rotation.y = -0.65+phase*1.35+gust*0.03
 	thaw_marks.visible = h.survival.seasons.winter and h.survival.jobs.forest_day==h.day and not h.animation_busy
 	for i in scuffs.size(): scuffs[i].visible = h.day >= 4+i*8
-	var light := Color("d3c4b8").lerp(Color("f0e2ce"),daylight)
+	var light: Color = h.stage.room.on_things()
 	if h.night: light = Color("919ea7") if not h.stage.lantern_light.visible else Color("c9a285")
-	if wet and not h.night: light *= Color("e2e8ef")
 	var power := clampf((h.lamp.light_energy+h.stage.cap_lamp.light_energy)/0.42,0.0,1.0)
 	light = Color("343d50").lerp(light,power)
 	for sprite in pickups:

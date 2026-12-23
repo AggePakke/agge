@@ -251,6 +251,7 @@ func setup(host) -> void:
 	h.world.add_child(cap_lamp)
 
 var frost := preload("res://frost.gd").new()
+var room := preload("res://room_light.gd").new()   # v0.97
 var grove := preload("res://grove.gd").new()
 
 func sync_grove(night: bool) -> void:

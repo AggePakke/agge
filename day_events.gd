@@ -26,6 +26,8 @@ func pick(where: String = "road") -> String:
 		for id in ROAD_ONLY: pool.erase(id)
 		for id in CAMP_KINDS:
 			if not kind in CAMP_KINDS[id]: pool.erase(id)
+	if s.seasons.winter:
+		for id in ["garden","bees","rain_barrel"]: pool.erase(id)
 	var fresh := pool.duplicate()
 	for id in s.last_day_events: fresh.erase(id)
 	if not fresh.is_empty(): pool = fresh

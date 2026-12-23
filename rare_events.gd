@@ -41,7 +41,7 @@ func try_start() -> bool:
 	return true
 
 func white_moose() -> void:
-	ev.card("A white moose","In the fog on the road stands a moose, pale as bone. Not sick, not dead. It looks at the camper for a long moment. The old people up here say it's luck.")
+	ev.card("A white moose","The road dips into a bank of fog, and in it stands a moose, pale as bone. Not sick, not dead. It looks at the camper for a long moment. The old people up here say it's luck.")
 	ev.choice({"label":"Turn off the engine and watch","win":func():
 		s.change_mood(20)
 		s.charm = true

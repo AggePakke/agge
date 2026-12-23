@@ -180,8 +180,7 @@ func tick(h,dt: float) -> void:
 			lamp.light_energy = flame
 			lamp.position = flame_at
 			if not h.outdoor.active and h.night:
-				h.env.environment.ambient_light_energy = 0.165
-				h.env.environment.ambient_light_color = Color("8293ae")
+				h.stage.room.snap(h)
 			return
 	if event!=key:
 		key = event

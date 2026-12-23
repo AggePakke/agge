@@ -68,7 +68,24 @@ func cold_weight(w: Dictionary) -> void:
 	w["kulde"] = int(w.get("kulde",8))*3 + 6
 	w["m_freeze"] = int(w.get("m_freeze",0)) + 6
 	for k in ["regn","laek","hagl"]:
-		if w.has(k): w[k] = int(w[k]/3)
+		if w.has(k): w[k] = int(w[k]/3) if k == "hagl" else 0
+
+# v0.97: nights belong to the day before them. No stars through a storm, more
+# fog after fog, and wind that has already begun.
+func sky_weight(w: Dictionary) -> void:
+	var by: Dictionary = {"clear":{"stjerner":1.8,"regn":0.8},"heat":{"stjerner":2.0,"regn":0.6,"kulde":0.4},
+		"fog":{"stjerner":0.0,"taage":3.0},"wind":{"taage":0.0,"storm":2.0},
+		"drizzle":{"stjerner":0.0,"regn":1.6,"laek":1.5},"storm":{"stjerner":0.0,"taage":0.0,"regn":1.3,"laek":2.0}}.get(weather,{})
+	for k in by:
+		if w.has(k): w[k] = int(round(w[k]*by[k]))
+
+# Frost comes in the week before the winter does, not on the third morning.
+func cold_now() -> bool:
+	return winter or h.day >= winter_day-7
+
+# The light at night, for the texts.
+func moonlit() -> bool:
+	return weather in ["clear","heat","wind"]
 
 # v57: the day's weather, told in a sentence, nudging the day's odds.
 var weather := "clear"

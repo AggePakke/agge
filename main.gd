@@ -1950,11 +1950,7 @@ func update_status() -> void:
 
 func toggle_night() -> void:
 	night = not night
-	sun.light_energy = 0.09 if night else 0.85
-	lamp.light_energy = 0.24 if night else 0.85
-	if stage != null and stage.cap_lamp != null: stage.cap_lamp.light_energy = 0.22 if night else 0.66
-	env.environment.ambient_light_energy = 0.165 if night else 0.68
-	env.environment.ambient_light_color = Color("8293ae") if night else Color("d6c7ad")
+	if stage != null: stage.room.snap(self)
 	env.environment.background_color = Color("172431") if night else Color("73878d")
 	env.environment.fog_light_color = env.environment.background_color
 	if stage != null: stage.set_sky(night)
@@ -2096,7 +2092,7 @@ func open_door() -> void:
 func open_storage() -> void:
 	if event_active or animation_busy or turning or health <= 0:
 		return
-	look_view("storage",Vector3(0.15,1.50,-0.55),Vector3(-0.35,1.0,-4.3),62)
+	look_view("storage",Vector3(0.22,1.50,-1.50),Vector3(-0.20,1.10,-4.3),68)
 	message.text = "The rear shelves and the open shelves under the window. Click something to use or look at it."
 	# v53: upgrades are planned and built back here.
 	if survival.pace.job_open("build"): button("Build something for the camper",func(): survival.up.menu(),choices)
@@ -2736,6 +2732,7 @@ func _exit_tree() -> void:
 
 # v74: wear you can see: the engine lamp, the stain, the drip on wet days.
 func sync_wear() -> void:
+	if survival != null and survival.keep != null: survival.keep.sync_traces()
 	if survival == null or survival.jobs == null or not has_meta("engine_lamp"): return
 	var j = survival.jobs
 	var lamp: StandardMaterial3D = get_meta("engine_lamp")

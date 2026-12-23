@@ -27,6 +27,8 @@ var birthday := -1
 var dog_old_told := false
 var voicemail_plays := 0
 var voicemail_day := -1
+var repairs := 0              # v0.97: how often you have patched it up
+var traces := {}              # what the trip has left on the walls
 
 const LETTERS := [
 	["A note on a windshield","Under the wiper of a station wagon, folded twice: \"Mom: we waited till dark. Going north on 71 like Dad said. Ruth has the cough again. Love, Ben.\""],
@@ -100,6 +102,103 @@ func restore_photos() -> void:
 		if is_instance_valid(p): p.queue_free()
 	photos.clear()
 	for i in gone.size(): hang(i)
+
+# ---------------------------------------------------------------- traces
+# v0.97: the camper stays the camper, but you can see how far it has come. A
+# gas station map nobody can read any more, the drawing that was in Ben and
+# Ruth's letter, and silver tape where you have mended it. Flat on the wall,
+# always in the same place, and once they're up they stay up.
+
+func sync_traces() -> void:
+	if h == null or h.world == null or h.get("fridge_door") == null: return
+	trace("map",h.day >= 3,h.fridge_door,Vector3(0.036,0.29,-0.17),Vector3(0,90,4),0.25)
+	trace("drawing",letters >= 1,h.fridge_door,Vector3(0.037,0.04,0.02),Vector3(0,90,-3),0.29)
+	trace("tape",repairs >= 1,h.world,Vector3(2.011,1.98,0.18),Vector3(0,-90,12),0.30)
+	trace("tape2",repairs >= 3,h.world,Vector3(2.011,0.98,2.10),Vector3(0,-90,-20),0.36)
+
+func trace(id: String, up: bool, on: Node3D, at: Vector3, turn: Vector3, width: float) -> void:
+	if not up:
+		if traces.has(id): traces[id].visible = false
+		return
+	if traces.has(id):
+		traces[id].visible = true
+		return
+	var img := picture(id)
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(width,width*img.get_height()/img.get_width())
+	m.mesh = q
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.roughness = 1.0
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	on.add_child(m)
+	m.position = at
+	m.rotation_degrees = turn
+	traces[id] = m
+
+func line(img: Image, a: Vector2, b: Vector2, c: Color) -> void:
+	var n := int(maxf(absf(b.x-a.x),absf(b.y-a.y)))+1
+	for i in n+1:
+		var p := a.lerp(b,float(i)/n).round()
+		if p.x >= 0 and p.y >= 0 and p.x < img.get_width() and p.y < img.get_height(): img.set_pixelv(Vector2i(p),c)
+
+func picture(id: String) -> Image:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(id)
+	var img: Image
+	match id:
+		"map":
+			img = Image.create(40,30,false,Image.FORMAT_RGBA8)
+			img.fill(Color("84704c"))
+			img.fill_rect(Rect2i(1,1,38,28),Color("bda977"))
+			img.fill_rect(Rect2i(0,0,14,12),Color("a9b08a"))
+			img.fill_rect(Rect2i(24,16,16,14),Color("a4ad8c"))
+			img.fill_rect(Rect2i(26,3,9,6),Color("8fa6a8"))
+			for i in 4: line(img,Vector2(r.randi_range(0,39),0),Vector2(r.randi_range(0,39),29),Color("9b7f62"))
+			line(img,Vector2(0,21),Vector2(39,9),Color("a5553f"))
+			for x in [13,26]: line(img,Vector2(x,0),Vector2(x,29),Color("ded3b0"))
+			line(img,Vector2(0,15),Vector2(39,15),Color("ded3b0"))
+			for i in 40:   # where somebody put a cup down
+				var a := TAU*i/40.0
+				img.set_pixelv(Vector2i(Vector2(12+6.5*cos(a),19+6.5*sin(a)).round()),Color("7d5b3c"))
+			img.fill_rect(Rect2i(19,0,3,3),Color("9c3327"))
+		"drawing":
+			img = Image.create(40,30,false,Image.FORMAT_RGBA8)
+			img.fill(Color("8c8670"))
+			img.fill_rect(Rect2i(1,1,38,28),Color("e6e1cd"))
+			for x in range(1,39): img.set_pixel(x,24+(1 if x%7 < 3 else 0),Color("5f8a4a"))
+			img.fill_rect(Rect2i(5,13,17,9),Color("c8662f"))
+			img.fill_rect(Rect2i(7,15,4,3),Color("88aebd"))
+			img.fill_rect(Rect2i(13,15,3,3),Color("88aebd"))
+			for x in [8,18]:
+				img.fill_rect(Rect2i(x-1,21,3,3),Color("3b3a3f"))
+			for k in 2:   # Ben, and Ruth, who is smaller
+				var x := 27+k*6
+				var top := 13+k*3
+				img.fill_rect(Rect2i(x-1,top,3,3),Color("3f4a78") if k == 0 else Color("a63c55"))
+				line(img,Vector2(x,top+3),Vector2(x,21),Color("3f4a78") if k == 0 else Color("a63c55"))
+				line(img,Vector2(x-2,top+5),Vector2(x+2,top+5),Color("3b3a3f"))
+				line(img,Vector2(x,21),Vector2(x-2,24),Color("3b3a3f"))
+				line(img,Vector2(x,21),Vector2(x+2,24),Color("3b3a3f"))
+			img.fill_rect(Rect2i(33,3,4,4),Color("dba62f"))
+			for p in [[31,2],[38,8],[31,8],[38,1],[35,9]]: img.set_pixel(p[0],p[1],Color("dba62f"))
+			for i in 2: img.fill_rect(Rect2i(i*36,0,4,2),Color("b9b08d"))
+		_:
+			# Two strips of duct tape, torn, not cut.
+			img = Image.create(36,26,false,Image.FORMAT_RGBA8)
+			img.fill(Color(0,0,0,0))
+			for strip in 2:
+				var y0 := 4+strip*11
+				for x in range(2+strip*3,33-strip*2):
+					for y in 7:
+						if (x < 4+strip*3 or x > 30-strip*2) and r.randf() < 0.45: continue
+						var c := Color("8d9494") if y in [0,6] else (Color("b3b8b4") if (x+y)%5 else Color("a2a8a6"))
+						img.set_pixel(x,y0+y+(1 if strip == 1 and x > 18 else 0),c)
+	return img
 
 # ---------------------------------------------------------------- a last wish
 
@@ -215,7 +314,7 @@ static func last_run() -> Dictionary:
 # ---------------------------------------------------------------- saving
 
 func to_save() -> Dictionary:
-	return {"gone":gone,"letters":letters,"stations":stations_told,"birthday":birthday,"dog_old":dog_old_told,"vm":voicemail_plays,"vm_day":voicemail_day,"wreck":wreck_seen}
+	return {"gone":gone,"letters":letters,"stations":stations_told,"birthday":birthday,"dog_old":dog_old_told,"vm":voicemail_plays,"vm_day":voicemail_day,"wreck":wreck_seen,"repairs":repairs}
 
 func from_save(d: Dictionary) -> void:
 	gone = d.get("gone",[])
@@ -226,4 +325,5 @@ func from_save(d: Dictionary) -> void:
 	voicemail_plays = int(d.get("vm",0))
 	voicemail_day = int(d.get("vm_day",-1))
 	wreck_seen = bool(d.get("wreck",false))
+	repairs = int(d.get("repairs",0))
 	restore_photos()
