@@ -15,7 +15,7 @@ func camp(kind: String) -> void:
 	g.v4.highway.snapshot = ""
 	g.energy = 6
 	o.closed_day = -1
-	o.enter()
+	o.enter(true)
 	await hold(4.2)
 	o.threat = -50.0
 
@@ -46,6 +46,7 @@ func _initialize() -> void:
 			await stand("Campfire")
 			g.energy = 6; s.raw_meat = 2
 			await o.light_fire()
+			await hold(1.4)
 			await o.roast()
 			await hold(1.0)
 		"water":

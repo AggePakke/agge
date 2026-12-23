@@ -1988,7 +1988,7 @@ func forage_menu() -> void:
 		camp_buttons(),h.choices)
 	b.disabled = h.energy <= 0
 
-func fire_menu() -> void:
+func fire_menu(just_lit := "") -> void:
 	var g = h.survival.gear
 	camp_buttons()
 	if not fire_lit:
@@ -1998,7 +1998,7 @@ func fire_menu() -> void:
 		b.visible = h.survival.pace.job_open("fire")
 		b.disabled = h.energy <= 0
 		return
-	h.message.text = "The fire crackles. Warmth on your face, cold at your back."
+	h.message.text = just_lit if just_lit != "" else "The fire crackles. Warmth on your face, cold at your back."
 	if h.survival.raw_meat > 0:
 		h.button("Roast the raw meat (%d)" % h.survival.raw_meat,roast,h.choices)
 	var sit: Button = h.button("Sit by the fire",sit_by_fire,h.choices)
@@ -2039,7 +2039,7 @@ func light_fire() -> void:
 	if lasting: h.survival.camp_fire_day = h.day
 	h.message.text = "The sticks catch, and the log after them. A real fire. The smoke will carry, though." if lasting else "The sticks catch. It won't last the evening, but it's a fire."
 	report.append("You lit a fire.")
-	fire_menu.call_deferred()
+	fire_menu.call_deferred(h.message.text)
 
 func roast() -> void:
 	var n: int = h.survival.raw_meat
@@ -2052,7 +2052,7 @@ func roast() -> void:
 	h.survival.change_mood(4)
 	steam_puff()
 	noise(0.8)
-	h.message.text = "You roast %d raw meat on sticks over the flames. Food +%d. Mood +4. The smell drifts into the trees." % [n,got]
+	h.message.text = "You roast the meat on sticks over the flames. Food +%d. Mood +4. The smell drifts into the trees." % got
 	report.append("Roasted meat: food +%d." % got)
 	camp_buttons()
 
@@ -2106,7 +2106,10 @@ func fill(label: String, v: Array) -> void:
 	noise(0.5)
 	var n: int = j.carry_all()
 	camp_buttons()
-	h.message.text = "You fill %s%s. Now what?" % [v[1]," and " + str(j.owned_vessels()[1][1]) if j.owned_vessels().size() > 1 else ""]
+	var filled: Array = [str(v[1])]
+	for w in j.owned_vessels():
+		if filled.size() < 2 and str(w[1]) != filled[0]: filled.append(str(w[1]))
+	h.message.text = "You fill %s. Now what?" % " and ".join(filled)
 	var g = h.survival.gear
 	# v67 (Agge): boiling needs the pot, wherever the flame is.
 	if not g.has("Pot"): pass
@@ -2368,7 +2371,7 @@ func start_fishing() -> void:
 	# Walk out to the end of the dock and cast.
 	var t := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	t.tween_property(camera,"global_position",ORIGIN+Vector3(3.15,DOCK_Y+1.6,DOCK_END-0.6),0.9)
-	t.parallel().tween_property(camera,"rotation_degrees",Vector3(-12,180,0),0.9)
+	t.parallel().tween_property(camera,"rotation_degrees",Vector3(-42 if h.survival.seasons.winter else -12,180,0),0.9)   # down at the hole
 	rod.reparent(camera,false)
 	if h.survival.seasons.winter: rod.visible = false
 	else: rod.visible = true
