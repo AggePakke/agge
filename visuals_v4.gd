@@ -428,6 +428,9 @@ func drive_now() -> void:
 	drive_clock = 0.0
 	h.message.text = "The engine starts. You follow the road, away from what's behind you ..."
 	if h.survival.talents.free_drive: h.message.text = "\"Eyes shut,\" says Dale. You sit up front anyway. For once you don't have to watch the road ..."
+	# It has been said. The rest of the way belongs to the road.
+	var said: String = h.message.text
+	h.get_tree().create_timer(4.5).timeout.connect(func(): if h.message.text == said: h.message.text = "")
 	highway.start(h,28.0)
 	ride_start()
 	engine_sound()
@@ -518,6 +521,7 @@ func sleep_in_seat() -> void:
 	h.camera.rotation_degrees = Vector3(-2,180,0) if first_frost else Vector3(-6,0,0)
 	h.camera.fov = 55 if first_frost else 68
 	await h.get_tree().create_timer(0.5).timeout
+	if not first_frost and h.health > 0 and h.ambush.dawn_due(): await h.ambush.dawn(fade,sleep_caption)
 	var wake = h.create_tween()
 	wake.tween_property(fade,"color:a",0.0,1.0)
 	await wake.finished

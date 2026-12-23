@@ -33,6 +33,7 @@ const BEATS := {
 	"dog_stare":  ["psych", 4, 8, 2],    # the dog stares at one window
 	"radio_voice":["psych", 6, 4, 6],    # a voice that isn't a station
 	"odd":        ["psych", 3, 99, 2],   # what a strange passenger did in the night (odd.gd)
+	"ambush":     ["big",   5, 4, 5],    # the safe things: door, dawn, fridge, turning round (ambush.gd)
 	"stand":      ["big",   8, 3, 4],    # they're standing in the aisle, looking at you
 }
 

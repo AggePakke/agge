@@ -1011,7 +1011,8 @@ func door_sound() -> void:
 	p.finished.connect(p.queue_free)
 
 func step_outside() -> void:
-	if h.night or closed_day == h.day or active: return
+	if h.night or closed_day == h.day or active or h.animation_busy or (h.chores != null and h.chores.running != ""): return
+	if h.ambush != null and h.ambush.at_door(): return
 	if not built: build()
 	h.clear_choices()
 	door_sound()

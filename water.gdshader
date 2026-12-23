@@ -60,7 +60,8 @@ void vertex() {
 
 void fragment() {
 	float t = TIME * (1.0 - ice);
-	vec2 p = wpos.xz;
+	// v0.99: decided per small square, like the ground it meets.
+	vec2 p = floor(wpos.xz * 64.0) / 64.0;
 	float e = 0.06;
 	float n = surface(p, t);
 	float nx = surface(p + vec2(e, 0.0), t);
@@ -79,7 +80,7 @@ void fragment() {
 	col = mix(col, far_tint.rgb, (1.0-smoothstep(0.13, 0.35, near)) * 0.55);
 	// Sun glints that wink in and out.
 	float g = fbm(p * 3.1 + vec2(t * 0.25, -t * 0.18));
-	col += smoothstep(0.76, 0.84, g) * 0.10 * sky.rgb * calm * near;
+	col += smoothstep(0.74, 0.82, g) * 0.13 * sky.rgb * calm * near;
 	// Creek: foam streaks pulled downstream, more of them near the banks and over stones.
 	if (creek > 0.0) {
 		float edge = abs(luv.y - 0.5) * 2.0;
@@ -93,9 +94,13 @@ void fragment() {
 	float d = wpos.z - shore_z - (sin(lx * 0.45) * 0.75 + sin(lx * 1.13 + 1.0) * 0.28) * smoothstep(3.0, 6.5, abs(lx - 0.8));
 	if (d > -0.5 && d < 1.6) {
 		float lap = 0.35 + 0.25 * sin(t * 1.3 + p.x * 0.6);
-		float line = (1.0-smoothstep(lap, lap + 0.25, d)) * smoothstep(0.0, 0.08, d + 0.05);
-		float broken = smoothstep(0.35, 0.6, fbm(vec2(p.x * 2.5, t * 0.3)));
-		col = mix(col, foam_color.rgb, line * broken * 0.65);
+		// v0.99: a lacy edge a hand wide, not a white sheet: up close the
+		// old one filled half the picture.
+		d = floor(d * 64.0) / 64.0;
+		float edge = smoothstep(lap - 0.10, lap - 0.02, d) * (1.0 - smoothstep(lap, lap + 0.06, d));
+		float lace = step(0.52, fbm(p * 7.0 + vec2(t * 0.10, -t * 0.06)));
+		float left_behind = (1.0 - smoothstep(0.0, lap, d)) * step(0.62, fbm(p * 9.0 + vec2(3.0, t * 0.05)));
+		col = mix(col, foam_color.rgb, clamp(edge * lace * 0.55 + left_behind * 0.22, 0.0, 0.6));
 	}
 	if (rainfall > 0.0 && dist < 23.0 && ice < 0.5) {
 		vec2 cell = p * 1.45;
@@ -122,7 +127,7 @@ void fragment() {
 		col = mix(col,vec3(.72,.78,.82),smoothstep(.50,.56,drift)*.85);
 	}
 	ALBEDO = col;
-	ROUGHNESS = mix(mix(0.65, 0.08, near), 0.4, ice);
+	ROUGHNESS = mix(mix(0.65, 0.34, near), 0.4, ice);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.02, 0.5, near * near);
+	SPECULAR = mix(0.02, 0.17, near * near);
 }

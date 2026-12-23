@@ -548,7 +548,7 @@ func build_card() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(shade)
 	var box := VBoxContainer.new()
-	box.position = Vector2(190,94)
+	box.position = Vector2(190,104)
 	box.size = Vector2(900,0)
 	box.add_theme_constant_override("separation",12)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE

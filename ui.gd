@@ -417,6 +417,28 @@ func before_draw() -> void:
 	if hush > 0:
 		hush -= 1
 		if hush == 0: h.message.self_modulate.a = 1.0
+	put_away()
+
+# v0.99: a line stays as long as it takes to read, and then the paper goes.
+# While there is something to answer, it stays.
+var read_for := 0.0
+var reading := ""
+func put_away() -> void:
+	var m: Label = h.message
+	if m.text != reading:
+		reading = m.text
+		read_for = 0.0
+		m.modulate.a = 1.0
+	if reading == "" or h.survival == null or h.survival.no_cues or h.before() or h.intro_active: return
+	if h.detail_mode != "" or h.choices.get_children().any(func(c): return c.visible and not c.is_queued_for_deletion()):
+		m.modulate.a = 1.0
+		read_for = minf(read_for,1.5)
+		return
+	read_for += h.get_process_delta_time()
+	var enough := maxf(4.0,2.4+0.36*reading.split(" ",false).size())
+	m.modulate.a = clampf(1.0-(read_for-enough)/0.6,0.0,1.0)
+	if m.modulate.a <= 0.0: m.text = ""
+
 func fit_message() -> void:
 	var m: Label = h.message
 	m.visible = m.text.strip_edges() != ""

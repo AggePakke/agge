@@ -18,6 +18,7 @@ const INKS := {"n":"3a2716","v":"8a5a36","w":"6d4428","V":"a8764a","f":"d9b27a",
 var h
 var last := {}
 var clock := 0.0
+var day := 0
 var strip: PanelContainer
 var row: HBoxContainer
 var live := {}          # key: [amount, seconds left, chip]
@@ -70,7 +71,13 @@ func silent() -> bool:
 
 func tick(delta: float) -> void:
 	if h.survival == null or h.survival.card == null: return
-	var held: bool = h.survival.card.visible or h.animation_busy
+	# A new day has its own list on the counter (ui.morning_chips).
+	if h.day != day:
+		day = h.day
+		for k in live: live[k][2].queue_free()
+		live.clear()
+		last = look()
+	var held: bool = (h.survival.card.visible or h.animation_busy) and not h.v4.driving
 	for k in live.keys():
 		if not held: live[k][1] -= delta
 		live[k][2].modulate.a = clampf(live[k][1]/0.5,0.0,1.0)

@@ -92,6 +92,7 @@ var vigil    # v0.90: lying awake (vigil.gd)
 var haunt    # v0.90: the things that come back (haunt.gd)
 var tales    # v0.97: four more of them (tales.gd)
 var calm     # v0.97: the moments when nothing is wrong (calm.gd)
+var ambush   # v0.99: frights in the things you do every day (ambush.gd)
 var odd      # v85: what the strange passengers do (odd.gd)
 var uneasy   # v74: small wrong things (uneasy.gd)
 var director = preload("res://director.gd").new()   # v74: when things happen
@@ -189,6 +190,8 @@ func _ready() -> void:
 	director.setup(self)
 	uneasy = preload("res://uneasy.gd").new()
 	uneasy.setup(self)
+	ambush = preload("res://ambush.gd").new()
+	ambush.setup(self)
 	odd = preload("res://odd.gd").new()
 	odd.setup(self)
 	haunt = preload("res://haunt.gd").new()
@@ -858,6 +861,7 @@ func open_hatch_view() -> void:
 
 func close_detail(instant: bool = false) -> void:
 	if detail_mode == "": return
+	var was_fridge := detail_mode == "fridge"
 	if detail_mode == "rear":
 		set_rear_curtains(false)
 		survival.horde.clear_figures()
@@ -886,7 +890,8 @@ func close_detail(instant: bool = false) -> void:
 	if ui != null: ui.set_peephole(false)
 	if stage != null: stage.hide_visitor_dialogue()
 	clear_choices()
-	message.text = "You're back in the driver's seat."
+	message.text = ""
+	if was_fridge and not instant and ambush != null: ambush.after_fridge()
 
 func open_peephole() -> void:
 	if (event_active and survival.current_event != "banken") or turning or animation_busy: return
@@ -1643,7 +1648,10 @@ func turn_seat() -> void:
 	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(camera,"rotation_degrees",Vector3(-2 if looking_forward else -6,180 if looking_forward else 0,0),0.65)
 	tween.parallel().tween_property(camera,"fov",55.0 if looking_forward else 68.0,0.65)
-	tween.tween_callback(func(): turning = false)
+	if not looking_forward and ambush != null: ambush.before_turn()
+	tween.tween_callback(func():
+		turning = false
+		if ambush != null: ambush.after_turn())
 	# Told on the first two days. After that you know where you sit.
 	message.text = "" if night or day > 2 else ("You turn to face the windshield. Space turns you back." if looking_forward else "You turn back towards the camper, still in the driver's seat.")
 
@@ -1956,7 +1964,7 @@ func toggle_night() -> void:
 	env.environment.background_color = Color("172431") if night else Color("73878d")
 	env.environment.fog_light_color = env.environment.background_color
 	if stage != null: stage.set_sky(night)
-	message.text = "Night falls. The sounds outside seem closer." if night else "Daylight returns."
+	message.text = "Night falls. The sounds outside seem closer." if night else ""
 
 func clear_choices() -> void:
 	for c in choices.get_children():

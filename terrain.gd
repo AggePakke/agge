@@ -208,7 +208,7 @@ void fragment(){
 	earth=mix(earth,vec3(0.355,0.300,0.222),step(0.955,speck));
 	earth=mix(earth,vec3(0.13,0.105,0.078),step(speck,0.07));
 	vec3 mud=mix(vec3(0.115,0.098,0.074),vec3(0.185,0.155,0.112),step(0.5,n));
-	mud=mix(mud,vec3(0.33,0.32,0.29),step(0.90,speck)*step(0.45,land(p*3.1)));
+	mud=mix(mud,vec3(0.225,0.205,0.170),step(0.93,speck)*step(0.45,land(p*3.1)));
 	float edge=(n-0.5)*0.75+(speck-0.5)*0.34;
 	float bare=step(0.5,max(kind.r,smoothstep(0.90,0.72,slope))+edge);
 	float soft=step(0.5,kind.b+edge);
