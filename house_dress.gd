@@ -26,6 +26,10 @@ static func colours(hp) -> void:
 	hp.mats.sofa = hp.m(tex.weave(["5d6f62","6a5a48","7a4a3a","56607a","7c7350"][hp.rng.randi()%5]),3.0)
 	hp.mats.armchair = hp.m(tex.weave(["8c4a35","5a6a4e","86704a","4e5f74"][hp.rng.randi()%4]),3.0)
 	hp.mats.duvet = hp.m(tex.tiles(["4f6a86","7d4f4a","5b7258","8a7a52"][hp.rng.randi()%4],["58748f","875853","647c61","94845b"][hp.rng.randi()%4],"6b6a62"),2.0)
+	hp.tints = {"cloth":["7c8f74","94805f","a4604f","76859f","a39a66"][hp.rng.randi()%5],"cloth2":["b0604a","7c8c66","b0925f","6d7ca0"][hp.rng.randi()%4],
+		"towel":["b8674f","c79a5a","7f9c8c","9fafc0"][hp.rng.randi()%4],"curtain":["8fa3a8","b0a07a","a07f78","8a9a78"][hp.rng.randi()%4],
+		"quilt":["ffffff","e6d4c4","ccd6dc","dfe0c8"][hp.rng.randi()%4]}
+	hp.drapes = ["a4604a","9a8a5a","6f8c7c","8f9fb0","8a6a80"][hp.rng.randi()%5]
 	hp.mats.towel = hp.m(tex.weave(["b85b4b","c79a4a","6f8c7c","8f9fb0"][hp.rng.randi()%4]),4.0)
 
 static func words(hp, text: String, at: Vector3, yaw: float, size: float, colour: String, tilt := 0.0) -> Label3D:
@@ -42,16 +46,6 @@ static func words(hp, text: String, at: Vector3, yaw: float, size: float, colour
 	l.position = at
 	l.rotation_degrees = Vector3(0,yaw,tilt)
 	return l
-
-static func chair(hp, at: Vector3, yaw: float) -> void:
-	var c := Node3D.new()
-	c.position = at
-	c.rotation_degrees.y = yaw
-	hp.root.add_child(c)
-	hp.bx(Vector3(0,0.44,0),Vector3(0.4,0.04,0.4),hp.mats.wood,c)
-	hp.bx(Vector3(0,0.72,-0.18),Vector3(0.4,0.52,0.04),hp.mats.wood,c)
-	for p in [Vector2(-0.17,-0.17),Vector2(0.17,-0.17),Vector2(-0.17,0.17),Vector2(0.17,0.17)]:
-		hp.bx(Vector3(p.x,0.22,p.y),Vector3(0.04,0.44,0.04),hp.mats.wood,c)
 
 # A paper on a wall, with a line of somebody's writing.
 static func note(hp, text: String, at: Vector3, yaw: float, tilt := 3.0) -> void:
@@ -76,27 +70,18 @@ static func room(hp, cell: Vector2i, kind: String) -> void:
 	var rng: RandomNumberGenerator = hp.rng
 	match kind:
 		"kitchen":
-			# Cupboards over the worktop, a tap, a stove with a hood, a set table.
-			hp.solid(o+Vector3(0.75,2.02,RW-0.24),Vector3(1.4,0.66,0.34),mt.white)
-			for i in 3:
-				hp.bx(o+Vector3(0.29+i*0.46,2.02,RW-0.42),Vector3(0.42,0.6,0.02),mt.enamel).rotation_degrees.y = -38.0 if rng.randf() < 0.25 else 0.0
-				hp.bx(o+Vector3(0.29+i*0.46,0.44,RW-0.69),Vector3(0.42,0.7,0.02),mt.enamel)
-				hp.bx(o+Vector3(0.29+i*0.46,0.72,RW-0.71),Vector3(0.12,0.02,0.02),mt.metal)
-			hp.bx(o+Vector3(1.1,0.945,RW-0.38),Vector3(0.44,0.01,0.40),mt.metal)
-			hp.cyl(o+Vector3(1.1,1.06,RW-0.14),0.018,0.24,mt.metal)
-			hp.bx(o+Vector3(1.1,1.17,RW-0.22),Vector3(0.03,0.03,0.18),mt.metal)
-			hp.solid(o+Vector3(RW-0.38,0.45,0.78),Vector3(0.6,0.9,0.62),mt.enamel)
-			hp.bx(o+Vector3(RW-0.38,0.905,0.78),Vector3(0.56,0.01,0.58),mt.black)
-			for s in [-0.14,0.14]:
-				for t in [-0.14,0.14]: hp.cyl(o+Vector3(RW-0.38+s,0.915,0.78+t),0.075,0.01,mt.metal)
-			hp.bx(o+Vector3(RW-0.69,0.42,0.78),Vector3(0.02,0.44,0.5),mt.glass)
-			hp.bx(o+Vector3(RW-0.3,1.95,0.78),Vector3(0.44,0.16,0.62),mt.metal)
-			hp.cyl(o+Vector3(RW-0.42,0.99,0.92),0.11,0.14,mt.metal)
-			hp.bx(o+Vector3(RW-0.42,1.02,1.1),Vector3(0.03,0.02,0.22),mt.black)
-			chair(hp,o+Vector3(1.06,0,0.75),-90.0+rng.randf_range(-25,25))
-			for p in [Vector2(0.3,0.55),Vector2(0.62,0.98)]:
-				hp.cyl(o+Vector3(p.x,0.768,p.y),0.10,0.012,mt.white)
-				hp.cyl(o+Vector3(p.x+0.02,0.782,p.y),0.045,0.02,hp.flat("4c4a34"))
+			# Cupboards over the worktop, a stove with a hood, a table and a chair.
+			hp.fit("uppers_short",o+Vector3(0.80,1.52,RW-0.27),180.0)
+			hp.blocker(o+Vector3(0.77,1.87,RW-0.27),Vector3(1.4,0.66,0.34))
+			hp.fit("stove",o+Vector3(RW-0.43,0,0.78),-90.0)
+			hp.blocker(o+Vector3(RW-0.40,0.45,0.78),Vector3(0.62,0.9,0.62))
+			hp.fit("hood",o+Vector3(RW-0.31,1.78,0.78),-90.0)
+			hp.fit("pot",o+Vector3(RW-0.52,0.925,0.92),rng.randf_range(20,160))
+			hp.fit("chair",o+Vector3(1.10,0,0.75),-90.0+rng.randf_range(-25,25))
+			for p in [Vector2(0.32,0.50),Vector2(0.62,0.96)]:
+				hp.cyl(o+Vector3(p.x,0.776,p.y),0.10,0.012,mt.white,Vector3.ZERO,0.08)
+				hp.cyl(o+Vector3(p.x+0.02,0.786,p.y),0.045,0.02,hp.flat("4c4a34"))
+			if rng.randf() < 0.6: hp.fit("plate_shelf",o+Vector3(0.20,1.42,3.24),90.0,Vector3(0.8,1,1))
 			# A calendar nobody has turned since.
 			hp.bx(o+Vector3(0.09,1.5,1.05),Vector3(0.012,0.42,0.3),mt.white)
 			hp.bx(o+Vector3(0.10,1.62,1.05),Vector3(0.012,0.18,0.28),mt.green)
@@ -105,37 +90,21 @@ static func room(hp, cell: Vector2i, kind: String) -> void:
 		"living":
 			var up: bool = not hp.has_way(cell,Vector2i(0,1))
 			var az: float = 0.55 if up else RW-0.55
-			hp.solid(o+Vector3(0.52,0.24,az),Vector3(0.78,0.36,0.78),mt.armchair)
-			hp.bx(o+Vector3(0.24,0.62,az),Vector3(0.18,0.74,0.78),mt.armchair)
-			for s in [-0.34,0.34]: hp.bx(o+Vector3(0.54,0.48,az+s),Vector3(0.72,0.26,0.13),mt.armchair)
-			hp.cyl(o+Vector3(1.12,0.72,0.22 if up else RW-0.22),0.018,1.44,mt.metal)
-			hp.cyl(o+Vector3(1.12,1.52,0.22 if up else RW-0.22),0.2,0.24,mt.cream,Vector3.ZERO,0.12)
+			hp.fit("armchair",o+Vector3(0.62,0,az+(0.06 if up else -0.06)),90.0+(-14.0 if up else 14.0))
+			hp.blocker(o+Vector3(0.60,0.4,az),Vector3(0.86,0.8,0.84))
+			hp.fit("floor_lamp",o+Vector3(1.32,0,0.32 if up else RW-0.32),rng.randf()*360.0)
 			# The television, dead.
-			hp.solid(o+Vector3(RW-0.4,0.24,RW-0.36),Vector3(0.7,0.48,0.46),mt.wood)
-			hp.solid(o+Vector3(RW-0.4,0.70,RW-0.34),Vector3(0.58,0.44,0.42),mt.black)
-			hp.bx(o+Vector3(RW-0.45,0.71,RW-0.56),Vector3(0.40,0.33,0.02),mt.glass)
-			hp.cyl(o+Vector3(RW-0.3,1.1,RW-0.34),0.006,0.4,mt.metal,Vector3(0,0,22))
-			hp.cyl(o+Vector3(RW-0.5,1.1,RW-0.34),0.006,0.4,mt.metal,Vector3(0,0,-22))
-			# Books, most of them.
-			for y in [0.48,1.08]:
-				var z := 0.24
-				while z < 1.44:
-					var w := rng.randf_range(0.03,0.06)
-					var tall := rng.randf_range(0.22,0.34)
-					if rng.randf() < 0.72: hp.bx(o+Vector3(RW-0.40,y+tall*0.5,z),Vector3(0.2,tall,w),mt.book[rng.randi()%mt.book.size()])
-					else: z += 0.12
-					z += w+0.006
+			hp.fit("tv_stand_small",o+Vector3(RW-0.46,0,RW-0.36),180.0)
+			hp.blocker(o+Vector3(RW-0.46,0.45,RW-0.36),Vector3(0.72,0.9,0.5))
+			hp.fit("tv",o+Vector3(RW-0.46,0.475,RW-0.35),180.0+rng.randf_range(-6,6))
 		"bedroom":
 			# A wardrobe you fit into.
-			hp.solid(o+Vector3(RW-0.36,1.05,RW-0.72),Vector3(0.58,2.1,1.2),mt.wood)
-			hp.bx(o+Vector3(RW-0.66,1.05,RW-0.72),Vector3(0.02,1.96,0.02),mt.trim)
-			for y in 9: hp.bx(o+Vector3(RW-0.66,0.45+y*0.18,RW-0.72),Vector3(0.015,0.025,1.02),mt.trim)
-			for s in [-0.08,0.08]: hp.bx(o+Vector3(RW-0.68,1.05,RW-0.72+s),Vector3(0.03,0.14,0.03),mt.metal)
+			hp.fit("wardrobe_slats",o+Vector3(RW-0.40,0,RW-0.74),-90.0)
+			hp.blocker(o+Vector3(RW-0.38,1.05,RW-0.74),Vector3(0.60,2.1,1.22))
 			hp.hiding_place(o+Vector3(RW-1.1,0,RW-0.72),o+Vector3(RW-0.52,1.42,RW-0.72),90.0,"the wardrobe")
 			# Clothes that didn't make it into the bag.
-			for i in rng.randi_range(2,4):
-				var cloth: MeshInstance3D = hp.bx(o+Vector3(rng.randf_range(1.5,3.0),0.012+i*0.002,rng.randf_range(1.7,2.5)),Vector3(rng.randf_range(0.3,0.5),0.016,rng.randf_range(0.22,0.4)),[mt.towel,mt.armchair,mt.blue,mt.cream][rng.randi()%4])
-				cloth.rotation.y = rng.randf()*TAU
+			for i in rng.randi_range(1,3):
+				hp.fit(["heap","heap_two"][rng.randi()%2],o+Vector3(rng.randf_range(1.5,3.0),0.004,rng.randf_range(1.7,2.5)),rng.randf()*360.0,Vector3.ONE,{"cloth":["5d6f7a","8a7446","6a4a45","77806a"][rng.randi()%4]})
 			# A mirror over the dresser, cracked across.
 			hp.bx(o+Vector3(RW-0.10,1.5,0.75),Vector3(0.03,0.8,0.62),mt.wood)
 			hp.bx(o+Vector3(RW-0.12,1.5,0.75),Vector3(0.01,0.7,0.52),hp.flat("56656c"))
@@ -146,36 +115,24 @@ static func room(hp, cell: Vector2i, kind: String) -> void:
 			var far: bool = not hp.has_way(cell,Vector2i(0,1))
 			var tz: float = RW-0.46 if far else 0.46
 			var inward := -1.0 if far else 1.0
-			hp.bx(o+Vector3(0.96,2.0,tz+0.40*inward),Vector3(1.75,0.03,0.03),mt.metal)
-			for i in 9: hp.bx(o+Vector3(0.16+i*0.07,1.32,tz+0.40*inward+(0.018 if i%2 == 0 else -0.018)),Vector3(0.075,1.32,0.02),mt.duvet)
-			hp.cyl(o+Vector3(1.7,0.72,tz),0.025,0.2,mt.metal)
-			# Toilet, basin, mirror, towels.
-			hp.cyl(o+Vector3(RW-0.52,0.2,0.72),0.16,0.4,mt.enamel,Vector3.ZERO,0.2)
-			hp.bx(o+Vector3(RW-0.54,0.42,0.72),Vector3(0.44,0.03,0.36),mt.white)
-			hp.solid(o+Vector3(RW-0.22,0.62,0.72),Vector3(0.2,0.5,0.44),mt.enamel)
-			hp.blocker(o+Vector3(RW-0.5,0.2,0.72),Vector3(0.42,0.4,0.36))
-			hp.bx(o+Vector3(RW-0.10,1.52,RW-0.6),Vector3(0.03,0.7,0.6),hp.flat("5d6d72"))
-			hp.cyl(o+Vector3(RW-0.2,0.94,RW-0.6),0.014,0.18,mt.metal)
-			hp.bx(o+Vector3(RW-1.0,1.1,RW-0.10),Vector3(0.6,0.03,0.05),mt.metal)
-			hp.bx(o+Vector3(RW-1.0,0.86,RW-0.13),Vector3(0.42,0.46,0.03),mt.towel)
+			hp.bx(o+Vector3(0.98,2.0,tz+0.42*inward),Vector3(1.78,0.03,0.03),mt.metal)
+			for x in [0.36,1.62 if rng.randf() < 0.4 else 0.86]: hp.fit("shower_curtain",o+Vector3(x,0,tz+0.42*inward),0.0)
+			# Toilet and towels.
+			hp.fit("toilet",o+Vector3(RW-0.42,0,0.72),-90.0)
+			hp.blocker(o+Vector3(RW-0.40,0.4,0.72),Vector3(0.6,0.8,0.46))
+			hp.fit("towel",o+Vector3(RW-1.15,0.72,RW-0.13),180.0)
 			hp.bx(o+Vector3(1.0,0.012,tz+0.85*inward),Vector3(0.8,0.02,0.45),mt.towel)
 		"pantry":
 			# Sacks, crates, brooms, and a shelf of jars nobody labelled.
-			for i in 3:
-				var sack: MeshInstance3D = hp.cyl(o+Vector3(0.42+i*0.36,0.21+(0.0 if i < 2 else 0.0),RW-0.36),0.19,0.42,hp.flat(["a08a62","94805a","ab9670"][i]),Vector3.ZERO,0.13)
-				sack.rotation_degrees.z = rng.randf_range(-6,6)
-			hp.blocker(o+Vector3(0.78,0.2,RW-0.36),Vector3(1.1,0.4,0.4))
-			for i in 2: hp.bx(o+Vector3(1.40,0.7,RW-0.12-i*0.02),Vector3(0.03,1.4,0.03),mt.wood).rotation_degrees.z = 4+i*5
-			hp.bx(o+Vector3(0.72,1.62,RW-0.2),Vector3(1.1,0.03,0.24),mt.wood)
-			for i in 7:
-				var jar := hp.flat(["6f7f4a","8a5a34","a08a4a","7a3f34","5c6a5a","94805a","6a4a5a"][i]) as Material
-				hp.cyl(o+Vector3(0.27+i*0.15,1.71,RW-0.2),0.05,0.14,jar)
-				hp.cyl(o+Vector3(0.27+i*0.15,1.79,RW-0.2),0.048,0.02,mt.metal)
+			for i in 3: hp.fit("sack",o+Vector3(0.32+i*0.41,0,RW-0.32-(0.05 if i == 1 else 0.0)),rng.randf()*360.0,Vector3.ONE*rng.randf_range(0.9,1.05))
+			hp.blocker(o+Vector3(0.76,0.25,RW-0.32),Vector3(1.3,0.5,0.42))
+			hp.fit("broom",o+Vector3(1.50,0,RW-0.16),180.0).rotation_degrees.x = 5.0
+			hp.bx(o+Vector3(0.74,1.62,RW-0.2),Vector3(1.1,0.03,0.24),mt.wood)
+			hp.fit("jars",o+Vector3(0.74,1.635,RW-0.2),180.0)
 		"hall":
 			# Coats, shoes, an umbrella.
-			for i in 3: hp.bx(o+Vector3(RW-0.18,1.22,RW-0.32-i*0.26),Vector3(0.14,0.72,0.2),[mt.armchair,mt.blue,mt.trim][i])
-			for i in 3:
-				for d in [-0.055,0.055]: hp.bx(o+Vector3(0.28,0.04,0.45+i*0.3+d),Vector3(0.26,0.08,0.09),[mt.black,mt.wood,mt.red][i]).rotation_degrees.y = rng.randf_range(-14,14)
+			hp.fit("shoes",o+Vector3(0.26,0,0.72),90.0)
+			hp.fit("umbrella_stand",o+Vector3(0.26,0,1.36),rng.randf()*360.0)
 			hp.bx(o+Vector3(0.10,1.5,0.72),Vector3(0.03,0.8,0.5),mt.wood)
 			hp.bx(o+Vector3(0.12,1.5,0.72),Vector3(0.01,0.7,0.42),hp.flat("5b686c"))
 
@@ -197,9 +154,10 @@ static func story(hp, which: String) -> void:
 		"packed":
 			# They were on their way out, and left without the bags.
 			for i in 3:
-				var bag: MeshInstance3D = hp.bx(hall+Vector3(0.95+0.42*(i%2),0.21+0.3*(i/2),0.42),Vector3(0.36,0.42,0.18),[mt.armchair,mt.trim,mt.blue][i])
-				bag.rotation_degrees = Vector3(0,rng.randf_range(-12,12),0 if i < 2 else 90)
-				hp.bx(hall+Vector3(0.95+0.42*(i%2),0.44,0.42),Vector3(0.14,0.03,0.04),mt.black)
+				var bag: Node3D = hp.fit("suitcase",hall+Vector3(1.0+0.52*(i%2),0.0,0.40+0.24*(i/2)),rng.randf_range(-12,12),Vector3.ONE*[1.0,0.82,0.74][i],{"leather":["ffffff","8fa4c0","c08a7a"][i]})
+				if i == 2:
+					bag.rotation_degrees.z = 90.0
+					bag.position += Vector3(0.36,0.20,0.10)
 			hp.blocker(hall+Vector3(1.1,0.25,0.42),Vector3(0.8,0.5,0.3))
 			note(hp,"Waited till noon.\nTook the truck.\nCome north. Love, M.",hall+Vector3(RW-1.0,1.45,RW-0.09),180.0)
 		"boarded":
@@ -210,8 +168,8 @@ static func story(hp, which: String) -> void:
 					var plank: MeshInstance3D = hp.bx(w[0]+w[1]*0.17+Vector3(0,0.34-i*0.33,0),side*1.6+Vector3(0,0.17,0)+w[1].abs()*0.03,mt.wood)
 					if side.x > 0.5: plank.rotation_degrees.z = rng.randf_range(-7,7)
 					else: plank.rotation_degrees.x = rng.randf_range(-7,7)
-			hp.bx(sit+Vector3(2.1,0.09,3.0),Vector3(0.9,0.16,1.7),mt.white)
-			hp.bx(sit+Vector3(2.1,0.19,2.8),Vector3(0.94,0.05,1.2),mt.duvet)
+			hp.fit("bedroll",sit+Vector3(2.1,0.004,2.7),176.0,Vector3(1.15,1.4,1.0),{"cloth":"6a7f96"})
+			hp.fit("heap_two",sit+Vector3(2.75,0.004,2.1),50.0)
 			words(hp,"THEY COME\nFROM INSIDE",hall+Vector3(3.3,1.85,RW-0.085),180.0,0.0042,"5a1c16",2.0)
 		"family":
 			for i in 4:
@@ -228,13 +186,12 @@ static func story(hp, which: String) -> void:
 			hp.cyl(bed+Vector3(2.35,0.14,1.55),0.15,0.28,mt.blue,Vector3.ZERO,0.18)
 			for i in 6: hp.cyl(bed+Vector3(RW-0.42+0.05*(i%3),0.955,0.4+0.09*i),0.022,0.08,hp.flat("b8763a"))
 			for i in 4: hp.bx(bed+Vector3(rng.randf_range(1.6,2.9),0.01,rng.randf_range(1.7,2.5)),Vector3(0.24,0.012,0.2),mt.white).rotation.y = rng.randf()*TAU
-			hp.bx(bed+Vector3(1.4,0.664,3.42 if not hp.has_way(Vector2i(int(bed.x/RW),int(bed.z/RW)),Vector2i(0,1)) else 0.78),Vector3(0.5,0.008,0.4),hp.flat("5e2a22"))
+			hp.bx(bed+Vector3(1.4,0.672,3.42 if not hp.has_way(Vector2i(int(bed.x/RW),int(bed.z/RW)),Vector2i(0,1)) else 0.78),Vector3(0.5,0.008,0.4),hp.flat("5e2a22"))
 			note(hp,"Temp 40.1 at two.\nHe knew my name.\nTemp 38 at six.\nHe did not.",bed+Vector3(3.0,1.5,RW-0.09),180.0,-3.0)
 		"squat":
 			# Somebody else slept here after them.
 			for i in 2:
-				var roll: MeshInstance3D = hp.bx(sit+Vector3(1.9+i*0.75,0.05,2.45),Vector3(0.62,0.09,1.5),[mt.green,mt.armchair][i])
-				roll.rotation_degrees.y = rng.randf_range(-9,9)
+				hp.fit("bedroll",sit+Vector3(1.75+i*0.80,0.004,2.30),rng.randf_range(-9,9)+180.0*i,Vector3.ONE*0.94,{"cloth":["667a5a","9a6a4c"][i]})
 			hp.cyl(sit+Vector3(2.3,0.06,1.5),0.1,0.1,mt.metal)
 			for i in 6: hp.cyl(sit+Vector3(2.7+0.12*(i%3),0.055,1.35+0.13*(i/3)),0.04,0.11,mt.metal,Vector3(0 if i%2 else 90,i*40,0))
 			words(hp,"GONE NORTH\nDON'T FOLLOW",sit+Vector3(3.1,1.95,RW-0.085),180.0,0.0040,"b4552a",-3.0)
@@ -293,11 +250,11 @@ static func home(hp) -> void:
 	hp.cyl(Vector3(9.3,2.5,2.6),0.008,0.7,mt.black)
 	hp.cyl(Vector3(9.3,2.12,2.6),0.2,0.16,mt.red,Vector3.ZERO,0.07)
 	# The bedside lamp is on, and a book lies face down.
-	lamp_glow(hp,Vector3(2.48,0.95,8.5),"ffc98a",0.55,3.0)
+	lamp_glow(hp,Vector3(2.50,0.95,8.5),"ffc98a",0.55,3.0)
 	var warm := StandardMaterial3D.new()
 	warm.albedo_color = Color("ffd9a0")
 	warm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hp.cyl(Vector3(2.48,0.86,8.65),0.131,0.161,warm,Vector3.ZERO,0.081)
+	hp.cyl(Vector3(2.50,0.84,8.66),0.137,0.162,warm,Vector3.ZERO,0.083)
 	hp.bx(Vector3(1.75,0.605,7.35),Vector3(0.2,0.025,0.15),mt.red).rotation_degrees = Vector3(0,24,0)
 	# The bathroom: the little lamp over the mirror is always on.
 	lamp_glow(hp,Vector3(6.7,1.95,6.7),"f2e2b8",0.75,3.6)

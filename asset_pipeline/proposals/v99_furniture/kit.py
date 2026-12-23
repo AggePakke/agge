@@ -212,7 +212,7 @@ class Piece:
                             # A corner that is tucked in under another piece says
                             # nothing about the face it belongs to.
                             hit += 0.30 if dist < 0.02 else 1 - dist / reach * 0.6
-                    cache[key] = 1 - dark * min(1.0, hit / len(RAYS) * 1.35)
+                    cache[key] = max(0.50, 1 - dark * min(1.0, hit / len(RAYS) * 1.2))
                 k = cache[key]
                 if f[self.edge]:
                     k = min(1.0, k * 1.22 + 0.04)

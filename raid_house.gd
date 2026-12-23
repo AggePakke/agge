@@ -231,7 +231,7 @@ func build_raid_house() -> void:
 		var l := OmniLight3D.new()
 		l.position = o+Vector3(RW*0.5,2.3,RW*0.5)
 		l.light_color = Color("c2c4b8") if not dim.has(cell) else Color("7f8aa0")
-		l.light_energy = 0.42 if dim.has(cell) else 1.15
+		l.light_energy = 0.72 if dim.has(cell) else 1.3
 		l.omni_range = 4.4
 		l.shadow_enabled = false
 		root.add_child(l)
@@ -322,27 +322,17 @@ func light_shaft(at: Vector3, normal: Vector3) -> void:
 
 func room_life(cell: Vector2i, kind: String) -> void:
 	var o := cell_origin(cell)
-	# A dead ceiling lamp: cord, shade.
-	bx(o+Vector3(RW*0.5,WALL_H-0.1,RW*0.5),Vector3(0.02,0.2,0.02),mats.metal)
-	var shade := cyl(o+Vector3(RW*0.5,WALL_H-0.24,RW*0.5),0.15,0.12,flat_mat(Color("8f8672")))
-	(shade.mesh as CylinderMesh).top_radius = 0.06
+	# A dead ceiling lamp.
+	fit("lamp_ceiling",o+Vector3(RW*0.5,WALL_H,RW*0.5),rng.randf()*360.0,Vector3.ONE,{"glaze":["7f9a94","a08a5a","9a6a56"][rng.randi()%3]})
 	if kind in ["bath","pantry","kitchen"]: return
-	var corner := func() -> float: return rng.randf_range(0.45,1.15) if rng.randf() < 0.5 else rng.randf_range(3.0,3.6)
 	# Pictures on the walls, crooked, some fallen.
+	var spots := [[0,0.80],[0,3.40],[1,0.80],[1,3.40]]
+	if kind == "hall": spots = [[1,3.40]]
 	for i in rng.randi_range(1,2):
-		var wall := rng.randi_range(0,1)
-		var pos := o + (Vector3(corner.call(),1.6,RW-0.09) if wall == 0 else Vector3(0.09,1.6,corner.call()))
-		var fw := rng.randf_range(0.28,0.5)
-		var fh := rng.randf_range(0.3,0.45)
-		var size := Vector3(fw,fh,0.03) if wall == 0 else Vector3(0.03,fh,fw)
-		var frame := bx(pos,size,mats.trim if rng.randf() < 0.5 else mats.wood)
-		frame.rotation_degrees.z = rng.randf_range(-6,6) if wall == 0 else 0.0
-		frame.rotation_degrees.x = rng.randf_range(-6,6) if wall == 1 else 0.0
-		var inner := size*0.8
-		if wall == 0: inner.z = 0.01
-		else: inner.x = 0.01
-		var canvas := bx(pos + (Vector3(0,0,-0.02) if wall == 0 else Vector3(0.02,0,0)),inner,flat_mat(Color.from_hsv(rng.randf(),0.25,rng.randf_range(0.25,0.45))))
-		canvas.rotation_degrees = frame.rotation_degrees
+		if spots.is_empty(): break
+		var spot: Array = spots.pop_at(rng.randi()%spots.size())
+		var pos := o + (Vector3(spot[1],1.62,RW-0.09) if spot[0] == 0 else Vector3(0.10,1.62,spot[1]))
+		painting(rng.randi()%6,pos,180.0 if spot[0] == 0 else 90.0,Vector2(rng.randf_range(0.34,0.52),rng.randf_range(0.32,0.46)),rng.randf_range(-6,6))
 
 func door_leaf_open(hinge: Vector3) -> void:
 	var leaf := bx(hinge+Vector3(0.05,DOOR_H*0.5,0.45),Vector3(0.05,DOOR_H-0.02,0.92),mats.door)
@@ -361,37 +351,29 @@ func clutter(cell: Vector2i, kind: String) -> void:
 	var mid := o + Vector3(RW*0.5,0,RW*0.5)
 	var off := func() -> Vector3: return Vector3(rng.randf_range(-0.9,0.9),0,rng.randf_range(-0.9,0.9))
 	# A rug, any colour the seventies allowed.
-	if kind in ["living","bedroom","hall"] and rng.randf() < 0.6:
-		var rug := bx(mid+off.call()*0.4+Vector3(0,0.006,0),Vector3(rng.randf_range(1.1,1.6),0.01,rng.randf_range(0.8,1.2)),flat_mat([Color("6b3b2e"),Color("3f5446"),Color("5a4a6a"),Color("7a6440")][rng.randi()%4]))
-		rug.rotation.y = rng.randf_range(-0.3,0.3)
-		soft.append(Rect2(rug.position.x-0.6,rug.position.z-0.45,1.2,0.9))
+	if kind in ["living","bedroom","hall"] and rng.randf() < 0.7:
+		var spot: Vector3 = mid+off.call()*0.35
+		var turn := rng.randf_range(-14.0,14.0)
+		if kind == "bedroom" and rng.randf() < 0.6: fit("rug_round",spot,turn)
+		else: fit("rug_long",spot,turn,Vector3.ONE,{"rug":["a8655a","6f8c7a","8a76a0","b0925a","7a8ea0"][rng.randi()%5]})
+		soft.append(Rect2(spot.x-0.7,spot.z-0.45,1.4,0.9))
 	# A chair knocked over.
 	if kind in ["kitchen","living","hall"] and rng.randf() < 0.55:
-		var chair := Node3D.new()
-		chair.position = mid + off.call() + Vector3(0,0.22,0)
-		chair.rotation = Vector3(0,rng.randf()*TAU,PI*0.5)
-		root.add_child(chair)
-		bx(Vector3.ZERO,Vector3(0.42,0.04,0.42),mats.wood,chair)
-		bx(Vector3(0,0.24,-0.19),Vector3(0.42,0.48,0.04),mats.wood,chair)
-		for p in [Vector2(-0.18,-0.18),Vector2(0.18,-0.18),Vector2(-0.18,0.18),Vector2(0.18,0.18)]:
-			bx(Vector3(p.x,-0.2,p.y),Vector3(0.04,0.4,0.04),mats.wood,chair)
+		var at: Vector3 = mid+off.call()
+		var fallen := fit("chair",at+Vector3(0,0.21,0),0.0)
+		fallen.rotation_degrees = Vector3(0,rng.randf()*360.0,90.0)
 	# Boxes, half packed and left.
 	if rng.randf() < 0.45:
 		var at: Vector3 = mid + off.call()
-		var card := flat_mat(Color("9c7a52"))
 		var n := rng.randi_range(1,3)
-		for i in n:
-			var b := bx(at+Vector3(rng.randf_range(-0.08,0.08),0.16+i*0.3,rng.randf_range(-0.08,0.08)),Vector3(0.45,0.3,0.36),card)
-			b.rotation.y = rng.randf_range(-0.4,0.4)
+		fit("carton" if n == 1 else "carton_shut",at,rng.randf()*360.0)
+		if n > 1: fit("carton",at+Vector3(0.03,0.30,0.02),rng.randf_range(-20,20),Vector3.ONE*0.9)
+		if n > 2: fit("carton_shut",at+Vector3(0.52,0,0.18),rng.randf_range(-40,40))
 	if kind in ["bath","pantry","kitchen"]: hard.append(Rect2(o.x,o.z,RW,RW))
 	# Bottles and tins on the floor, just where you would rather walk.
 	if kind != "hall" and rng.randf() < 0.42: stand_bottles(mid+off.call()*0.8+Vector3(0,0.01,0),rng.randf() < 0.5)
 	# Papers on the floor.
-	if rng.randf() < 0.7:
-		var paper := flat_mat(Color("d8d2c0"))
-		for i in rng.randi_range(2,5):
-			var s := bx(mid+off.call()+Vector3(0,0.004,0),Vector3(0.21,0.003,0.29),paper)
-			s.rotation.y = rng.randf()*TAU
+	if rng.randf() < 0.7: fit("papers",mid+off.call()+Vector3(0,0.004,0),rng.randf()*360.0)
 
 func build_locked_door() -> void:
 	var parts := locked.split("|")
@@ -435,77 +417,80 @@ func furnish(cell: Vector2i, kind: String) -> void:
 	var tag := "%d_%d" % [cell.x,cell.y]
 	match kind:
 		"kitchen":
-			solid(o+Vector3(0.75,0.45,RW-0.38),Vector3(1.4,0.9,0.6),mats.white)
-			bx(o+Vector3(0.75,0.92,RW-0.38),Vector3(1.44,0.04,0.64),mats.counter)
-			surface(tag+"_counter",o+Vector3(0.75,0.94,RW-0.38),1.3,0.5)
-			solid(o+Vector3(RW-0.45,0.9,RW-0.42),Vector3(0.72,1.8,0.66),mats.enamel)
-			surface(tag+"_fridge",o+Vector3(RW-0.45,1.81,RW-0.42),0.6,0.5)
-			solid(o+Vector3(0.45,0.74,0.75),Vector3(0.8,0.04,0.8),mats.wood)
-			blocker(o+Vector3(0.45,0.37,0.75),Vector3(0.8,0.74,0.8))
-			for p in [Vector2(0.12,0.42),Vector2(0.78,0.42),Vector2(0.12,1.08),Vector2(0.78,1.08)]:
-				bx(o+Vector3(p.x,0.36,p.y),Vector3(0.05,0.72,0.05),mats.wood)
-			surface(tag+"_table",o+Vector3(0.45,0.765,0.75),0.7,0.7)
+			fit("counter_short",o+Vector3(0.80,0,RW-0.42),180.0)
+			blocker(o+Vector3(0.77,0.45,RW-0.40),Vector3(1.44,0.9,0.64))
+			surface(tag+"_counter",o+Vector3(1.22,0.94,RW-0.44),0.42,0.4)
+			fit("fridge",o+Vector3(RW-0.46,0,RW-0.43),180.0)
+			blocker(o+Vector3(RW-0.45,0.9,RW-0.42),Vector3(0.72,1.8,0.66))
+			surface(tag+"_fridge",o+Vector3(RW-0.45,1.88,RW-0.42),0.5,0.4)
+			fit("table_small",o+Vector3(0.50,0,0.72),rng.randf_range(-4,4))
+			blocker(o+Vector3(0.48,0.37,0.72),Vector3(0.8,0.74,0.8))
+			surface(tag+"_table",o+Vector3(0.50,0.772,0.72),0.55,0.55)
 		"living":
 			# Along the wall without a door, so nothing stands in a doorway.
 			var up := not has_way(cell,Vector2i(0,1))
-			var sz := RW-0.5 if up else 0.5
+			var sz := RW-0.56 if up else 0.56
 			var fw := -1.0 if up else 1.0
-			solid(o+Vector3(1.0,0.25,sz),Vector3(1.7,0.5,0.8),mats.sofa)
-			bx(o+Vector3(1.0,0.60,sz-0.30*fw),Vector3(1.7,0.7,0.2),mats.sofa)
-			for ax in [0.22,1.78]: bx(o+Vector3(ax,0.40,sz),Vector3(0.16,0.72,0.8),mats.sofa)
-			for cx in [0.66,1.34]: bx(o+Vector3(cx,0.53,sz+0.06*fw),Vector3(0.64,0.10,0.6),mats.armchair)
-			surface(tag+"_sofa",o+Vector3(1.0,0.59,sz+0.06*fw),1.2,0.4)
-			solid(o+Vector3(RW-0.28,0.9,0.85),Vector3(0.4,1.8,1.3),mats.wood)
-			for y in [0.45,1.05,1.6]:
-				bx(o+Vector3(RW-0.28,y,0.85),Vector3(0.42,0.03,1.32),mats.trim)
-				surface(tag+"_shelf%d" % int(y*10),o+Vector3(RW-0.48,y+0.02,0.85),0.12,1.1)
-			solid(o+Vector3(RW-1.2,0.2,RW-1.1),Vector3(0.9,0.4,0.6),mats.wood)
-			surface(tag+"_coffee",o+Vector3(RW-1.2,0.41,RW-1.1),0.8,0.5)
+			fit("sofa2",o+Vector3(1.02,0,sz),180.0 if up else 0.0)
+			blocker(o+Vector3(1.02,0.35,sz),Vector3(1.76,0.7,0.84))
+			for s in [-1,1]:
+				if rng.randf() < 0.7: fit("pillow",o+Vector3(1.02+s*0.56,0.50,sz-0.10*fw),(180.0 if up else 0.0)+s*fw*rng.randf_range(-22,-6))
+			surface(tag+"_sofa",o+Vector3(1.02,0.52,sz+0.12*fw),0.7,0.3)
+			fit("bookcase_low",o+Vector3(RW-0.31,0,0.85),-90.0)
+			blocker(o+Vector3(RW-0.30,0.9,0.85),Vector3(0.44,1.8,1.34))
+			for y in [0.465,1.065,1.615]:
+				surface(tag+"_shelf%d" % int(y*10),o+Vector3(RW-0.46,y+0.01,0.85),0.08,1.0)
+			fit("coffee_small",o+Vector3(RW-1.35,0,RW-1.25),rng.randf_range(-12,12))
+			blocker(o+Vector3(RW-1.35,0.2,RW-1.25),Vector3(0.9,0.4,0.6))
+			surface(tag+"_coffee",o+Vector3(RW-1.35,0.418,RW-1.25),0.7,0.4)
 		"bedroom":
 			# The bed stands along the wall without a door, on legs: there is
 			# room for you under it.
 			var north := not has_way(cell,Vector2i(0,1))
-			var bz := RW-0.78 if north else 0.78
+			var bz := RW-0.86 if north else 0.86
 			var face := -1.0 if north else 1.0
-			blocker(o+Vector3(1.1,0.3,bz),Vector3(2.0,0.6,1.36))
-			bx(o+Vector3(1.1,0.40,bz),Vector3(2.0,0.10,1.36),mats.wood)
-			bx(o+Vector3(1.1,0.53,bz),Vector3(1.94,0.18,1.30),mats.white)
-			bx(o+Vector3(1.35,0.60,bz+0.02*face),Vector3(1.4,0.10,1.36),mats.duvet)
-			bx(o+Vector3(0.38,0.66,bz),Vector3(0.36,0.10,0.9),mats.white)
-			bx(o+Vector3(0.11,0.62,bz),Vector3(0.07,0.9,1.36),mats.wood)
-			for lx in [0.2,2.0]:
-				for lz in [-0.6,0.6]: bx(o+Vector3(lx,0.18,bz+lz),Vector3(0.08,0.36,0.08),mats.wood)
-			surface(tag+"_bed",o+Vector3(1.4,0.66,bz),1.1,0.9)
+			fit("bed_legs",o+Vector3(1.14,0,bz),90.0)
+			blocker(o+Vector3(1.12,0.3,bz),Vector3(2.0,0.6,1.40))
+			surface(tag+"_bed",o+Vector3(1.4,0.67,bz),1.0,0.7)
 			hiding_place(o+Vector3(1.2,0,bz+1.03*face),o+Vector3(1.2,0.20,bz+0.1*face),0.0 if north else 180.0,"under the bed")
-			solid(o+Vector3(2.36,0.28,RW-0.3 if north else 0.3),Vector3(0.4,0.56,0.4),mats.wood)
-			surface(tag+"_stand",o+Vector3(2.36,0.57,RW-0.3 if north else 0.3),0.3,0.3)
-			solid(o+Vector3(RW-0.35,0.45,0.75),Vector3(0.5,0.9,1.1),mats.wood)
-			surface(tag+"_dresser",o+Vector3(RW-0.35,0.91,0.75),0.4,1.0)
+			var nz := RW-0.32 if north else 0.32
+			fit("nightstand",o+Vector3(2.44,0,nz),180.0 if north else 0.0)
+			fit("table_lamp",o+Vector3(2.36,0.555,nz-0.04*face),rng.randf()*360.0,Vector3.ONE*0.92)
+			blocker(o+Vector3(2.44,0.28,nz),Vector3(0.46,0.56,0.44))
+			surface(tag+"_stand",o+Vector3(2.57,0.565,nz+0.06*face),0.10,0.14)
+			fit("dresser",o+Vector3(RW-0.35,0,0.75),-90.0)
+			blocker(o+Vector3(RW-0.35,0.45,0.75),Vector3(0.52,0.9,1.12))
+			surface(tag+"_dresser",o+Vector3(RW-0.35,0.905,0.75),0.3,0.95)
 		"bath":
 			var far := not has_way(cell,Vector2i(0,1))
-			solid(o+Vector3(0.96,0.3,RW-0.46 if far else 0.46),Vector3(1.7,0.6,0.75),mats.enamel)
-			bx(o+Vector3(0.96,0.605,RW-0.46 if far else 0.46),Vector3(1.5,0.01,0.55),mats.black)
-			solid(o+Vector3(RW-0.35,0.42,RW-0.6),Vector3(0.5,0.84,0.8),mats.white)
-			surface(tag+"_sink",o+Vector3(RW-0.35,0.85,RW-0.6),0.4,0.7)
-			solid(o+Vector3(RW-0.25,1.5,0.7),Vector3(0.18,0.6,0.6),mats.white)
-			surface(tag+"_cabinet",o+Vector3(RW-0.25,1.81,0.7),0.14,0.5)
+			var tz := RW-0.46 if far else 0.46
+			fit("tub_short",o+Vector3(0.97,0,tz),0.0 if not far else 180.0)
+			blocker(o+Vector3(0.96,0.3,tz),Vector3(1.72,0.6,0.75))
+			fit("basin",o+Vector3(RW-0.31,0,RW-0.62),-90.0)
+			blocker(o+Vector3(RW-0.33,0.42,RW-0.62),Vector3(0.5,0.84,0.6))
+			surface(tag+"_sink",o+Vector3(RW-0.20,0.875,RW-0.62),0.08,0.46)
+			fit("mirror_cabinet",o+Vector3(RW-0.16,1.20,RW-0.62),-90.0)
+			surface(tag+"_cabinet",o+Vector3(RW-0.17,1.825,RW-0.62),0.10,0.45)
 		"pantry":
-			for side in [0.3,RW-0.3]:
-				solid(o+Vector3(side,1.0,1.0),Vector3(0.45,0.04,1.4),mats.metal)
-				solid(o+Vector3(side,0.45,1.0),Vector3(0.45,0.04,1.4),mats.metal)
-				for z in [0.32,1.68]: bx(o+Vector3(side,0.75,z),Vector3(0.04,1.5,0.04),mats.metal)
-				surface(tag+"_rack%d_hi" % int(side*10),o+Vector3(side,1.03,1.0),0.35,1.25)
-				surface(tag+"_rack%d_lo" % int(side*10),o+Vector3(side,0.48,1.0),0.35,1.25)
-			solid(o+Vector3(RW-0.4,0.45,RW-0.45),Vector3(0.6,0.9,0.6),mats.wood)
-			surface(tag+"_crate",o+Vector3(RW-0.4,0.91,RW-0.45),0.5,0.5)
+			for side in [0.31,RW-0.31]:
+				fit("rack_low",o+Vector3(side,0,0.98),90.0 if side < 1.0 else -90.0)
+				blocker(o+Vector3(side,0.75,0.98),Vector3(0.45,1.5,1.42))
+				var out := 0.05 if side < 1.0 else -0.05
+				surface(tag+"_rack%d_hi" % int(side*10),o+Vector3(side+out,1.03,0.98),0.28,1.15)
+				surface(tag+"_rack%d_lo" % int(side*10),o+Vector3(side+out,0.48,0.98),0.28,1.15)
+			fit("crate",o+Vector3(RW-0.42,0,RW-0.40),rng.randf_range(-6,6))
+			fit("crate",o+Vector3(RW-0.40,0.34,RW-0.42),rng.randf_range(-10,10))
+			fit("carton_shut",o+Vector3(RW-0.42,0.685,RW-0.40),rng.randf_range(-16,16))
+			blocker(o+Vector3(RW-0.4,0.45,RW-0.42),Vector3(0.62,0.98,0.5))
+			surface(tag+"_crate",o+Vector3(RW-0.42,0.99,RW-0.40),0.3,0.2)
 		_:
-			solid(o+Vector3(0.35,0.4,RW-0.7),Vector3(0.45,0.8,0.9),mats.wood)
-			surface(tag+"_bench",o+Vector3(0.35,0.81,RW-0.7),0.35,0.8)
-			bx(o+Vector3(RW-0.2,1.6,RW-0.6),Vector3(0.06,0.06,0.8),mats.metal)
+			fit("bench",o+Vector3(0.33,0,RW-0.72),90.0)
+			blocker(o+Vector3(0.33,0.24,RW-0.72),Vector3(0.45,0.48,1.22))
+			surface(tag+"_bench",o+Vector3(0.33,0.49,RW-0.72),0.28,0.95)
+			fit("coat_rack",o+Vector3(RW-0.10,0,RW-0.86),-90.0)
 			# The coat cupboard by the front door: slats, and room for one.
-			solid(o+Vector3(RW-0.38,1.05,0.72),Vector3(0.6,2.1,1.0),mats.wood)
-			bx(o+Vector3(RW-0.69,1.05,0.72),Vector3(0.02,1.96,0.02),mats.trim)
-			for y in 9: bx(o+Vector3(RW-0.69,0.4+y*0.19,0.72),Vector3(0.015,0.03,0.84),mats.trim)
+			fit("coat_cupboard",o+Vector3(RW-0.40,0,0.72),-90.0)
+			blocker(o+Vector3(RW-0.38,1.05,0.72),Vector3(0.6,2.1,1.0))
 			hiding_place(o+Vector3(RW-1.1,0,0.72),o+Vector3(RW-0.5,1.42,0.72),90.0,"the coat cupboard")
 
 # ---------------------------------------------------------------- what lies around

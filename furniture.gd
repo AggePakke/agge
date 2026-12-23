@@ -10,7 +10,7 @@ const DIR := "res://models/furniture/"
 const PAINT := {
 	"wood":["wood","ffffff",1.4],"trim":["trim","ffffff",1.4],"pine":["pine","ffffff",1.4],"bark":["bark","ffffff",1.0],"rings":["rings","ffffff",1.0],
 	"cloth":["cloth","76876f",2.2],"cloth2":["knit","a4604a",2.6],"sheet":["sheet","ffffff",1.0],"ticking":["ticking","ffffff",2.0],"quilt":["quilt","ffffff",0.9],
-	"towel":["knit","b8674f",3.0],"curtain":["cloth","8fa3a8",1.6],"burlap":["burlap","ffffff",2.4],
+	"rug":["rug","a8655a",1.0],"towel":["knit","b8674f",3.0],"curtain":["cloth","8fa3a8",1.6],"burlap":["burlap","ffffff",2.4],
 	"canvas":["canvas","6f8892",1.0],"canvas2":["canvas","b9743f",1.0],"rope":["burlap","d8c8a0",4.0],
 	"paint":["paint","ffffff",1.0],"enamel":["enamel","ffffff",1.0],"counter":["counter","ffffff",1.6],
 	"metal":["metal","ffffff",1.2],"chrome":["metal","dfe6e8",0.8],"brass":["metal","c79a4c",1.6],"copper":["metal","c0764c",1.4],"coil":["metal","6d6461",2.0],"vice":["metal","5d7a86",1.4],
@@ -21,7 +21,7 @@ const PAINT := {
 	"glaze":["enamel","7f9a94",1.4],"grime":["rust","ffffff",2.0],
 	"coat1":["cloth","4d5f73",2.6],"coat2":["cloth","8a7446",2.6],"coat3":["cloth","5a3a35",2.6],
 	"rag":["knit","8a4438",3.0],"rag2":["knit","b59c6a",3.0],"rag3":["knit","4c5d5e",3.0],
-	"book0":["leather","b04a3c",1.6],"book1":["leather","5b7fa0",1.6],"book2":["leather","7a8a50",1.6],"book3":["leather","d0a860",1.6],"book4":["leather","6a4a5e",1.6],
+	"book0":["leather","e06a54",1.6],"book1":["leather","8ab8e0",1.6],"book2":["leather","b4c878",1.6],"book3":["leather","ffd890",1.6],"book4":["leather","b080a0",1.6],
 	"jam0":["enamel","7a2f28",1.0],"jam1":["enamel","6f7f4a",1.0],"jam2":["enamel","b5803a",1.0],
 }
 static var made := {}
@@ -59,6 +59,16 @@ static func material(name: String, colour := "") -> StandardMaterial3D:
 	made[key] = m
 	return m
 
+static func picture(which: int) -> StandardMaterial3D:
+	var key := "picture%d" % which
+	if made.has(key): return made[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(DIR+"tex/pic%d.png" % (which%6))
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.roughness = 0.6
+	made[key] = m
+	return m
+
 # colours: {"cloth":"5d6f62", ...} for this house only.
 static func make(name: String, colours := {}) -> Node3D:
 	var scene: PackedScene = load(DIR+name+".glb")
@@ -72,6 +82,7 @@ static func make(name: String, colours := {}) -> Node3D:
 
 static func put(parent: Node3D, name: String, at: Vector3, yaw := 0.0, colours := {}, size := Vector3.ONE) -> Node3D:
 	var node := make(name,colours)
+	node.set_meta("piece",name)
 	node.position = at
 	node.rotation_degrees.y = yaw
 	node.scale = size

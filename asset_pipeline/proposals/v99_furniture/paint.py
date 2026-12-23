@@ -93,4 +93,70 @@ pat = np.where(kind == 0, np.where((X + Y) % 6 < 2, 0.16, 0), np.where(kind == 1
 seam = np.where((X % c < 1) | (Y % c < 1), -0.30, np.where((X % c == c - 1) | (Y % c == c - 1), 0.10, 0))
 v = 1 + pat + seam + noise((4, 4, 0.18)) + (r.random((N, N)) - 0.5) * 0.05
 Image.fromarray(np.clip(im * v[..., None], 0, 255).astype(np.uint8)).save(os.path.join(OUT, "quilt.png"))
+# A woven rug: stripes and diamonds; greys, so the game can dye it.
+band = Y % 32
+dia = (np.abs(X % 16 - 8) + np.abs(band - 16)) % 8 < 3
+v = 0.80 + np.where(band < 4, -0.30, 0) + np.where((band >= 6) & (band < 8), 0.24, 0) + np.where((band > 9) & (band < 23) & dia, 0.22, 0) + (X % 2) * 0.04 + noise((4, 4, 0.2)) + (r.random((N, N)) - 0.5) * 0.07
+Image.fromarray(np.clip(np.array([200, 188, 170], float) * v[..., None], 0, 255).astype(np.uint8)).save(os.path.join(OUT, "rug.png"))
+
+
+# Six pictures for the walls, painted the way people bought them.
+def canvas(sky, low, h):
+    t = np.clip(Y / h, 0, 1)[..., None]
+    return np.array(sky, float) * (1 - t) + np.array(low, float) * t
+
+
+def ridge(im, h, amp, colour, seed):
+    q = np.random.default_rng(seed)
+    x = np.arange(N) / N
+    line = h + amp * sum(np.sin(2 * np.pi * x * f + q.uniform(0, 6)) / f for f in (1, 2, 5, 11))
+    m = Y > line[None]
+    im[m] = np.array(colour, float)
+    return m
+
+
+def done(im, name):
+    v = 1 + noise((9, 9, 0.16), (30, 30, 0.14)) + (r.random((N, N)) - 0.5) * 0.05
+    small = Image.fromarray(np.clip(im * v[..., None], 0, 255).astype(np.uint8)).resize((64, 64), Image.BOX)
+    small.quantize(48).convert("RGB").save(os.path.join(OUT, name + ".png"))
+
+
+im = canvas((126, 150, 160), (214, 190, 150), 70)          # a lake in the hills
+ridge(im, 56, 9, (96, 112, 120), 1); ridge(im, 66, 7, (70, 88, 78), 2)
+im[78:] = np.array((112, 134, 142)); im[78:][(X[78:] + Y[78:] * 3) % 23 < 5] = (168, 176, 168)
+ridge(im, 108, 6, (58, 66, 44), 3)
+done(im, "pic0")
+im = canvas((190, 176, 140), (222, 204, 160), 60)          # the red barn
+ridge(im, 74, 5, (150, 132, 74), 4); ridge(im, 96, 4, (118, 112, 60), 5)
+im[52:88, 38:78] = (134, 52, 40); im[66:88, 52:64] = (62, 34, 28)
+for i in range(16): im[36 + i:37 + i, 58 - i - 6:58 + i + 6] = (82, 78, 74)
+im[44:92, 84:96] = (150, 146, 136); im[38:44, 85:95] = (96, 98, 98)
+done(im, "pic1")
+im = canvas((58, 52, 44), (84, 70, 54), 128)               # a grandfather
+face = ((X - 64) / 19.0) ** 2 + ((Y - 50) / 25.0) ** 2
+im[(((X - 64) / 46.0) ** 2 + ((Y - 128) / 48.0) ** 2) < 1] = (42, 42, 48)
+im[(np.abs(X - 64) < 9) & (Y > 68) & (Y < 96)] = (206, 198, 178)
+im[face < 1] = (186, 146, 116); im[(face < 1) & (X > 70)] = (150, 112, 88)
+im[(face < 1.15) & (Y < 36)] = (188, 184, 176); im[(((X - 64) / 15.0) ** 2 + ((Y - 70) / 12.0) ** 2) < 1] = (178, 172, 160)
+for x in (56, 72): im[47:50, x - 3:x + 3] = (44, 34, 30)
+done(im, "pic2")
+im = canvas((196, 186, 160), (170, 156, 128), 128)         # flowers in a jug
+im[96:] = (120, 86, 58); im[72:104, 52:76] = (92, 116, 130)
+for x, y, q, col in ((64, 40, 13, (176, 78, 62)), (44, 52, 11, (206, 170, 84)), (84, 50, 12, (150, 92, 128)), (56, 62, 9, (212, 200, 184)), (76, 66, 9, (176, 78, 62))):
+    e = np.hypot(X - x, Y - y); im[e < q + 4] = np.where(((X + Y) % 7 < 3)[e < q + 4][:, None], np.array((78, 96, 58.)), im[e < q + 4]); im[e < q] = col; im[e < q * 0.35] = (92, 60, 40)
+done(im, "pic3")
+im = canvas((150, 158, 164), (206, 206, 200), 80)          # two boys and a boat
+im[80:] = (118, 132, 132); ridge(im, 74, 3, (86, 98, 90), 7); im[86:] = (128, 138, 136)
+hull = (np.abs(X - 64) < 40 - (Y - 84) * 0.8) & (Y > 84) & (Y < 100); im[hull] = (120, 70, 46)
+for x, col in ((50, (170, 66, 52)), (76, (66, 92, 126))): im[60:86, x - 7:x + 7] = col; im[np.hypot(X - x, Y - 53) < 7] = (206, 164, 132); im[(np.hypot(X - x, Y - 52) < 8) & (Y < 51)] = (74, 48, 32)
+done(im, "pic4")
+im = canvas((118, 126, 104), (164, 158, 118), 90)          # a stag in the mist
+ridge(im, 60, 8, (104, 112, 92), 8); ridge(im, 92, 5, (74, 78, 50), 9)
+im[(((X - 66) / 20.0) ** 2 + ((Y - 74) / 10.0) ** 2) < 1] = (92, 64, 42)
+for x in (52, 58, 74, 80): im[78:100, x:x + 3] = (76, 52, 36)
+im[48:74, 46:54] = (92, 64, 42); im[42:51, 38:52] = (92, 64, 42)
+for s in (-1, 1):
+    for i in range(18): im[42 - i, 48 + s * (2 + i // 2)] = im[42 - i, 49 + s * (2 + i // 2)] = (208, 192, 156)
+    for i in range(7): im[32 - i, 48 + s * (7 + i)] = (208, 192, 156)
+done(im, "pic5")
 print(len(os.listdir(OUT)))

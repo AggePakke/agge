@@ -196,6 +196,26 @@ func build_materials() -> void:
 
 # ---------------------------------------------------------------- helpers
 
+const Fit := preload("res://furniture.gd")
+var tints := {}            # this house's own cloth and paint (furniture.gd)
+
+# A piece of furniture. Its front faces +z; yaw 90 turns it to face +x.
+func fit(piece: String, at: Vector3, yaw := 0.0, size := Vector3.ONE, own := {}) -> Node3D:
+	return Fit.put(root,piece,at,yaw,tints if own.is_empty() else tints.merged(own,true),size)
+
+# A framed picture from the wall of somebody's living room.
+func painting(which: int, at: Vector3, yaw: float, size: Vector2, tilt := 0.0) -> Node3D:
+	var node := fit("frame",at,yaw,Vector3(size.x,size.y,1.0))
+	node.rotation_degrees.z = tilt
+	var quad := MeshInstance3D.new()
+	var face := QuadMesh.new()
+	face.size = Vector2(0.86,0.86)
+	quad.mesh = face
+	quad.position.z = 0.006
+	quad.material_override = Fit.picture(which)
+	node.add_child(quad)
+	return node
+
 func bx(at: Vector3, size: Vector3, mat: Material, parent: Node3D = null) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -326,6 +346,8 @@ func split_z(x: float, z1: float, z2: float, gaps: Array, west: Material, east: 
 var pane_tint := Color(0.26,0.31,0.46)   # what the glass lets through: night at home
 # Window on an outer wall: a view of the outside, sill, frame, curtains.
 # normal points into the room.
+var drapes := "a4604a"
+
 func window(at: Vector3, normal: Vector3, width: float = 1.1, curtains: Material = null) -> void:
 	var along_x := absf(normal.z) > 0.5
 	var yaw := 0.0
@@ -346,7 +368,7 @@ func window(at: Vector3, normal: Vector3, width: float = 1.1, curtains: Material
 	if curtains != null:
 		bx(at+normal*0.10+Vector3(0,0.66,0),side*(width+0.7)+Vector3(0,0.03,0)+depth*0.03,mats.metal)
 		for s in [-1,1]:
-			bx(at+normal*0.11+side*s*(width*0.5+0.18)+Vector3(0,-0.05,0),side*0.30+Vector3(0,1.38,0)+depth*0.05,curtains)
+			fit("shower_curtain",at+normal*0.12+side*s*(width*0.5+0.17)+Vector3(0,-1.10,0),yaw,Vector3(0.62,0.87,0.9),{"curtain":drapes})
 	# Outside face: dark glass and a white frame on the façade.
 	var out := at-normal*0.15
 	bx(out-normal*0.005,side*width+Vector3(0,1.0,0)+depth*0.01,mats.glass)
@@ -466,69 +488,42 @@ func build_house() -> void:
 # v32: smaller details so the rooms read as lived-in homes, not boxes.
 func build_details() -> void:
 	# Living room: cushions, a blanket over the arm, a wall clock, magazines.
-	for spec in [[Vector3(0.40,0.68,1.55),15.0,mats.red],[Vector3(0.40,0.68,3.2),-12.0,mats.cream],[Vector3(0.44,0.66,2.45),8.0,mats.blue]]:
-		var pillow := bx(spec[0],Vector3(0.12,0.30,0.30),spec[2])
-		pillow.rotation_degrees = Vector3(0,0,spec[1])
-	bx(Vector3(0.60,0.735,3.47),Vector3(0.72,0.03,0.22),mats.duvet)
-	bx(Vector3(0.60,0.56,3.585),Vector3(0.72,0.34,0.03),mats.duvet)
+	for spec in [[Vector3(0.42,0.50,1.55),78.0,"b8674f"],[Vector3(0.42,0.50,3.18),104.0,"d8c8a0"],[Vector3(0.44,0.50,2.45),86.0,"6d86a8"]]: fit("pillow",spec[0],spec[1],Vector3.ONE,{"cloth2":spec[2],"cloth":spec[2]})
+	fit("heap",Vector3(0.62,0.60,3.44),20.0,Vector3(1.3,0.9,0.7),{"cloth":"7f93ab"})
 	cyl(Vector3(0.075,1.95,3.75),0.17,0.04,mats.cream,Vector3(0,0,90))
 	cyl(Vector3(0.07,1.95,3.75),0.19,0.03,mats.trim,Vector3(0,0,90))
 	bx(Vector3(0.10,1.98,3.75),Vector3(0.01,0.09,0.015),mats.black)
 	bx(Vector3(0.10,1.95,3.79),Vector3(0.01,0.015,0.08),mats.black)
-	for i in 3: bx(Vector3(2.0+i*0.03,0.165+i*0.022,2.3-i*0.04),Vector3(0.3,0.02,0.22),mats.book[i])
-	# Armchair cushion and a reading lamp table beside it.
-	bx(Vector3(0.50,0.72,4.3),Vector3(0.1,0.28,0.3),mats.cream).rotation_degrees.z = 10
-	# Hall: shoes under the rack, an umbrella stand and a coat on the bench.
-	for pair in [[Vector3(7.18,0.035,3.55),mats.black],[Vector3(7.30,0.035,3.40),flat("6b4a2e")]]:
-		for d in [-0.06,0.06]: bx(pair[0]+Vector3(0,0,d),Vector3(0.26,0.07,0.09),pair[1])
-	cyl(Vector3(7.25,0.25,4.86),0.1,0.5,mats.metal,Vector3.ZERO,0.09)
-	for t in [[0.03,mats.blue],[-0.03,mats.black]]:
-		var u := cyl(Vector3(7.25+t[0],0.6,4.86),0.012,0.85,mats.black)
-		u.rotation_degrees.z = t[0]*200
-		cyl(Vector3(7.25+t[0]*2.6,1.02,4.86),0.03,0.06,t[1])
+	# Hall: shoes under the coats and an umbrella stand.
+	fit("shoes",Vector3(4.86,0.0,4.30),90.0,Vector3(0.7,1,1))
+	fit("umbrella_stand",Vector3(7.27,0,4.84),30.0)
 	# Bathroom: shower rail and curtain, taps, a proper toilet seat and paper.
-	bx(Vector3(6.0,2.0,8.19),Vector3(2.7,0.03,0.03),mats.metal)
-	for i in 6: bx(Vector3(7.02+i*0.055,1.35,8.19+(0.02 if i%2 == 0 else -0.02)),Vector3(0.06,1.3,0.02),mats.duvet)
+	bx(Vector3(6.0,2.0,8.17),Vector3(2.9,0.03,0.03),mats.metal)
+	for x in [4.92,7.05]: fit("shower_curtain",Vector3(x,0,8.17),0.0)
 	cyl(Vector3(7.2,0.80,8.86),0.025,0.12,mats.metal,Vector3(90,0,0))
 	cyl(Vector3(7.2,0.86,8.86),0.03,0.03,mats.metal)
 	cyl(Vector3(7.2,1.85,8.84),0.06,0.03,mats.metal,Vector3(80,0,0))
 	cyl(Vector3(7.2,1.35,8.9),0.012,1.0,mats.metal)
-	cyl(Vector3(4.95,0.43,6.75),0.17,0.025,mats.white,Vector3.ZERO,0.17)
-	cyl(Vector3(4.95,0.435,6.75),0.11,0.03,mats.glass,Vector3.ZERO,0.11)
-	bx(Vector3(4.79,0.66,6.75),Vector3(0.03,0.42,0.34),mats.white).rotation_degrees.z = -8
 	cyl(Vector3(4.66,0.72,7.15),0.055,0.1,mats.white,Vector3(90,0,0))
 	bx(Vector3(4.62,0.79,7.15),Vector3(0.04,0.01,0.14),mats.metal)
-	cyl(Vector3(7.38,0.97,6.55),0.012,0.12,mats.metal)
-	bx(Vector3(7.33,1.02,6.55),Vector3(0.1,0.015,0.015),mats.metal)
-	cyl(Vector3(7.4,0.94,6.80),0.03,0.09,mats.blue)
 	# Bedroom: folded blanket at the foot of the bed, slippers, a chair with clothes.
-	bx(Vector3(1.4,0.62,6.55),Vector3(1.5,0.06,0.3),mats.armchair)
-	for d in [-0.07,0.07]: bx(Vector3(1.05+d,0.025,6.15),Vector3(0.1,0.05,0.24),mats.towel)
 	var chair := Vector3(3.35,0,8.45)
-	bx(chair+Vector3(0,0.45,0),Vector3(0.42,0.04,0.42),mats.wood)
-	for sx in [-0.18,0.18]:
-		for sz in [-0.18,0.18]: bx(chair+Vector3(sx,0.22,sz),Vector3(0.04,0.44,0.04),mats.wood)
-	bx(chair+Vector3(0,0.78,0.2),Vector3(0.42,0.6,0.04),mats.wood)
-	bx(chair+Vector3(0,0.5,0.02),Vector3(0.44,0.06,0.36),mats.blue)
-	bx(chair+Vector3(0.02,0.95,0.23),Vector3(0.46,0.18,0.06),mats.armchair)
-	bx(chair+Vector3(0.02,0.7,0.26),Vector3(0.40,0.4,0.03),mats.armchair)
+	fit("chair",chair,188.0)
+	fit("heap_two",chair+Vector3(0,0.46,-0.02),70.0,Vector3(0.8,0.8,0.8),{"cloth":"5b7590"})
+	for d in [-0.07,0.07]: bx(Vector3(2.55+d,0.025,7.55),Vector3(0.1,0.05,0.24),mats.towel)
 	blocker(chair+Vector3(0,0.4,0),Vector3(0.44,0.8,0.44))
 	# Kitchen: a wall clock and a tea towel on the oven.
 	cyl(Vector3(9.75,2.0,0.07),0.15,0.04,mats.cream,Vector3(90,0,0))
 	cyl(Vector3(9.75,2.0,0.06),0.17,0.03,mats.red,Vector3(90,0,0))
 	bx(Vector3(9.75,2.03,0.10),Vector3(0.012,0.08,0.01),mats.black)
 	# Utility: a water heater, a laundry line with clothes, a mop and a broom.
-	cyl(Vector3(11.7,1.75,5.33),0.22,0.8,mats.white)
-	cyl(Vector3(11.7,1.3,5.33),0.02,0.2,mats.metal)
+	fit("boiler",Vector3(11.7,1.34,5.33),0.0)
 	bx(Vector3(9.9,2.25,7.6),Vector3(3.2,0.012,0.012),mats.white)
 	# v34: nothing hangs in front of the window beside the back door.
-	for c in [[8.3,mats.blue,0.36],[8.75,mats.towel,0.3],[9.2,mats.white,0.4],[11.05,mats.green,0.32],[11.45,mats.duvet,0.28]]:
-		bx(Vector3(c[0],2.25-c[2]*0.5,7.6),Vector3(0.36,c[2],0.02),c[1])
-		for d in [-0.15,0.15]: bx(Vector3(c[0]+d,2.26,7.6),Vector3(0.02,0.04,0.025),mats.wood)
-	for t in [[Vector3(11.86,0.7,8.6),mats.wood,-6.0],[Vector3(11.80,0.7,8.78),mats.trim,5.0]]:
-		var stick := bx(t[0],Vector3(0.03,1.4,0.03),t[1])
-		stick.rotation_degrees.x = t[2]
-	bx(Vector3(11.80,0.06,8.86),Vector3(0.28,0.1,0.1),mats.blue)
+	for c in [[8.3,"5b7590",0.36],[8.75,"c0704f",0.3],[9.2,"e8e2d2",0.4],[11.05,"6f8a5c",0.32],[11.45,"8f9fb0",0.28]]:
+		var wet := fit("towel",Vector3(c[0],2.25-c[2]*1.05,7.6),0.0,Vector3(0.62,c[2]*2.2,0.6),{"towel":c[1]})
+		wet.name = "wash"
+	fit("broom",Vector3(11.84,0,8.55),-90.0).rotation_degrees.x = -5.0
 	# Garage: real tools on the pegboard, a bicycle, a lawnmower, paint tins.
 	for tool in [[1.45,2.3,0.30,mats.wood,0.12],[1.62,2.75,0.22,mats.red,0.0],[1.55,3.55,0.26,mats.blue,0.0],[1.50,3.85,0.28,mats.wood,0.1]]:
 		bx(Vector3(16.89,tool[0],tool[1]),Vector3(0.02,tool[2],0.03),tool[3])
@@ -537,117 +532,57 @@ func build_details() -> void:
 	bx(Vector3(16.89,1.86,2.88),Vector3(0.025,0.09,0.12),mats.wood)
 	for i in 4: bx(Vector3(16.89,1.38,2.95+i*0.07),Vector3(0.02,0.12,0.02),[mats.red,mats.blue,mats.green,mats.cream][i])
 	var bike := Vector3(12.28,0,1.45)
-	for dz in [-0.5,0.5]:
-		cyl(bike+Vector3(0,0.33,dz),0.33,0.03,mats.black,Vector3(0,0,90))
-		cyl(bike+Vector3(0,0.33,dz),0.27,0.035,mats.glass,Vector3(0,0,90))
-		cyl(bike+Vector3(0,0.33,dz),0.04,0.05,mats.metal,Vector3(0,0,90))
-	var bar := bx(bike+Vector3(0,0.58,0),Vector3(0.03,0.03,0.82),mats.red)
-	bar.rotation_degrees.x = 4
-	var down := bx(bike+Vector3(0,0.46,-0.05),Vector3(0.03,0.03,0.7),mats.red)
-	down.rotation_degrees.x = -32
-	bx(bike+Vector3(0,0.55,0.38),Vector3(0.03,0.5,0.03),mats.red)
-	bx(bike+Vector3(0,0.84,0.34),Vector3(0.08,0.04,0.2),mats.black)
-	bx(bike+Vector3(0,0.62,-0.42),Vector3(0.03,0.6,0.03),mats.metal)
-	bx(bike+Vector3(0,0.92,-0.42),Vector3(0.44,0.03,0.03),mats.metal)
+	fit("bicycle",bike,90.0,Vector3(0.95,0.95,0.95))
 	blocker(bike+Vector3(0,0.45,0),Vector3(0.2,0.9,1.4))
 	var mower := Vector3(15.3,0,5.3)
-	bx(mower+Vector3(0,0.2,0),Vector3(0.48,0.16,0.56),mats.green)
-	cyl(mower+Vector3(0,0.32,0),0.1,0.1,mats.black)
-	for sx in [-0.24,0.24]:
-		for sz in [-0.22,0.22]: cyl(mower+Vector3(sx,0.09,sz),0.09,0.04,mats.black,Vector3(0,0,90))
-	for sx in [-0.18,0.18]:
-		var h_bar := bx(mower+Vector3(sx,0.55,-0.42),Vector3(0.025,0.75,0.025),mats.metal)
-		h_bar.rotation_degrees.x = -35
-	bx(mower+Vector3(0,0.86,-0.63),Vector3(0.4,0.03,0.03),mats.black)
+	fit("mower",mower,0.0)
 	blocker(mower+Vector3(0,0.25,-0.1),Vector3(0.52,0.5,0.8))
 	for i in 3: cyl(Vector3(12.9+i*0.2,0.12,6.7),0.085,0.24,[mats.metal,mats.red,mats.blue][i])
 
 func build_hall() -> void:
 	# Runner, bench, coat hooks, mirror, shoe rack and a small chest.
-	bx(Vector3(6,0.012,2.5),Vector3(1.0,0.02,3.6),mats.rug)
-	bx(Vector3(4.80,0.45,3.6),Vector3(0.44,0.05,1.2),mats.wood)
-	for z in [3.05,4.15]: bx(Vector3(4.80,0.22,z),Vector3(0.40,0.44,0.05),mats.wood)
-	bx(Vector3(4.80,0.10,3.6),Vector3(0.40,0.03,1.1),mats.wood)
+	fit("rug_long",Vector3(6,0.004,1.75),90.0,Vector3(1.05,1,0.95),{"rug":"a4584c"})
+	fit("rug_long",Vector3(6,0.004,3.45),90.0,Vector3(1.05,1,0.95),{"rug":"a4584c"})
+	fit("bench",Vector3(4.82,0,3.6),90.0)
 	blocker(Vector3(4.80,0.24,3.6),Vector3(0.44,0.48,1.2))
-	surface("hall_bench",Vector3(4.80,0.475,3.6),0.4,1.1)
-	bx(Vector3(4.62,1.78,3.6),Vector3(0.04,0.10,1.4),mats.wood)
-	for z in [3.05,3.45,3.85,4.2]: bx(Vector3(4.66,1.74,z),Vector3(0.07,0.03,0.03),mats.metal)
-	for pair in [[3.05,mats.blue],[3.45,mats.armchair],[4.2,mats.trim]]:
-		bx(Vector3(4.72,1.32,pair[0]),Vector3(0.16,0.82,0.34),pair[1])
+	surface("hall_bench",Vector3(4.82,0.488,3.6),0.32,1.05)
+	fit("coat_rack",Vector3(4.60,0,3.6),90.0)
 	bx(Vector3(7.42,1.5,3.7),Vector3(0.03,0.95,0.6),mats.wood)
 	picture(Vector3(7.40,1.5,3.7),Vector2(0.5,0.85),-90,Rect2(0.6,0.1,0.25,0.5),Color(0.55,0.62,0.62))
-	solid(Vector3(7.2,0.40,1.0),Vector3(0.5,0.8,0.9),mats.wood)
-	bx(Vector3(6.94,0.55,1.0),Vector3(0.02,0.3,0.8),mats.trim)
-	bx(Vector3(6.93,0.55,1.0),Vector3(0.03,0.04,0.2),mats.metal)
-	surface("hall_chest",Vector3(7.2,0.80,1.0),0.42,0.8)
-	solid(Vector3(7.25,0.20,4.2),Vector3(0.36,0.4,0.9),mats.trim)
-	surface("hall_shoes",Vector3(7.25,0.40,4.2),0.3,0.8)
-
-func sofa(x: float, z: float, length: float) -> void:
-	# Sofa against the west wall, facing +x, with three seat and back cushions.
-	solid(Vector3(x,0.24,z),Vector3(0.9,0.32,length),mats.sofa)
-	for i in 3:
-		var cz := z-length*0.5+0.12+(length-0.24)*(float(i)+0.5)/3.0
-		bx(Vector3(x+0.05,0.47,cz),Vector3(0.76,0.14,(length-0.24)/3.0-0.03),mats.sofa)
-		var back := bx(Vector3(x-0.27,0.80,cz),Vector3(0.20,0.52,(length-0.24)/3.0-0.03),mats.sofa)
-		back.rotation_degrees.z = 8
-	solid(Vector3(x-0.38,0.55,z),Vector3(0.16,0.86,length),mats.sofa)
-	for s in [-1,1]: solid(Vector3(x,0.48,z+s*(length*0.5-0.08)),Vector3(0.9,0.48,0.16),mats.sofa)
-	for s in [-1,1]:
-		for t in [-1,1]: bx(Vector3(x+s*0.38,0.04,z+t*(length*0.5-0.1)),Vector3(0.06,0.08,0.06),mats.trim)
-	surface("sofa",Vector3(x+0.08,0.54,z),0.5,length-0.5)
+	fit("chest",Vector3(7.18,0,1.0),-90.0,Vector3(0.97,0.885,0.98))
+	blocker(Vector3(7.2,0.40,1.0),Vector3(0.5,0.8,0.9))
+	surface("hall_chest",Vector3(7.2,0.80,1.0),0.38,0.75)
+	fit("tv_stand_small",Vector3(7.26,0,4.18),-90.0,Vector3(1.2,0.86,0.72))
+	blocker(Vector3(7.25,0.20,4.2),Vector3(0.36,0.4,0.9))
+	surface("hall_shoes",Vector3(7.25,0.415,4.18),0.26,0.75)
 
 func build_living() -> void:
-	bx(Vector3(2.0,0.012,2.4),Vector3(2.0,0.02,2.6),mats.rug)
-	bx(Vector3(2.0,0.014,2.4),Vector3(1.8,0.02,2.4),mats.armchair)
-	sofa(0.55,2.4,2.3)
-	# Coffee table.
-	solid(Vector3(2.0,0.44,2.4),Vector3(0.75,0.05,1.25),mats.wood)
-	bx(Vector3(2.0,0.14,2.4),Vector3(0.65,0.03,1.1),mats.wood)
-	for x in [1.68,2.32]:
-		for z in [1.84,2.96]: bx(Vector3(x,0.22,z),Vector3(0.05,0.44,0.05),mats.trim)
+	fit("rug_long",Vector3(2.0,0.004,2.4),90.0,Vector3(1.75,1,2.0),{"rug":"a8594a"})
+	# The sofa, against the west wall.
+	fit("sofa3",Vector3(0.58,0,2.4),90.0)
+	blocker(Vector3(0.55,0.45,2.4),Vector3(0.9,0.9,2.3))
+	surface("sofa",Vector3(0.70,0.52,2.4),0.36,1.5)
+	fit("coffee_table",Vector3(2.0,0,2.4),90.0)
 	blocker(Vector3(2.0,0.22,2.4),Vector3(0.75,0.44,1.25))
-	surface("coffee_table",Vector3(2.0,0.465,2.4),0.62,1.1)
+	surface("coffee_table",Vector3(2.0,0.472,2.4),0.60,1.05)
 	# Armchair in the north-west corner.
-	solid(Vector3(0.62,0.24,4.3),Vector3(0.8,0.32,0.8),mats.armchair)
-	bx(Vector3(0.66,0.46,4.3),Vector3(0.6,0.12,0.6),mats.armchair)
-	solid(Vector3(0.28,0.62,4.3),Vector3(0.14,0.80,0.8),mats.armchair)
-	for s in [-1,1]: solid(Vector3(0.62,0.45,4.3+s*0.33),Vector3(0.8,0.4,0.14),mats.armchair)
+	fit("armchair",Vector3(0.66,0,4.30),104.0)
+	blocker(Vector3(0.62,0.4,4.3),Vector3(0.8,0.8,0.8))
 	# Bookshelf on the south wall, east of the window.
-	solid(Vector3(3.75,1.0,0.28),Vector3(1.1,2.0,0.36),mats.trim)
-	for y in [0.06,0.52,0.98,1.44,1.92]:
-		bx(Vector3(3.75,y,0.30),Vector3(1.06,0.04,0.38),mats.wood)
-	for s in [-1,1]: bx(Vector3(3.75+s*0.54,1.0,0.30),Vector3(0.04,2.0,0.38),mats.wood)
-	books_x(Vector3(3.75,0.08,0.30),1.0,[0.0,0.46,0.92])
-	surface("bookshelf_top",Vector3(3.75,2.0,0.30),0.9,0.26)
-	surface("bookshelf_mid",Vector3(3.75,1.46,0.34),0.9,0.2)
+	fit("bookcase_tall",Vector3(3.75,0,0.28),0.0)
+	blocker(Vector3(3.75,1.0,0.28),Vector3(1.1,2.0,0.36))
+	surface("bookshelf_top",Vector3(3.75,2.005,0.30),0.9,0.26)
+	surface("bookshelf_mid",Vector3(3.75,1.465,0.34),0.9,0.2)
 	# TV unit on the east wall, well north of the hall doorway.
-	solid(Vector3(4.18,0.28,3.9),Vector3(0.48,0.56,1.4),mats.wood)
-	for z in [3.55,4.25]:
-		bx(Vector3(3.93,0.28,z),Vector3(0.02,0.44,0.62),mats.trim)
-		bx(Vector3(3.92,0.40,z),Vector3(0.03,0.03,0.12),mats.metal)
-	solid(Vector3(4.20,0.78,3.6),Vector3(0.46,0.44,0.58),mats.black)
-	bx(Vector3(3.96,0.80,3.6),Vector3(0.02,0.34,0.46),mats.glass)
-	surface("tv_unit",Vector3(4.18,0.56,4.25),0.36,0.5)
+	fit("tv_stand",Vector3(4.18,0,3.9),-90.0)
+	blocker(Vector3(4.18,0.28,3.9),Vector3(0.48,0.56,1.4))
+	fit("tv",Vector3(4.18,0.56,3.6),-90.0)
+	blocker(Vector3(4.20,0.78,3.6),Vector3(0.46,0.44,0.58))
+	surface("tv_unit",Vector3(4.18,0.565,4.25),0.34,0.46)
 	# Floor lamp, a plant and a painting.
-	cyl(Vector3(0.35,0.75,0.4),0.02,1.5,mats.metal)
-	cyl(Vector3(0.35,0.02,0.4),0.15,0.04,mats.metal)
-	cyl(Vector3(0.35,1.58,0.4),0.22,0.26,mats.cream,Vector3.ZERO,0.13)
+	fit("floor_lamp",Vector3(0.38,0,0.42),0.0)
 	plant(Vector3(3.5,0,4.6),"fern",0.6)
-	picture(Vector3(3.4,1.75,4.92),Vector2(0.8,0.5),180,Rect2(0.3,0.2,0.3,0.3),Color(0.8,0.78,0.7))
-	bx(Vector3(3.4,1.75,4.945),Vector3(0.9,0.6,0.02),mats.wood)
-
-func books_x(base: Vector3, width: float, levels: Array) -> void:
-	for y in levels:
-		var t := -width*0.5+0.04
-		while t < width*0.5-0.06:
-			var bw := rng.randf_range(0.03,0.06)
-			var bh := rng.randf_range(0.22,0.34)
-			if rng.randf() < 0.18:
-				t += 0.14
-				continue
-			bx(base+Vector3(t,y+bh*0.5,0),Vector3(bw,bh,0.22),mats.book[rng.randi()%mats.book.size()])
-			t += bw+0.006
+	painting(0,Vector3(3.4,1.75,4.93),180.0,Vector2(0.9,0.6))
 
 func plant(foot: Vector3, art: String, height: float) -> void:
 	cyl(foot+Vector3(0,0.16,0),0.15,0.32,mats.armchair,Vector3.ZERO,0.18)
@@ -657,56 +592,31 @@ func plant(foot: Vector3, art: String, height: float) -> void:
 
 func build_kitchen() -> void:
 	# Base cabinets along the east wall with doors, drawers and a plinth.
-	solid(Vector3(11.6,0.45,2.25),Vector3(0.66,0.9,3.7),mats.white)
-	bx(Vector3(11.28,0.05,2.25),Vector3(0.02,0.1,3.7),mats.trim)
-	for i in 6:
-		var z := 0.62+i*0.62
-		bx(Vector3(11.265,0.42,z),Vector3(0.02,0.56,0.58),mats.enamel)
-		bx(Vector3(11.265,0.80,z),Vector3(0.02,0.14,0.58),mats.enamel)
-		bx(Vector3(11.245,0.80,z),Vector3(0.02,0.02,0.16),mats.metal)
-		bx(Vector3(11.245,0.62,z+0.22),Vector3(0.02,0.1,0.02),mats.metal)
-	bx(Vector3(11.58,0.92,2.25),Vector3(0.74,0.05,3.74),mats.counter)
+	fit("counter_long",Vector3(11.59,0,2.25),-90.0)
+	blocker(Vector3(11.6,0.45,2.25),Vector3(0.66,0.9,3.7))
 	bx(Vector3(11.92,1.25,2.25),Vector3(0.02,0.6,3.7),mats.tile)
-	surface("counter_south",Vector3(11.55,0.945,0.9),0.5,0.9)
-	surface("counter_mid",Vector3(11.55,0.945,2.3),0.5,0.6)
-	# Sink with a tap and a hob with rings.
-	bx(Vector3(11.55,0.944,1.6),Vector3(0.5,0.01,0.6),mats.metal)
-	bx(Vector3(11.55,0.946,1.6),Vector3(0.4,0.01,0.46),mats.black)
-	cyl(Vector3(11.84,1.06,1.6),0.02,0.24,mats.metal)
-	bx(Vector3(11.74,1.17,1.6),Vector3(0.22,0.03,0.03),mats.metal)
-	bx(Vector3(11.55,0.946,3.3),Vector3(0.56,0.01,0.6),mats.black)
-	for z in [3.15,3.45]:
-		for x in [11.42,11.68]: cyl(Vector3(x,0.955,z),0.08,0.01,mats.metal)
-	bx(Vector3(11.265,0.45,3.3),Vector3(0.02,0.5,0.56),mats.glass)
+	surface("counter_south",Vector3(11.55,0.945,0.86),0.44,0.7)
+	surface("counter_mid",Vector3(11.55,0.945,2.35),0.44,0.5)
+	fit("stove",Vector3(11.59,0,3.18),-90.0)
+	fit("hood",Vector3(11.70,1.62,3.18),-90.0)
 	# Upper cabinets.
-	solid(Vector3(11.75,2.15,2.25),Vector3(0.36,0.72,3.7),mats.white)
-	for i in 6:
-		var z := 0.62+i*0.62
-		bx(Vector3(11.565,2.15,z),Vector3(0.02,0.66,0.58),mats.enamel)
-		bx(Vector3(11.55,1.88,z+0.22),Vector3(0.02,0.1,0.02),mats.metal)
+	fit("uppers_long",Vector3(11.74,1.80,2.25),-90.0)
+	blocker(Vector3(11.75,2.15,2.25),Vector3(0.36,0.72,3.7))
 	# Fridge in the north-east corner, clear of the utility doorway.
-	solid(Vector3(11.6,0.95,4.55),Vector3(0.66,1.9,0.66),mats.enamel)
-	bx(Vector3(11.265,1.32,4.55),Vector3(0.02,1.1,0.62),mats.white)
-	bx(Vector3(11.265,0.38,4.55),Vector3(0.02,0.68,0.62),mats.white)
-	bx(Vector3(11.24,1.30,4.3),Vector3(0.04,0.5,0.04),mats.metal)
-	surface("fridge_top",Vector3(11.6,1.90,4.55),0.5,0.5)
-	# Dining table with four legs and two chairs.
-	bx(Vector3(9.3,0.76,2.6),Vector3(0.9,0.05,1.3),mats.wood)
-	for x in [8.92,9.68]:
-		for z in [2.02,3.18]: bx(Vector3(x,0.37,z),Vector3(0.05,0.74,0.05),mats.trim)
+	fit("fridge",Vector3(11.59,0,4.55),-90.0)
+	blocker(Vector3(11.6,0.95,4.55),Vector3(0.66,1.9,0.66))
+	surface("fridge_top",Vector3(11.6,1.88,4.55),0.45,0.45)
+	# Dining table and two chairs.
+	fit("table_dining",Vector3(9.3,0,2.6),90.0)
 	blocker(Vector3(9.3,0.39,2.6),Vector3(0.9,0.78,1.3))
-	bx(Vector3(9.3,0.787,2.6),Vector3(0.5,0.01,0.5),mats.towel)
-	surface("kitchen_table",Vector3(9.3,0.785,2.6),0.7,1.1)
+	bx(Vector3(9.3,0.789,2.6),Vector3(0.46,0.006,0.46),Fit.material("rug","b8674f"))
+	surface("kitchen_table",Vector3(9.3,0.792,2.6),0.7,1.05)
 	for x in [8.62,9.98]:
-		var dir := -1.0 if x < 9.3 else 1.0
-		solid(Vector3(x,0.46,2.6),Vector3(0.42,0.04,0.42),mats.wood)
-		bx(Vector3(x+dir*0.19,0.78,2.6),Vector3(0.04,0.6,0.42),mats.wood)
-		for dx in [-0.17,0.17]:
-			for dz in [-0.17,0.17]: bx(Vector3(x+dx,0.22,2.6+dz),Vector3(0.04,0.44,0.04),mats.trim)
+		fit("chair",Vector3(x,0,2.6),90.0 if x < 9.3 else -78.0)
+		blocker(Vector3(x,0.46,2.6),Vector3(0.42,0.04,0.42))
 	# Pantry cupboard on the west wall, north of the hall doorway.
-	solid(Vector3(7.85,1.0,4.1),Vector3(0.56,2.0,1.1),mats.white)
-	bx(Vector3(8.135,1.0,4.1),Vector3(0.02,1.9,0.02),mats.trim)
-	for z in [4.0,4.2]: bx(Vector3(8.15,1.05,z),Vector3(0.03,0.12,0.03),mats.metal)
+	fit("larder",Vector3(7.85,0,4.1),90.0)
+	blocker(Vector3(7.85,1.0,4.1),Vector3(0.56,2.0,1.1))
 	surface("pantry_top",Vector3(7.85,2.0,4.1),0.42,0.9)
 	# Open plate shelves on the south wall.
 	bx(Vector3(10.8,1.6,0.2),Vector3(1.1,0.04,0.26),mats.wood)
@@ -717,86 +627,64 @@ func build_kitchen() -> void:
 
 func build_bathroom() -> void:
 	# Bathtub along the north wall.
-	solid(Vector3(6.0,0.29,8.55),Vector3(2.7,0.58,0.74),mats.enamel)
-	bx(Vector3(6.0,0.50,8.55),Vector3(2.5,0.17,0.56),mats.white)
-	bx(Vector3(6.0,0.42,8.55),Vector3(2.46,0.01,0.52),mats.glass)
-	surface("tub_rim",Vector3(4.82,0.58,8.55),0.12,0.5)
-	cyl(Vector3(6.0,1.2,8.9),0.02,0.5,mats.metal,Vector3(90,0,0))
+	fit("tub_long",Vector3(6.0,0,8.55),180.0,Vector3(1.27,0.86,1.0))
+	blocker(Vector3(6.0,0.29,8.55),Vector3(2.7,0.58,0.74))
+	surface("tub_rim",Vector3(4.78,0.60,8.55),0.08,0.4)
 	# Toilet on the west wall.
-	cyl(Vector3(4.9,0.2,6.75),0.18,0.4,mats.enamel,Vector3.ZERO,0.2)
-	bx(Vector3(4.92,0.41,6.75),Vector3(0.42,0.03,0.36),mats.enamel)
-	solid(Vector3(4.68,0.65,6.75),Vector3(0.18,0.44,0.44),mats.enamel)
-	blocker(Vector3(4.9,0.2,6.75),Vector3(0.4,0.4,0.36))
-	surface("cistern",Vector3(4.68,0.87,6.75),0.14,0.36)
+	fit("toilet",Vector3(4.90,0,6.75),90.0)
+	blocker(Vector3(4.86,0.4,6.75),Vector3(0.52,0.8,0.42))
+	surface("cistern",Vector3(4.68,0.875,6.75),0.12,0.3)
 	# Sink and mirror cabinet on the east wall.
-	cyl(Vector3(7.2,0.40,6.55),0.07,0.8,mats.enamel)
-	solid(Vector3(7.22,0.84,6.55),Vector3(0.44,0.10,0.56),mats.enamel)
-	bx(Vector3(7.2,0.895,6.55),Vector3(0.32,0.01,0.40),mats.glass)
-	surface("sink_edge",Vector3(7.38,0.89,6.55),0.06,0.46)
-	solid(Vector3(7.33,1.55,6.55),Vector3(0.20,0.62,0.56),mats.white)
-	bx(Vector3(7.225,1.55,6.55),Vector3(0.01,0.54,0.46),mats.glass)
-	surface("mirror_cabinet",Vector3(7.33,1.86,6.55),0.16,0.5)
+	fit("basin",Vector3(7.20,0,6.55),-90.0)
+	blocker(Vector3(7.22,0.45,6.55),Vector3(0.44,0.9,0.56))
+	surface("sink_edge",Vector3(7.36,0.885,6.36),0.06,0.14)
+	fit("mirror_cabinet",Vector3(7.33,1.24,6.55),-90.0)
+	surface("mirror_cabinet",Vector3(7.33,1.865,6.55),0.12,0.45)
 	# Towel rail, laundry basket and a bath mat.
-	bx(Vector3(7.4,1.15,7.55),Vector3(0.06,0.03,0.6),mats.metal)
-	bx(Vector3(7.36,0.95,7.55),Vector3(0.04,0.42,0.5),mats.towel)
-	solid(Vector3(5.2,0.26,7.95),Vector3(0.4,0.52,0.3),mats.wood)
-	surface("basket",Vector3(5.2,0.52,7.95),0.3,0.2)
+	fit("towel",Vector3(7.38,0.72,7.55),-90.0)
+	fit("crate",Vector3(5.2,0,7.92),0.0,Vector3(0.72,0.9,0.72))
+	fit("heap",Vector3(5.2,0.20,7.92),40.0,Vector3(0.62,1.5,0.5),{"cloth":"c7b9a0"})
+	blocker(Vector3(5.2,0.26,7.92),Vector3(0.4,0.52,0.3))
+	surface("basket",Vector3(5.2,0.40,7.92),0.24,0.14)
 	bx(Vector3(6.0,0.012,7.9),Vector3(0.8,0.02,0.5),mats.towel)
 
 func build_bedroom() -> void:
 	# Double bed against the north wall.
-	solid(Vector3(1.4,0.20,7.6),Vector3(1.6,0.34,2.5),mats.wood)
-	bx(Vector3(1.4,0.44,7.6),Vector3(1.52,0.16,2.42),mats.white)
-	bx(Vector3(1.4,0.55,7.2),Vector3(1.58,0.08,1.66),mats.duvet)
-	bx(Vector3(1.4,0.51,6.36),Vector3(1.6,0.12,0.04),mats.duvet)
-	for x in [1.0,1.8]: bx(Vector3(x,0.58,8.45),Vector3(0.62,0.14,0.36),mats.white)
-	solid(Vector3(1.4,0.65,8.9),Vector3(1.7,1.3,0.06),mats.wood)
-	surface("bed",Vector3(1.4,0.59,7.0),1.2,1.0)
+	fit("bed_double",Vector3(1.4,0,7.62),180.0)
+	blocker(Vector3(1.4,0.28,7.6),Vector3(1.6,0.56,2.5))
+	blocker(Vector3(1.4,0.65,8.9),Vector3(1.7,1.3,0.06))
+	surface("bed",Vector3(1.4,0.66,7.0),1.0,0.9)
 	# Nightstands, one with a lamp.
 	for x in [0.32,2.48]:
-		solid(Vector3(x,0.28,8.6),Vector3(0.44,0.56,0.40),mats.wood)
-		bx(Vector3(x,0.40,8.39),Vector3(0.36,0.14,0.02),mats.trim)
-	cyl(Vector3(2.48,0.68,8.65),0.03,0.24,mats.metal)
-	cyl(Vector3(2.48,0.86,8.65),0.13,0.16,mats.cream,Vector3.ZERO,0.08)
+		fit("nightstand",Vector3(x,0,8.62),180.0,Vector3(0.9,1,0.9))
+		blocker(Vector3(x,0.28,8.6),Vector3(0.44,0.56,0.40))
+	fit("table_lamp",Vector3(2.50,0.56,8.66),0.0)
 	surface("nightstand_w",Vector3(0.32,0.56,8.55),0.3,0.28)
 	surface("nightstand_e",Vector3(2.36,0.56,8.48),0.12,0.16)
 	# Wardrobe on the east wall.
-	solid(Vector3(4.15,1.05,7.5),Vector3(0.56,2.1,1.4),mats.wood)
-	bx(Vector3(3.86,1.05,7.5),Vector3(0.02,1.96,0.02),mats.trim)
-	for z in [7.4,7.6]: bx(Vector3(3.85,1.10,z),Vector3(0.03,0.16,0.03),mats.metal)
-	bx(Vector3(4.15,2.12,7.5),Vector3(0.6,0.04,1.44),mats.trim)
+	fit("wardrobe",Vector3(4.13,0,7.5),-90.0)
+	blocker(Vector3(4.15,1.05,7.5),Vector3(0.56,2.1,1.4))
 	surface("wardrobe_top",Vector3(4.15,2.14,7.5),0.4,1.2)
 	# Chest of drawers by the window.
-	solid(Vector3(0.32,0.45,5.75),Vector3(0.48,0.9,0.9),mats.wood)
-	for y in [0.18,0.45,0.72]:
-		bx(Vector3(0.565,y,5.75),Vector3(0.02,0.22,0.84),mats.trim)
-		bx(Vector3(0.58,y,5.75),Vector3(0.02,0.03,0.16),mats.metal)
+	fit("chest",Vector3(0.34,0,5.75),90.0,Vector3(0.96,1,1))
+	blocker(Vector3(0.32,0.45,5.75),Vector3(0.48,0.9,0.9))
 	surface("drawers",Vector3(0.32,0.90,5.75),0.36,0.8)
-	bx(Vector3(2.9,0.012,6.2),Vector3(1.4,0.02,1.0),mats.rug)
-	picture(Vector3(3.2,1.6,8.92),Vector2(0.6,0.45),180,Rect2(0.05,0.3,0.25,0.3),Color(0.85,0.8,0.7))
-	bx(Vector3(3.2,1.6,8.945),Vector3(0.7,0.55,0.02),mats.wood)
+	fit("rug_long",Vector3(2.9,0.004,6.2),4.0,Vector3.ONE,{"rug":"8a7aa0"})
+	painting(4,Vector3(3.2,1.6,8.93),180.0,Vector2(0.7,0.56))
 
 func build_utility() -> void:
 	# Metal shelving on the west wall.
-	metal_shelf(Vector3(7.88,0,7.0),2.4,[0.12,0.70,1.28,1.86])
+	fit("rack_tall",Vector3(7.88,0,7.0),90.0)
+	blocker(Vector3(7.88,0.98,7.0),Vector3(0.42,1.96,2.4))
 	surface("ushelf_1",Vector3(7.88,0.14,7.0),0.36,2.2)
 	surface("ushelf_2",Vector3(7.88,0.72,7.0),0.36,2.2)
 	surface("ushelf_3",Vector3(7.88,1.30,7.0),0.36,2.2)
 	surface("ushelf_4",Vector3(7.88,1.88,7.0),0.36,2.2)
 	# Washing machine and dryer on the north wall.
 	for x in [9.2,9.9]:
-		solid(Vector3(x,0.45,8.6),Vector3(0.64,0.9,0.6),mats.enamel)
-		cyl(Vector3(x,0.42,8.295),0.2,0.02,mats.metal,Vector3(90,0,0))
-		cyl(Vector3(x,0.42,8.285),0.15,0.02,mats.glass,Vector3(90,0,0))
-		bx(Vector3(x,0.82,8.30),Vector3(0.6,0.1,0.02),mats.white)
-	surface("washer",Vector3(9.55,0.90,8.6),1.1,0.4)
-
-func metal_shelf(at: Vector3, length: float, levels: Array) -> void:
-	var top: float = levels[levels.size()-1]+0.1
-	blocker(at+Vector3(0,top*0.5,0),Vector3(0.42,top,length))
-	for s in [-1,1]:
-		for t in [-1,1]: bx(at+Vector3(s*0.18,top*0.5,t*(length*0.5-0.02)),Vector3(0.03,top,0.03),mats.metal)
-	for y in levels: bx(at+Vector3(0,y,0),Vector3(0.40,0.03,length),mats.metal)
+		fit("washer",Vector3(x,0,8.6),180.0)
+		blocker(Vector3(x,0.45,8.6),Vector3(0.64,0.9,0.6))
+	surface("washer",Vector3(9.55,0.905,8.6),1.1,0.4)
 
 # ---------------------------------------------------------------- garage
 
@@ -813,43 +701,34 @@ func build_garage() -> void:
 	bx(Vector3(14.5,2.45,0.05),Vector3(3.8,0.4,0.08),mats.metal)
 	for i in 3: bx(Vector3(14.5,2.32+i*0.1,0.09),Vector3(3.8,0.02,0.01),mats.trim)
 	# Workbench with a vice and a pegboard of tools on the east wall.
-	bx(Vector3(16.6,0.88,3.0),Vector3(0.7,0.08,2.4),mats.wood)
-	for z in [1.9,4.1]:
-		for x in [16.32,16.88]: bx(Vector3(x,0.44,z),Vector3(0.06,0.88,0.06),mats.trim)
-	bx(Vector3(16.6,0.25,3.0),Vector3(0.6,0.03,2.3),mats.wood)
+	fit("workbench",Vector3(16.6,0,3.0),-90.0)
 	blocker(Vector3(16.6,0.46,3.0),Vector3(0.7,0.92,2.4))
-	bx(Vector3(16.32,0.98,2.0),Vector3(0.16,0.14,0.14),mats.blue)
 	surface("workbench",Vector3(16.62,0.92,3.2),0.44,1.6)
 	surface("bench_shelf",Vector3(16.6,0.265,3.0),0.5,2.0)
 	bx(Vector3(16.92,1.6,3.0),Vector3(0.02,1.1,2.2),mats.pegboard)
 	for spec in [[Vector3(16.9,1.75,2.3),Vector3(0.03,0.5,0.06)],[Vector3(16.9,1.6,2.7),Vector3(0.03,0.32,0.12)],[Vector3(16.9,1.8,3.2),Vector3(0.03,0.08,0.4)],[Vector3(16.9,1.45,3.7),Vector3(0.03,0.3,0.05)]]:
 		bx(spec[0],spec[1],mats.metal)
 	# Shelving on the north wall.
-	metal_shelf_x(Vector3(14.6,0,6.65),2.4,[0.12,0.75,1.38,2.0])
+	fit("rack_garage",Vector3(14.6,0,6.65),180.0)
+	blocker(Vector3(14.6,1.05,6.65),Vector3(2.4,2.1,0.42))
 	surface("gshelf_1",Vector3(14.6,0.14,6.65),2.2,0.3)
 	surface("gshelf_2",Vector3(14.6,0.77,6.65),2.2,0.3)
 	surface("gshelf_3",Vector3(14.6,1.40,6.65),2.2,0.3)
 	# Stacked tyres, an oil drum, jerry cans and a ladder on the wall.
-	for i in 3: cyl(Vector3(12.55,0.11+i*0.22,4.4),0.34,0.2,mats.black)
-	for i in 3: cyl(Vector3(12.55,0.11+i*0.22,4.4),0.16,0.21,mats.metal)
+	fit("tyres",Vector3(12.55,0,4.4),20.0)
 	surface("tires",Vector3(12.55,0.66,4.4),0.24,0.24)
 	blocker(Vector3(12.55,0.35,4.4),Vector3(0.7,0.7,0.7))
-	cyl(Vector3(16.5,0.45,6.4),0.3,0.9,mats.blue)
+	fit("drum",Vector3(16.5,0,6.4),0.0)
 	blocker(Vector3(16.5,0.45,6.4),Vector3(0.6,0.9,0.6))
 	surface("drum",Vector3(16.5,0.90,6.4),0.3,0.3)
-	for z in [5.0,5.4]: solid(Vector3(16.75,0.25,z),Vector3(0.18,0.5,0.34),mats.red)
+	for z in [5.0,5.34]:
+		fit("jerrycan",Vector3(16.75,0,z),-90.0+z*4.0)
+		blocker(Vector3(16.75,0.25,z),Vector3(0.18,0.5,0.34))
 	for y in [0.6,1.1,1.6,2.1]: bx(Vector3(12.14,y,2.5),Vector3(0.04,0.04,0.5),mats.metal)
 	for z in [2.25,2.75]: bx(Vector3(12.14,1.35,z),Vector3(0.04,2.2,0.04),mats.metal)
 	bx(Vector3(14.5,0.005,3.0),Vector3(1.2,0.01,0.8),mats.black)
-	lamp(Vector3(14.5,2.4,3.5),"dfe8e4",0.8)
+	lamp(Vector3(14.5,2.4,3.5),"dfe8e4",1.5)
 	bx(Vector3(14.5,2.66,3.5),Vector3(1.2,0.05,0.12),mats.white)
-
-func metal_shelf_x(at: Vector3, length: float, levels: Array) -> void:
-	var top: float = levels[levels.size()-1]+0.1
-	blocker(at+Vector3(0,top*0.5,0),Vector3(length,top,0.42))
-	for s in [-1,1]:
-		for t in [-1,1]: bx(at+Vector3(s*(length*0.5-0.02),top*0.5,t*0.18),Vector3(0.03,top,0.03),mats.metal)
-	for y in levels: bx(at+Vector3(0,y,0),Vector3(length,0.03,0.40),mats.metal)
 
 # ---------------------------------------------------------------- outside
 
@@ -1673,7 +1552,7 @@ func dragged_out(z) -> void:
 # ---------------------------------------------------------------- hiding
 
 func hiding_place(front: Vector3, eye: Vector3, yaw: float, name_value: String) -> void:
-	hideouts.append({"front":Vector2(front.x,front.z),"at":Vector2(eye.x,eye.z),"eye":eye,"yaw":yaw,"name":name_value,"low":name_value.contains("bed")})
+	hideouts.append({"shell":null,"front":Vector2(front.x,front.z),"at":Vector2(eye.x,eye.z),"eye":eye,"yaw":yaw,"name":name_value,"low":name_value.contains("bed")})
 
 func near_hideout():
 	var way := -camera.global_basis.z
@@ -1689,6 +1568,11 @@ func go_in(spot: Dictionary) -> void:
 	for z in stalkers():
 		if z.sees or (z.state == "chase" and z.unseen < 1.0): z.knows_hide = spot
 	hidden_in = spot
+	# From inside you look out between the slats, not at the back of a door.
+	if spot.shell == null:
+		for one in root.get_children():
+			if one is Node3D and one.has_meta("piece") and str(one.get_meta("piece")) in ["wardrobe","wardrobe_slats","coat_cupboard","larder"] and Vector2(one.position.x-spot.eye.x,one.position.z-spot.eye.z).length() < 0.6: spot.shell = one
+	if spot.shell != null: spot.shell.hide()
 	body.velocity = Vector3.ZERO
 	if h.sound != null: h.sound.yours("creak",-15.0,1.2)
 	make_noise(2.2)
@@ -1705,6 +1589,7 @@ func come_out(pulled := false) -> void:
 	var spot: Dictionary = hidden_in
 	body.position = Vector3(spot.front.x,0.02,spot.front.y)
 	hidden_in = null
+	if spot.shell != null and is_instance_valid(spot.shell): spot.shell.show()
 	hide_moving = false
 	if hide_veil != null: hide_veil.hide()
 	look_yaw = spot.yaw

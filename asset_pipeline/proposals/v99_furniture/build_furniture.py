@@ -1,6 +1,7 @@
 # v99: the furniture of every house (Agge 2026-12-23: "problemer med
 # møbelmodeller og huse"). Front faces +z, standing at y=0.
 # Run:  /opt/assetpipe/venv/bin/python build_furniture.py <out_dir> [name,name]
+import random
 import sys, os, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -400,7 +401,11 @@ def base_run(p, n, sink=None, gap=None, w=0.62, d=0.66):
     else:
         a, b = -total / 2 - 0.015, total / 2 + 0.015
         l, r = sink - 0.27, sink + 0.27
-        for x0, x1 in ((a, l), (r, b)):
+        runs = [(a, l), (r, b)]
+        if gap is not None:
+            g = -total / 2 + gap * w
+            runs = [(a, l), (r, g), (g + w, b)]
+        for x0, x1 in runs:
             p.box("counter", ((x0 + x1) / 2, 0.915, 0.005), (x1 - x0, 0.045, d + 0.05), 0.010)
         for z in (-0.29, 0.29):
             p.box("counter", (sink, 0.915, z), (0.55, 0.045, 0.14), 0.006)
@@ -418,7 +423,7 @@ def base_run(p, n, sink=None, gap=None, w=0.62, d=0.66):
 
 @piece
 def counter_long(p):
-    base_run(p, 6, sink=0.62, gap=4)
+    base_run(p, 6, sink=-0.62, gap=4)
 
 
 @piece
@@ -1013,11 +1018,89 @@ def suitcase(p):
         p.box("trim", (x, 0.21, 0), (0.035, 0.43, 0.198), 0.006)
 
 
+# ------------------------------------------------------------------ small things
+
+def _heap(p, m, w, d, h, seed):
+    r = random.Random(seed)
+    k = [(r.uniform(5, 13), r.uniform(5, 13), r.uniform(0, 6)) for _ in range(4)]
+    def f(u, v):
+        a, b = u - 0.5, v - 0.5
+        edge = max(0.0, 1 - (2 * max(abs(a), abs(b))) ** 3)
+        fold = sum(abs(sin(a * x + b * z + q)) for x, z, q in k) / 4
+        return (a * w * (1 + 0.12 * sin(b * 9 + seed)), 0.012 + edge * h * (0.35 + 0.65 * fold), b * d * (1 + 0.14 * sin(a * 8 + seed * 2)))
+    p.sheet(m, f, 12, 12, 0.008)
+
+
+@piece
+def heap(p):
+    _heap(p, "cloth", 0.52, 0.44, 0.13, 3)
+
+
+@piece
+def heap_two(p):
+    _heap(p, "cloth", 0.58, 0.42, 0.11, 8)
+    _heap(p, "towel", 0.36, 0.40, 0.16, 5)
+
+
+@piece
+def bedroll(p):
+    def f(u, v):
+        x, z = u - 0.5, v - 0.5
+        puff = 0.055 * (1 - (2 * abs(x)) ** 4) * (0.72 + 0.28 * abs(sin(z * math.pi * 6)))
+        return (x * 0.66 + 0.02 * sin(z * 5), 0.03 + puff + 0.02 * max(0, sin(x * 9 + z * 5)), z * 1.72)
+    p.sheet("cloth", f, 14, 30, 0.02)
+    p.cushion("sheet", (0.02, 0.12, -0.70), (0.44, 0.11, 0.28), turn=(0, 9, 0))
+
+
+@piece
+def rug_long(p):
+    def f(u, v):
+        x, z = u - 0.5, v - 0.5
+        lift = 0.03 * max(0, 1 - ((x - 0.42) ** 2 + (z - 0.38) ** 2) * 42)
+        return (x * 1.50, 0.010 + 0.004 * sin(x * 17 + z * 7) + lift, z * 1.0)
+    p.sheet("rug", f, 20, 14, 0.008)
+    for s in (-1, 1):
+        for i in range(32):
+            z = -0.48 + i * 0.031
+            p.box("rope", (s * 0.775, 0.008, z), (0.055, 0.006, 0.010), 0, turn=(0, R.uniform(-14, 14), 0))
+
+
+@piece
+def papers(p):
+    for i in range(5):
+        a, q = R.uniform(0, math.tau), R.uniform(0.1, 0.52)
+        cx, cz, t = cos(a) * q, sin(a) * q, R.uniform(0, math.tau)
+        k = R.uniform(0.01, 0.05)
+        def f(u, v, cx=cx, cz=cz, t=t, k=k, i=i):
+            x, z = (u - 0.5) * 0.21, (v - 0.5) * 0.29
+            return (cx + x * cos(t) - z * sin(t), 0.004 + i * 0.002 + k * max(0, v - 0.55) ** 2 * 5, cz + x * sin(t) + z * cos(t))
+        p.sheet("paper", f, 2, 6, 0.002)
+
+
+@piece
+def lamp_ceiling(p):
+    # Hangs from y 0.
+    p.cyl("black", (0, -0.02, 0), 0.05, 0.03, seg=10)
+    p.tube("black", [(0, 0, 0), (0.004, -0.12, 0), (0, -0.24, 0)], 0.006, 5)
+    p.lathe("glaze", (0, -0.40, 0), [(0.205, 0.0), (0.19, 0.03), (0.10, 0.11), (0.045, 0.14), (0.03, 0.17)], 16, caps=False)
+    p.lathe("enamel", (0, -0.40, 0), [(0.20, 0.0), (0.184, 0.028), (0.095, 0.104), (0.04, 0.13)], 16, caps=False)
+    p.lathe("shade", (0, -0.41, 0), [(0.0, 0.0), (0.03, 0.012), (0.036, 0.04), (0.018, 0.08), (0.014, 0.11)], 10)
+
+
+@piece
+def frame(p):
+    # 1 x 1; the picture goes in at z 0.008.
+    for s in (-1, 1):
+        p.box("trim", (0, s * 0.46, 0.012), (1.0, 0.08, 0.05), 0.012)
+        p.box("trim", (s * 0.46, 0, 0.012), (0.08, 0.86, 0.05), 0.012)
+    p.box("paper", (0, 0, 0.0), (0.88, 0.88, 0.006), 0)
+
+
 for name, fn in ALL.items():
     if ONLY and name not in ONLY:
         continue
     q = Piece(name)
     fn(q)
     outdoor = name in ("step_stone",)
-    q.finish(OUT, floor=not outdoor, cut=0.26 if name.startswith("bed") else 0.20)
+    q.finish(OUT, floor=not outdoor and name not in ("lamp_ceiling", "frame"), cut=0.26 if name.startswith("bed") else 0.20, dark=0.34 if name.startswith(("upper", "counter", "larder", "fridge", "stove", "washer", "mirror")) else 0.62)
 print("DONE", len(ALL))

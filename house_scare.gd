@@ -146,7 +146,7 @@ func build_mood() -> void:
 	glow.emission_enabled = true
 	glow.emission = Color("8ea4d0")
 	glow.emission_energy_multiplier = 1.4
-	hp.bx(Vector3(3.955,0.80,3.6),Vector3(0.012,0.32,0.44),glow)
+	hp.bx(Vector3(3.952,0.795,3.545),Vector3(0.012,0.30,0.39),glow)
 	tv.set_meta("screen",glow)
 	moon(Vector3(2.0,1.5,0.06),Vector3(0,0,1))
 	moon(Vector3(0.06,1.5,7.0),Vector3(1,0,0))
