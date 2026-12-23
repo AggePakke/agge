@@ -254,8 +254,10 @@ func upon(v, key: String) -> void:
 	await h.get_tree().process_frame
 	who.position += eye()+Vector3(0.03,0.0,-0.52)-who.eye()
 	who.watch(eye(),0.01,0.28)
+	# Somebody you know, and no blood in the face. The light comes from under it.
+	who.shade(Color(0.50,0.58,0.62))
 	h.nightfall.hold = false
-	v.flame.global_position = eye()+Vector3(0.24,-0.26,-0.10)
+	v.flame.global_position = eye()+Vector3(0.20,-0.46,-0.12)
 	v.match_left = 1.3
 	h.scares().hit(1.15,"breath")
 	await v.wait(1.0)
