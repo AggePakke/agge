@@ -150,9 +150,25 @@ func hit(d: Dictionary, from: Vector3) -> void:
 	say(d,"thump",-2.0,c.rng.randf_range(0.8,1.05))
 	var away: float = signf((d.mid-from).dot(d.into))
 	var t: Tween = d.pivot.create_tween()
-	t.tween_property(d.pivot,"rotation:y",d.shut_at+0.035*away,0.04)
-	t.tween_property(d.pivot,"rotation:y",d.shut_at,0.12).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	# Every blow shows: the leaf jumps, splits, and at the end the lock gives a gap.
+	split(d,HITS-d.hits)
+	var gap: float = {2:0.03,1:0.075}.get(d.hits,0.0)*away
+	t.tween_property(d.pivot,"rotation:y",d.shut_at+gap+0.06*away,0.04)
+	t.tween_property(d.pivot,"rotation:y",d.shut_at+gap,0.16).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	if d.hits <= 0: burst(d)
+
+# A crack from where the hands land, raw wood along its edge.
+func split(d: Dictionary, number: int) -> void:
+	var at := Vector2(d.width*(0.30+0.13*(number%4)),1.52-0.17*(number%3)+0.05*number)
+	var lean: float = [18.0,-31.0,9.0,-14.0,37.0,-5.0][number%6]
+	for k in 3:
+		var tall := 0.17+0.03*number-0.03*k
+		var wide := 0.012+0.002*number
+		for skin in [[wide*2.4,0.0585,"b08a5c"],[wide,0.0595,"120c09"]]:
+			var bit: MeshInstance3D = c.bx(Vector3(at.x,at.y-tall*0.5,0),Vector3(skin[0],tall,skin[1]),c.flat(skin[2]),d.pivot)
+			bit.rotation_degrees.z = lean
+		at += Vector2(sin(deg_to_rad(lean)),-cos(deg_to_rad(lean)))*tall*0.95
+		lean = -lean*0.7+6.0*k
 
 # The lock gives and the leaf hangs from its lower hinge.
 func burst(d: Dictionary) -> void:

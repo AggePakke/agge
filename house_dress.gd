@@ -264,7 +264,7 @@ static func home(hp) -> void:
 	# The wall of photos in the hall. Two boys, then one.
 	var spots := [Vector2(1.72,0.92),Vector2(1.36,0.86),Vector2(1.60,0.46),Vector2(1.94,0.52)]
 	for i in 4:
-		var p := Vector3(4.555,spots[i].x,spots[i].y)
+		var p := Vector3(4.575,spots[i].x,spots[i].y)
 		hp.bx(p,Vector3(0.02,0.27,0.33),mt.wood)
 		hp.bx(p+Vector3(0.012,0,0),Vector3(0.006,0.21,0.27),hp.flat(["8fa3a0","a39a80","7f8f78","9a8f86"][i]))
 		hp.bx(p+Vector3(0.016,-0.07,0),Vector3(0.004,0.07,0.27),hp.flat(["5c6b48","7a6a48","4c5a42","5a5048"][i]))

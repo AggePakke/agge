@@ -15,3 +15,5 @@ Built from the painted sheets in `raw/` with the ring builder of `../v79_cast` (
 - Behind the windshield the figure is flattened in depth, or the nose comes through the glass.
 - Light a face from the camera. Side light alone leaves the peephole black.
 - `undead.gd` deals from a shuffled bag, so two neighbours are never the same person.
+- v0.95: `Fig.claw` builds the hand (palm, four fingers, thumb, two joints each) and `hands(left, right, roll, roll)` in `undead_anim.py` poses it. The turn of the palm is shared by forearm and wrist. Bang and Reach go 0.3 to 0.4 m further than Press, so use Press and Slap at a pane.
+- `render.py` with `FLOOR=1` leaves out the camper's sofa, for figures that sit on the floor.

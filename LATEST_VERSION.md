@@ -10,7 +10,12 @@
 - Godot 4.7.2, open `project.godot` in this folder. Start with `START.bat` on Windows.
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
-## In Claude's copy since v0.83 (v0.94, not in `main` yet)
+## In Claude's copy since v0.83 (v0.95, not in `main` yet)
+- v0.95: `stalker.gd` is the head of every zombie in every house: doze, listen, investigate, chase, search, wary. It only knows what it saw or heard. `notice` has to fill up before it sees you, and on the way there it gives a sign (raises or turns its head, draws a breath). The house answers its questions (`clear_sight`, `light_at`, `floor_at`, `taken_ways`).
+- v0.95: `house_doors.gd`: doors you can shut. A shut door blocks sight and sound; one that hunts you breaks it down in six blows, and every blow shows. Hiding places (`hiding_place()`): cupboards and under beds. Ctrl sneaks, Q throws what you hold and makes a noise there.
+- v0.95: `house_dress.gd` furnishes the rooms, gives each house its own wallpaper and one of six stories about who lived there, and puts the photos, the height marks and Cal's things in your own house. Keep the middle third of every wall free: doors and windows go there.
+- v0.95: the fourteen undead have hands with ten joints each, and new clips: Doze, Sit, Rise, Listen, Scratch, Slap (`asset_pipeline/proposals/v87_undead`). Against glass or wood use `press_reach()` first: it makes `bang()` slap instead of hammer, so nothing goes through the pane.
+- Tests: `review/v95_paths.gd` (hundreds of walks through rolled houses, and a bot that loots), `review/v95_dead.gd` (sign, rise, scratch, door), `review/v95_house.gd` (pictures of every room), `review/v95_film.gd`.
 - v0.94: the camps have real ground (`terrain.gd`: height, paths, mud, leaves, shore; `stand()` gives the height, `wet()` the water) and six kinds: lake, creek (`mountains`), farm (`house`), woods, `roadside`, `campground` (`camps_more.gd`). The camper stands in the camp and is seen from almost everywhere. You stand a few steps out from the door (`outdoor_stop.CAMP_EYE`) and walk between at most four spots in one movement (`way()` goes round logs and fire, `in_the_way()` lists them).
 - v0.94: `chores.gd` plays every job as a scene: the thing comes forward, the work is done, you see the result, the thing goes back. Hold Space or the mouse to hurry; "Shorter scenes" in Settings. `keep()` marks things that must stay in the picture. Headless tests skip the scenes unless `STILL_HERE_CHORES=1`.
 - v0.94: sticks (`survival.sticks`, max 4) light a stove or a fire, firewood keeps it going. Sticks need no tool.
