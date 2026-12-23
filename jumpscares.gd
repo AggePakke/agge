@@ -368,7 +368,7 @@ func pick(place: String, ways: Array) -> String:
 	h.director.use(place,last_way)
 	return last_way
 
-const WAYS := {"rear":["slam","rise","twice","hang","hands","mirror"],"lens":["far","eye","slam"],"dark":["window","inside"]}
+const WAYS := {"rear":["slam","rise","twice","hang","hands","mirror"],"lens":["far","eye","slam"],"dark":["window","inside","crawl"]}
 func left(place: String) -> bool:
 	return force != "" or not h.director.fresh(place,WAYS[place]).is_empty()
 
@@ -757,8 +757,8 @@ func blackout(form := "") -> void:
 		n.snuff = 1.0
 		n.hold = false
 		return
-	if form == "inside":
-		await inside()
+	if form in ["inside","crawl"]:
+		await inside(form == "crawl")
 		n.snuff = 1.0
 		n.hold = false
 		return
@@ -808,29 +808,39 @@ func blackout(form := "") -> void:
 
 # v89: it is in here. Every time something flickers it is nearer, and you
 # never see it take a step. Then the lamps come on and there is nobody.
-func inside() -> void:
+# v0.97: crawl = it comes along the floor, and that is where you are looking.
+func inside(crawl := false) -> void:
 	var p := figure(h.world)
 	var root: Node3D = p.holder
 	var cam: Camera3D = h.camera
 	var eye: Vector3 = cam.global_position
 	root.rotation_degrees.y = 180
 	root.visible = false
-	p.body.play("Idle",0.0)
-	p.head.rotation_degrees.z = 16
+	p.body.play("Crawl" if crawl else "Idle",0.0)
+	p.head.rotation_degrees.z = 0 if crawl else 16
 	if h.get("pets") != null: h.pets.home_now()
 	var saved_rot: Vector3 = cam.rotation_degrees
 	var saved_fov: float = cam.fov
 	var light := flash(h.world,Vector3.ZERO,Color("b9cbe0"))
 	light.omni_range = 2.6
 	var steps := [Vector3(0.05,0,-3.35),Vector3(0.12,0,-0.95),Vector3(0.10,0,0.95)]
+	if crawl:
+		steps = [Vector3(-0.06,0,-1.95),Vector3(0.0,0,-0.35),Vector3(0.10,0,1.0)]
+		p.body.lift = true
+		p.body.lifted = 1.0
+		# The dog has backed into the corner behind it.
+		if h.has_dog and h.get("pets") != null and h.pets.dog != null:
+			h.v4.dog.position = Vector3(0.30,h.pets.DOG_HOME.y,-3.70)
+			h.pets.dog.play("Growl",0.0)
 	for i in steps.size():
 		root.position = steps[i]
-		var look := Transform3D(Basis(),eye).looking_at(Vector3(steps[i].x,1.62,steps[i].z),Vector3.UP).basis.get_euler()
+		var look := Transform3D(Basis(),eye).looking_at(Vector3(steps[i].x,0.42 if crawl else 1.62,steps[i].z+(0.35 if crawl else 0.0)),Vector3.UP).basis.get_euler()
+		if crawl: h.sound.put("drag",steps[i],-3.0+i*2.0,1.1)
 		var turn: Tween = h.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
 		turn.tween_property(cam,"rotation",look,0.5)
 		turn.tween_property(cam,"fov",[34.0,44.0,52.0][i],0.5)
 		await turn.finished
-		light.global_position = steps[i]+Vector3(0.45,1.95,0.95)
+		light.global_position = steps[i]+(Vector3(0.40,1.25,1.0) if crawl else Vector3(0.45,1.95,0.95))
 		root.visible = true
 		for k in 2:
 			light.light_energy = 1.5
@@ -843,7 +853,8 @@ func inside() -> void:
 	# The last one: no distance left at all.
 	p.body.play("Attack",0.0)
 	p.body.player.advance(0.12)
-	root.position += eye+Vector3(0,-0.03,-0.58)-p.body.eye()
+	var ahead := -cam.global_basis.z*0.58
+	root.position += eye+(ahead+Vector3(0,-0.02,0) if crawl else Vector3(0,-0.03,-0.58))-p.body.eye()
 	light.global_position = eye+Vector3(0.25,0.25,-0.1)
 	light.light_energy = 1.8
 	root.visible = true

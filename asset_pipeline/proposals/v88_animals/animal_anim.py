@@ -282,6 +282,96 @@ def quadruped(B, f):
             return dict(x=.02 - .025 * b, z=-.012 * b, pitch=1.5 * b, turn=dict(neck1=8 * r + 5 * b, neck2=2, head=-7 * r + 9 * b, chest=1.5, tail1=-34, tail2=-22, tail3=-14, **{"ear.L": 12 - 14 * b, "ear.R": 12 - 14 * b}),
                         side=dict(neck1=3 * wave(t, 1), head=3 * wave(t, 1), **tail_sway(t, 5, 3)), **{"fore.L": (0, 0, 0, 0)})
         B.clip("Alert", 72, alert)
+    # ---- v0.97: more to do
+    def settle_in(t, a=.16):                          # eases in from standing and out again, so a clip never starts in a pose
+        return bump(t, 0, 1, a)
+
+    up = 1.0 if not big else .6
+
+    def listen(t):                                  # frozen in the middle of a step, only the ears search
+        e = settle_in(t); l = 26 * bump(t, .22, .50) - 30 * bump(t, .56, .86); tilt = 12 * bump(t, .30, .46, .3) * (not big)
+        paw = bump(t, .10, .82, .2) * up
+        return dict(x=.012 * e, z=-.006 * paw, pitch=1.0 * e, turn=dict(neck1=9 * e, neck2=3 * e, head=-8 * e, chest=.8 * e, tail1=-12 * e * up, **ear(10 * e + 16 * bump(t, .24, .36), 10 * e + 16 * bump(t, .60, .72))),
+                    side=dict(neck1=l * .3, neck2=l * .3, head=l * .4, **{"ear.L": 26 * bump(t, .40, .62), "ear.R": -26 * bump(t, .62, .84)}), roll=dict(head=tilt),
+                    **{"fore.R": (.03 * paw, .10 * paw, -52 * paw, -92 * paw), "scap.R": 6 * paw})
+
+    def look_back(t):                               # something behind it: the whole neck comes round, the body stays
+        a = bump(t, .06, .94, .22); w = {"moose": 62, "cat": 96}.get(k, 88) * a
+        return dict(z=-.006 * a, turn=dict(neck1=5 * a, neck2=2 * a, head=-6 * a, **ear(8 * a + 12 * bump(t, .5, .6))), side=dict(spine2=5 * a, chest=7 * a, neck1=w * .36, neck2=w * .30, head=w * .34, **tail_sway(t, s["tail"], 1)),
+                    roll=dict(head=-7 * a), **{"scap.L": 0, "fore.L": (0, 0, 0, 0)})
+
+    def shake(t):                                   # water off, from the head and back to the tail
+        r = {}
+        def w(d, amp): return amp * bump(t, .10 + d, .74 + d, .22) * math.sin(2 * math.pi * (9 * t - d * 5))
+        r["head"] = w(0, 24); r["neck2"] = w(.02, 14); r["neck1"] = w(.03, 12)
+        ch = w(.06, 11); hp = w(.14, 12); r["hips"] = hp; r["spine1"] = (ch - hp) * .5; r["spine2"] = (ch - hp) * .5
+        for q in (".L", ".R"): r["scap" + q] = -ch; r["thigh" + q] = -hp
+        e = bump(t, .04, .92, .2)
+        return dict(z=-.035 * e, pitch=-1.5 * e, turn=dict(neck1=-22 * e, neck2=-6 * e, head=12 * e, **{"ear.L": -30 * e + w(0, 34), "ear.R": -30 * e - w(0, 34)}),
+                    roll=r, side={"tail%d" % (i + 1): w(.17 + .02 * i, 20 + 8 * i) for i in range(4)}, **{"fore.L": (.04 * e, 0, 0, 0), "fore.R": (.02 * e, 0, 0, 0), "hind.L": (-.03 * e, 0, 0, 0), "hind.R": (.02 * e, 0, 0, 0)})
+
+    def growl(t):                                   # low in front, stiff, trembling
+        e = 1.0; tr = .5 * wave(t, 22) + .3 * wave(t, 31); n = bump(t, .35, .62)
+        return dict(x=-.02, z=-.045 - .008 * n, pitch=-3.5, turn=dict(spine1=2.5, chest=-4, neck1=-24 - 5 * n, neck2=-6, head=19 + 3 * n + tr, tail1=-16, tail2=-10, **ear(-46 - 8 * n)),
+                    side=dict(neck1=2.5 * wave(t, 1) + tr * .6, head=2.5 * wave(t, 1), **tail_sway(t, 2.0, 2)), roll=dict(head=tr),
+                    **{"fore.L": (.07, 0, 0, 0), "fore.R": (.01, 0, 0, 0), "hind.L": (-.05, 0, 0, 0)})
+
+    def bow(t):                                     # the long stretch after a sleep: front down, rear up, then forward
+        a = bump(t, .04, .58, .32); b = bump(t, .56, .96, .35); r = 1.0 if k != "cat" else 1.12
+        p = dict(x=-.10 * a + .07 * b, z=-.035 * a + .015 * b, pitch=-(20 if k != "cat" else 25) * a * r + 2 * b, turn=dict(spine1=6 * a - 3 * b, spine2=5 * a - 3 * b, chest=2 * a, neck1=16 * a + 10 * b, neck2=8 * a, head=6 * a - 6 * b, tail1=-34 * a - 6 * b, tail2=-20 * a, **ear(-20 * a)),
+                 side=dict(tail3=10 * wave(t, 3) * a, tail4=16 * wave(t, 3, -.1) * a))
+        p["fore.L"] = (.30 * a * r, .0, 66 * a, 14 * a); p["fore.R"] = (.27 * a * r, .0, 66 * a, 14 * a)
+        p["scap.L"] = p["scap.R"] = 12 * a
+        p["hind.L"] = (-.02 * a - .13 * b, 0, -10 * b, 0); p["hind.R"] = (.01 * a - .02 * b, 0, 0, 0)
+        return p
+
+    if not big: B.clip("Stretch", 84, bow, False)
+    B.clip("Listen", 108, listen, False); B.clip("LookBack", 84, look_back, False)
+    if k in ("dog", "wolf", "fox"): B.clip("Shake", 40, shake, False, step=1); B.clip("Growl", 72, growl, step=1)
+    if k == "dog":
+        def wag(t):                                 # the whole back half goes along
+            w = wave(t, 4)
+            return dict(z=-.010 + .004 * wave(t, 8), pitch=.5, turn=dict(neck1=5, neck2=2, head=-3 + 2 * wave(t, 2), tail1=-30, tail2=-10, tail3=-6, **ear(-14)),
+                        side=dict(hips=4.5 * w, **{"thigh.L": -4.5 * w, "thigh.R": -4.5 * w}, spine1=-3 * w, spine2=-1.5 * w, neck1=4 * wave(t, 1), head=-1.5 * w + 4 * wave(t, 1), tail1=20 * w, tail2=14 * wave(t, 4, -.06), tail3=12 * wave(t, 4, -.12), tail4=12 * wave(t, 4, -.18)),
+                        **{"fore.L": (0, 0, 0, 0)})
+        B.clip("Wag", 48, wag, step=1)
+        def dig(t):                                 # rump up, both front paws going
+            e = settle_in(t, .12); p = {}
+            for leg, ph in (("fore.L", 0), ("fore.R", .5)):
+                x, z, m, tp, u, sw = gait((t * 9) % 1.0, ph, .26, .085, .55, 58); act = bump(t, .12, .52, .15) + bump(t, .62, .88, .2)
+                p[leg] = ((.10 + x * act) * e, z * act * e, (m * act + 14 * (1 - act)) * e, tp * act * e); p["scap" + leg[-2:]] = 8 * x / .13 * act * e
+            sn = bump(t, .52, .62, .4)
+            return dict(x=-.03 * e, z=-.03 * e, pitch=-13 * e, turn=dict(spine1=3 * e, chest=-2 * e, neck1=-26 * e - 8 * sn, neck2=-12 * e, head=14 * e + 4 * sn * wave(t, 12), tail1=-34 * e, tail2=-16 * e, **ear(-8 * e)),
+                        side=dict(neck1=5 * wave(t, 2) * e, **tail_sway(t, 16 * e, 5)), **p)
+        B.clip("Dig", 96, dig, False, step=1)
+    if k == "cat":
+        def lick(t):                                # sits, holds one paw up and washes it, then behind the ear
+            p = sit(0); e = bump(t, .05, .95, .14); l = .5 - .5 * math.cos(2 * math.pi * 11 * t); l *= bump(t, .16, .60, .1); rub = bump(t, .60, .90, .2); m = wave(t * 1, 9) * rub
+            p["turn"] = dict(p["turn"]); p["side"] = dict(p["side"]); p["roll"] = dict(p["roll"])
+            p["turn"]["neck1"] -= (20 + 5 * l) * e - 6 * rub; p["turn"]["neck2"] -= (14 + 4 * l) * e; p["turn"]["head"] -= (6 - 12 * l) * e; p["turn"]["ear.L"] = -30 * rub
+            p["side"]["neck1"] = 9 * e; p["side"]["head"] = 9 * e; p["roll"]["head"] = -10 * e - 12 * rub
+            x, z, mt, tp = p["fore.L"]
+            p["fore.L"] = (x + (.13 + .02 * m) * e, z + (.33 + .10 * rub + .035 * m) * e, mt - (30 + 30 * rub) * e, -(62 - 40 * l * .3) * e); p["scap.L"] = p["scap.L"] + 14 * e
+            p["roll"]["humer.L"] = -6 * e
+            return p
+        B.clip("Wash", 132, lick, False, step=1)
+        def arch(t):                                # every hair on end
+            tr = .6 * wave(t, 16); h = bump(t, .30, .55)
+            return dict(x=0, z=.045 + .01 * h, pitch=27, turn=dict(spine1=-19, spine2=-23, chest=-12 - tr, neck1=-14 - 6 * h, neck2=-4, head=22 + 6 * h, **ear(-58)), tail=(1, (118, 98, 84, 72)),
+                        side=dict(spine1=4, spine2=5, chest=6, neck1=-6 + tr, head=-9, tail3=5 * wave(t, 1), tail4=9 * wave(t, 1, -.1)), size={"tail1": 1.45},
+                        **{"hind.L": (.13, 0, 0, 0), "hind.R": (.08, 0, 0, 0), "fore.L": (-.10, 0, 0, 0), "fore.R": (-.05, 0, 0, 0)})
+        B.clip("Arch", 60, arch, step=1)
+        def cower(t):                               # as flat as a cat goes, ears gone
+            tr = .7 * wave(t, 18); b = breath(t, 6); q = LIE["cat"]
+            return dict(z=-.335 + .004 * b, pitch=1, turn=dict(spine1=5, spine2=-3, chest=-3, neck1=-22 + .6 * b, neck2=-6, head=22, **ear(-66)), tail=(.8, q["tail"]),
+                        side=dict(neck1=tr * .5, head=5 * wave(t, 1) + tr, tail1=26, tail2=34, tail3=34, tail4=30), roll={"thigh.L": 12, "thigh.R": -12, "humer.L": 6, "humer.R": -6},
+                        **{"hind.L": (.13, -.004, 66, 20), "hind.R": (.13, -.004, 66, 20), "fore.L": (.13, -.002, 62, 14), "fore.R": (.10, -.002, 62, 14)})
+        B.clip("Cower", 72, cower, step=1)
+        def jump(t):                                # gather, reach, land. The way through the air is the game's
+            c = bump(t, 0, .34, .45); f = bump(t, .30, .74, .3); l = bump(t, .68, 1, .4)
+            return dict(z=-.20 * c - .13 * l, x=-.05 * c, pitch=8 * c + 16 * f * (1 - 2 * ease((t - .40) / .3)), turn=dict(spine1=-4 * c + 6 * f, spine2=4 * f, neck1=8 * c - 6 * f, head=-4 * c + 6 * f, tail1=-20 * f - 22 * (c + l), tail2=-10 * (c + l), **ear(-12 * f)),
+                        **{"fore.L": (.24 * f, .10 * f, -30 * f, -40 * f), "fore.R": (.20 * f, .08 * f, -30 * f, -40 * f), "hind.L": (-.26 * f, .06 * f, -40 * f, -60 * f), "hind.R": (-.22 * f, .06 * f, -40 * f, -60 * f)})
+        B.clip("Jump", 24, jump, False, step=1)
     if k == "moose":                                # lowers the antlers and scrapes the ground
         def threat(t):
             c = (t * 2) % 1.0; act = bump(t, .12, .88, .15); x, z, m, tp, u, sw = gait(c, 0, .26, .07, .55, 40)

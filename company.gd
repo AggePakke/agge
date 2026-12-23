@@ -56,6 +56,7 @@ func _process(delta: float) -> void:
 		enabled = wanted(h)
 	if not enabled or h.survival == null: return
 	s = h.survival
+	if present(): manners(delta)
 	if not present() or not calm(): return
 	clock += delta
 	# v0.96: when there's something they can do for you, they say so.
@@ -74,6 +75,28 @@ func _process(delta: float) -> void:
 	h.message.text = line
 	if h.get("voices") != null: h.voices.narrated(str(p.id),line)
 	s.set_seat()
+
+# ---------- v0.97: what they do with their hands ----------
+var idle_at := 9.0
+var checked_at := 0.0
+func manners(delta: float) -> void:
+	checked_at -= delta
+	if checked_at <= 0.0:
+		checked_at = 1.1
+		s.cast.settle()
+	if not calm(): return
+	idle_at -= delta
+	if idle_at > 0.0: return
+	idle_at = randf_range(13.0,30.0)
+	var pool := ["SitWindow","SitWindow"]
+	if s.seasons.winter or s.warmth < 45: pool += ["SitWarm","SitWarm","SitWarm"]
+	if h.energy <= 1: pool += ["SitDoze","SitDoze"]
+	if s.mood >= 65 and int(s.passenger.trust) >= 60: pool.append("SitLaugh")
+	if str(s.passenger.get("weak","")) == "grief" and randf() < 0.5: pool = ["SitCry"]
+	s.cast.act(pool[randi() % pool.size()],randf_range(5.0,9.0))
+
+# The moments in words have a body too.
+const BODY := {"loud":"SitLaugh","snorer":"SitDoze","impatient":"SitPoint","worrier":"SitPoint","grief":"SitCry","frail":"SitDoze","knees":"SitShrug","hungry":"SitShrug","pills":"SitPoint"}
 
 # ---------- what happens ----------
 
@@ -169,6 +192,7 @@ func gift() -> String:
 		_:
 			s.change_mood(2)
 			line = "%s makes coffee out of almost nothing. It's terrible. You drink all of it." % n
+			s.cast.act("SitDrink",0.0,"Enamel mug")
 	line = Who.line(p,"trait",line)
 	p.gift_day = h.day
 	if h.sound != null: h.sound.sfx("pour" if t in ["scout"] else "tear",-14.0)
@@ -202,6 +226,7 @@ func flaw() -> String:
 		_:
 			line = "%s won't stop pacing. Three steps, turn, three steps." % n
 	line = Who.line(p,"flaw",line)
+	if BODY.has(w): s.cast.act(BODY[w],6.0)
 	if randf() < 0.5: s.change_mood(-2)
 	p.flaw_day = h.day
 	return line

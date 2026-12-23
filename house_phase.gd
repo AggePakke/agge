@@ -1661,6 +1661,7 @@ func gets_up(z) -> float:
 func bangs(z) -> void:
 	if zparts.has("body") and z == brain: 
 		zparts.body.pane = true
+		zparts.body.wood = true
 		zparts.body.bang()
 
 func caught(_z) -> void: die()

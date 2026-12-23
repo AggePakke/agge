@@ -156,7 +156,7 @@ func horde_close() -> void:
 		z.rotation_degrees.y = 180.0+h.rng.randf_range(-22,22)
 		var tone := (Color(0.8,0.8,0.84) if near else Color(0.68,0.68,0.73)).darkened(0.12*row)
 		z.unlit(tone*Color("93a8c0") if h.night else tone)
-		z.play("Walk" if row > 0 or i % 2 == 0 else "Reach",0.0,h.rng.randf_range(0.6,1.0))
+		z.play(z.gait if row > 0 or i % 2 == 0 else "Reach",0.0,h.rng.randf_range(0.6,1.0))
 		z.player.seek(h.rng.randf()*2.0,true)
 		figures.append(z)
 	if not seen_today:

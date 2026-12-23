@@ -387,7 +387,7 @@ func build_props(h):
 			ground.add_child(w)
 			prop_at(ground,side*rng.randf_range(4.2,5.2),100.0+i*150.0)
 			w.unlit(Color(.75,.78,.8))
-			w.play("Walk",0.0,.7)
+			w.play(w.gait,0.0,.7)
 			walkers.append(ground)
 			continue
 
@@ -1267,7 +1267,7 @@ func horde_ahead(h,time:float)->Array:
 			prop_at(n,1.1+rng.randf_range(-3.8,3.8),rz0+far)
 			z.rotation.y=PI+rng.randf_range(-.25,.25)
 			z.unlit(Color(.7,.72,.74).darkened(clampf((far-9.0)/70.0,0,.6)))
-			z.play("Walk" if i%3 else "Chase",0.0,rng.randf_range(.7,1.1))
+			z.play(z.gait if i%3 else "Chase",0.0,rng.randf_range(.7,1.1))
 			out.append(n)
 			track.append(n)
 	# v89: the far ones are pictures of three living figures, walking.
@@ -1275,7 +1275,7 @@ func horde_ahead(h,time:float)->Array:
 		var live=preload("res://live.gd").new()
 		h.add_child(live)
 		var one:Node3D=undead.make(h.rng,.88).root
-		one.play("Walk",0.0,.75+.15*k)
+		one.play(one.gait,0.0,.75+.15*k)
 		live.stage(one,Vector2i(96,120))
 		live.profile(180.0,2.0)
 		var tex:Texture2D=live.get_texture()

@@ -45,7 +45,7 @@ func _initialize() -> void:
 			before = d.used.size()
 		g.remove_meta("clicking")
 		print("yes " if yes else "no  ",d.used," habits ",d.habits," broken ",d.broken)
-		if yes: check(d.used.size() == 11,"eleven ways, each once")
+		if yes: check(d.used.size() == 12,"twelve ways, each once")
 		else: check(d.used.size() <= 1,"it came although you stayed down")
 		await create_timer(0.6).timeout
 	# The awake night: shutting your eyes, and the match.

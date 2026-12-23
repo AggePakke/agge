@@ -9,6 +9,8 @@ const HEIGHT := {"dog":0.80,"cat":0.34,"fox":0.46,"wolf":0.92,"moose":2.05,"crow
 const PACE := {"dog":[0.58,3.6],"cat":[0.26,1.9],"fox":[0.37,2.3],"wolf":[0.64,4.3],"moose":[0.77,4.9],"crow":[0.20,2.4]}
 const PROWL := 0.57
 const ONCE := ["LieDown","SitDown"]
+# v0.97: things done once and then over with (see perform()).
+const ACTS := ["Stretch","Listen","LookBack","Shake","Dig","Wash","Jump"]
 # How each clip is reached from standing, and what it settles into.
 const VIA := {"Lie":"LieDown","Sit":"SitDown"}
 const NECK := ["neck1","neck2","head"]
@@ -18,6 +20,7 @@ var player: AnimationPlayer
 var bones: Skeleton3D
 var clip := ""
 var queued := ""          # the clip that follows a sit-down or lie-down
+var afterwards := "Idle"  # and what follows an act
 var looking := false      # the head follows `target`
 var target := Vector3.ZERO
 var grip := 0.0
@@ -72,7 +75,7 @@ func play(what: String, blend := 0.3, speed := 1.0) -> void:
 	if not has(what): return
 	clip = what
 	var full := what if player.has_animation(what) else what+"-loop"
-	player.get_animation(full).loop_mode = Animation.LOOP_NONE if what in ONCE else Animation.LOOP_LINEAR
+	player.get_animation(full).loop_mode = Animation.LOOP_NONE if what in ONCE or what in ACTS else Animation.LOOP_LINEAR
 	player.play(full,blend)
 	player.speed_scale = speed
 
@@ -97,6 +100,25 @@ func rise(then := "Idle") -> void:
 	player.speed_scale = 1.0
 	player.play(down,0.15,-1.4,true)
 	queued = then
+
+# One of ACTS, once, and then back to what it was doing. Washing is done
+# sitting; the rest standing, so a lying animal gets up first.
+func perform(what: String, then := "Idle") -> void:
+	if not has(what): return
+	afterwards = then
+	if what == "Wash":
+		afterwards = "Sit"
+		if clip != "Sit":
+			settle("Sit")
+			return
+	elif clip in VIA:
+		rise(what)
+		return
+	play(what,0.28)
+	queued = afterwards
+
+func performing() -> bool:
+	return clip in ACTS and player.is_playing()
 
 func resting() -> bool:
 	return clip in ["Lie","Sit","Rest"] or queued in ["Lie","Sit"]
@@ -142,10 +164,15 @@ func _process(delta: float) -> void:
 	if queued != "" and not player.is_playing():
 		var next := queued
 		queued = ""
+		var was := clip
 		clip = ""
-		if VIA.has(next) and player.assigned_animation != VIA[next]: settle(next)
+		if next in ACTS:
+			play(next,0.2)
+			queued = afterwards
+		elif was == "Wash": play(next,0.25)
+		elif VIA.has(next) and player.assigned_animation != VIA[next]: settle(next)
 		else: play(next,0.2)
-	grip = move_toward(grip,1.0 if looking else 0.0,delta*2.2)
+	grip = move_toward(grip,1.0 if looking and not clip in ["LookBack","Wash","Shake","Dig","Stretch"] else 0.0,delta*2.2)
 	if not player.is_playing(): return
 	if grip > 0.001 and not neck.is_empty():
 		var to := bones.global_transform.affine_inverse()*target - bones.get_bone_global_pose(neck.back()).origin

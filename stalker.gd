@@ -280,7 +280,10 @@ func mood() -> String:
 	if state == "doze": return "Doze"
 	if state == "search" and wait > 0.0:
 		# At a cupboard it feels along the door. Under a bed it only listens.
-		return "Scratch" if hide != null and hide.low == false else "Listen"
+		if hide != null and hide.low == false: return "Scratch"
+		return "Listen" if hide != null else "Sniff"
+	# v0.97: stopped on its way about, it tries the air.
+	if state == "wary" and wait > 0.0: return "Sniff"
 	return ""
 
 func begin_search() -> void:

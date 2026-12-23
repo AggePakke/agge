@@ -2696,6 +2696,7 @@ func invite() -> void:
 	var name: String = passenger.name
 	# v89: the dog and the cat want to know who that is.
 	if h.get("pets") != null: h.pets.greet(h.pets.PLACES["door"])
+	cast.climb()
 	note_turn(h.day,"you let %s in" % name)
 	story.meet(passenger,"Came aboard.")
 	var text := "You open the door and let %s in. %s" % [name,talents.gift()]
@@ -2726,6 +2727,14 @@ func refuse() -> void:
 	rival.on_refused(visitor)
 	people.remember_refused(visitor)
 	visitor = {}
+	var long: float = h.guest.walk_off() if h.get("guest") != null and h.detail_mode == "peephole" else 0.0
+	if long > 0.0:
+		h.clear_choices()
+		h.message.text = ""
+		h.stage.hide_visitor_dialogue()
+		h.animation_busy = true
+		await h.get_tree().create_timer(long).timeout
+		h.animation_busy = false
 	finish_door(text)
 
 func finish_door(text: String) -> void:
@@ -3020,6 +3029,7 @@ func remove_passenger(reason: String = "") -> void:
 	if not passenger.is_empty(): note_turn(h.day,"%s was gone" % str(passenger.name))
 	# v69: everyone who rode with you leaves a polaroid above the door.
 	if keep != null: keep.remember(passenger,reason)
+	if h.get("calm") != null: h.calm.gone(passenger)
 	story.meet(passenger,"Gone.")
 	if str(passenger.get("id","")) == "crystal": painted = false   # the dye washes off
 	passenger = {}
@@ -3149,6 +3159,7 @@ func talk_feelings() -> void:
 	elif p.trust >= 70: line = Who.line(p,"happy","Good, actually. I'm glad it was your door I knocked on.")
 	var note := after_talk(2,1)
 	say(line,note)
+	cast.act("SitLaugh" if p.trust >= 70 and mood >= 50 else ("SitCry" if mood < 25 and p.trust >= 40 else "SitShrug"),4.0)
 	h.button("Back",func(): talk_menu(),h.choices)
 
 func talk_story() -> void:
@@ -3159,6 +3170,7 @@ func talk_story() -> void:
 	if p.trust < needs:
 		var note := after_talk(0,0)
 		say(Who.line(p,"later","Maybe another time."),note)
+		cast.act("SitShrug")
 	else:
 		var key: String = ["story","story2","story3"][step]
 		p.story_step = step + 1
@@ -3168,6 +3180,7 @@ func talk_story() -> void:
 			var page: String = goals.find_page("story")
 			if page != "": note += " " + page
 		say(str(p.get(key,p.story)),note)
+		cast.act(["SitWindow","SitPoint","SitCry"][step],5.0)
 		if step == 2 and roll(30):
 			change_mood(4)
 			h.message.text += " You feel closer to them. Mood +4."
@@ -3211,6 +3224,11 @@ func fulfil_want() -> void:
 		var id: String = pool[h.rng.randi_range(0,pool.size()-1)]
 		if give(id,1) > 0: gift = " Later they hand you something from their bag: %s +1." % ITEM_NAMES[id]
 	say(Who.line(p,"thanks","Thank you. Really. I won't forget it."),note + gift)
+	match want:
+		"food": cast.act("SitEat",0.0,"Canned food","L")
+		"water": cast.act("SitDrink",0.0,"Enamel mug")
+		"blanket": cast.act("SitWarm",5.0)
+		"music": cast.act("SitLaugh")
 	h.button("Back",func(): passenger_menu(),h.choices)
 
 func talk_bite() -> void:
@@ -3223,8 +3241,10 @@ func talk_bite() -> void:
 		p.confessed = true
 	elif p.bitten:
 		say(Who.line(p,"deny","No. I told you already."),"They pull their sleeve down. " + after_talk(-2,0))
+		cast.act("SitWindow")
 	else:
 		say(Who.line(p,"clean","Seriously? Again? Look at my arms, then."),"Nothing. They are hurt that you asked. " + after_talk(-4,0))
+		cast.act("SitShrug")
 	h.button("Back",func(): talk_menu(),h.choices)
 
 func talk_meal() -> void:
@@ -3235,6 +3255,7 @@ func talk_meal() -> void:
 	var bowl: bool = gear.has("Enamel bowl")
 	var note := after_talk(8 + (3 if bowl else 0),4)
 	say(Who.line(passenger,"meal","I didn't know how hungry I was." if not bowl else "From a real bowl. Like at home."),note + " You eat too.")
+	cast.act("SitEat",0.0,"Canned food","L")
 	if p_want("food"):
 		passenger.want = ""
 		h.message.text += " That was what they wanted."
@@ -3252,6 +3273,7 @@ func talk_tea() -> void:
 	hydrate(15)
 	h.clear_choices()
 	say(Who.line(passenger,"tea","Tea. Real tea. Where did you even find this?"),after_talk(6,5) + " Thirst eased.")
+	cast.act("SitDrink",0.0,"Enamel mug")
 	h.button("Back",func(): talk_menu(),h.choices)
 
 func inspect_passenger() -> void:
@@ -3311,6 +3333,7 @@ func begin_run(m: String) -> void:
 	if h.get("director") != null: h.director.reset()
 	if h.get("haunt") != null: h.haunt.reset()
 	if h.get("tales") != null: h.tales.reset()
+	if h.get("calm") != null: h.calm.reset()
 	if gale != null: gale.reset()
 	if walker != null: walker.reset()
 	h.rng.seed = RUNS.seed_for(m)

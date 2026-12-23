@@ -124,6 +124,14 @@ func _process(delta: float) -> void:
 		clear()
 		return
 	if mode == "still": return
+	if mode == "off":
+		clock += delta
+		if clock < 0.0: return
+		who.rotation_degrees.y = move_toward(who.rotation_degrees.y,off_yaw,delta*220.0)
+		if clock < 0.45: return
+		who.drive(1.5 if who.mad else 0.85)
+		who.position += who.global_basis.orthonormalized().z*delta*(1.5 if who.mad else 0.85)*0.8
+		return
 	clock += delta
 	if mode == "guest":
 		if shows("sway") and not leaned:
@@ -133,10 +141,11 @@ func _process(delta: float) -> void:
 		if shows("breath"): who.position.y = 0.012*sin(clock*7.4)
 	next -= delta
 	if mode == "edge":
+		if who.clip == "Idle": who.play("Sniff",0.5)
 		if next < 1.6 and next > 0.0: who.look = move_toward(who.look,-55.0,delta*50.0)
 		if next <= 0.0:
 			# Out of the lens, one step at a time, still looking.
-			who.play("Walk",0.4,0.8)
+			who.play(who.gait,0.4,0.8)
 			who.position.x += delta*0.42
 			if who.position.x > 1.4:
 				picture().texture = null
@@ -160,6 +169,29 @@ func _process(delta: float) -> void:
 	elif roll < 0.88: who.watch(aside(),0.45)
 	elif h.night and not leaned and h.odd.STANDS.has(str(guest.get("id",""))): lean_in()
 	else: who.watch(lens_at(),0.4)
+
+# v0.97: you said no. They answer that with their whole body, and go.
+var off_yaw := 100.0
+func walk_off() -> float:
+	if mode != "guest" or not is_instance_valid(who) or DisplayServer.get_name() == "headless": return 0.0
+	var temper: bool = str(guest.get("weak","")) in ["temper","impatient","loud"]
+	var how := "Point" if temper else ("Cry" if str(guest.get("pose","")) == "sad" else "Shrug")
+	who.watch(lens_at(),0.2)
+	who.player.speed_scale = 1.0
+	who.pose = "stand"
+	var long: float = who.act(how) if how != "Cry" else 1.6
+	if how == "Cry": who.act("Cry",9.0)
+	long = minf(long,1.8)
+	who.mad = temper
+	off_yaw = (1.0 if rng.randf() < 0.5 else -1.0)*rng.randf_range(132,158)
+	clock = -long
+	mode = "off"
+	var t := who.create_tween()
+	t.tween_interval(long-0.2)
+	t.tween_callback(func():
+		who.watch(Vector3.INF,0.3)
+		if h.sound != null: h.sound.walk("door","woods_right",6,0.36 if temper else 0.6,-9.0))
+	return long+2.5
 
 # At night some of them put their own eye to the hole.
 func lean_in() -> void:

@@ -83,3 +83,7 @@ that the pages still say CC0.
 - Wood saw.wav by Ohrwurm: https://freesound.org/people/Ohrwurm/sounds/96606/
 - wooden panel footstep 3 by Yoyodaman234: https://freesound.org/people/Yoyodaman234/sounds/223162/
 - WoodSaw1.wav by Pingel: https://freesound.org/people/Pingel/sounds/9886/
+
+## Made here
+
+`waltz.ogg` (our own tune) and `purr.ogg` are made from nothing by `tools/build_calm_sounds.py`.

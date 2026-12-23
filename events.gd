@@ -650,6 +650,7 @@ func morning() -> bool:
 	if s.quiet != null and s.quiet.card(): return true
 	if s.walker != null and s.walker.door(): return true
 	if s.quiet != null and s.quiet.today(): return false
+	if h.get("calm") != null and h.calm.card(): return true
 	if s.snare_set:
 		s.snare_set = false
 		# v68: a snare left at the last place stays there.

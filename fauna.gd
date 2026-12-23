@@ -156,7 +156,7 @@ func spook(hard := false) -> void:
 		if a.mode in ["leave","fly"]: continue
 		if not hard and a.kind == "moose" and rng.randf() < 0.6:
 			# It lifts its head and thinks about it.
-			a.node.play("Idle",0.4)
+			a.node.perform("Listen","Idle")
 			a.node.watch(c.camera.global_position)
 			a.left = rng.randf_range(3.0,6.0)
 			continue
@@ -209,6 +209,13 @@ func rest(a: Dictionary, delta: float) -> void:
 	var roll := rng.randf()
 	match a.kind:
 		"wolf":
+			if not a.get("stood",false):
+				# It is not afraid of you. It wants you to know that.
+				a["stood"] = true
+				one.play("Growl",0.4)
+				a.left = rng.randf_range(2.5,4.0)
+				if c.h.sound != null: c.h.sound.play_fx("growl",-16.0,0.9)
+				return
 			# It has seen enough. It doesn't hurry.
 			a.goal = way_out(a)
 			a.mode = "leave"
@@ -222,7 +229,12 @@ func rest(a: Dictionary, delta: float) -> void:
 			elif roll < 0.8: one.play("Idle",0.2)
 			else: stroll(a,0.6)
 		_:
-			if roll < 0.35:
+			# v0.97: listening, or something behind it.
+			if roll < 0.14:
+				one.look_away()
+				one.perform("Listen" if roll < 0.08 else "LookBack","Idle")
+			elif a.kind == "fox" and roll < 0.18: one.perform("Shake" if roll < 0.16 else "Stretch","Sit")
+			elif roll < 0.42:
 				one.look_away()
 				one.play("Eat",0.4) if a.kind == "moose" else one.rise("Eat")
 			elif roll < 0.7:

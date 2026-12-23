@@ -146,6 +146,138 @@ def animate(rig, rest, meet, has_tail=False, undead=False):
         (48, sit(64, -1, 2, 8), so.loc), (60, sit(60, 2, 0), so.loc), (74, sit(14, 5, 1.5), so.loc),
         (84, sit(16, 4, 0), so.loc), (96, sit(38), so.loc)])
 
+    acts(rig, so, arms, pose, sit)
+
+
+def acts(rig, so, arms, pose, sit):
+    """v0.97: what people do besides sitting. On the bench: getting up and
+    down, eating, drinking, warming the hands, a shrug, pointing, looking out
+    of the window behind them, laughing, crying and a bad sleep. On their
+    feet: shrug, point, laugh, cry. Hands are placed on the bent body, so they
+    find the mouth of a tall man and a small woman alike."""
+    b, H, V = so.b, so.H, Vector
+    L = b["hand.L"].length
+    me = so.ob.data
+    hd = b["head"].head_local
+    front = [v.co for i, v in enumerate(me.vertices) if so.dom[i] == "head" and abs(v.co.x) < .03 * H and hd.z + .015 * H < v.co.z < hd.z + .06 * H]
+    MOUTH = V((0, min((c.y for c in front), default=hd.y - .06 * H), hd.z + .038 * H)) - hd
+    seat_goal, seat_wide = dict(so.goal), so.elbow
+    ZERO = {"root": (0, 0, 0)}
+
+    def full(rots): return {k: (list(v) if isinstance(v, list) else [v]) for k, v in rots.items()}
+
+    def reach(rots, loc, right=None, left=None, wide=None):
+        """right / left: functions of (point, turn) giving (wrist, fingers, back of the hand)."""
+        p = full(rots); so.wide = wide or seat_wide
+        for s, g in ((".R", right), (".L", left)):
+            if g is None: continue
+            D = so.deltas(p); at = lambda n: so.point(D, n, loc)
+            goal = g(at, D) if callable(g) else g
+            p, _ = so.arm(p, loc, s, *goal)
+        return p
+
+    def lap(extra, swing=0.0, right=None, left=None, wide=None, loc=None):
+        p = {k: list(v) if isinstance(v, list) else [v] for k, v in so.base.items()}
+        for k, v in extra.items(): p[k] = p.get(k, []) + (v if isinstance(v, list) else [v])
+        if swing: p["shin.L"] = p["shin.L"] + [("X", -swing)]
+        loc = loc or so.loc
+        so.wide = seat_wide
+        return reach(p, loc, right or seat_goal[".R"], left or seat_goal[".L"], wide)
+
+    def at_mouth(sg, low=0.0, out=0.0):
+        def g(at, D):
+            m = at("head") + D["head"] @ (MOUTH + V((sg * .012 * H, -.030 * H - out, -low)))
+            f = V((-sg * .50, .28, .80)).normalized()
+            return m - f * L * .95, f, V((sg * .45, -.80, .10)).normalized()
+        return g
+
+    def at_face(sg):                                 # the palms over the eyes
+        def g(at, D):
+            m = at("head") + D["head"] @ (MOUTH + V((sg * .030 * H, -.022 * H, .012 * H)))
+            f = (D["head"] @ V((-sg * .16, .10, 1.0))).normalized()
+            return m - f * L * .35, f, (D["head"] @ V((sg * .15, -1, .1))).normalized()
+        return g
+
+    def before(sg, side, fwd, up, f, n):             # somewhere in front of the chest
+        return lambda at, D: (at("chest") + V((sg * side * H, -fwd * H, up * H)), V(f).normalized(), V(n).normalized())
+
+    def bowl(sg): return before(sg, .035, .17, .015, (-sg * .75, -.60, .05), (sg * .1, -.35, -1))
+
+    def head(z=0.0, x=0.0, y=0.0, share=.4):
+        return {"neck": [("Z", -share * z), ("X", x * .4), ("Y", y * .4)], "head": [("Z", -(1 - share) * z), ("X", x * .6), ("Y", y * .6)]}
+
+    # ---- the bench: up and down. It is as high as a counter, so it is a small hop.
+    low = [v.co.y for i, v in enumerate(me.vertices) if so.dom[i].split(".")[0] in ("hips", "thigh", "spine")]
+    off = -(max(low) + .03)
+    x, y, z = so.loc["root"]
+    st = lambda a, b_: (0, off + (y - off) * a, z * b_)
+    def way(a, lean, up=0.0, turn_=0.0):              # a: how far the legs have folded
+        p = {}
+        for s, sg in ((".L", 1), (".R", -1)):
+            k = (90 - so.slope) * a
+            p["thigh" + s] = [("X", -k - up), ("Z", 3 * sg * a)]; p["shin" + s] = [("Z", -3 * sg * a), ("X", k + up * 1.7)]; p["foot" + s] = [("X", 16 * a - up * .4)]
+        p["spine"] = [("X", -2 * a + lean * .5)]; p["chest"] = [("X", -3 * a + lean * .5)]
+        return pose(p, head(38 * a, -lean * .5))
+    edge = lambda sg: (V((sg * .16 * H, .02, .80 + .02 * H)), V((sg * .25, -.55, -.35)).normalized(), V((sg * .1, -.2, 1)).normalized())
+    down = [(1, pose(arms(), {}), {"root": st(0, 0)}),
+            (8, reach(way(.0, 14, 12), {"root": st(.05, -.012)}, edge(-1), edge(1), 1.4), {"root": st(.05, -.012)}),
+            (15, reach(way(.45, 16), {"root": st(.45, .75)}, edge(-1), edge(1), 1.4), {"root": st(.45, .75)}),
+            (22, reach(way(.92, 6), {"root": st(.95, 1.02)}, edge(-1), edge(1), 1.4), {"root": st(.95, 1.02)}),
+            (34, sit(38), so.loc)]
+    action(rig, "SitDown", down, loop=False)
+
+    # ---- eating from a bowl, drinking from a mug: one hand, twice to the mouth
+    chew = lambda k: head(30, 5 + 2.5 * k)
+    e0 = lambda k=0: lap(pose({"chest": ("X", 5)}, chew(k)), left=bowl(1), right=before(-1, .05, .19, .035, (.55, -.70, .1), (-.4, -.3, .9)))
+    e1 = lambda: lap(pose({"chest": ("X", 7)}, head(26, 9)), left=bowl(1), right=at_mouth(-1))
+    action(rig, "SitEat", [(1, sit(38), so.loc), (12, e0(), so.loc), (22, e1(), so.loc), (27, e1(), so.loc), (36, e0(), so.loc), (41, e0(1), so.loc), (46, e0(-1), so.loc), (51, e0(1), so.loc),
+                           (56, e0(-1), so.loc), (66, e1(), so.loc), (71, e1(), so.loc), (80, e0(), so.loc), (86, e0(1), so.loc), (92, e0(-1), so.loc), (108, sit(38), so.loc)], loop=False)
+    m0 = lambda z=34: lap(pose({"chest": ("X", 2)}, head(z, 3)), right=before(-1, .02, .20, .05, (.80, -.45, .1), (-.35, -.9, .1)), left=before(1, .02, .20, .035, (-.80, -.45, .1), (.35, -.9, .1)))
+    m1 = lambda t: lap(pose({"chest": ("X", -2 - t * .2)}, head(24, -4 - t)), right=at_mouth(-1, .010 * H, .012 * H), left=at_mouth(1, .022 * H, .012 * H))
+    action(rig, "SitDrink", [(1, sit(38), so.loc), (12, m0(), so.loc), (22, m0(30), so.loc), (32, m1(0), so.loc), (38, m1(12), so.loc), (50, m1(16), so.loc), (58, m1(2), so.loc), (70, m0(44), so.loc),
+                             (86, m0(56), so.loc), (102, sit(40), so.loc)], loop=False)
+    # ---- warming the hands on the bench
+    def rub(d, sh=0.0):
+        g = {}
+        for s, sg in ((".L", 1), (".R", -1)):
+            def goal(at, D, sg=sg):
+                f = V((-sg * .10, -.80, .50)).normalized(); c = at("chest") + V((sg * .0155 * H, -.215 * H, .02 * H)) + f * sg * d * .0014 * H
+                return c - f * L * .5, f, V((sg, 0, 0))
+            g[s] = goal
+        return lap(pose({"shoulder.L": ("Y", -7), "shoulder.R": ("Y", 7), "spine": ("X", 4), "chest": [("X", 5), ("Z", sh)]}, head(26 + sh, 8)), right=g[".R"], left=g[".L"], wide=1.6)
+    action(rig, "SitWarm", [(1, rub(0), so.loc), (7, rub(7), so.loc), (13, rub(-6), so.loc), (19, rub(7), so.loc), (25, rub(-6, 2.5), so.loc), (28, rub(3, -2.5), so.loc), (31, rub(0, 2), so.loc), (38, rub(7), so.loc), (48, rub(0), so.loc)])
+    # ---- the window is behind them
+    def out(z, t=0.0): return lap(pose({"spine": ("Z", -z * .16), "chest": [("Z", -z * .20), ("X", -t)]}, head(z * .64, 2 + t, share=.42)))
+    action(rig, "SitWindow", [(1, sit(38), so.loc), (18, out(118), so.loc), (40, out(122, 1.5), so.loc), (64, out(112, 0), so.loc), (90, out(121, 1.5), so.loc), (108, sit(38), so.loc)], loop=False)
+    # ---- a bad sleep: chin on the chest, a start, a mumble, away again
+    def doze(n, side, br=0.0, z=20, up=0.0): return lap(pose({"spine": [("X", 5), ("Y", side * .4)], "chest": [("X", 7 - br), ("Y", side * .6)], "shoulder.L": ("Y", -3 * up), "shoulder.R": ("Y", 3 * up)}, head(z, n, side * 1.6)))
+    action(rig, "SitDoze", [(1, doze(26, 5), so.loc), (20, doze(25, 5, 2), so.loc), (42, doze(27, 5), so.loc), (62, doze(25, 5, 2), so.loc), (70, doze(18, -2, 1, 34, 1), so.loc), (76, doze(20, -4, 0, 44, .4), so.loc),
+                            (92, doze(24, -3, 2, 30), so.loc), (112, doze(27, 1, 0), so.loc), (128, doze(25, 4, 2), so.loc), (144, doze(26, 5), so.loc)])
+    # ---- laughing and crying
+    def ha(k, h=0.0): return lap(pose({"spine": ("X", -2 - 3 * h), "chest": ("X", -4 * h + 4 * k), "shoulder.L": ("Y", -5 * k), "shoulder.R": ("Y", 5 * k)}, head(50, -15 * h + 4 * k)), right=before(-1, .03, .13 , -.035, (.9, -.15, -.1), (-.2, -1, .2)))
+    action(rig, "SitLaugh", [(1, sit(38), so.loc), (10, ha(0, .7), so.loc)] + [(14 + 5 * i, ha(1 if i % 2 == 0 else -.4, 1 - .06 * i), so.loc) for i in range(9)] + [(66, lap(head(30, 10)), so.loc), (84, sit(38), so.loc)], loop=False)
+    def sob(k, n=0): return lap(pose({"spine": ("X", 9), "chest": ("X", 14 + 3 * k), "shoulder.L": ("Y", -6 - 5 * k), "shoulder.R": ("Y", 6 + 5 * k)}, head(8, 22 + 3 * k + n)), right=at_face(-1), left=at_face(1), wide=1.4)
+    action(rig, "SitCry", [(1, sob(0), so.loc), (7, sob(1), so.loc), (12, sob(-.2), so.loc), (18, sob(1), so.loc), (24, sob(0), so.loc), (44, sob(-.5, 3), so.loc), (52, sob(.9), so.loc), (58, sob(0), so.loc), (72, sob(-.4, 2), so.loc), (84, sob(.2), so.loc), (96, sob(0), so.loc)])
+    # ---- shrug and point, sitting and standing
+    open_ = lambda sg: before(sg, .135, .15, .02, (sg * .75, -.60, .22), (sg * .25, -.15, -1))
+    lift = {"shoulder.L": ("Y", -13), "shoulder.R": ("Y", 13), "chest": ("X", -2)}
+    def far(sg, side, up):
+        def g(at, D):
+            f = V((sg * side, -1, up)).normalized(); r = (b["upperarm.L"].length + b["forearm.L"].length) * .955
+            return at("upperarm" + (".L" if sg > 0 else ".R")) + f * r, f, V((sg * .5, 0, 1)).normalized()
+        return g
+    on = lambda extra, right=None, left=None, wide=1.0: reach(pose(arms(), extra), ZERO, right, left, wide)
+    stand = lambda extra=None: pose(arms(), extra or {})
+    action(rig, "SitShrug", [(1, sit(38), so.loc), (9, lap(pose(lift, head(58, -3, 9)), right=open_(-1), left=open_(1), wide=1.4), so.loc), (22, lap(pose(lift, head(60, -2, 10)), right=open_(-1), left=open_(1), wide=1.4), so.loc), (38, sit(40, 4), so.loc)], loop=False)
+    action(rig, "Shrug", [(1, stand(), None), (9, on(pose(lift, head(0, -3, 9)), open_(-1), open_(1), 1.4), ZERO), (22, on(pose(lift, head(2, -2, 10)), open_(-1), open_(1), 1.4), ZERO), (38, stand(), None)], loop=False)
+    action(rig, "SitPoint", [(1, sit(38), so.loc), (9, lap(head(34, 2), right=before(-1, .10, .16, .04, (-.1, -1, .3), (-.7, 0, .7)), wide=1.2), so.loc), (16, lap(head(52), right=far(-1, .75, .05), wide=1.0), so.loc), (40, lap(head(60, 1), right=far(-1, .78, .07), wide=1.0), so.loc), (60, sit(40), so.loc)], loop=False)
+    action(rig, "Point", [(1, stand(), None), (9, on(head(8, 2), before(-1, .10, .16, .02, (-.1, -1, .3), (-.7, 0, .7)), None, 1.2), ZERO), (16, on(pose({"chest": ("Z", -8)}, head(26)), far(-1, .8, .02)), ZERO), (40, on(pose({"chest": ("Z", -8)}, head(20, 1)), far(-1, .82, .04)), ZERO), (60, stand(), None)], loop=False)
+    def hs(k, h=0.0): return on(pose({"spine": ("X", -2 * h), "chest": ("X", -4 * h + 4 * k), "shoulder.L": ("Y", -5 * k), "shoulder.R": ("Y", 5 * k)}, head(6, -13 * h + 4 * k)), before(-1, .03, .13, -.04, (.9, -.15, -.1), (-.2, -1, .2)), None, 1.4)
+    action(rig, "Laugh", [(1, stand(), None), (10, hs(0, .7), ZERO)] + [(14 + 5 * i, hs(1 if i % 2 == 0 else -.4, 1 - .06 * i), ZERO) for i in range(9)] + [(66, stand(head(0, 8)), None), (84, stand(), None)], loop=False)
+    def ss(k, n=0): return on(pose({"spine": ("X", 5), "chest": ("X", 9 + 3 * k), "shoulder.L": ("Y", -6 - 5 * k), "shoulder.R": ("Y", 6 + 5 * k)}, head(0, 20 + 3 * k + n)), at_face(-1), at_face(1), 1.3)
+    action(rig, "Cry", [(1, ss(0), ZERO), (7, ss(1), ZERO), (12, ss(-.2), ZERO), (18, ss(1), ZERO), (24, ss(0), ZERO), (44, ss(-.5, 3), ZERO), (52, ss(.9), ZERO), (58, ss(0), ZERO), (72, ss(-.4, 2), ZERO), (84, ss(.2), ZERO), (96, ss(0), ZERO)])
+    so.wide = seat_wide
+
 
 def export(rig, ob, path, undead=False):
     bpy.ops.object.select_all(action="DESELECT")
@@ -156,7 +288,7 @@ def export(rig, ob, path, undead=False):
                               export_apply=False, export_yup=True, export_animations=True,
                               export_animation_mode="ACTIONS", export_skins=True,
                               export_def_bones=False, export_force_sampling=True,
-                              export_optimize_animation_size=undead, export_optimize_animation_keep_anim_armature=True)
+                              export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=True)
     tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
     print("wrote", os.path.basename(path), "tris", tris, "bones", len(rig.data.bones),
           "actions", [a.name for a in bpy.data.actions])

@@ -626,6 +626,11 @@ func spawn_zombies() -> void:
 		z.brain.setup(self,node,i,"wary" if rng.randf() < 0.34 else "doze")
 		zombies.append(z)
 		if z.brain.state == "doze" and parts.has("body") and rng.randf() < 0.45: sit_down(z,cell)
+		elif parts.has("body") and i > 0 and day >= 8 and rng.randf() < 0.35:
+			# v0.97: this one has only its arms left to walk with.
+			parts.body.low = true
+			z.brain.pace *= 0.62
+			groan.position.y = 0.4
 
 # Against a wall, in a corner where there is room for the legs.
 func sit_down(z: Dictionary, cell: Vector2i) -> void:
@@ -667,6 +672,7 @@ func bangs(who) -> void:
 	if z.is_empty(): return
 	if z.parts.has("body"):
 		z.parts.body.pane = true
+		z.parts.body.wood = true
 		z.parts.body.bang()
 func gets_up(who) -> float:
 	voice(who,"wake")

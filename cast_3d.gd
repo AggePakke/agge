@@ -208,6 +208,7 @@ func hold_out(what: String, home: Node3D, choice: Dictionary, words: String) -> 
 	reach.bones = node.find_children("*","Skeleton3D",true,false)[0]
 	reach.thing = held
 	node.add_child(reach)
+	play("Sit",0.4)
 	face_you(h.camera.global_position,1.2)
 	reach.create_tween().tween_property(reach,"grip",1.0,0.9).set_trans(Tween.TRANS_SINE)
 
@@ -236,11 +237,111 @@ func sit_down() -> void:
 	node.rotation_degrees = Vector3(0,90,0)
 	play("Sit")
 
-func play(clip: String) -> void:
+# Up on the bench, the way you get up on something that high.
+func climb() -> void:
+	if seated(): act("SitDown")
+
+func play(clip: String, blend := 0.0, once := false) -> float:
+	turns += 1
+	drop()
 	var player: AnimationPlayer = node.find_children("*","AnimationPlayer",true,false)[0]
 	if not player.has_animation(clip): clip += "-loop"
-	player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-	player.play(clip)
+	if not player.has_animation(clip): return 0.0
+	player.get_animation(clip).loop_mode = Animation.LOOP_NONE if once else Animation.LOOP_LINEAR
+	player.play(clip,blend)
+	return player.get_animation(clip).length
+
+# ---------- v0.97: what they do on the bench ----------
+# act("SitEat") plays once and goes back to sitting; a loop (SitWarm, SitDoze,
+# SitCry) goes on for `seconds`. thing: a model from weapon_models.gd in the
+# hand while it lasts. Nothing happens to somebody who isn't on the bench, or
+# who is holding something out to you.
+const LOOPS := ["SitWarm","SitDoze","SitCry"]
+var turns := 0             # goes up with every new clip, so an old one can't end it
+var carried: Node
+
+func seated() -> bool:
+	return visible() and reach == null and node.position.distance_to(SOFA_EDGE-h.companion.position) < 0.05
+
+func act(clip: String, seconds := 0.0, thing := "", side := "R") -> float:
+	if not seated(): return 0.0
+	if turn != null and is_instance_valid(turn) and clip in ["SitCry","SitDrink","SitWindow","SitDoze"]: let_go(0.4)
+	var long := play(clip,0.35,not clip in LOOPS)
+	if long <= 0.0: return 0.0
+	if clip in LOOPS: long = maxf(seconds,long)
+	if thing != "": carry(thing,side,long)
+	var mine := turns
+	h.get_tree().create_timer(long,false).timeout.connect(func():
+		if mine == turns and visible(): play(resting(),0.45))
+	return long
+
+func acting() -> bool:
+	if not visible(): return false
+	var now: String = node.find_children("*","AnimationPlayer",true,false)[0].assigned_animation
+	return not now.trim_suffix("-loop") in ["Sit","SitDoze","Idle"]
+
+# Asleep at night, unless something is going on, or they never sleep.
+func resting() -> String:
+	if not h.night or h.survival.has_weakness("pills") or str(h.survival.passenger.get("id","")) == "vince": return "Sit"
+	if turn != null and is_instance_valid(turn) and turn.grip > 0.5: return "Sit"
+	var s = h.survival
+	return "Sit" if h.event_active and s.current_event != "" and not s.current_event in s.CALM_EVENTS else "SitDoze"
+
+# Called now and then: from sitting to dozing and back.
+func settle() -> void:
+	if not seated() or acting(): return
+	var now: String = node.find_children("*","AnimationPlayer",true,false)[0].assigned_animation.trim_suffix("-loop")
+	if now in ["Sit","SitDoze"] and now != resting(): play(resting(),1.2)
+
+class Carry extends Node:
+	var bones: Skeleton3D
+	var thing: Node3D
+	var side := "R"
+	func _ready() -> void: process_priority = 102
+	func _process(_d: float) -> void:
+		if not is_instance_valid(bones) or not is_instance_valid(thing): return
+		var hand := bones.get_bone_global_pose(bones.find_bone("hand."+side)).origin
+		var fore := bones.get_bone_global_pose(bones.find_bone("forearm."+side)).origin
+		var other := bones.get_bone_global_pose(bones.find_bone("hand."+("L" if side == "R" else "R"))).origin
+		var at := hand+(hand-fore).normalized()*0.07
+		# Held between both hands when both are there.
+		if hand.distance_to(other) < 0.26: at = at.lerp((hand+other)*0.5,0.6)
+		thing.global_position = bones.global_transform*(at+Vector3(0,0.03,0.045))
+		var head := bones.get_bone_global_pose(bones.find_bone("head")).origin
+		var tip := clampf(1.0-(head.y+0.02-at.y)*6.0,0.0,1.0)
+		thing.rotation_degrees = Vector3(0,90,0)+Vector3(0,0,38.0*tip)
+
+func carry(what: String, side: String, long: float) -> void:
+	var m: Node3D = preload("res://weapon_models.gd").model_for(what)
+	if m == null: return
+	var c := Carry.new()
+	c.bones = node.find_children("*","Skeleton3D",true,false)[0]
+	c.side = side
+	c.thing = m
+	c.add_child(m)
+	node.add_child(c)
+	carried = c
+	# It comes up from beside them, and goes back there.
+	m.scale = Vector3.ONE*0.01
+	var t := m.create_tween()
+	t.tween_interval(0.25)
+	t.tween_property(m,"scale",Vector3.ONE*1.1,0.2)
+	t.tween_interval(maxf(0.1,long-1.0))
+	t.tween_property(m,"scale",Vector3.ONE*0.01,0.2)
+	t.tween_callback(drop)
+
+func drop() -> void:
+	if carried != null and is_instance_valid(carried): carried.queue_free()
+	carried = null
+
+# The head lets go of you instead of snapping back.
+func let_go(seconds := 0.5) -> void:
+	var old := turn
+	turn = null
+	if old == null or not is_instance_valid(old): return
+	var t := old.create_tween()
+	t.tween_property(old,"grip",0.0,seconds).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(old.queue_free)
 
 func face_now() -> Vector3:
 	var bones: Skeleton3D = node.find_children("*","Skeleton3D",true,false)[0]

@@ -61,6 +61,20 @@ func play(what: String, blend := 0.3, speed := 1.0) -> void:
 	player.play(full,blend)
 	player.speed_scale = speed
 
+# v0.97: Shrug, Point, Laugh once, or Cry for a while, and back to standing.
+var acts := 0
+func act(what: String, seconds := 0.0) -> float:
+	var full := what if player.has_animation(what) else what+"-loop"
+	if not player.has_animation(full): return 0.0
+	acts += 1
+	var mine := acts
+	var speed := player.speed_scale
+	play(what,0.25)
+	if full == what: player.get_animation(full).loop_mode = Animation.LOOP_NONE
+	var long: float = maxf(seconds,player.get_animation(full).length)
+	get_tree().create_timer(long,false).timeout.connect(func(): if mine == acts: play("Idle",0.4,speed))
+	return long
+
 func shade(tone: Color, flat := false) -> void:
 	for m in find_children("*","MeshInstance3D",true,false):
 		if flat: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -121,19 +135,23 @@ func swing(bone: String, angle: float) -> void:
 	bones.set_bone_pose_rotation(b,((above.inverse()*add*above).get_rotation_quaternion()*bones.get_bone_pose_rotation(b)).normalized())
 
 var gait := 0.0            # 0 standing still to 1 walking
+var mad := false          # walks off with the shoulders up and both fists
 func _process(delta: float) -> void:
 	gait = move_toward(gait,1.0 if pace > 0.05 else 0.0,delta*4.0)
 	if gait > 0.0:
 		# One round of the legs covers about 1.35 m at this height.
 		stride = fmod(stride+maxf(pace,0.4)*delta/(1.35*scale.y),1.0)
-		var wide := gait*clampf(0.26+pace*0.12,0.26,0.55)
+		var wide := gait*clampf(0.26+pace*0.12,0.26,0.55)*(1.25 if mad else 1.0)
+		if mad:
+			swing("chest",0.16*gait)
+			swing("head",0.10*gait)
 		for side in ["L","R"]:
 			var p := (stride+(0.0 if side == "L" else 0.5))*TAU
 			swing("thigh."+side,-wide*sin(p))
 			swing("shin."+side,gait*(0.10+0.85*wide*maxf(0.0,cos(p))*1.6))
 			swing("foot."+side,-gait*0.35*maxf(0.0,cos(p))*wide)
 			swing("upperarm."+side,wide*0.7*sin(p))
-			swing("forearm."+side,-gait*0.18)
+			swing("forearm."+side,-gait*(0.95 if mad else 0.18))
 		bones.position.y = -0.018*gait*(1.0-cos(stride*TAU*2.0))
 	if clip != "Idle" or gait > 0.3: return
 	if pose == "hold":

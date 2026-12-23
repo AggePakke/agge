@@ -29,7 +29,14 @@ var lift := false          # sitting, and something made it raise its head
 var lifted := 0.0
 var twitch := 0.0
 var next_twitch := 2.0
-var mood := ""            # what it does when it stands still: Doze, Sit, Listen, Scratch
+var mood := ""            # what it does when it stands still: Doze, Sit, Listen, Scratch, Sniff
+# v0.97: not everybody walks alike. [clip, metres a round, seconds a round]
+const GAITS := {"Walk":[1.35,1.96],"Lurch":[1.18,1.58],"Limp":[1.12,1.75]}
+var gait := "Walk"
+var low := false           # on its belly. It never gets up again
+var wood := false          # a door, not a pane: it pulls as well as it hits
+var trip := 12.0           # metres to the next stumble
+signal stumbled
 
 static func available() -> bool:
 	return ResourceLoader.exists("res://models/undead/%s.glb" % KINDS[0])
@@ -65,6 +72,8 @@ func setup(who: String, size: float) -> void:
 		add_child(n)
 		parts[key] = n
 	process_priority = 100
+	gait = ["Walk","Lurch","Limp"][KINDS.find(who) % 3]
+	trip = randf_range(5.0,22.0)
 	play("Idle",0.0)
 	player.seek(randf()*player.current_animation_length,true)
 
@@ -104,7 +113,7 @@ func play(name_: String, blend := 0.25, speed := 1.0) -> void:
 		return
 	clip = name_
 	var full := name_ if player.has_animation(name_) else name_+"-loop"
-	player.get_animation(full).loop_mode = Animation.LOOP_NONE if name_ in ["Attack","Fall","Rise"] else Animation.LOOP_LINEAR
+	player.get_animation(full).loop_mode = Animation.LOOP_NONE if name_ in ["Attack","Fall","Rise","Stumble"] else Animation.LOOP_LINEAR
 	player.play(full,blend)
 	player.speed_scale = speed
 
@@ -115,10 +124,24 @@ func drive(delta: float, speed: float, reach := 0.0, turn := 0.0) -> void:
 	if busy > 0.0:
 		busy -= delta
 		return
+	if low:
+		# One round of the arms hauls it about 0.62 m.
+		if speed > 0.02 or clip != "Crawl": play("Crawl",0.3,clampf(speed/(0.62*scale.y)*1.79,0.0,2.4))
+		else: player.speed_scale = 0.16
+		return
 	if speed > 0.02:
 		var pace := speed/(STRIDE*scale.y)
+		trip -= speed*delta
+		if trip <= 0.0:
+			trip = randf_range(9.0,26.0)
+			if reach < 0.45:
+				clip = ""
+				play("Stumble",0.15)
+				busy = 1.25
+				stumbled.emit()
+				return
 		if reach > 0.45: play("Chase",0.25,clampf(pace*1.25,0.5,2.2))
-		else: play("Walk",0.3,clampf(pace*1.96,0.4,2.2))
+		else: play(gait,0.3,clampf(speed/(GAITS[gait][0]*scale.y)*GAITS[gait][1],0.4,2.2))
 	elif reach > 0.45: play("Reach",0.3)
 	else: play(mood if mood != "" else "Idle",0.3 if mood == "Listen" else 0.6)
 
@@ -130,6 +153,7 @@ func rise() -> float:
 	return busy
 
 func lunge() -> void:
+	if low: return
 	if down or clip == "Attack" and busy > 0.0: return
 	clip = ""
 	play("Attack",0.08,1.35)
@@ -137,7 +161,12 @@ func lunge() -> void:
 
 # A fist lands on the pane or the door this very moment.
 func bang() -> void:
-	if down: return
+	if down or low: return
+	if wood and randf() < 0.45:
+		# The handle, with everything it weighs.
+		play("Pull",0.12)
+		player.seek(9.0/24.0,true)
+		return
 	if pane:
 		play("Slap",0.05)
 		player.seek((4.0 if randf() < 0.5 else 11.0)/24.0,true)
@@ -150,7 +179,7 @@ func press() -> void:
 	play("Press",0.0)
 
 func stagger() -> void:
-	if down: return
+	if down or low: return
 	clip = ""
 	play("Fall",0.05,1.3)
 	busy = 0.22
@@ -158,6 +187,9 @@ func stagger() -> void:
 func fall() -> void:
 	if down: return
 	down = true
+	if low:
+		player.speed_scale = 0.0
+		return
 	clip = ""
 	play("Fall",0.05,1.2)
 
@@ -166,6 +198,9 @@ func get_up() -> float:
 	if not down: return 0.0
 	down = false
 	clip = ""
+	if low:
+		play("Crawl",0.2)
+		return 0.8
 	player.speed_scale = 1.0
 	player.play("Fall",0.0,-1.1,true)
 	busy = player.get_animation("Fall").length/1.1

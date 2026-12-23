@@ -336,7 +336,7 @@ func shadows_pass(count: int, who: String, height: float, speed: float = 0.7, st
 		var pace: float = 1.02*speed/over
 		if walker.has_method("drive"):
 			if animal: walker.drive(pace,true)
-			elif who == "dead": walker.play("Walk",0.0,clampf(pace*0.8,0.45,1.5))
+			elif who == "dead": walker.play(walker.gait,0.0,clampf(pace*0.8,0.45,1.5))
 			else: walker.drive(pace)
 		# Only the part of the figure that rises above the lower curtain edge is
 		# shown, so it reads as a shadow on the fabric and not on the bench.
@@ -438,7 +438,7 @@ func halt(walker: Node3D, who: String) -> void:
 func go_on(walker: Node3D, who: String, pace: float) -> void:
 	if not is_instance_valid(walker): return
 	walker.create_tween().tween_property(walker,"rotation_degrees:y",90.0 if who == "dead" else -90.0,0.4)
-	if who == "dead": walker.play("Walk",0.3,clampf(pace*0.8,0.45,1.5))
+	if who == "dead": walker.play(walker.gait,0.3,clampf(pace*0.8,0.45,1.5))
 	else: walker.drive(pace)
 
 # ---------- A face at the rear window ----------

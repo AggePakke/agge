@@ -120,6 +120,7 @@ func save() -> void:
 		"director":h.director.save_data() if h.get("director") != null else {},
 		"haunt":h.haunt.save_data() if h.get("haunt") != null else {},
 		"tales":h.tales.save_data() if h.get("tales") != null else {},
+		"calm":h.calm.save_data() if h.get("calm") != null else {},
 		"survival":grab(s,SKIP.survival),
 		"jobs":grab(s.jobs,SKIP.jobs),
 		"monsters":grab(s.monsters,SKIP.monsters),
@@ -166,6 +167,7 @@ func load_run() -> bool:
 	if h.get("director") != null: h.director.load_data(data.get("director",{}))
 	if h.get("haunt") != null: h.haunt.load_data(data.get("haunt",{}))
 	if h.get("tales") != null: h.tales.load_data(data.get("tales",{}))
+	if h.get("calm") != null: h.calm.load_data(data.get("calm",{}))
 	put(s,data.survival)
 	put(s.jobs,data.jobs)
 	if s.get("gale") != null: s.gale.load_data(data.get("gale",{}))

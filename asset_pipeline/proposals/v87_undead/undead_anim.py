@@ -215,3 +215,47 @@ def clips(rig, make, arms, pose):
         (18, pose(hands(DIG, CLAW, 84, 84), reach(82, 126, 50, 42, -36, -10), body(1, -6, 4, -8), lean, legs(12, -8, 16, 8)), loc(0, -.016, -.012)),
         (31, pose(hands(CLAW, DIG, 84, 84), reach(108, 96, 48, 44, -18, -32), body(-2, 4, 7, -5), lean, legs(12, -8, 17, 8)), loc(-.004, -.018, -.013)),
         (36, pose(hands(CLAW, DIG, 84, 84), reach(128, 84, 40, 48, -10, -34), body(0, 4, 2, 10), lean, legs(12, -8, 15, 8)), loc(0, -.016, -.011))])
+    # ---- v0.97: more ways to move, and what they do at a door that is shut.
+    # The nose first: short pulls of air, the head going from side to side.
+    nose = {"spine": ("X", 9), "chest": ("X", 5), "neck": ("X", -4)}
+    def sniff(turn, nod, loll, puff, sway=0.0):
+        return pose(hands(CLAW, LIMP, 44, 30), arms(82, 82, 14 + puff, 6, 30, 22, 14, 26), nose, body(sway, turn, nod - 2.5 * puff, loll, -2.0 * puff), legs(7, -5, 10, 8))
+    action(rig, "Sniff", [
+        (1, sniff(0, -14, 4, 0), loc(0, -.006, -.006)), (6, sniff(14, -18, 8, 1), loc(.004, -.008, -.007)), (9, sniff(16, -16, 9, 0), loc(.004, -.008, -.007)), (13, sniff(20, -19, 10, 1), loc(.005, -.008, -.007)),
+        (16, sniff(21, -16, 10, 0), loc(.005, -.008, -.007)), (30, sniff(4, 2, 2, 0), loc(.002, -.014, -.010)), (38, sniff(-18, -14, -9, 0), loc(-.006, -.010, -.008)), (42, sniff(-24, -19, -12, 1), loc(-.008, -.008, -.007)),
+        (45, sniff(-25, -16, -12, 0), loc(-.008, -.008, -.007)), (49, sniff(-29, -20, -13, 1), loc(-.008, -.008, -.007)), (60, sniff(-26, -15, -11, 0), loc(-.006, -.008, -.007)), (76, sniff(0, -14, 4, 0), loc(0, -.006, -.006))])
+    # A foot that catches on something, and only just not a fall.
+    action(rig, "Stumble", [
+        (1, pose(hands((20, 34, 2, 10), LIMP, 46, 26), arms(80, 82, 22, 6, 26, 14, 34, 20), body(-3, 5, 4, 8), legs(24, -16, 6, 12, 14, 8)), loc(-.004, 0, 0)),
+        (6, pose(hands(OPEN, OPEN, 60, 60), arms(66, 60, 44, 30, 20, 26, -10, -10), body(6, 12, -8, 18), {"spine": ("X", 16), "chest": ("X", 12)}, legs(10, -30, 12, 44, 2, 18)), loc(.02, -.05, 0)),
+        (11, pose(hands(OPEN, OPEN, 80, 80), arms(56, 62, 66, 50, 14, 20, -20, -16), body(8, -10, 10, -16), {"hips": ("X", 14), "spine": ("X", 20), "chest": ("X", 14)}, legs(-6, 52, 34, 58, -4, -10)), loc(.03, -.10, 0)),
+        (17, pose(hands(CLAW, OPEN, 60, 70), arms(70, 58, 40, 52, 22, 18, 10, -10), body(-7, -6, 14, 12), {"hips": ("X", 8), "spine": ("X", 14), "chest": ("X", 8)}, legs(38, 22, 40, 34, 2, 4)), loc(-.01, -.06, 0)),
+        (24, pose(hands(CLAW, LIMP, 50, 40), arms(80, 76, 26, 20, 24, 18, 24, 20), body(-4, 4, 2, -10), {"spine": ("X", 5)}, legs(20, -12, 12, 14, 8, 6)), loc(0, -.02, 0)),
+        (32, pose(hands((20, 34, 2, 10), LIMP, 46, 26), arms(80, 82, 22, 6, 26, 14, 34, 20), body(-3, 5, 4, 8), legs(24, -16, 6, 12, 14, 8)), loc(-.004, 0, 0))], loop=False)
+    # On its belly: one arm reaches and hauls, the legs only follow.
+    def drag(l, r, tw, nod, leg):
+        flat = {"hips": [("X", 80), ("Z", 0)], "spine": [("X", -8), ("Z", tw * .5)], "chest": [("X", -14), ("Z", tw)], "neck": [("X", -22), ("Z", -tw * .4)], "head": [("X", -26 + nod), ("Z", -tw * .5), ("Y", tw * .5)]}
+        a = arms(74, 74, 44 + 66 * l, 44 + 66 * r, 80 - 68 * l, 80 - 68 * r, 6, 6, exact=True)
+        return pose(hands(CLAW if l > .5 else DIG, CLAW if r > .5 else DIG, 80, 80), a, flat, legs(4 + 10 * leg, 2 - 4 * leg, 14 + 22 * leg, 10, -50, -56))
+    action(rig, "Crawl", [
+        (1, drag(1, 0, -9, 0, 0), loc(0, 0, -.40)), (12, drag(.55, .25, 0, 8, .4), loc(0, 0, -.40)), (22, drag(0, 1, 9, -4, 1), loc(0, 0, -.40)), (34, drag(.25, .55, 2, 9, .5), loc(0, 0, -.40)), (44, drag(1, 0, -9, 0, 0), loc(0, 0, -.40))])
+    # Both hands round a handle, and the whole weight thrown back.
+    def pull(back, turn=0.0, loll=0.0):
+        k = 1 - back
+        return pose(hands(FIST, FIST, 40, 40), arms(84, 84, 58 + 14 * back, 54 + 14 * back, 52 * k + 6, 46 * k + 6, -8, -8, exact=True), {"hips": ("X", -13 * back), "spine": ("X", 6 - 12 * back), "chest": ("X", 5 - 9 * back), "shoulder.L": ("Z", 5 * back), "shoulder.R": ("Z", -5 * back)},
+                    body(2 * turn, 8 * turn, -14 + 24 * back, loll), legs(26 * back + 4, -10 + 26 * back, 14 + 22 * back, 8 + 14 * back))
+    action(rig, "Pull", [
+        (1, pull(0, 0, 6), loc(0, -.01, 0)), (6, pull(.25, .3, 2), loc(0, 0, 0)), (10, pull(1, -.3, -8), loc(0, .075, 0)), (14, pull(.86, .2, -4), loc(0, .062, 0)), (20, pull(.1, 0, 6), loc(0, 0, 0)), (25, pull(.95, .5, 9), loc(0, .070, 0)),
+        (29, pull(.8, .2, 5), loc(0, .058, 0)), (40, pull(0, 0, 6), loc(0, -.01, 0))])
+    # Two more ways to walk. Lurch: stiff legs, the shoulders do the work.
+    # Limp: bent over a leg that no longer bends, one arm held to the body.
+    fall_in = {"spine": ("X", -3), "chest": ("X", -2)}
+    def lurch(s, l, r, lk, rk, nod): return pose(hands((24, 40, 0, 12), (10, 24, 4, 6), 60, 60), arms(78, 76, 10 + 14 * s, 10 - 14 * s, 10, 12, 30, 24), fall_in, body(8 * s, 13 * s, nod, 12 * s), legs(l, r, lk, rk))
+    action(rig, "Lurch", [
+        (1, lurch(-.4, 20, -18, 2, 4, 2), loc(-.010, 0, 0)), (8, lurch(.7, 4, -8, 4, 14, 8), loc(.026, 0, 0)), (14, lurch(1, -10, 10, 3, 14, 4), loc(.034, 0, 0)), (20, lurch(.4, -18, 20, 4, 2, 0), loc(.010, 0, 0)),
+        (27, lurch(-.7, -8, 4, 14, 4, 8), loc(-.026, 0, 0)), (33, lurch(-1, 10, -10, 14, 3, 4), loc(-.034, 0, 0)), (39, lurch(-.4, 20, -18, 2, 4, 2), loc(-.010, 0, 0))])
+    bent = {"spine": [("X", 14), ("Y", 5)], "chest": ("X", 10), "neck": ("X", -8), "head": ("X", -12)}
+    def limp(s, l, r, lk, rk, nod, z=0.0): return pose(hands(GRAB, CLAW, 60, 40), arms(80, 76, 34, 6 + 16 * s, 86, 22, 30, 16), bent, body(6 * s, 6 * s, nod, 8 * s), legs(l, r, lk, rk), {"foot.R": ("Z", -24)})
+    action(rig, "Limp", [
+        (1, limp(-1, 26, -14, 14, 2, 4), loc(-.026, 0, 0)), (10, limp(-.6, 12, -20, 18, 2, 10), loc(-.030, 0, 0)), (18, limp(.2, -6, -14, 12, 3, 6), loc(-.004, 0, 0)), (26, limp(1, -16, 4, 10, 2, -4), loc(.034, 0, 0)),
+        (31, limp(1.2, -8, 14, 30, 1, -6), loc(.036, 0, 0)), (37, limp(.3, 14, 4, 40, 2, 2), loc(.010, 0, 0)), (43, limp(-1, 26, -14, 14, 2, 4), loc(-.026, 0, 0))])

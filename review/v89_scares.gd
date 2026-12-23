@@ -92,8 +92,9 @@ func run() -> void:
 			begin(what)
 			kit.force = what.trim_prefix("peek_")
 			await kit.night("lens")
-		elif what in ["inside","window"]:
+		elif what in ["inside","window","crawl"]:
 			begin(what)
+			kit.force = what
 			await kit.night("dark")
 		elif what in ["double","stranger"]:
 			board("vince")

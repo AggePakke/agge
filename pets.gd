@@ -94,16 +94,27 @@ func react(who: String, figure: Node3D, at: Vector3, level: int, place: String) 
 		match level:
 			1: figure.settle("Sit")
 			2: crouch(figure)
-			3: crouch(figure)
+			3:
+				# Straight up, twice its size, and then as flat as it goes.
+				figure.play("Arch",0.08)
+				if h.sound != null and h.has_cat: h.sound.yours("hiss",-20.0,1.6)
+				await get_tree().create_timer(rng.randf_range(1.1,1.8)).timeout
+				if is_instance_valid(figure) and figure.clip == "Arch": figure.play("Cower",0.18)
 		return
 	figure.bristle = 1.0 if level >= 2 else 0.0
 	match level:
-		1: figure.rise("Idle")
+		1:
+			# Ears first, one paw off the floor.
+			if rng.randf() < 0.6: figure.perform("Listen")
+			else: figure.rise("Idle")
 		2:
 			guarding = true
 			if place == "door" and way_clear(): go(AT_DOOR,90.0)
 			else: face(at)
-			figure.rise("Alert")
+			# Some of them bark. Some of them only let you know.
+			figure.rise("Growl" if rng.randf() < 0.5 or h.night else "Alert")
+			if figure.queued == "Growl" or figure.clip == "Growl":
+				if h.sound != null and h.survival.dog_hurt == 0 and rng.randf() < 0.6: h.sound.yours("growl",-17.0,1.25)
 		3:
 			face(at)
 			figure.rise("Alert")
@@ -111,9 +122,7 @@ func react(who: String, figure: Node3D, at: Vector3, level: int, place: String) 
 
 # Low on the ledge with everything still but the eyes.
 func crouch(figure: Node3D) -> void:
-	figure.play("Prowl",0.12,1.0)
-	await get_tree().create_timer(0.16).timeout
-	if is_instance_valid(figure) and figure.clip == "Prowl": figure.player.speed_scale = 0.0
+	figure.play("Cower",0.22)
 
 func way_clear() -> bool:
 	# Someone standing in the aisle at night has it to themselves.
@@ -128,6 +137,7 @@ func face(at: Vector3) -> void:
 
 func go(points: Array, then_yaw: float) -> void:
 	if dog == null: return
+	if dog.performing(): dog.play("Idle",0.2)
 	var from: Vector3 = h.v4.dog.position
 	route = []
 	for p in points:
@@ -181,7 +191,11 @@ func greet(at: Vector3) -> void:
 		if not here(who): continue
 		state[who].level = 1
 		state[who].left = 7.0
-		react(who,dog if who == "dog" else cat,at,1,"")
+		if who == "dog":
+			# Somebody it knows, coming in at the door.
+			dog.watch(at)
+			dog.rise("Wag")
+		else: react(who,cat,at,1,"")
 	face(at)
 
 # Both heads turn to the same empty spot, and stay there.
@@ -221,6 +235,7 @@ func _process(delta: float) -> void:
 				figure.look_away()
 				if who == "dog": go_home()
 				else: figure.play("Idle",0.4)
+				if who == "dog" and route.is_empty() and rng.randf() < 0.35: figure.perform("Shake")
 				s.next = rng.randf_range(1.5,3.5)
 			continue
 		idle(who,figure,s,delta)
@@ -232,6 +247,7 @@ func idle(who: String, figure: Node3D, s: Dictionary, delta: float) -> void:
 	if s.glance <= 0.0 and figure.looking: figure.look_away()
 	if s.next > 0.0 or not route.is_empty(): return
 	s.next = rng.randf_range(7.0,17.0)
+	if act(who,figure): return
 	var hurt: bool = who == "dog" and h.survival.dog_hurt > 0
 	var rest := "Lie"
 	if not hurt:
@@ -243,6 +259,32 @@ func idle(who: String, figure: Node3D, s: Dictionary, delta: float) -> void:
 	if rng.randf() < (0.35 if h.night else 0.7):
 		figure.watch(point_of_interest(who))
 		s.glance = rng.randf_range(2.0,5.0)
+
+# v0.97: the small things an animal does when nothing is going on.
+var woke := {}             # the day each of them last stretched
+func act(who: String, figure: Node3D) -> bool:
+	if who == "dog" and h.survival.dog_hurt > 0: return false
+	if h.night: return false
+	if woke.get(who,-1) != h.day and figure.clip == "Lie":
+		# The first time it gets up in a day.
+		woke[who] = h.day
+		figure.perform("Stretch","Idle")
+		return true
+	var roll := rng.randf()
+	if who == "cat":
+		if roll < 0.30: figure.perform("Wash")
+		elif roll < 0.36: figure.perform("Stretch","Sit")
+		elif roll < 0.42 and not figure.clip in ["Lie","Sit"]: figure.perform("LookBack")
+		else: return false
+		return true
+	if roll < 0.10: figure.perform("Listen")
+	elif roll < 0.16: figure.perform("LookBack")
+	elif roll < 0.20: figure.perform("Shake")
+	elif roll < 0.25 and h.survival.mood >= 55: 
+		figure.watch(you())
+		figure.rise("Wag")
+	else: return false
+	return true
 
 # Mostly you, sometimes the door. Someone who hides a bite gets looked at a
 # good deal more than anybody else.
@@ -283,7 +325,7 @@ func walk(delta: float) -> void:
 		dog.rotation_degrees.y = dog_yaw
 	if speed > 0.03 or turning: dog.drive(maxf(speed,0.45 if turning else 0.0))
 	elif meal > 0.0 and dog.clip in ["Walk","Run","Idle"]: dog.play("Eat",0.25)
-	elif dog.clip in ["Walk","Run"]: dog.play("Alert" if guarding else "Idle",0.25)
+	elif dog.clip in ["Walk","Run"]: dog.play(("Growl" if h.night else "Alert") if guarding else "Idle",0.25)
 	meal = maxf(0.0,meal-delta)
 	var area = h.survival.gear.area_for("Dog")
 	if area != null: area.position = holder.position+Vector3(0,0.42,0)
