@@ -1659,7 +1659,7 @@ func take_branch(area: Node3D) -> void:
 	if h.survival.wood >= 6 and h.survival.sticks >= h.survival.STICK_CAP:
 		h.message.text = "Dry branches. You already have all the wood you can store."
 		return
-	h.message.text = "Dead branches, gray and dry. The thin ones snap by hand. The thick ones don't."
+	h.message.text = "Dead branches, gray and dry. The thin ones snap by hand. The thick ones don't." if h.day <= 3 else ["Dry spruce, silver at the ends.","A birch came down in the last storm. The bark is still good.","Dead wood, light as cork.","Branches under the trees, enough for a night or two."][posmod(h.stop_number*3+h.day,4)]
 	# v0.91 (Agge): anybody can gather sticks. Chopping is the bigger job.
 	# v0.94: sticks light a fire, firewood keeps it. Two things, two jobs.
 	var st: Button = h.button("Gather sticks · 1 daylight",func(): gather_sticks(area),h.choices)

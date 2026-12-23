@@ -129,6 +129,9 @@ func hook() -> String:
 	elif s.roll(55): hook_text = LOOSE[(h.day*3+int(s.run_salt)) % LOOSE.size()]
 	return hook_text
 
+const QUIET := ["You count what's on the shelves. Then you count it again.","The kettle ticks as it cools.","You fold the blanket and unfold it.","Nothing out there but trees. You look anyway.","The seat has started to fit you.","The light goes out of the windshield a little at a time.","You wind your watch. It's something to do with the evening."]
+const UNBRACED := ["The latch is a piece of bent steel as thick as a pencil.","You try the door. It holds. It would hold for you, too, if you pushed.","There's a line of dark down the edge of the door.","The door moves a little when the wind leans on it.","You can see daylight past the latch, what's left of it."]
+
 func show() -> void:
 	# What matters most first, and no more of it than you can take in.
 	var lines := []
@@ -142,7 +145,10 @@ func show() -> void:
 	if s.satiety < 40 and s.hydration < 40: lines.append("You're hungry, and your mouth is dry.")
 	elif s.satiety < 40: lines.append("You're going to bed hungry.")
 	elif s.hydration < 40: lines.append("Your mouth is dry.")
-	if s.reinforced_night != h.day: lines.append("The door is only latched.")
+	if s.reinforced_night != h.day:
+		# v0.99: said plainly while it is new. The button says it after that.
+		if h.day <= 2: lines.append("The door is only latched.")
+		elif posmod(h.day*7+int(s.run_salt),3) == 0: lines.append(UNBRACED[posmod(h.day*5+int(s.run_salt),UNBRACED.size())])
 	if s.watch_night == h.day: lines.append("%s sits by the door with the lights off." % str(p.get("name","Someone")) if here else "Someone will keep watch.")
 	elif here and offer_watch(): lines.append("%s: \"I'm not tired. I can sit up with the door.\"" % p.name)
 	elif here: lines.append(h.company.evening_line() if h.get("company") != null else "%s is already half asleep." % p.name)
@@ -157,7 +163,7 @@ func show() -> void:
 		room -= n
 		kept.append(str(l).strip_edges())
 	if last != "": kept.append(last)
-	if kept.is_empty(): kept.append("The door is braced. Nothing left to do that won't keep.")
+	if kept.is_empty(): kept.append("The door is braced. Nothing left to do that won't keep." if s.reinforced_night == h.day else QUIET[posmod(h.day*11+int(s.run_salt),QUIET.size())])
 	s.jobs.open_card("Before you sleep"," ".join(kept),func(): h.next_day())
 	# At most four things to press. When one is done the next takes its place.
 	var free := 2

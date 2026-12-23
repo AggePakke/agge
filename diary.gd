@@ -134,6 +134,7 @@ func icon_for(k: String) -> Texture2D:
 		"raw_meat":"","dog_food":"Dog food","blankets":"Emergency blanket","wood":"","sticks":""}
 	var label: String = art.get(k,"")
 	if label != "" and h.stage.art.has(label): return h.stage.art[label]
+	if h.tally != null and h.tally.DRAWN.has(k): return h.tally.icon(k)
 	return null
 
 func chip(k: String, n: int, font: Font) -> Control:

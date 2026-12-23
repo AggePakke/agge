@@ -31,7 +31,7 @@ const ENDINGS := {
 }
 const PAGES := {
 	"box":"a torn logbook page, folded small. A ranger's hand: \"Day 40. The dogs bark at the sick ones before we can see anything wrong. Moved the station to the island.\"",
-	"story":"a page they kept in their wallet: \"Whitefish Island. The fire tower. Boats leave from the old fish camp, north of the ferry.\"",
+	"story":"a page in Cal's handwriting: \"Whitefish Island. The fire tower. Boats leave from the old fish camp, north of the ferry.\"",
 	"search":"a logbook page under a seat, stained with coffee: a hand-drawn map of a shoreline, an island, and a tower marked with an X.",
 }
 

@@ -8,8 +8,9 @@ const KEEP := 3.4
 const SHOWN := ["health","food","raw_meat","water","wood","sticks","medicine","medkit","bandages","batteries","matches","tape","scrap","fuel","blankets","dog_food","bottle"]
 const DRAWN := {
 	"wood":["..............","..............",".....nnnnn....","...nnvvvvvnn..","..nvvvvvvvvfn.","..nvwvvwvvffn.","..nnnnnnnnnnnn",".nvvvvvnfffFfn","nvvwvvvnfggfgn","nvvvvwvnfgFfgn","nvwvvvvnfggfgn",".nnnnnnnnffnn.","..............",".............."],
+	"batteries":["..............","......mmm.....",".....mMMMm....","....ffffffg...","....fFffffg...","....fFffffg...","....nnnnnnn...","....nvnnnnn...","....nvnnnnn...","....nvnWnnn...","....nvWWWnn...","....nvnWnnn...","....nnnnnnn...",".............."],
 	"sticks":["............nn","...n......nvn.","...nvn...nvn..","....nvn.nvn...",".n...nvnvnn...",".nvn..nVvvvnn.","..nvvnvVnnvvvn","...nnvVvn.nnn.","....nVnnvn....","...nvn..nvn...","..nvn....nvn..",".nvn......nvn.",".nn........nn.",".............."],
-	"raw_meat":["..............","....rrrrr.....","..rrRRRRRrr...",".rRRPRRRPRRr..",".rRPPRRPPRRRr.","rRRPRRRPRRRRr.","rRRRRRPPRRWRr.","rRRRPPPRRWWWr.",".rRRRPRRRRWRr.","..rrRRRRRRRr..","....rrrrrrr...","..............","..............",".............."],
+	"raw_meat":["..............","....WWWWWW....","..WWrrrrrrWW..",".WrRRRRRRRRrW.","WrRRPPRRRRRRrW","WrRPRRPRRPPRrW","WrRPRRPRPRRRrW","WrRRPPRRRPRRrW",".WrRRRRRRRRrW.","..WrRRRRRRrW..","...WrrRRrrW...","....WWrrWW....","......WW......",".............."],
 	"scrap":["..............",".....mmmm.....",".mm.mMMMMm.mm.",".mMmMMMMMMmMm.","..mMMMmmMMMm..",".mMMMm..mMMMm.","mMMMm....mMMMm","mMMMm....mMMMm",".mMMMm..mMMMm.","..mMMMmmMMMm..",".mMmMMMMMMmMm.",".mm.mMMMMm.mm.",".....mmmm.....",".............."],
 }
 const INKS := {"n":"3a2716","v":"8a5a36","w":"6d4428","V":"a8764a","f":"d9b27a","F":"efd3a0","g":"b98a55","r":"5a1a1c","R":"b4403c","P":"d97a6c","W":"f0e2d0","m":"3c4246","M":"8d979b"}
@@ -77,12 +78,21 @@ func tick(delta: float) -> void:
 			live[k][2].queue_free()
 			live.erase(k)
 	strip.visible = not live.is_empty() and h.ui.hud.visible
-	if live.is_empty(): strip.size = Vector2.ZERO
+	strip.size = Vector2.ZERO
+	# Under the gauges; at the bottom when a card hangs up there.
+	strip.position = Vector2(640-strip.get_combined_minimum_size().x/2.0,662) if h.survival.card.visible else Vector2(20,96)
 	clock -= delta
 	if clock > 0.0: return
 	clock = 0.12
 	var now := look()
 	if last.is_empty() or silent():
+		last = now
+		return
+	# A new run, a loaded game, the house left behind: not something you got.
+	var things := 0
+	for k in now: things += int(str(k).begins_with("@") and not last.has(k))
+	for k in last: things += int(str(k).begins_with("@") and not now.has(k))
+	if things > 4:
 		last = now
 		return
 	for k in now: note(k,int(now[k])-int(last.get(k,0)))
@@ -107,4 +117,9 @@ func note(key: String, n: int) -> void:
 	for l in chip.get_children():
 		if l is Label: l.add_theme_color_override("font_color",Color("a9cf7c") if sum > 0 else Color("e4806a"))
 	row.add_child(chip)
+	# No more than fits beside the book.
+	if live.size() >= 11:
+		var old: String = live.keys()[0]
+		live[old][2].queue_free()
+		live.erase(old)
 	live[key] = [sum,KEEP,chip]

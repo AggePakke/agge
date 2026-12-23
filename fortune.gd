@@ -233,6 +233,7 @@ func farm(warned: bool) -> void:
 
 # ---------- mornings ----------
 
+var last_bag := -99
 func morning() -> bool:
 	if not left_outside.is_empty() and int(left_outside.day) == h.day:
 		var f: String = left_outside.fate
@@ -248,7 +249,8 @@ func morning() -> bool:
 	if h.day < 3 or not s.roll(12): return false
 	s.morning_active = true
 	h.event_active = true
-	if s.roll(50):
+	if s.roll(50) and h.day-last_bag > 25:
+		last_bag = h.day
 		card("A bag on the hood","Someone left a bag on the hood in the night. Inside: tins with the labels torn off, and a bottle.")
 		choice({"label":"Keep it","win":func():
 			var f: int = s.give("food",2)

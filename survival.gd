@@ -898,6 +898,18 @@ func finalize_night() -> void:
 	refresh_prepared()
 
 # First sentence only, on screen. The whole thing goes in the diary.
+# v0.99: one sentence said what you did and never how it went. The night
+# answers with what fits in one look: about twenty words.
+func short_result(text: String) -> String:
+	var out := first_sentence(text)
+	var rest := text.substr(out.length()).strip_edges()
+	while rest != "":
+		var next := first_sentence(rest)
+		if out.split(" ",false).size()+next.split(" ",false).size() > 22: break
+		out += " "+next
+		rest = rest.substr(next.length()).strip_edges()
+	return out
+
 func first_sentence(text: String) -> String:
 	var best := -1
 	for mark in [". ","! ","? ",".\" ","!\" ","?\" "]:
@@ -1459,7 +1471,7 @@ func item_failed(item: String) -> String:
 
 func show_result(text: String) -> void:
 	var title: String = result_title if result_title != "" else str(EVENT_TITLES.get(current_event,card_title.text if card.visible or not h.night else "The night"))
-	if night_short: text = first_sentence(words(text))
+	if night_short: text = short_result(words(text))
 	show_card(title,text)
 	sleep_pill.text = "Sleep" if current_event != "" else "Continue"
 	sleep_pill.show()

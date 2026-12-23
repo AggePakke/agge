@@ -327,7 +327,7 @@ static var THREAD := {
 		"Spray paint on a barn: ER STAFF NORTH. Asha reads it three times and smiles for the first time."],
 	"bent":["A rowboat upside down by the water. Walt knocks on the hull like a door.",
 		"Smoke on the horizon, the thin kind from a smokehouse. Walt sits very straight.",
-		"A carved sign by a turnoff: RAINY LAKE FISH CAMP. Walt doesn't ask you to stop. You see him memorise it."],
+		"A carved sign by a turnoff: RAINY LAKE FISH CAMP. Walt doesn't ask you to stop. You see him memorize it."],
 	"karsten":["A warehouse with the doors chained from outside. Marcus doesn't look at it.",
 		"Someone has written THANK YOU MARCUS on a sheet of plywood by the road. It can't be him. He stares anyway.",
 		"Marcus asks you to stop for a moment. He takes off his guard badge and leaves it on a fence post."],

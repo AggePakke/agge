@@ -225,7 +225,7 @@ func describe() -> String:
 func worn_line() -> String:
 	var total := left("wood") + left("fish") + left("game") + left("forage") + left("rooms")*2 + left("barrel") + left("tents")
 	# You can't have worn out a place you've only just reached.
-	if s.stay_nights == 0 and s.last_stop != h.stop_number:
+	if s.stay_nights == 0:
 		if total <= 1: return "Somebody has been through here and taken everything."
 		return "Somebody has been through here before you." if total <= 4 else ""
 	if total <= 1: return "There's nothing left for you here."
