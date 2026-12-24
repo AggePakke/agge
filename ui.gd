@@ -419,6 +419,8 @@ var hush := 0
 var hover_frame := -1      # in a house the note is put away, and stays so
 func before_draw() -> void:
 	if not is_instance_valid(h) or not is_instance_valid(h.message): return
+	# An empty name tag lay in the corner of the title screen.
+	if h.hover_label.text == "": h.hover_label.visible = false
 	if Engine.get_process_frames() == hover_frame: fit_message()
 	if hush > 0:
 		hush -= 1

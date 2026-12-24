@@ -228,10 +228,17 @@ func build() -> void:
 	var nights := page("nights")
 	nights.add_child(label("TEST NIGHTS",34,Color("ead28f")))
 	nights.add_child(label("The one that counts",18,Color("9b8b70")))
+	var counts := GridContainer.new()
+	counts.columns = 2
+	counts.add_theme_constant_override("h_separation",8)
+	counts.add_theme_constant_override("v_separation",8)
+	nights.add_child(counts)
 	for i in 5:
 		var names := ["1. One knock","2. One for each","3. By the curtain","4. One too many","5. The last night (it went well)"]
-		nights.add_child(button(names[i],func(): try_night(i,0)))
-	nights.add_child(button("5. The last night (it went badly)",func(): try_night(4,3)))
+		counts.add_child(button(names[i],func(): try_night(i,0)))
+	counts.add_child(button("5. The last night (it went badly)",func(): try_night(4,3)))
+	# Two and two, so that the page and its Back button fit the screen.
+	for b in counts.get_children(): b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nights.add_child(label("The four others",18,Color("9b8b70")))
 	var rows := GridContainer.new()
 	rows.columns = 4
