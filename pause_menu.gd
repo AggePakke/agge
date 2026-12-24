@@ -174,10 +174,10 @@ func build() -> void:
 		save_settings())
 	two.add_child(fr)
 	var cv := Button.new()
-	cv.text = "Colour vision: " + str(preload("res://access.gd").MODES[colour_vision])
+	cv.text = "Color vision: " + str(preload("res://access.gd").MODES[colour_vision])
 	cv.pressed.connect(func():
 		colour_vision = (colour_vision + 1) % 3
-		cv.text = "Colour vision: " + str(preload("res://access.gd").MODES[colour_vision])
+		cv.text = "Color vision: " + str(preload("res://access.gd").MODES[colour_vision])
 		if h.access != null: h.access.apply()
 		save_settings())
 	two.add_child(cv)
@@ -201,9 +201,9 @@ func build() -> void:
 	c.add_child(label("CONTROLS",34,Color("ead28f")))
 	var keys = preload("res://keys.gd")
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 4      # two keys side by side: one long list ran off the screen
 	grid.add_theme_constant_override("h_separation",18)
-	grid.add_theme_constant_override("v_separation",1)
+	grid.add_theme_constant_override("v_separation",6)
 	for a in keys.ACTIONS:
 		var l := label(str(a[1]),17,Color("e8dcc0"))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -218,7 +218,7 @@ func build() -> void:
 		key_buttons[a[0]] = b
 		grid.add_child(b)
 	c.add_child(grid)
-	c.add_child(label("Mouse: look and click · Right-click: back\n1-8: fixed views in the camper · Esc: this menu\nController: left stick moves the pointer · A: click · B: back\nShoulders: look left and right · Y: turn the seat · X: diary · Start: this menu",15,Color("a89878")))
+	c.add_child(label("Mouse: look and click · Right-click: back\n1-8: fixed views in the camper · Esc: this menu\nController: left stick moves the pointer · A: click · B: back\nShoulders: look left and right · Y: turn the seat · X: notebook · Start: this menu",15,Color("a89878")))
 	c.add_child(button("Reset keys",func():
 		keys.reset()
 		refresh_keys()))

@@ -11,6 +11,7 @@
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
 ## In Claude's copy since v0.83 (v0.100, not in `main` yet)
+- v0.100.7: fixed: the Controls page was taller than the screen, with Back outside of it.
 - v0.100.6: a morning with fewer suns says why ("You overslept, because ...").
 - v0.100.5: the pale woman stands in the broken farmhouse window again (`dusk_woods.window`, test `review/v100_window.gd`).
 - v0.100.4: fixed: an error every frame outside a farmhouse without the porch window (`dusk_woods.window_tick`).
