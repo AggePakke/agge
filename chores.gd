@@ -943,6 +943,47 @@ func roast(count: int) -> void:
 
 # ---------------------------------------------------------------- 5. the pot
 
+# v0.100: a cut of raw meat: dark red with streaks of fat, a rim of fat along
+# one side. It was a plain red box.
+var marbled: StandardMaterial3D
+func raw_piece(which: int) -> MeshInstance3D:
+	if marbled == null:
+		var r := RandomNumberGenerator.new()
+		r.seed = 7
+		var img := Image.create(24,16,false,Image.FORMAT_RGB8)
+		for y in 16:
+			for x in 24: img.set_pixel(x,y,[Color("8a2f2c"),Color("96362f"),Color("7a2828")][r.randi()%3])
+		for i in 7:       # the streaks wander across it
+			var at := Vector2i(r.randi()%24,r.randi()%16)
+			for n in r.randi_range(4,8):
+				img.set_pixel(posmod(at.x,24),clampi(at.y,0,15),Color("d9a898") if n%3 else Color("c98577"))
+				at += Vector2i(1,r.randi_range(-1,1))
+		marbled = StandardMaterial3D.new()
+		marbled.albedo_texture = ImageTexture.create_from_image(img)
+		marbled.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		marbled.roughness = 0.45
+	var lump := block(Vector3.ONE*0.01,marbled)
+	var ball := SphereMesh.new()
+	ball.radius = 0.05
+	ball.height = 0.045
+	ball.radial_segments = 9
+	ball.rings = 4
+	lump.mesh = ball
+	lump.scale = Vector3(1.15,1.0,0.8+0.12*(which%2))
+	lump.rotation_degrees = Vector3(12,40+which*65,8)
+	var rim := MeshInstance3D.new()
+	var edge := SphereMesh.new()
+	edge.radius = 0.046
+	edge.height = 0.036
+	edge.radial_segments = 9
+	edge.rings = 3
+	rim.mesh = edge
+	rim.material_override = flat("dcc3a2")
+	rim.layers = lump.layers
+	rim.position = Vector3(0.010,0,0.008)
+	lump.add_child(rim)
+	return lump
+
 # food: a tin is opened and tipped into the pot. Otherwise it is raw meat.
 func cook(what: String, raw := 0) -> void:
 	if o.active or not begin("cook"): return
@@ -978,7 +1019,7 @@ func cook(what: String, raw := 0) -> void:
 		step = "work"
 	else:
 		for k in clampi(raw,1,3):
-			var lump := block(Vector3(0.09,0.05,0.07),flat("a33f38"))
+			var lump := raw_piece(k)
 			lump.global_position = below()
 			keep("meat %d" % k,lump)
 			await arc(lump,over,0.35).finished
