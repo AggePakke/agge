@@ -4,19 +4,20 @@ var visitor: Sprite3D
 var window_time := -1.0
 var window_stop := -1
 
-# Fixed in the opening, between the pane and the center mullion.
+# Fixed in the opening of the broken window, in front of the dark pane
+# (houses.py: farm(), the hole at x 2.24, y 1.55, front at z 3).
 func window(c,porch:Node3D):
 	visitor=Sprite3D.new()
 	visitor.texture=c.art("monster_pale_woman")
 	visitor.region_enabled=true
 	visitor.region_rect=Rect2(0,0,290,336)
 	visitor.pixel_size=.0031
-	visitor.position=Vector3(2.28,1.50,-3.036)
-	visitor.rotation.y=PI
+	visitor.position=Vector3(2.40,1.52,2.93)
 	visitor.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	visitor.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
 	visitor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visitor.modulate=Color("a4ada8")
+	visitor.shaded=false      # a pale face has to read against the dark room
 	visitor.visible=false
 	porch.add_child(visitor)
 
@@ -36,9 +37,9 @@ func window_tick(c,delta:float):
 			c.h.hollow.play(c.h,"creak",Vector3(-2,0,4),-16,.86)
 		visitor.visible=true
 		var retreat:=smoothstep(1.82,2.6,window_time)+1.-smoothstep(.0,.56,window_time)
-		visitor.position.x=2.47+.12*retreat
-		visitor.position.y=1.48-.08*retreat
-		visitor.modulate=Color("aeb6ae").lerp(Color("50595b"),retreat)
+		visitor.position.x=2.40+.08*retreat
+		visitor.position.y=1.525-.02*retreat
+		visitor.modulate=Color("eef2ea").lerp(Color("3a4244"),retreat)
 
 var watcher: Sprite3D
 var seen := -1

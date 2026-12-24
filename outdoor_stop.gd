@@ -471,7 +471,7 @@ func footbridge() -> void:
 
 func build_house() -> void:
 	# An abandoned farmhouse behind a broken fence, a dead tree, the woods.
-	hp.neighbour("farm",Vector3(-4.5,0,17.0),188.0,{"siding":"8397a1","shut":"6f5a48","doorpaint":"57483a"},Vector3(7,3.0,6))
+	dusk_woods.window(self,hp.neighbour("farm",Vector3(-4.5,0,17.0),188.0,{"siding":"8397a1","shut":"6f5a48","doorpaint":"57483a"},Vector3(7,3.0,6)))
 	hp.neighbour("shed",Vector3(7.5,0,20.0),166.0,{"boards":"96473a"},Vector3(3.5,2.4,3.5))
 	for i in 9:
 		var x := -12.0+i*3.0
