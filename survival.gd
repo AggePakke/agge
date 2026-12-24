@@ -2390,9 +2390,9 @@ func morning_energy(lines: Array) -> int:
 	var late := 0
 	var why := []
 	if satiety < 25: why.append("hunger kept waking you")
-	if hydration < 25: why.append("your head pounds from thirst")
+	if hydration < 25: why.append("thirst wore you out")
 	if warmth < 35: why.append("the cold was in your bones")
-	if h.health < 30: why.append("your injuries ache")
+	if h.health < 30: why.append("you are badly hurt")
 	late += why.size()
 	if bad_night: energy_debt = maxi(energy_debt,1)
 	# v0.96: whoever rides with Billy gets up with the sun, whatever happened.
@@ -2404,9 +2404,10 @@ func morning_energy(lines: Array) -> int:
 	slept_late = late
 	if late > 0:
 		# v63: the morning line stays short; the reasons go in the diary.
-		lines.append("You sleep until %s." % DAY_PARTS[daylight_index(day_len - late)].to_lower())
-		var mine := {"hunger kept waking you":"Hunger kept waking me.","your head pounds from thirst":"My head pounds from thirst.",
-			"the cold was in your bones":"The cold got into my bones.","your injuries ache":"Everything aches.","the night kept you awake":"The night kept me awake."}
+		# v0.100: the lost suns get a reason, because that is what you can do something about.
+		lines.append("You overslept, because %s. You have less daylight today." % why[0] if not why.is_empty() else "You overslept. You have less daylight today.")
+		var mine := {"hunger kept waking you":"Hunger kept waking me.","thirst wore you out":"My head pounds from thirst.",
+			"the cold was in your bones":"The cold got into my bones.","you are badly hurt":"Everything aches.","the night kept you awake":"The night kept me awake."}
 		var said := []
 		for w in why: said.append(mine.get(w,""))
 		morning_notes.append("I slept late. " + " ".join(said))
@@ -2556,9 +2557,9 @@ func overnight() -> String:
 
 # v0.98: what you wake up to, in about 25 words. What the gauges already show
 # goes last, and what there isn't room for is in the book.
-const PLAIN := ["Your stomach","haven't eaten for a long time","haven't had enough water","You went to bed","head is splitting","Your lips","Your mouth is dry","You sleep until","kept the cold out","creaks on its springs",
+const PLAIN := ["Your stomach","haven't eaten for a long time","haven't had enough water","You went to bed","head is splitting","Your lips","Your mouth is dry","kept the cold out","creaks on its springs",
 	"slept on your chest","sweated through","The world feels worse","finally ease","You struggle to find"]
-const URGENT := ["waiting outside","siphon","hose","gone","gray and shaking","sweating","hot and red","getting infected","still open","smells bad","dangerous","behind you","close now","Right behind","tank","No sign of","is back","comes back","sky to the west"]
+const URGENT := ["less daylight","waiting outside","siphon","hose","gone","gray and shaking","sweating","hot and red","getting infected","still open","smells bad","dangerous","behind you","close now","Right behind","tank","No sign of","is back","comes back","sky to the west"]
 # v0.100: "Morning. Fed, parched." is not a sentence anybody says.
 func wake_words() -> String:
 	var hungry := "very hungry" if satiety < 25 else ("hungry" if satiety < 50 else "")

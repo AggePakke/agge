@@ -109,7 +109,7 @@ func watch(v: Dictionary, see: int) -> String:
 		if out.size() < 2 and s.roll(see):
 			out.append(SEEN[t][h.rng.randi() % 2])
 			if v.bitten and t in tells(): v.clue = true
-	if out.is_empty(): return NOTHING_SEEN[h.rng.randi() % NOTHING_SEEN.size()] if see > 50 else "It's too dark to see how they're standing."
+	if out.is_empty(): return NOTHING_SEEN[h.rng.randi() % NOTHING_SEEN.size()] if see > 50 else "It's too dark to see if they are hurt."
 	return " ".join(out)
 
 # What gives a liar away, if you look closely enough.

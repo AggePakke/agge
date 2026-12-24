@@ -258,7 +258,7 @@ func morning() -> bool:
 			if s.roll(10):
 				s.sick = maxi(s.sick,2)
 				return "One of the tins was blown. You find out after eating it, and spend the morning on the step. Food +%d." % f
-			return "Food +%d.%s" % [f," A bottle of water, too." if w > 0 else ""]})
+			return "You take the tins%s. Food +%d." % [" and a bottle of water" if w > 0 else "",f]})
 	elif s.place.left("forage") > 0 and not s.seasons.winter:
 		# v68: the place's own bushes, and picking takes time.
 		card("Berry bushes","Behind the camper, bushes heavy with dark berries the birds haven't stripped.")
