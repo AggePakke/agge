@@ -11,6 +11,7 @@
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
 ## In Claude's copy since v0.83 (v0.100, not in `main` yet)
+- v0.100.3: the morning no longer says twice that you are thirsty; the branches explain themselves on days 1-3 only.
 - v0.100.2: lines you read every day (driving, sleeping, eating, drinking) say it plainly and vary.
 - v0.100.1: small things: no message sticks out below the notebook, larger buttons at the peephole, crossed-out lines on BEFORE DARK, old phone messages fade out, a morning is at most about 32 words.
 - v0.100: `tags.gd`: a small paper tag, which is also a button, on everything you can use in an event (`survival.prepared`), on every open job in a camp (`outdoor_stop.asks()` gives its price in suns, -1 = no tag) and on the thing the day before asks for. A choice you can't pay for has no tag and doesn't make you "prepared".

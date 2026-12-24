@@ -2449,7 +2449,7 @@ func overnight() -> String:
 		change_mood(-3)
 		lines.append("Your lips are cracked and your head pounds. Drink today.")
 	elif hydration < 55:
-		lines.append("Your mouth is dry when you wake.")
+		pass      # the first line of the morning already says that you are thirsty
 	overnight_warmth(lines)
 	if satiety >= 45 and hydration >= 45 and energy_debt == 0 and warmth >= 25:
 		heal = 8 if h.stage.lantern_light.visible or mood >= 60 else 5
@@ -2566,7 +2566,7 @@ func wake_words() -> String:
 	if hungry != "" and dry != "": return "You wake up %s and %s." % [hungry,dry]
 	if hungry != "": return "You wake up %s." % hungry
 	if dry != "": return "You wake up %s." % dry
-	return "You wake up, and you have had enough to eat and drink."
+	return "You wake up. You're not hungry and not thirsty."
 
 func brief(lines: Array) -> String:
 	if lines.size() < 2: return " ".join(lines)

@@ -1697,7 +1697,7 @@ func take_branch(area: Node3D) -> void:
 		h.message.text = "There is no room for more wood in the camper."
 		return
 	# v0.100: say what it is for, and why the bigger job isn't there.
-	h.message.text = "A heap of dry branches. Wood heats the stove at night, and lights a campfire."
+	h.message.text = "A heap of dry branches. Wood heats the stove at night, and lights a campfire." if h.day <= 3 else ("You have hardly any wood left." if h.survival.wood+h.survival.sticks <= 2 else "Dry branches. They snap when you bend them.")
 	if h.survival.sticks >= h.survival.STICK_CAP: h.message.text += " You can't carry more sticks."
 	elif tool == "": h.message.text += " Without a hatchet, saw or knife you can only take the thin ones."
 	# v0.91 (Agge): anybody can gather sticks. Chopping is the bigger job.
