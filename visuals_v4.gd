@@ -426,7 +426,7 @@ func drive_now() -> void:
 	h.animation_busy = true
 	driving = true
 	drive_clock = 0.0
-	h.message.text = "The engine starts. You follow the road, away from what's behind you ..."
+	h.message.text = ["The engine starts. You drive on north, after Cal.","The engine coughs, then it catches. You turn out on the road and head north.","You take one last look at this place. Then you drive on.","The engine starts. You keep both hands on the wheel and your eyes on the trees."][h.stop_number%4]
 	if h.survival.talents.free_drive: h.message.text = "\"Eyes shut,\" says Dale. You sit up front anyway. For once you don't have to watch the road ..."
 	# It has been said. The rest of the way belongs to the road.
 	var said: String = h.message.text
@@ -494,7 +494,7 @@ func sleep_in_seat() -> void:
 	h.animation_busy = true
 	h.flashlight.hide()
 	h.clear_choices()
-	h.message.text = "You lean the seat back and close your eyes ..."
+	h.message.text = ["You lie down and close your eyes ...","You listen to the dark until you fall asleep ...","You pull the blanket up and close your eyes ..."][h.day%3]
 	h.stage.cinematic = true
 	var tween = h.create_tween()
 	tween.tween_property(h.camera,"position",Vector3(0.1,1.47,2.84),0.8)

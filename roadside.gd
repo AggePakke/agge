@@ -165,7 +165,7 @@ func bag_trade() -> void:
 	var price: String = {"food":"one of your tins","water":"two liters of your water","batteries":"one of your batteries","tape":"your roll of tape"}[want[0]]
 	ev.card("A trade","A man at the door has a duffel bag, %s. He wants %s for it, and he won't open it." % [bag[0],price])
 	ev.choice({"label":"Trade","cost":{want[0]:want[1]},"win":func():
-		if honest: return "You open the bag, and the man told the truth. %s +%d." % [str(bag[3]),s.give(bag[1],int(bag[2]))]
+		if honest: return "It was a fair trade. You can use what is in the bag: %s. %s +%d." % [str(bag[3]).to_lower(),str(bag[3]),s.give(bag[1],int(bag[2]))]
 		s.change_mood(-3)
 		return "There are only rocks in the bag. The man is already gone."})
 	ev.choice({"label":"No deal","win":func(): return "You say no, and the man walks on."})

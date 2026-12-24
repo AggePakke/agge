@@ -1630,7 +1630,7 @@ func eat_from_fridge(item: Node3D = null) -> void:
 		update_status()
 		fridge_food.visible = food > 0
 		# v66: words, not numbers.
-		message.text = "You eat. You're %s now. The fridge is %s." % [survival.need_word(survival.satiety,"food").to_lower(),"empty" if food <= 0 else ("nearly empty" if food <= 2 else ("getting low" if food <= 5 else "well stocked"))]
+		message.text = "You eat. %s The fridge is %s." % [after_meal(),"empty" if food <= 0 else ("nearly empty" if food <= 2 else ("getting low" if food <= 5 else "well stocked"))]
 	else: message.text = "The fridge is empty."
 
 func turn_seat() -> void:
@@ -1677,7 +1677,7 @@ func bottle_menu() -> void:
 		anims.held_use("Water bottle")
 		var got: int = s.hydrate(40)
 		update_status()
-		message.text = "You drink a bottle. You're %s now." % survival.need_word(survival.hydration,"water").to_lower()
+		message.text = "You drink a bottle. "+after_drink()
 		anims.bottle_change(s.bottles_full,1,false)
 		clear_choices(),choices).disabled = s.bottles_full == 0
 	button("Pour back into the jug",func():
@@ -1787,7 +1787,7 @@ func drink_water() -> void:
 		anims.held_use("Enamel mug")
 		var got: int = survival.hydrate(40)
 		update_status()
-		message.text = "You drink. You're %s now. The jug is %s." % [survival.need_word(survival.hydration,"water").to_lower(),survival.tank_word()]
+		message.text = "You drink. %s The jug is %s." % [after_drink(),survival.tank_word()]
 	else: message.text = "The water jug is empty."
 	clear_choices()
 	if detail_mode == "kitchen": button("Back [Esc]",close_detail,choices)
@@ -1908,6 +1908,13 @@ func label_at(text_value: String, pos: Vector2, font_size: int, color: Color) ->
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(l)
 	return l
+
+# How it feels after a meal or a drink, said the way you would say it.
+func after_meal() -> String:
+	return {"Full":"You're full.","Fed":"You're not hungry any more."}.get(survival.need_word(survival.satiety,"food"),"You're still hungry.")
+
+func after_drink() -> String:
+	return "You're not thirsty any more." if survival.hydration >= 45 else "You're still thirsty."
 
 func button(text_value: String, action: Callable, parent: Node) -> Button:
 	var b := Button.new()

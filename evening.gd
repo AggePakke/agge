@@ -130,7 +130,7 @@ func hook() -> String:
 	return hook_text
 
 const QUIET := ["You count what's on the shelves. Then you count it again.","The kettle ticks as it cools.","You fold the blanket and unfold it.","Nothing out there but trees. You look anyway.","The seat has started to fit you.","The light goes out of the windshield a little at a time.","You wind your watch. It's something to do with the evening."]
-const UNBRACED := ["The latch is a piece of bent steel as thick as a pencil.","You try the door. It holds. It would hold for you, too, if you pushed.","There's a line of dark down the edge of the door.","The door moves a little when the wind leans on it.","You can see daylight past the latch, what's left of it."]
+const UNBRACED := ["The latch is no thicker than a pencil.","You try the door. It holds. It would hold for you, too, if you pushed.","The door doesn't close all the way. You can see a strip of night beside it.","The door moves a little when the wind leans on it.","The last daylight comes in past the latch."]
 
 func show() -> void:
 	# What matters most first, and no more of it than you can take in.
