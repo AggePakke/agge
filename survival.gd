@@ -3274,11 +3274,13 @@ func passenger_menu() -> void:
 	if passenger.is_empty(): return
 	var p := passenger
 	h.clear_choices()
-	var mood_line := "trusts you" if p.trust >= 70 else ("is wary" if p.trust >= 35 else "is suspicious")
+	var mood_line := "trusts you" if p.trust >= 70 else ("doesn't quite trust you yet" if p.trust >= 35 else "doesn't trust you")
 	var want_line := ""
 	if p.get("want","") != "": want_line = " They asked for %s." % WANT_TEXT.get(p.want,"something")
 	if is_lift(p): want_line += " Riding as far as %s." % p.lift_to
-	h.message.text = "%s %s. %s %s%s" % [p.name,mood_line,talents.text(p),talents.when(p),want_line]
+	# The name once is enough: what they can do comes first, trust after it.
+	var parts := [talents.text(p),talents.when(p),"%s %s." % [p.name,mood_line]].filter(func(t): return str(t).strip_edges() != "")
+	h.message.text = " ".join(parts)+want_line
 	if h.company != null and h.company.leaving():
 		h.company.leaving_menu()
 		return

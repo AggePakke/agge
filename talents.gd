@@ -126,7 +126,7 @@ const DAYS := ["","tomorrow","in two days","in three days","in four days","in fi
 func when(p: Dictionary) -> String:
 	if int(of(p).get("every",0)) == 0: return ""
 	var n := wait_days(p)
-	return "Ready." if n == 0 else "Ready again %s." % DAYS[mini(n,5)]
+	return "You can ask today." if n == 0 else "You can ask again %s." % DAYS[mini(n,5)]
 
 # ---------- by day ----------
 
