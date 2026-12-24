@@ -2525,7 +2525,7 @@ func overnight() -> String:
 	tonight = pick_tonight()
 	if quiet != null: tonight = quiet.night(tonight)
 	if stay_nights >= 1 and h.stop_number == last_stop:
-		lines.append("More tracks around the camper than yesterday. Staying here is getting dangerous.")
+		lines.append("There are more tracks around the camper. Staying here is getting dangerous.")
 	var tier := danger_tier()
 	if tier > told_tier:
 		told_tier = tier
@@ -2578,7 +2578,7 @@ func brief(lines: Array) -> String:
 	for r in 3:
 		for l in rest:
 			if rank.call(str(l)) == r: order.append(str(l))
-	var room := 36 - str(lines[0]).split(" ",false).size()
+	var room := 32 - str(lines[0]).split(" ",false).size()
 	var keep_ := []
 	for l in order:
 		var n: int = words(l).split(" ",false).size()

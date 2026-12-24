@@ -58,7 +58,13 @@ func tick() -> void:
 		var row: Label = rows[id]
 		if ok and not row.get_meta("ok"):
 			row.set_meta("ok",true)
-			row.text = "x "+row.text.substr(2)
+			# Crossed out, like a list on paper.
+			var line := ColorRect.new()
+			line.color = Color("8c3d2f")
+			line.position = Vector2(14,row.size.y*0.55)
+			line.size = Vector2(row.get_minimum_size().x-12,2)
+			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(line)
 			row.add_theme_color_override("font_color",Color("7d6a4c"))
 			if h.sound != null: h.sound.play_fx("tick",-20.0,1.2)
 

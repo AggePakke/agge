@@ -14,6 +14,7 @@ var h
 var frame: Control
 var column: VBoxContainer
 var scroll: ScrollContainer
+var older: TextureRect
 var name_label: Label
 var hint: Label
 var shade: ColorRect
@@ -61,6 +62,22 @@ func setup(host) -> void:
 	column.add_theme_constant_override("separation",10)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(column)
+	# Older messages fade out under the name instead of being cut in half.
+	var fade := TextureRect.new()
+	var ramp := GradientTexture2D.new()
+	ramp.gradient = Gradient.new()
+	ramp.gradient.set_color(0,Color("10181d"))
+	ramp.gradient.set_color(1,Color("10181d00"))
+	ramp.fill_to = Vector2(0,1)
+	ramp.height = 32
+	ramp.width = 4
+	fade.texture = ramp
+	fade.position = Vector2(26,102)
+	fade.size = Vector2(288,34)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(fade)
+	older = fade
+	older.visible = false
 	hint = text_label("Click to go on",15,Color("7f8b93"))
 	hint.position = Vector2(24,520)
 	hint.size = Vector2(292,24)
@@ -145,6 +162,7 @@ func bubble(who: String, words: String) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	scroll.scroll_vertical = int(column.size.y)
+	older.visible = scroll.scroll_vertical > 0
 
 # A picture in the thread.
 func photo(who: String, tex: Texture2D) -> void:
@@ -275,6 +293,7 @@ func choose(answers: Array) -> int:
 		bar.add_child(b)
 	await get_tree().process_frame
 	scroll.scroll_vertical = int(column.size.y)
+	older.visible = scroll.scroll_vertical > 0
 	while picked[0] < 0 and is_inside_tree(): await get_tree().process_frame
 	bar.queue_free()
 	scroll.size.y = 408

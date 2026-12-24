@@ -34,6 +34,7 @@ func open(host, start := -1) -> void:
 	tab = start if start >= 0 else (4 if fresh == "clip" else (1 if h.survival.diary_unread else 0))
 	h.survival.story.fresh = ""
 	h.survival.diary_unread = false
+	h.message.modulate.a = 0.0      # nothing sticks out below the book
 	var dim := ColorRect.new()
 	dim.color = Color(0.02,0.015,0.01,0.66)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -67,6 +68,7 @@ func close() -> void:
 	if is_queued_for_deletion(): return
 	tools.free()
 	queue_free()
+	h.message.modulate.a = 1.0
 
 # ---------------------------------------------------------------- turning
 
@@ -298,9 +300,9 @@ func day_word(d: int) -> String: return "Day %d" % d if d > 0 else "Thursday"
 func today() -> Array:
 	var s = h.survival
 	var body := []
-	var eats: String = s.need_word(s.satiety,"food").to_lower()
-	var drinks: String = s.need_word(s.hydration,"water").to_lower()
-	body.append(upper("%s, %s and %s." % [eats,drinks,s.warmth_word().to_lower()]))
+	var eats: String = {"Full":"I'm full","Fed":"I've eaten"}.get(s.need_word(s.satiety,"food"),"I'm "+s.need_word(s.satiety,"food").to_lower())
+	var drinks: String = {"Quenched":"I'm not thirsty","Fine":"I'm not thirsty"}.get(s.need_word(s.hydration,"water"),"I'm "+s.need_word(s.hydration,"water").to_lower())
+	body.append("%s. %s. It's %s in here." % [eats,drinks,s.warmth_word().to_lower()])
 	if h.health < 75: body.append("%s. I can feel it when I climb the step." % s.health_word())
 	body.append("%s in the fridge. The jug is %s." % [s.count_word(h.food,"tin"),s.tank_word()])
 	body.append(("Sticks to light the stove, nothing to keep it going." if s.sticks > 0 else "Nothing to burn.") if s.wood <= 0 else ("Firewood by the stove, not much." if s.wood <= 2 else "Firewood stacked by the stove."))

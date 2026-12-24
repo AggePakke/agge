@@ -153,7 +153,7 @@ const BAGS := [
 	["heavy, and something sloshes inside","water",3,"Water"],
 	["square corners pressing through the canvas","food",2,"Food"],
 	["soft and lumpy","blankets",1,"Blankets"],
-	["small, and it rattles when he sets it down","medicine",1,"Medicine"],
+	["small and rattling","medicine",1,"Medicine"],
 ]
 
 func bag_trade() -> void:
@@ -163,7 +163,7 @@ func bag_trade() -> void:
 	var want: Array = wants[h.rng.randi() % wants.size()]
 	var honest: bool = s.roll(65)
 	var price: String = {"food":"one of your tins","water":"two liters of your water","batteries":"one of your batteries","tape":"your roll of tape"}[want[0]]
-	ev.card("A trade","A man at the door with a duffel bag, %s. He wants %s for it. He won't open it." % [bag[0],price])
+	ev.card("A trade","A man at the door has a duffel bag, %s. He wants %s for it, and he won't open it." % [bag[0],price])
 	ev.choice({"label":"Trade","cost":{want[0]:want[1]},"win":func():
 		if honest: return "You open the bag, and the man told the truth. %s +%d." % [str(bag[3]),s.give(bag[1],int(bag[2]))]
 		s.change_mood(-3)

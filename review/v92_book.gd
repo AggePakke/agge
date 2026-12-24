@@ -36,6 +36,7 @@ func _initialize() -> void:
 	st.step = 1
 	var said := 0
 	var letters := 0
+	var heard := 0
 	for d in range(3,23):
 		g.day = d
 		s.place.kind = ["lake","woods","house","mountains"][d%4]
@@ -49,9 +50,9 @@ func _initialize() -> void:
 				for c in g.get_children(): if c is CanvasLayer and c.has_method("away"): c.away()
 				await create_timer(0.5).timeout
 			st.letter.clear()
-		if d % 3 == 0: Signs.radio(st)
-	print("SIGNS ",said," letters ",letters," news ",st.news_used.size()," clips ",st.clips.size())
-	if said < 7 or letters < 2 or st.news_used.size() < 5: fail("the goal is too quiet")
+		if d % 3 == 0 and Signs.radio(st) != "": heard += 1     # news, or an answer to something you did
+	print("SIGNS ",said," letters ",letters," radio ",heard," clips ",st.clips.size())
+	if said < 7 or letters < 2 or heard < 5: fail("the goal is too quiet")
 	st.step = 5
 	if Signs.on_drive(st) != "": fail("signs after the shore")
 	# Everyone at the door ends up in the book.

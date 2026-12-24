@@ -1912,7 +1912,8 @@ func label_at(text_value: String, pos: Vector2, font_size: int, color: Color) ->
 func button(text_value: String, action: Callable, parent: Node) -> Button:
 	var b := Button.new()
 	b.text = text_value
-	b.add_theme_font_size_override("font_size",17)
+	# Through the lens the buttons use the thin letters, which need more room.
+	b.add_theme_font_size_override("font_size",24 if parent is Control and ui != null and parent.theme == ui.peephole_theme else 17)
 	b.custom_minimum_size = Vector2(110,40)
 	b.pressed.connect(action)
 	parent.add_child(b)

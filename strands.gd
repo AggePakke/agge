@@ -360,7 +360,7 @@ func leak_3(_p: String) -> void:
 # ------------------------------------------------------- the man on the radio
 
 func voice_1(_p: String) -> void:
-	show("The radio","\"If you are on Highway 71, leave a light in your window tonight,\" a man says on the radio. \"I'm on a hill. I only want to count who is still alive.\"",DIAL,32.0)
+	show("The radio","\"If you're on Highway 71, leave a light in your window tonight,\" says a man on the radio. \"I want to count who is still alive.\"",DIAL,32.0)
 	option("Leave a light on",func():
 		s.change_mood(3)
 		on("voice","lit",2)
