@@ -107,7 +107,7 @@ const LOOSE := ["Far away, a car horn. Twice, then nothing.","A light goes on ac
 	"The road ahead bends out of sight. You keep looking at the bend.","Somebody has whistled three notes. You wait for the fourth."]
 const OPEN_ENDS := {"fox":"Two eyes by the tree line, low down. The same two.","nail":"Your hand has its own pulse tonight.",
 	"leak":"The ceiling ticks. Drop, drop, and then it waits.","voice":"You catch yourself listening for that man on the radio.",
-	"car":"You think of the ones at the roadside. Whether it started.","tin":"The tin on the dashboard is still where you left it."}
+	"car":"You think of the people by the road, and if their car ever started.","tin":"The tin on the dashboard is still where you left it."}
 var hook_of := -1
 var told := []             # one evening for each story, no more
 var hook_text := ""

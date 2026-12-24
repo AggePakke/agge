@@ -11,6 +11,7 @@
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
 ## In Claude's copy since v0.83 (v0.100, not in `main` yet)
+- v0.100.4: fixed: an error every frame outside a farmhouse without the porch window (`dusk_woods.window_tick`).
 - v0.100.3: the morning no longer says twice that you are thirsty; the branches explain themselves on days 1-3 only.
 - v0.100.2: lines you read every day (driving, sleeping, eating, drinking) say it plainly and vary.
 - v0.100.1: small things: no message sticks out below the notebook, larger buttons at the peephole, crossed-out lines on BEFORE DARK, old phone messages fade out, a morning is at most about 32 words.

@@ -440,7 +440,7 @@ func car_1(_p: String) -> void:
 	option("Give them a bandage",func():
 		s.change_mood(2)
 		on("car","bandage")
-		return "They take the bandage and start to walk towards their brother.",{"bandages":1})
+		return "The driver takes the bandage and hurries back to their brother.",{"bandages":1})
 	option("Say you have nothing",func():
 		s.change_mood(-3)
 		on("car","nothing")

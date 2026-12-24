@@ -21,6 +21,9 @@ func window(c,porch:Node3D):
 	porch.add_child(visitor)
 
 func window_tick(c,delta:float):
+	if not is_instance_valid(visitor):     # a farmhouse without the porch window
+		window_time=-1.0
+		return
 	if c.h.hollow.current!="" or c.kind!="house" or c.zstate!="hidden" or c.station!="camp" or c.h.event_active or (c.walking and visitor.visible):
 		hide_watcher()
 		return

@@ -321,7 +321,7 @@ func storm() -> void:
 	choice({"label":"Ride it out","sleep":true,"pct":ride.pct,"reasons":ride.reasons,
 		"win":func():
 			if s.roll(4): return "In the morning a broken branch lies on the roof with a squirrel's stash of hazelnuts. Food +%d." % s.give("food",1)
-			return "By dawn the wind drops. Branches everywhere, but nothing lost.",
+			return "By dawn the wind drops. There are branches everywhere, but you have lost nothing.",
 		"lose":func():
 			s.energy_debt += 1
 			var lost = s.give("water",-2)

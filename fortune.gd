@@ -173,7 +173,7 @@ func roadkill(warned: bool) -> void:
 		"win":func():
 			if kind != "": ev.spend_light(kind)
 			var m: int = s.give("raw_meat",s.rng_int(2,4))
-			return "Twenty cold minutes with the %s, every sound in the trees too loud. Raw meat +%d. Cook it before it turns." % [s.blade().to_lower(),m],
+			return "You cut meat off the deer with the %s, and listen to every sound in the trees. Raw meat +%d. Cook it before it turns." % [s.blade().to_lower(),m],
 		"lose":func():
 			if kind != "": ev.spend_light(kind)
 			var dmg: int = ev.hurt(8,15)
