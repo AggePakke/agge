@@ -829,8 +829,8 @@ func right_shelf_words() -> String:
 		if area.get_meta("view","") != "shelf_right": continue
 		if area.global_position.y < 1.2: low = true
 		else: high = true
-	if low and high: return "Spare parts up top, medical things on the bottom board. Click one to look at it."
-	if high: return "Spare parts up top. The bottom board is bare."
+	if low and high: return "Spare parts and medicine. Click something to use it or look at it."
+	if high: return "Spare parts for the camper. Click something to use it or look at it."
 	if low: return "Medical things on the bottom board. The spare-part boards are bare."
 	return "Bare boards. Whatever you find for the engine or a wound can go here."
 
@@ -2539,12 +2539,12 @@ func _process(delta: float) -> void:
 		choices.position.y = choices_base_y - maxf(0.0,choices.size.y-40.0) - extra
 
 # v57: every camper object says in one line what it's for.
-const TIPS := {"Fridge":"food lives here","Water jug":"the water tank, refill it from rain and streams","Bottles":"full ones travel, empty ones wait for the tank",
-	"Bucket":"catches rain under the hatch","Pot":"cook here","Kitchen":"cook, eat, and the kitchen shelves","Door":"open, or check who's there",
+const TIPS := {"Fridge":"your food","Water jug":"your drinking water","Bottles":"water you can take with you",
+	"Bucket":"catches rain under the hatch","Pot":"cook here","Kitchen":"cook and eat","Door":"open, or check who's there",
 	"Peephole":"see who's outside first","Rear window":"the road you came from","Rear-view mirror":"what's behind you",
-	"Windshield":"the road ahead: drive on","Wood stove":"heat, hot food, melted snow","Rear supply shelves":"first aid, tools, batteries",
-	"Storage shelf":"general supplies","Left shelf":"supplies","Right shelf":"supplies","Roof hatch":"air, and leaks when it rains",
-	"Passenger":"talk, trade, send them out","Dog":"warns you at night","Cat":"company, and the odd catch"}
+	"Windshield":"drive on","Wood stove":"heat, hot food, melted snow","Rear supply shelves":"first aid, tools, batteries",
+	"Storage shelf":"general supplies","Left shelf":"supplies","Right shelf":"supplies","Roof hatch":"see what the weather will be",
+	"Passenger":"talk, trade, send them out","Dog":"warns you at night","Cat":"good company"}
 
 func hover_text(area: Node) -> String:
 	if area.has_meta("prepared_label"): return str(area.get_meta("prepared_label"))

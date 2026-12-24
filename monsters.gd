@@ -242,7 +242,7 @@ func deer(warned: bool) -> void:
 		choice({"label":"Light the flare at the glass","pct":95,"win":func():
 			s.gear.use_up("Flare")
 			s.noise += 1
-			return "Red light. It flinches, but it doesn't run. It walks. Backwards, still looking at you. Noise +1.",
+			return "It flinches from the red light, but it doesn't run. It walks away backwards, still looking at you. Noise +1.",
 			"lose":func(): return "Nothing."})
 	choice({"label":"Bang on the window","pct":60,"win":func(): return "It jerks its head and is gone in two leaps.",
 		"lose":func():
@@ -281,7 +281,7 @@ func wolf(warned: bool) -> void:
 		choice({"label":"Open the door and fight it","pct":fight.pct,"reasons":fight.reasons,
 			"win":func():
 				s.change_mood(4)
-				return "It comes in low and you're ready. It's over fast. You drag it far from the camper. Mood +4.",
+				return "It attacks, but you are ready and kill it. You drag it far away from the camper. Mood +4.",
 			"lose":func(): return wolf_bite()})
 	ev.flash_choice(65,"The wolf")
 
@@ -340,7 +340,7 @@ func bear_damage() -> String:
 	s.jobs.wear = mini(100,s.jobs.wear+10)
 	var lost: String = ev.lose_random(1)
 	h.anims.rattle(0.08)
-	return "A paw comes through the side window. Glass everywhere. It drags out what it can reach (%s) before it loses interest. The camper is damaged." % lost
+	return "A paw breaks the side window. It takes what it can reach (%s), and then it leaves. The camper is damaged." % lost
 
 # ---------- The pale woman ----------
 
@@ -350,7 +350,7 @@ func woman() -> void:
 	card("A pale woman at the glass","A woman stands behind the camper. You can see the trees through her. She says, quite clearly: \"Is it you? Let me see your face.\"")
 	choice({"label":"Close the curtains","sleep":true,"win":func():
 		s.change_mood(-4)
-		return "She knocks once. Very softly. Then she's not there. Mood -4."})
+		return "She knocks once, very softly. Then she is gone. Mood -4."})
 	choice({"label":"Answer her","pct":65,"hint":"She seems to want something.",
 		"win":func():
 			woman_met = 1
@@ -413,7 +413,7 @@ func stag_one(warned: bool) -> void:
 	if s.gear.offer("Binoculars"):
 		choice({"label":"Look at it through the binoculars","win":func():
 			s.change_mood(-8)
-			return "A skull for a face. Moss growing out of the ribs. It's looking at the binoculars. Mood -8. (It found you here. Drive on tomorrow.)"})
+			return "Its face is a skull, and moss grows out of its ribs. It is looking straight at you. Mood -8. (It found you here. Drive on tomorrow.)"})
 	if s.gear.offer("Flare"):
 		choice({"label":"Light the flare","pct":85,"win":func():
 			s.gear.use_up("Flare")
@@ -539,7 +539,7 @@ func horde(warned: bool) -> void:
 	choice({"label":"Go dark until they pass","sleep":true,"pct":dark.pct,"reasons":dark.reasons,
 		"win":func():
 			s.change_mood(-6)
-			return "It takes hours. They push and lean and move on. Mood -6.",
+			return "They push against the camper for hours. Then they move on. Mood -6.",
 		"lose":func():
 			var lost: String = ev.lose_random(2)
 			return "They break the side window and pull out what they can reach (%s). Health -%d." % [lost,hurt(8,14)]})
@@ -552,7 +552,7 @@ func horde(warned: bool) -> void:
 				return "Half of them go. The rest stay. Health -%d." % hurt(6,10)})
 	if h.tape > 0:
 		choice({"label":"Tape the door and window seams","cost":{"tape":1},"pct":70,"win":func(): return "The tape holds. The door holds. Morning comes.",
-			"lose":func(): return "The window gives. Health -%d." % hurt(8,12)})
+			"lose":func(): return "The window breaks, and hands reach in. Health -%d." % hurt(8,12)})
 	if s.can_flee():
 		choice({"label":"Drive through them","pct":65,"win":func():
 			s.night_drive()
@@ -600,7 +600,7 @@ func freeze() -> void:
 	if h.blankets > 0: choice({"label":"Wrap the jug in the blanket","win":func():
 		var lost: int = -s.give("water",-1)
 		s.change_mood(-2)
-		return "The jug keeps. You don't. A cold night without the blanket. Water -%d, mood -2." % lost})
+		return "The blanket keeps the water from freezing, but you freeze all night without it. Water -%d, mood -2." % lost})
 	if s.gear.can_light():
 		choice({"label":"Keep the stove going","win":func():
 			if not s.gear.light_fire(): return "Your fingers are too cold. %d liters freeze." % -s.give("water",-losing)
@@ -610,10 +610,10 @@ func freeze() -> void:
 	if true:
 		choice({"label":"Take the jug into your sleeping bag","pct":70,"win":func():
 			s.change_mood(-2)
-			return "You sleep curled round twenty liters of nearly-ice. It keeps. Mood -2.",
+			return "You sleep with your arms around the cold water jug. The water doesn't freeze. Mood -2.",
 			"lose":func():
 				var lost: int = -s.give("water",-2)
-				return "The cap leaks. You wake soaked. Water -%d, health -%d." % [lost,hurt(3,5)]})
+				return "The cap of the jug leaks, and you wake up soaked. Water -%d, health -%d." % [lost,hurt(3,5)]})
 
 # ---------- Mornings after ----------
 
@@ -650,8 +650,8 @@ func morning() -> bool:
 				choice({"label":"Take the medicine","cost":{"medicine":1},"pct":85,"win":func(): return "By evening the heat has gone out of it. You were lucky.",
 					"lose":func():
 						s.sick = maxi(s.sick,2)
-						return "It helps, but not enough. Fever. You're sick."})
-			choice({"label":"Hope it passes","pct":35,"win":func(): return "It passes. Somehow.",
+						return "It helps, but not enough. You have a fever. You're sick."})
+			choice({"label":"Hope it passes","pct":35,"win":func(): return "The fever goes away by itself. You were lucky.",
 				"lose":func():
 					s.sick = maxi(s.sick,3)
 					h.health = maxi(0,h.health-10)

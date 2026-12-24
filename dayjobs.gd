@@ -295,7 +295,7 @@ func pour(n: int, how: String, drink: bool = false, sick: bool = false) -> Strin
 		"boil": lines.append("It bubbles on the stove until it's safe.")
 		"fire": lines.append("It boils over the fire until it's safe.")
 		"filter":
-			lines.append("You run it through the filter. Safe.")
+			lines.append("You run the water through the filter. Now it is safe to drink.")
 			for f in ["Gravity filter","Water filter"]:
 				if s.gear.has(f):
 					var worn: String = s.gear.wear(f)
@@ -303,7 +303,7 @@ func pour(n: int, how: String, drink: bool = false, sick: bool = false) -> Strin
 					break
 		"tablet":
 			s.gear.use_up("Water tablets")
-			lines.append("A tablet, and a half hour wait. Safe.")
+			lines.append("You drop in a tablet and wait half an hour. Now the water is safe to drink.")
 		_: lines.append("Cold, and clean as far as you can tell.")
 	if drink and n > 0:
 		n -= 1
@@ -338,9 +338,9 @@ func catch(baited: bool) -> String:
 	s.change_mood(4)
 	if got == 0:
 		s.give("food",1)
-		return "A fat trout. No room for raw fish, so you eat half on the shore. Food +1. Mood +4."
+		return "You catch a fat trout. There is no room for it in the fridge, so you eat half of it on the shore. Food +1. Mood +4."
 	if big: return "A big pike, heavy and furious. Raw meat +%d. Mood +4." % got
-	return "A small perch. Raw meat +%d. Mood +4." % got
+	return "You catch a small perch. Raw meat +%d. Mood +4." % got
 
 func miss() -> String:
 	fished_today += 1
@@ -610,7 +610,7 @@ func box_card() -> void:
 		"win":func(_n):
 			locked_box = false
 			sync_box()
-			return ("The lid gives. Inside: %s. " % s.ev.random_loot(3)) + s.goals.find_page("box"),
+			return ("You get the lid open. Inside: %s. " % s.ev.random_loot(3)) + s.goals.find_page("box"),
 		"lose":func(_n):
 			box_bent += 25
 			return "The padlock holds, but it is bent now. The next try will be easier."})

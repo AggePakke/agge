@@ -1602,7 +1602,7 @@ func zombie_fight(dmg: int) -> int:
 		_: lines.append("You fight it off with your bare hands.")
 	if roll(30):
 		wound = maxi(wound,1)
-		lines.append("Teeth miss you, nails don't: a long scratch down your arm. Clean it.")
+		lines.append("It doesn't bite you, but its nails tear a long scratch down your arm. Clean the wound.")
 	if bite_pct > 0 and roll(bite_pct):
 		bitten = true
 	fight_note = " ".join(lines)
@@ -2328,7 +2328,7 @@ func overnight_warmth(lines: Array) -> void:
 		hydration = maxi(0,hydration-8)
 		lines.append("A hot, sticky night. You sweated through it, and you're thirstier for it.")
 	elif before < 35 and warmth >= 50:
-		lines.append("Warm, for once. You slept properly.")
+		lines.append("The camper was warm, and you slept well.")
 
 func warmth_word() -> String:
 	if warmth > 85: return "Too hot"
@@ -4016,14 +4016,14 @@ func medicine_menu() -> void:
 		h.health = mini(100,h.health+(15 if doris else 5))
 		h.update_status()
 		h.clear_choices()
-		h.message.text = ("Bitter. By noon the fever is down and you can think again." if had_fever else "Bitter. An hour later the cramps let go.") if not doris else "%s checks the dose twice and gives you something for the stomach too. By noon you feel human." % passenger.name
+		h.message.text = ("The medicine is bitter, but by noon the fever is down." if had_fever else "Bitter. An hour later the cramps let go.") if not doris else "%s checks the dose twice and gives you something for the stomach too. By noon you feel human." % passenger.name
 		h.button("Back [Esc]",h.close_detail,h.choices),h.choices)
 	fix.disabled = medicine <= 0 or (sick <= 0 and fever <= 0)
 	h.button("Back [Esc]",h.close_detail,h.choices)
 
 func medkit_menu() -> void:
 	h.clear_choices()
-	h.message.text = "The medkit (%s). Dressings, pills, a needle. For anything." % h.amount_word("First aid")
+	h.message.text = "The medkit (%s). It helps with both wounds and sickness." % h.amount_word("First aid")
 	var fix: Button = h.button("Open the medkit",func():
 		give("medkit",-1)
 		await h.chores.use("First aid",1,true)
@@ -4034,7 +4034,7 @@ func medkit_menu() -> void:
 		h.health = mini(100,h.health+25)
 		h.update_status()
 		h.clear_choices()
-		h.message.text = "You clean, dress and swallow what you need. You'll mend now."
+		h.message.text = "You clean the wound, bandage it and take the pills. You will get better now."
 		h.button("Back [Esc]",h.close_detail,h.choices),h.choices)
 	fix.disabled = medkits <= 0 or (wound == 0 and sick == 0 and fever == 0 and (sprain == 0 or strapped) and h.health >= 100)
 	h.button("Back [Esc]",h.close_detail,h.choices)

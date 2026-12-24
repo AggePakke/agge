@@ -52,7 +52,7 @@ func brake(kind: String) -> String:
 			return "Tire shreds and a fallen sign. You drag it all aside by hand. You'll sleep late tomorrow."
 		"car":
 			if s.roll(25): return "A stalled car, and someone still in it. It lunges at the glass as you lean in. Health -%d." % ev.hurt(4,9)
-			return "A stalled car. The glove box has %s." % ev.random_loot(1)
+			return "An abandoned car stands on the road. In the glove box you find %s." % ev.random_loot(1)
 	# A body.
 	if s.roll(40): return "You stop beside it. It sits up. You get away, but not clean. Health -%d." % ev.hurt(3,8)
 	s.change_mood(-2)
@@ -79,7 +79,7 @@ func through(kind: String) -> String:
 			return "Tire shreds and a sign. You bounce over it."
 		"car":
 			s.jobs.wear = mini(100,s.jobs.wear + 18)
-			return "A stalled car. You shove it aside with the bumper. Health -%d." % ev.hurt(3,7)
+			return "An abandoned car blocks the road. You push it aside with the bumper and hit your head. Health -%d." % ev.hurt(3,7)
 	s.change_mood(-4)
 	s.jobs.wear = mini(100,s.jobs.wear + 4)
 	return "You drive over it with a thump and keep going."

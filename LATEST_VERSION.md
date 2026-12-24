@@ -11,6 +11,7 @@
 - Read `CLAUDE_START_HERE.txt`, `HANDOFF.md` and `CLAUDE.md` first. All in-game text is English.
 
 ## In Claude's copy since v0.83 (v0.100, not in `main` yet)
+- v0.100.11: 52 rare results and the name tags say plainly what happened or what a thing is for.
 - v0.100.10: a passenger is described in plain words ("You can ask today.", "doesn't quite trust you yet").
 - v0.100.9: raw meat that goes in the pot looks like meat (`chores.raw_piece`), not a red box.
 - v0.100.8: the Test nights page fits the screen too; no empty tag in the corner of the title screen.

@@ -104,13 +104,13 @@ func open_rustle():
 		"water":
 			var n: int = s.give("bottle",2)
 			if n <= 0: n = s.give("water",3)
-			return "Two bottles of water on the step, still cold from somewhere. Nobody in sight." if n > 0 else "Two bottles of water on the step, still cold from somewhere. You have nowhere to put them."
+			return "There are two bottles of cold water on the step. Nobody is in sight." if n > 0 else "Two bottles of water on the step, still cold from somewhere. You have nowhere to put them."
 		"meds":
 			s.give("medicine",1)
 			s.give("bandages",1)
 			return "A first aid pouch, the kind from a car. Someone wrote \"sorry\" on it. Medicine +1, bandages +1."
 	s.change_mood(-2)
-	return "Only a torn grocery bag, empty, blown against the step by the wind. Mood -2."
+	return "It is only an empty grocery bag. The wind blew it against the step. Mood -2."
 
 func leave_rustle():
 	if fate in ["tins","water","meds"]:
@@ -178,7 +178,7 @@ func roadkill(warned: bool) -> void:
 			if kind != "": ev.spend_light(kind)
 			var dmg: int = ev.hurt(8,15)
 			var m: int = s.give("raw_meat",1)
-			return "Eyes at the edge of the light. Wolves, three. You drag one haunch back with you and they let you go, almost. Health -%d. Raw meat +%d." % [dmg,m]})
+			return "Three wolves come into the light. You drag some of the meat back with you, but one of them bites you. Health -%d. Raw meat +%d." % [dmg,m]})
 	choice({"label":"Leave it to the dark","sleep":true,"win":func(): return "By morning it's gone, dragged into the trees. A long red smear to the ditch."})
 
 func cat() -> void:
@@ -187,13 +187,13 @@ func cat() -> void:
 		var r: float = h.rng.randf()
 		if r < 0.1:
 			s.sick = maxi(s.sick,2)
-			return "A rat, not quite dead. It bites you before the cat finishes it. Your hand swells by morning. Sick."
+			return "The cat brings a rat that isn't quite dead. It bites you, and by morning your hand is swollen. You're sick."
 		if r < 0.45:
 			s.give("raw_meat",1)
-			return "A fat vole. Not much, but meat is meat. Raw meat +1."
+			return "The cat brings a fat vole. It isn't much, but it is meat. Raw meat +1."
 		if r < 0.6:
 			s.give("batteries",1)
-			return "A battery. A whole, heavy battery. Where did it get it? Batteries +1."
+			return "The cat brings a battery. Where did it get it? Batteries +1."
 		s.change_mood(6)
 		return "A pine cone, carefully killed. You praise it anyway and it purrs all night. Mood +6."})
 
@@ -263,12 +263,12 @@ func morning() -> bool:
 		# v68: the place's own bushes, and picking takes time.
 		card("Berry bushes","Behind the camper, bushes heavy with dark berries the birds haven't stripped.")
 		choice({"label":"Pick them · 1 daylight","win":func():
-			if not h.spend_energy(): return "Too tired. You leave them for later."
+			if not h.spend_energy(): return "You're too tired to pick them now."
 			s.place.take("forage")
 			var f: int = s.give("food",s.rng_int(1,3))
 			if s.roll(10) and not s.has_trait("scholar"):
 				s.sick = maxi(s.sick,2)
-				return "Some of them weren't the berries you thought. Food +%d. Sick." % f
+				return "Some of them were the wrong kind of berries. Food +%d. You're sick." % f
 			s.change_mood(3)
 			return "You pick the berries, and they are good to eat. Food +%d. Mood +3." % f})
 		choice({"label":"Leave them","win":func(): return "You leave the berries. They could be poisonous."})

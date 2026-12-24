@@ -202,7 +202,7 @@ func final(warned: bool) -> void:
 			var dmg: int = s.ev.hurt(12,20)
 			var lost: String = s.ev.lose_random(3)
 			state = "gone"
-			return "The door gives. In the dark it's hands and shouting, and then they're gone with %s. Health -%d." % [lost,dmg]})
+			return "They break the door open. You fight in the dark, and they get away with %s. Health -%d." % [lost,dmg]})
 	s.add_choice({"label":"Offer half of everything","hint":"Food and water. Maybe enough to end it.","cost":{"food":3},"win":func():
 		s.give("water",-4)
 		state = "peace"

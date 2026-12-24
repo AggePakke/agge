@@ -157,10 +157,10 @@ func wolf(warned: bool) -> void:
 	if s.matches > 0:
 		var torch = s.chance(68,[[s.gear.has("Rope"),5,"rope wrapped round a stick burns longer"]])
 		choice({"label":"Wave a burning torch","cost":{"matches":1},"pct":torch.pct,"reasons":torch.reasons,
-			"win":func(): return "Fire. It backs off, ears flat, and does not come back.",
+			"win":func(): return "The wolf is afraid of the fire. It backs off with its ears flat, and does not come back.",
 			"lose":func():
 				h.health = maxi(0,h.health-4)
-				return "The torch gutters out and you burn your fingers. The wolf watches, then leaves on its own. Health -4."})
+				return "The torch goes out and you burn your fingers. The wolf watches, then leaves on its own. Health -4."})
 	var wait = s.chance(50,[[warned,10,"the dog barks it off"],[s.watch_night == h.day,10,"someone is on watch"],[lit(),-10,"the light shows you"]])
 	choice({"label":"Wait it out","sleep":true,"pct":wait.pct,"reasons":wait.reasons,
 		"win":func(): return "It loses interest after a while. You hear it howl, far off, near dawn.",
@@ -206,7 +206,7 @@ func cold() -> void:
 	if s.gear.offer("Wool socks"):
 		var socks = s.chance(82,[])
 		choice({"label":"Put on the wool socks","pct":socks.pct,"reasons":socks.reasons,
-			"win":func(): return "Dry, thick wool. It makes all the difference.",
+			"win":func(): return "You put on dry, thick wool socks, and they keep you warm all night.",
 			"lose":func():
 				h.health = maxi(0,h.health-4)
 				return "The socks help, but the cold gets in everywhere else. Health -4."})
@@ -235,7 +235,7 @@ func rats() -> void:
 	if h.has_cat:
 		choice({"label":"Let the cat hunt","pct":90,"win":func():
 			s.change_mood(3)
-			if s.roll(5): return "Crunch. Then silence. In the morning the cat proudly drops a rat, and a battery it found under the seat. Batteries +%d." % s.give("batteries",1)
+			if s.roll(5): return "You hear a crunch, and then nothing. In the morning the cat proudly drops a rat, and a battery it found under the seat. Batteries +%d." % s.give("batteries",1)
 			return "The cat goes still, then pounces. The scratching stops. Mood +3.",
 			"lose":func(): return "The cat chases one into the wall. The other gets a portion of food. Food %d." % s.give("food",-1)})
 	if s.gear.offer("Snare"):
@@ -297,7 +297,7 @@ func voice(warned: bool) -> void:
 				return "You find someone sitting against a birch, shaking. You walk them back. They'll be at the door when it's light."
 			var loot := random_loot(2)
 			s.change_mood(-2)
-			return "You find only a backpack hanging on a branch, the owner long gone. Inside: %s. Mood -2." % loot,
+			return "You find only a backpack on a branch. The owner is long gone. Inside: %s. Mood -2." % loot,
 			"lose":func():
 				spend_light(kind)
 				var dmg := hurt(10,16)
@@ -347,7 +347,7 @@ func boar(warned: bool) -> void:
 			"win":func():
 				var got = s.give("raw_meat",4)
 				s.change_mood(6)
-				return "It's over fast and ugly. You have more meat than you can carry. Raw meat +%d, mood +6. Cook it soon." % got,
+				return "You kill it, and it isn't pretty. There is more meat than you can carry. Raw meat +%d, mood +6. Cook it soon." % got,
 			"lose":func():
 				var dmg := hurt(18,28)
 				s.wound = maxi(s.wound,1)
@@ -427,13 +427,13 @@ func stars() -> void:
 			if s.roll(50):
 				s.stop_bonus = 1
 				return "Far to the north: a thin line of chimney smoke. Someone still lives there. The next place you stop will be better. Mood +5."
-			return "Only dark fields. But the moon, through the lenses, is beautiful. Mood +5."})
+			return "You see only dark fields, but the moon is beautiful through the lenses. Mood +5."})
 
 func sleepless() -> void:
 	card("Sleepless","You can't sleep. Your thoughts go round and round: the house, the road, the people you didn't help.")
 	choice({"label":"Take a pill to sleep","cost":{"medicine":1},"win":func():
 		s.change_mood(2)
-		return "Heavy, dreamless sleep. Mood +2."})
+		return "You sleep deeply and don't dream. Mood +2."})
 	if has_p():
 		choice({"label":"Whisper to %s" % pname(),"pct":75,"win":func():
 			s.trust_change(5)
@@ -469,7 +469,7 @@ func hare() -> void:
 			if not h.has_cat and s.roll(4):
 				s.gear.adopt_cat()
 				return "It's a kitten, skinny and furious. It bites you, then falls asleep in your coat. You have a cat now."
-			return "A young hare, its leg broken. It's quick. Raw meat +%d. Cook it soon." % s.give("raw_meat",1),
+			return "It is a young hare with a broken leg. You make it quick. Raw meat +%d. Cook it soon." % s.give("raw_meat",1),
 		"lose":func():
 			var dmg := hurt(3,5)
 			if s.roll(30): s.wound = maxi(s.wound,1)
@@ -703,7 +703,7 @@ func snare_check() -> void:
 	if r < 4.0:
 		choice({"label":"Look closer","win":func():
 			s.change_mood(-3)
-			return "The wire is wrapped around a hand. Just a hand. You reset the snare somewhere else. Mood -3."})
+			return "There is a hand in the snare. Just a hand. You set the snare again somewhere else. Mood -3."})
 	elif r < 4.0 + good:
 		choice({"label":"Take the catch","win":func():
 			var n := 2 if s.roll(15) else 1
@@ -714,10 +714,10 @@ func snare_check() -> void:
 			if s.gear.has("Snare") and s.roll(8):
 				s.gear.lose("Snare")
 				return "The snare is gone. Something chewed through the wire and took it."
-			if s.place.left("game") <= 0: return "Empty. No fresh tracks on the trail any more. Whatever lived here is gone."
+			if s.place.left("game") <= 0: return "The snare is empty, and there are no fresh tracks. The animals here are gone."
 			s.snare_set = true
 			s.snare_stop = h.stop_number
-			return "Empty. A few tufts of fur on the wire. You set it again for tomorrow."})
+			return "The snare is empty, but there is fur on the wire. You set it again for tomorrow."})
 
 func trader() -> void:
 	card("A trader","A woman on a cargo bike with a trailer of jars and boxes rolls up to the camper. \"Morning. I trade. Fair deals only.\"")
@@ -855,7 +855,7 @@ func frost() -> void:
 	card("Frost","There's ice on the inside of the windows and a thin crust on the water jug. Your fingers won't bend.")
 	if s.gear.can_light():
 		choice({"label":"Light the stove","win":func():
-			if not s.gear.light_fire(): return "No spark. You stamp your feet until the blood comes back."
+			if not s.gear.light_fire(): return "The stove won't light. You stamp your feet until you can feel them again."
 			s.stove_day = h.day
 			h.set_stove(true)
 			s.change_mood(8)
@@ -1027,7 +1027,7 @@ func thief() -> void:
 			return "A starving kid's voice: \"Sorry! Sorry!\" You let go. In the morning someone else, older, knocks to say thank you."
 		return "Whoever it is yelps and runs. You lock the window.",
 		"lose":func(): return "They wrench free and take a tin with them. Food %d." % s.give("food",-1)})
-	choice({"label":"Slam the window","win":func(): return "Fingers yank back just in time. Footsteps run off."})
+	choice({"label":"Slam the window","win":func(): return "The fingers pull back just in time, and somebody runs away."})
 	choice({"label":"Push a tin into the hand","cost":{"food":1},"win":func():
 		s.change_mood(4)
 		if s.roll(4): return "The hand takes it and comes back a minute later with a box of matches. Matches +%d. Mood +4." % s.give("matches",2)
@@ -1076,7 +1076,7 @@ func roadblock() -> void:
 			if s.roll(25): s.wound = maxi(s.wound,1)
 			return "One of the drivers is still in his seat. He isn't dead enough. Health -%d." % hurt(8,14)})
 	if s.gear.offer_any(["Jumper cables", "Rope"]):
-		choice({"label":"Tow a car out of the way","pct":85,"win":func(): return "The hook bites, the camper strains, and the gap opens. Easy.",
+		choice({"label":"Tow a car out of the way","pct":85,"win":func(): return "The hook holds, the camper pulls, and the road opens up.",
 			"lose":func(): return "The bumper tears off. You go round the slow way. Daylight -%d." % (1 if h.spend_energy() else 0)})
 	var around = s.chance(65,[[s.gear.has("Road map"),15,"the map shows a farm track"],[s.gear.has("Compass"),5,"the compass keeps you right"]])
 	choice({"label":"Go round through the fields","pct":around.pct,"reasons":around.reasons,
@@ -1103,10 +1103,10 @@ func herd() -> void:
 	choice({"label":"Cut the engine and wait","pct":wait.pct,"reasons":wait.reasons,
 		"win":func():
 			s.change_mood(-3)
-			return "Twenty minutes of gray faces at the windshield. Then they pass. Mood -3.",
+			return "Gray faces press against the windshield for twenty minutes. Then they move on. Mood -3.",
 		"lose":func():
 			var dmg := hurt(6,12)
-			return "They surround the camper and rock it. Glass cracks. You floor it in the end. Health -%d." % dmg})
+			return "They surround the camper and rock it. Glass cracks. In the end you step on the gas and get away. Health -%d." % dmg})
 	choice({"label":"Push through","pct":60,"win":func(): return "Thuds against the bumper. You don't stop.",
 		"lose":func():
 			s.energy_debt += 1
@@ -1143,7 +1143,7 @@ func pharmacy() -> void:
 			return "Shelves stripped, but the back room wasn't. Medicine +%d, bandages +%d." % [s.give("medicine",1),s.give("bandages",1)],
 		"lose":func():
 			h.spend_energy()
-			return "Picked clean. Someone wrote SORRY on the counter in lipstick."})
+			return "The shelves are empty. Someone wrote SORRY on the counter in lipstick."})
 	choice({"label":"Stay on the road","win":func(): return "You'll wonder about it all day."})
 
 func orchard() -> void:
@@ -1153,7 +1153,7 @@ func orchard() -> void:
 	choice({"label":"Pick apples · 1 daylight","win":func():
 		if not h.spend_energy(): return "You're too tired to stop. You watch the trees go by."
 		s.feed(15)
-		return "Sour and wonderful. Food +%d." % s.give("food",3 if bucket else 2)})
+		return "The apples are sour, and they taste wonderful. Food +%d." % s.give("food",3 if bucket else 2)})
 	choice({"label":"Keep driving","win":func(): return "You watch the trees go by."})
 
 func bridge() -> void:
